@@ -1,0 +1,11 @@
+# Normalize line endings in the repo; check out with LF everywhere so
+# Windows, macOS and Linux see identical files (ruff and Vite are fine with LF).
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.flac binary
+*.mp3 binary
+*.wav binary
+*.aiff binary

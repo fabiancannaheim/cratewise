@@ -1,0 +1,28 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Downloaded binaries (scripts/fetch_binaries.py)
+src/cratewise/bin/
+
+# Built UI (ui/ -> npm run build)
+src/cratewise/static/
+
+# Generated audio fixtures (scripts/make_fixtures.py)
+tests/fixtures/gen/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings
+.claude/settings.local.json
