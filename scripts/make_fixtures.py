@@ -77,8 +77,11 @@ def find_ffmpeg() -> str:
 
 def ffmpeg(ff: str, *args: str | Path) -> None:
     cmd = [ff, "-y", "-hide_banner", "-loglevel", "error", *map(str, args)]
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-    subprocess.run(cmd, check=True, creationflags=flags)
+    # sys.platform (not os.name) so mypy knows the constant only exists on Windows.
+    if sys.platform == "win32":
+        subprocess.run(cmd, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        subprocess.run(cmd, check=True)
 
 
 def write_wav(path: Path, signal: Signal) -> None:
