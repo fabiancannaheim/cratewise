@@ -1,0 +1,163 @@
+# Milestones — version 1
+
+Work through these in order. Each milestone ends with: tests green on the user's
+Windows machine, `docs/PROGRESS.md` updated, a short demo/summary for the user, and the
+user's OK to continue.
+
+---
+
+## M0 — Project skeleton
+
+**Goal:** a repo that installs, lints, tests and runs on Windows, macOS, Linux.
+
+Tasks:
+- Initialize with `uv init --package cratewise` (src layout), pin Python 3.12 in
+  `.python-version`, commit `uv.lock`. Add deps with `uv add` only (see CLAUDE.md).
+- `pyproject.toml` (package `cratewise` under `src/`), ruff + mypy config,
+  pytest config. Entry point `cratewise = "cratewise.cli:app"`.
+- `cratewise serve` starts FastAPI on 127.0.0.1:8765 with `GET /api/health`.
+- `ui/` scaffold (Svelte 5 + Vite + TS) with one page calling `/api/health`; Vite proxy.
+- `scripts/fetch_binaries.py`: downloads ffmpeg and fpcalc for the current OS/arch into
+  `src/cratewise/bin/` (git-ignored), verifies checksums. Document sources in DECISIONS.md.
+- `scripts/make_fixtures.py` (see ANALYSIS.md → Testing). Generated files git-ignored.
+- `.github/workflows/ci.yml`: matrix windows/macos/ubuntu → uv sync, fetch binaries,
+  make fixtures, ruff, mypy, pytest; plus a UI build job.
+- README "Development quick start" with **PowerShell** commands.
+- LICENSE (ask the user: MIT suggested).
+
+Done when: `uv run pytest` passes locally on Windows; CI green on all three; `uv run
+cratewise serve` shows the placeholder UI.
+
+---
+
+## M1 — Config, database, migrations
+
+Tasks:
+- `config.py` with platformdirs locations, TOML load/save, defaults from ARCHITECTURE.md.
+- `paths.py`: `path_key()`, long-path helper, `is_cloud_placeholder()` (Windows), tests
+  with Unicode and long paths.
+- DB connection + pragmas, migration runner with backup, `0001_initial.sql` with all v1
+  tables from DATA_MODEL.md, FTS5 table + triggers.
+- CLI: `cratewise roots add <path>`, `cratewise roots list`, `cratewise status` (counts).
+
+Done when: tests cover migrations from empty DB, re-running migrations is a no-op,
+roots can be added/listed, path keys behave correctly per OS.
+
+---
+
+## M2 — Scanner
+
+Tasks:
+- Walk roots with `os.scandir` (fast), respect `exclude_globs`, audio extensions list.
+- Change detection per file: new / unchanged (size + mtime) / changed / missing.
+- Moved/renamed detection: a "new" file whose (size, quick hash) matches a "missing" one
+  → update the existing row's path instead of creating a new track (keeps analysis).
+- Cloud-only placeholders → status `cloud_only`, not read.
+- Batch DB writes; scan of 50k unchanged files should take well under a minute on SSD.
+- CLI `cratewise scan` with a progress bar (rich).
+
+Done when: tests cover new/changed/missing/moved/renamed/Unicode/long-path/excluded
+files; rescan of fixtures is idempotent.
+
+---
+
+## M3 — Job system + cheap analyzers
+
+Tasks:
+- `jobs.py`: JobRunner, persisted job state, cooperative pause/cancel, interrupted-job
+  recovery, error recording, SSE progress stream endpoint.
+- Plugin registry + Analyzer base, pipeline deciding what to run (never ran / old
+  version / file changed).
+- Analyzers: `fileinfo`, `tags` (incl. mix parsing + filename fallback), `hashing`.
+- API: `POST /api/jobs` (scan, analyze), `GET /api/jobs`, `GET /api/jobs/{id}`,
+  `POST /api/jobs/{id}/pause|resume|cancel`, `GET /api/jobs/stream`.
+- CLI `cratewise analyze --cheap-only`.
+
+Done when: a scan + cheap analysis of the fixtures fills the DB correctly; a corrupt file
+produces an `unreadable` status and a job error but the job completes; bumping an
+analyzer version makes exactly those analyses re-run.
+
+**Checkpoint with the user:** ask for the path of a test copy of a few hundred real
+tracks (incl. known duplicates and old MP3s). Run scan + cheap analysis on it and show
+results (counts, examples, any errors).
+
+---
+
+## M4 — Audio analyzers
+
+Tasks:
+- `core/audio.py` shared decoding with timeout and excerpting.
+- Process pool execution for audio analyzers (spawn-safe on Windows).
+- Analyzers: `loudness`, `tempo_key` (BPM, key, Camelot, confidence, energy),
+  `quality` (cutoff + verdict), `fingerprint` (fpcalc).
+- Energy normalization against the library distribution (post-pass).
+- Measure throughput on the user's test folder; report tracks/minute.
+
+Done when: fixture tests pass (BPM ±0.5, keys, fake lossless detected, real lossless not
+flagged); test folder analyzed without crashes; the user spot-checks ~20 tracks' BPM and
+key against Rekordbox and is satisfied (record results and tuned thresholds in
+DECISIONS.md).
+
+---
+
+## M5 — Explore UI
+
+Tasks:
+- API: `GET /api/tracks` (filters, sort, paging, FTS search), `GET /api/tracks/{id}`,
+  `GET /api/tracks/{id}/audio` (range requests, on-the-fly transcode where needed),
+  `GET /api/stats` for the overview, settings endpoints, folder browser endpoint,
+  "open containing folder" endpoint (Explorer `/select,`, macOS `open -R`, Linux
+  `xdg-open` on the folder).
+- UI: layout, sidebar, status bar with live job progress, First run, Library table with
+  filters and column chooser, Track detail, Overview dashboard, Jobs page, Settings page.
+- Performance test with a synthetic DB of 50k tracks: filter/sort < 300 ms.
+
+Done when: the user can scan their test folder entirely from the UI, browse, filter,
+search, play previews and see all analysis data.
+
+---
+
+## M6 — Cleanup
+
+Tasks:
+- `match_key` normalization, duplicate finder (exact, same_audio via fingerprint index,
+  same_metadata), union-find grouping, keeper scoring with reasons, preservation of user
+  decisions on recompute.
+- Issue finder with all v1 rules.
+- Action engine: plan/apply/undo, crash recovery of `planned` rows, quarantine and
+  restore with same-volume and cross-volume moves, locked-file handling.
+- API + UI: Duplicates (incl. keyboard flow, A/B play, bulk resolve), Issues, History
+  with undo.
+
+Done when: tests cover grouping (incl. "Original Mix vs Radio Edit are not duplicates"),
+keeper choice, apply/undo, crash recovery (simulate a crash between planned and applied),
+locked file on Windows, cross-volume move. On the user's **test copy**, the user resolves
+some groups and undoes a batch successfully.
+
+---
+
+## M7 — Packaging & first release
+
+Tasks:
+- PyInstaller spec: one-folder build including UI dist and bundled binaries;
+  `multiprocessing.freeze_support()`; app opens the browser on start; Windows build has
+  an icon and no console window (logs go to file), plus a tray icon or a minimal window
+  with "Open Cratewise" / "Quit" (decide with the user; record in DECISIONS.md).
+- `release.yml`: on git tag `v*`, build on all three OSes, attach zips to a GitHub
+  Release.
+- macOS: unsigned build is fine for now; document the "right-click → Open" step.
+- Windows: document SmartScreen "More info → Run anyway" for unsigned builds.
+- User guide section in README: install, first scan, cleanup workflow, where the
+  quarantine is, how to back up the DB.
+
+Done when: the user downloads the Windows build from GitHub Releases, runs it without
+Python installed, and does a first **read-only** scan + analysis of their real library.
+Cleanup on the real library only after they've reviewed the results.
+
+---
+
+## After version 1
+
+Plan version 2 (Enrich) together with the user: collect their genre list and
+mood/time-of-day definitions, then design `labels`, rules, ONNX models and the
+correction loop. Write `docs/PLAN_V2.md` before coding.

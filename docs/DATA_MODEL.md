@@ -1,0 +1,196 @@
+# Data model
+
+SQLite, one file. Pragmas on every connection:
+
+```sql
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+PRAGMA synchronous = NORMAL;
+PRAGMA busy_timeout = 5000;
+```
+
+## Migrations
+
+- Files in `src/cratewise/db/migrations/NNNN_description.sql`, applied in order.
+- Table `schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT)`.
+- The runner applies each pending file in a transaction and refuses to start if the DB
+  is newer than the code.
+- Before applying migrations to an existing DB, copy it to `cratewise.sqlite3.bak-<version>`.
+- Never edit a migration that has been released; add a new one.
+
+## Conventions
+
+- Timestamps: ISO 8601 UTC text (`2026-12-19T15:04:00Z`).
+- Booleans: INTEGER 0/1.
+- Nullable means "unknown / not analyzed yet". Distinguish "not analyzed" from
+  "analyzed, value absent" via `analysis_runs`.
+- JSON columns are TEXT with valid JSON.
+
+## Tables (version 1)
+
+### library_roots
+| column | type | notes |
+|---|---|---|
+| id | INTEGER PK | |
+| path | TEXT NOT NULL | exact OS path |
+| path_key | TEXT NOT NULL UNIQUE | comparison key (see ARCHITECTURE.md) |
+| added_at | TEXT | |
+| enabled | INTEGER DEFAULT 1 | |
+
+### tracks
+One row per **audio file** (not per song). Duplicates are separate rows, linked via
+`duplicate_members`.
+
+| column | type | notes |
+|---|---|---|
+| id | INTEGER PK | |
+| root_id | INTEGER FK → library_roots | |
+| path | TEXT NOT NULL | exact OS path |
+| path_key | TEXT NOT NULL UNIQUE | |
+| rel_path | TEXT | path relative to root, for display |
+| filename | TEXT | |
+| ext | TEXT | lowercase, no dot |
+| size_bytes | INTEGER | |
+| mtime_ns | INTEGER | from `os.stat` |
+| content_hash | TEXT | xxhash/blake2 of first+last 1 MB + size ("quick hash"); full hash only on demand |
+| status | TEXT | `present`, `missing`, `quarantined`, `cloud_only`, `unreadable` |
+| first_seen_at | TEXT | |
+| last_seen_at | TEXT | |
+| — file info — | | |
+| codec | TEXT | mp3, pcm_s16le, alac, flac, aac … |
+| container | TEXT | |
+| is_lossless | INTEGER | by format |
+| bitrate_kbps | INTEGER | |
+| bitrate_mode | TEXT | CBR/VBR/unknown |
+| sample_rate | INTEGER | |
+| bit_depth | INTEGER | null for lossy |
+| channels | INTEGER | |
+| duration_s | REAL | |
+| — tags (as read from file) — | | |
+| artist | TEXT | |
+| title | TEXT | title without mix part if separable |
+| mix | TEXT | "Original Mix", "Extended Mix", "XYZ Remix" … |
+| album | TEXT | |
+| album_artist | TEXT | |
+| label | TEXT | publisher / TPUB / label |
+| catalog_no | TEXT | |
+| year | INTEGER | |
+| genre_tag | TEXT | genre as found in file (user genres come later in `labels`) |
+| comment | TEXT | |
+| isrc | TEXT | |
+| tag_bpm | REAL | BPM stored in tags, if any |
+| tag_key | TEXT | key stored in tags, if any |
+| has_artwork | INTEGER | |
+| — audio analysis — | | |
+| bpm | REAL | detected |
+| bpm_confidence | REAL | 0–1 |
+| key | TEXT | e.g. "A minor" |
+| key_camelot | TEXT | e.g. "8A" |
+| key_confidence | REAL | |
+| lufs | REAL | integrated loudness |
+| true_peak_db | REAL | |
+| energy | REAL | 0–1, see ANALYSIS.md |
+| — quality — | | |
+| cutoff_hz | INTEGER | estimated effective bandwidth |
+| quality_verdict | TEXT | `ok`, `fake_lossless`, `low_bitrate`, `suspicious`, `unknown` |
+| clipping_ratio | REAL | |
+| — fingerprint — | | |
+| fingerprint | BLOB | Chromaprint raw fingerprint (int32 array) |
+| fingerprint_duration_s | REAL | |
+| — normalized keys for matching — | | |
+| match_key | TEXT | normalized "artist|title|mix" (see CLEANUP.md) |
+
+Indexes: `path_key` (unique), `status`, `bpm`, `key_camelot`, `ext`, `is_lossless`,
+`quality_verdict`, `match_key`, `content_hash`, `duration_s`, `artist`, `title`,
+`year`, `genre_tag`. Add a FTS5 virtual table `tracks_fts(artist, title, mix, album,
+label, filename)` kept in sync by triggers, for fast search.
+
+### analysis_runs
+Tracks which analyzer ran on which file at which version.
+
+| column | type | notes |
+|---|---|---|
+| track_id | INTEGER FK → tracks ON DELETE CASCADE | |
+| analyzer | TEXT | analyzer name |
+| version | INTEGER | analyzer version at run time |
+| status | TEXT | `ok`, `failed`, `skipped` |
+| error | TEXT | message if failed |
+| file_mtime_ns | INTEGER | mtime the analysis was based on |
+| ran_at | TEXT | |
+| duration_ms | INTEGER | |
+| extra | TEXT JSON | analyzer outputs that don't have a column (keeps plugins flexible) |
+| PK | (track_id, analyzer) | |
+
+Rule: a new analyzer plugin may store all its output in `extra` without a migration.
+Values that need filtering/sorting in the UI get a proper column via a migration.
+
+### jobs
+| column | type | notes |
+|---|---|---|
+| id | INTEGER PK | |
+| kind | TEXT | `scan`, `analyze`, `find_duplicates`, … |
+| params | TEXT JSON | |
+| status | TEXT | `queued`, `running`, `paused`, `done`, `failed`, `cancelled`, `interrupted` |
+| total | INTEGER | |
+| done | INTEGER | |
+| errors | INTEGER | |
+| message | TEXT | current step, human readable |
+| created_at / started_at / finished_at | TEXT | |
+
+### job_errors
+`id, job_id FK, track_id FK NULL, path TEXT, analyzer TEXT NULL, error TEXT, at TEXT`
+
+### duplicate_groups
+| column | type | notes |
+|---|---|---|
+| id | INTEGER PK | |
+| kind | TEXT | `exact`, `same_audio`, `same_metadata` (see CLEANUP.md) |
+| confidence | REAL | 0–1 |
+| keeper_track_id | INTEGER FK → tracks | current choice |
+| keeper_source | TEXT | `auto` or `user` |
+| status | TEXT | `open`, `resolved`, `ignored` ("not duplicates") |
+| created_at / updated_at | TEXT | |
+
+### duplicate_members
+`group_id FK, track_id FK, score REAL, reasons TEXT JSON, PK(group_id, track_id)`
+
+### issues
+| column | type | notes |
+|---|---|---|
+| id | INTEGER PK | |
+| track_id | INTEGER FK | |
+| kind | TEXT | `fake_lossless`, `low_bitrate`, `missing_tags`, `unreadable`, `missing_file`, `clipping`, `bpm_mismatch`, … |
+| severity | TEXT | `info`, `warning`, `problem` |
+| details | TEXT JSON | |
+| status | TEXT | `open`, `ignored`, `resolved` |
+| created_at | TEXT | |
+
+Unique on (track_id, kind). Issue finder recomputes `open` issues; `ignored` stays ignored.
+
+### action_log
+| column | type | notes |
+|---|---|---|
+| id | INTEGER PK | |
+| batch_id | TEXT | groups actions done with one click |
+| action | TEXT | `quarantine`, `restore`, … |
+| track_id | INTEGER FK NULL | |
+| src_path | TEXT | |
+| dst_path | TEXT | |
+| status | TEXT | `planned`, `applied`, `failed`, `undone` |
+| error | TEXT | |
+| created_at / applied_at / undone_at | TEXT | |
+
+### settings
+`key TEXT PK, value TEXT JSON` — for UI state that shouldn't live in config.toml
+(column choices, saved filters).
+
+## Reserved for version 2+ (don't create yet; keep names free)
+
+- `labels(track_id, namespace, value, source, confidence, locked, created_at)`
+  — namespaces like `genre`, `mood`, `time_of_day`; `source` in `user|rule|model|import`.
+- `label_vocab(namespace, value, sort_order, color, description)` — the user's own lists.
+- `embeddings(track_id, model, vector BLOB)` — for similarity and mood models.
+- `wishlist(...)`, `external_ids(track_id, service, external_id)`.
+
+Because a *file* is the unit in `tracks`, labels in v2 should attach to the duplicate
+group's keeper and be copied/propagated on resolution. Decide details in v2.
