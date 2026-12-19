@@ -1,0 +1,108 @@
+# Decisions
+
+A log of design decisions. Newest at the bottom. Format:
+
+```
+## D-NNN Title
+Date · Status (accepted / superseded by D-xxx)
+Context: why this came up
+Decision: what we chose
+Consequences: trade-offs, what it rules out
+```
+
+---
+
+## D-001 Local app with a browser UI
+2026-12-19 · accepted
+Context: must run on Windows first, also macOS and Linux; one developer; UI needs a big
+fast table, charts and audio playback.
+Decision: Python process serving a local web UI on 127.0.0.1 (FastAPI + Svelte), packaged
+with PyInstaller. No Electron/Tauri for now.
+Consequences: one codebase for all OSes; the UI opens in the default browser. A native
+window wrapper (e.g. pywebview) can be added later without changing the architecture.
+
+## D-002 Independent, open source, no AI dependency
+2026-12-19 · accepted
+Context: user wants the project to be independent of any vendor.
+Decision: public or private GitHub repo owned by the user; no runtime dependency on any AI
+or cloud service. Optional online integrations come later as plugins and are off by default.
+
+## D-003 SQLite with own migration runner
+2026-12-19 · accepted
+Decision: stdlib sqlite3, WAL, numbered SQL migrations, automatic backup before migrating.
+No ORM.
+Consequences: transparent SQL, no heavy dependency; queries written by hand.
+
+## D-004 One row per file
+2026-12-19 · accepted
+Decision: `tracks` represents files. Duplicates are linked through duplicate groups.
+Consequences: simple scanning and analysis. In v2, labels need a rule for which file
+carries them (likely the group keeper, propagated on resolution).
+
+## D-005 Never delete; quarantine with undo
+2026-12-19 · accepted
+Decision: v1 only moves files to a quarantine folder, logged before execution, undoable.
+The user empties the quarantine manually.
+
+## D-006 Rekordbox metadata is not a priority
+2026-12-19 · accepted
+Context: the user doesn't use cue points; only beatgrids/quantize, which Rekordbox
+re-analyzes on import.
+Decision: v1 doesn't read or preserve Rekordbox data. Rekordbox XML export comes in v3.
+
+## D-007 Analysis libraries: librosa/numpy now, ONNX models later
+2026-12-19 · accepted
+Context: Essentia has no official Windows support.
+Decision: v1 uses librosa, numpy, pyloudnorm, Chromaprint fpcalc and ffmpeg. Learned
+models (genre/mood/better key) later via onnxruntime.
+
+## D-008 uv for environment and dependency management
+2026-12-19 · accepted
+Context: explicit user requirement.
+Decision: uv is the only tool for Python versions, environments, dependencies, running
+and building. Committed `uv.lock` and `.python-version`; all commands via `uv run`/`uvx`;
+CI uses `astral-sh/setup-uv` with `uv sync --locked`.
+Consequences: pip, conda, poetry, pipenv and manual venvs are not used anywhere —
+not in code, docs, scripts, CI or instructions to the user.
+
+## D-009 Project name: Cratewise
+2026-12-19 · accepted
+Decision: the project is called **Cratewise** (display name). Technical identifier
+`cratewise` is used for the Python package, CLI command, repo name, config/data folders,
+DB file (`cratewise.sqlite3`) and quarantine folder (`_cratewise_quarantine`).
+
+## D-010 Keep Svelte (Node.js as a developer-only tool)
+2026-12-19 · accepted
+Context: the user asked whether Node.js is really needed. The alternative was server-
+rendered pages with HTMX (Python only, no build step).
+Decision: keep Svelte 5 + Vite + TypeScript (D-001). The UI needs a 50k-row virtualized
+table, a Camelot wheel picker, charts, live job progress and keyboard shortcuts, which are
+much easier to do well in Svelte. `npm run build` writes directly into
+`src/cratewise/static/` (git-ignored), which FastAPI serves; there is no separate copy step.
+Consequences: developers need Node.js LTS; end users don't. CI has a separate UI build job.
+
+## D-011 Pinned ffmpeg and fpcalc binaries
+2026-12-19 · accepted
+Context: decoding and fingerprinting need ffmpeg and fpcalc on all three OSes, with
+reproducible versions.
+Decision: `scripts/fetch_binaries.py` downloads exact versions and verifies a SHA-256
+recorded in the script before installing into `src/cratewise/bin/` (git-ignored):
+- ffmpeg 9.1, Windows x64: gyan.dev "essentials" release build
+  (github.com/GyanD/codexffmpeg, tag 9.1); checksum matches gyan.dev's published one.
+- ffmpeg 9.1, macOS arm64/x86_64 and Linux x86_64/arm64: static release builds from
+  ffmpeg.martin-riedl.de; checksums match the site's published `.sha256` files.
+- fpcalc 1.6.2, all platforms: official Chromaprint releases (github.com/acoustid/chromaprint).
+Windows on ARM uses the x64 builds (emulated). To upgrade: change URLs + checksums in the
+script and re-run with `--force`.
+Consequences: these ffmpeg builds are GPL-licensed. Shipping them as separate executables
+next to the MIT app is fine, but release packages (M7) must include their license texts
+and a source link.
+
+## D-012 Synthetic audio fixtures with a manifest
+2026-12-19 · accepted
+Decision: `scripts/make_fixtures.py` generates all test audio (seeded, deterministic) into
+`tests/fixtures/gen/` (~40 MB, git-ignored) and writes `manifest.json` describing each
+file's expected results (BPM, key, format, quality verdict, duplicate group, problem).
+Analyzer tests read expectations from the manifest. Tests needing fixtures skip with a
+hint if they haven't been generated; CI always generates them. Bump `GENERATOR_VERSION`
+when the fixtures change.

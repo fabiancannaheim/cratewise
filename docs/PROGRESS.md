@@ -1,0 +1,42 @@
+# Progress
+
+Update at the end of every work session.
+
+## Current milestone
+
+M0 — Project skeleton (built locally; waiting for first CI run)
+
+## Status
+
+| Milestone | Status |
+|---|---|
+| M0 Project skeleton | ◐ done locally, CI not yet run |
+| M1 Config, DB, migrations | ☐ |
+| M2 Scanner | ☐ |
+| M3 Jobs + cheap analyzers | ☐ |
+| M4 Audio analyzers | ☐ |
+| M5 Explore UI | ☐ |
+| M6 Cleanup | ☐ |
+| M7 Packaging & release | ☐ |
+
+## Open questions for the user
+
+- Path of the test copy folder (needed from M3)?
+- Is the real library on one drive, or split across several? Any NAS or cloud folders?
+- Approximate size of the library (tracks / GB)?
+
+## Known issues
+
+- CI has never run: the repo hasn't been pushed yet. The workflow is untested on
+  macOS/Linux runners (the Windows side is verified locally).
+- Git on the dev machine has no author name/email configured, so nothing is committed yet.
+
+## Session log
+
+- 2026-12-19 — Planning docs written (README, CLAUDE.md, docs/*). No code yet.
+- 2026-12-19 — M0 built: uv project (Python 3.12.16), `cratewise serve` + `/api/health`,
+  Svelte UI scaffold building into `src/cratewise/static/`, `fetch_binaries.py`
+  (ffmpeg 9.1, fpcalc 1.6.2, checksum-pinned), `make_fixtures.py` (23 files + manifest),
+  CI workflow, README quick start, D-010…D-012. Local: 20 tests pass; ruff and mypy clean.
+  License: MIT (confirmed). Node v26 installed; Svelte kept (D-010).
+  Next: commit, push, get CI green on all three OSes → M0 done → M1.
