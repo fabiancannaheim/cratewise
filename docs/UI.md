@@ -1,0 +1,109 @@
+# UI
+
+Browser UI served by the app at `http://127.0.0.1:8765`. Dark theme by default (DJ
+booths and late nights), light theme optional. Desktop-first; must be usable at 1280 px
+width. Keyboard friendly.
+
+## Navigation
+
+Left sidebar:
+1. **Library** (default)
+2. **Overview**
+3. **Cleanup** → Duplicates · Issues
+4. **History** (quarantine & undo)
+5. **Jobs**
+6. **Settings**
+
+A global status bar at the bottom shows the running job with progress and ETA, and the
+count of open problems.
+
+## First run
+
+If no library root is configured: a welcome screen → "Add music folder" (path text field
+with a server-side folder browser, since browsers can't pick folders by absolute path) →
+"Start scan". Explain in two sentences that nothing in the folder will be changed.
+
+## Library
+
+- Virtualized table, server-side filtering, sorting, paging. 50k rows must feel instant.
+- Default columns: ▶ (preview) · Artist · Title · Mix · BPM · Key (Camelot) · Duration ·
+  Format · Bitrate/Bit depth · Quality badge · Year · Label · Genre (tag) · Added.
+- Column chooser; column order and widths persisted in `settings`.
+- Filter bar:
+  - text search (FTS over artist/title/mix/album/label/filename)
+  - BPM range (two inputs + quick chips: 118–122, 122–126, 126–130 …)
+  - key: Camelot wheel picker; "compatible with…" toggle (same, ±1, relative major/minor)
+  - format multi-select; lossless only; quality verdict
+  - has issues; in a duplicate group; not yet analyzed
+  - year range; label; genre tag
+- Filters are reflected in the URL so views can be bookmarked; "Save filter" stores named
+  filters in `settings`.
+- Multi-select rows → actions: "Quarantine…", "Re-analyze", "Open folder", "Copy paths".
+- Row double-click → track detail.
+
+## Track detail
+
+Panel or page:
+- header: artist – title (mix), artwork if present, play/pause, waveform-less simple
+  scrubber (waveform is a later nice-to-have)
+- sections: File · Tags · Analysis (BPM/key with confidence, LUFS, peak, energy) ·
+  Quality (cutoff, verdict, a small spectrum plot) · Duplicates (other members of its
+  group with a comparison) · Issues · Analysis runs (per analyzer: version, status, error)
+- buttons: Open containing folder (OS-specific), Re-analyze, Quarantine
+
+## Overview
+
+Small dashboard, all clickable through to filtered Library views:
+- totals: tracks, total size, total duration, lossless %
+- formats (bar), BPM distribution (histogram, 1-BPM bins, 70–180), Camelot key wheel
+  heatmap, year added / year released histogram
+- problem counters: fake lossless, low bitrate, missing tags, duplicate groups, space
+  reclaimable by resolving duplicates
+
+## Duplicates
+
+- List of groups, sorted by confidence then size. Filter by kind, status.
+- Group card: members side by side as a compact comparison table (format, bitrate,
+  cutoff/verdict, duration, tags, path), keeper highlighted with a ★ and reasons
+  ("lossless · full tags · in Beatport folder"). Click another member to make it the
+  keeper. Play buttons on each member for A/B listening.
+- Per group: "Resolve (quarantine others)", "Not duplicates" (→ ignored), "Skip".
+- Keyboard flow for fast review: J/K next/previous group, 1–9 select keeper, Enter
+  resolve, N not duplicates, Space play.
+- Bulk: "Resolve all exact duplicates", "Resolve all ≥ 95 % confidence", always with a
+  confirm dialog showing number of files and size.
+
+## Issues
+
+Tabs per issue kind with counts. Table of affected tracks with the issue detail
+(e.g. "cutoff 16.1 kHz → probably 128 kbps MP3"). Actions: ignore, quarantine, open in
+Library.
+
+## History
+
+All action batches, newest first: when, what, how many files, size, status. Expand to
+see files. "Undo batch" and per-file "Restore". Button to open the quarantine folder,
+with a note: "To free disk space, delete folders in here yourself once you're sure."
+
+## Jobs
+
+Current and past jobs with progress, ETA, errors (expandable list with paths and error
+messages, "Retry failed"). Buttons: Scan now, Analyze missing, Re-analyze all with
+outdated analyzers, Find duplicates, Pause/Resume/Cancel.
+
+## Settings
+
+Library roots (add/remove/disable), quarantine folder, preferred formats order,
+preferred folders for keeper scoring, analysis workers, analyzed excerpt length,
+binary locations (ffmpeg/fpcalc, detected versions), DB/log locations, port.
+
+## Implementation notes
+
+- Svelte 5 + Vite + TypeScript, no heavy component framework. A small CSS design system
+  (CSS variables for colors/spacing). Keep bundle small.
+- API client generated or hand-written from FastAPI's OpenAPI schema; types shared.
+- Job progress via SSE (`EventSource`).
+- Audio preview via `<audio>` pointing at `/api/tracks/{id}/audio`.
+- During development: Vite dev server proxies `/api` to the Python server.
+- `npm run build` writes straight into `src/cratewise/static/` (git-ignored), which the
+  Python server serves. Without a built UI, `/` shows a short "UI not built" page.
