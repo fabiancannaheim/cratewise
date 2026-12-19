@@ -29,7 +29,6 @@ M0 — Project skeleton (built locally; waiting for first CI run)
 
 - CI has never run: the repo hasn't been pushed yet. The workflow is untested on
   macOS/Linux runners (the Windows side is verified locally).
-- Git on the dev machine has no author name/email configured, so nothing is committed yet.
 
 ## Session log
 
