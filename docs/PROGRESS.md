@@ -4,13 +4,13 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M0 — Project skeleton (built locally; waiting for first CI run)
+M1 — Config, DB, migrations (next; not started)
 
 ## Status
 
 | Milestone | Status |
 |---|---|
-| M0 Project skeleton | ◐ done locally, CI not yet run |
+| M0 Project skeleton | ☑ done (CI green on Windows/macOS/Linux) |
 | M1 Config, DB, migrations | ☐ |
 | M2 Scanner | ☐ |
 | M3 Jobs + cheap analyzers | ☐ |
@@ -27,8 +27,8 @@ M0 — Project skeleton (built locally; waiting for first CI run)
 
 ## Known issues
 
-- CI has never run: the repo hasn't been pushed yet. The workflow is untested on
-  macOS/Linux runners (the Windows side is verified locally).
+- Run `uv run mypy --platform linux|darwin|win32 src tests scripts` before committing
+  platform-specific code; CI only type-checks each OS on its own runner.
 
 ## Session log
 
@@ -39,3 +39,5 @@ M0 — Project skeleton (built locally; waiting for first CI run)
   CI workflow, README quick start, D-010…D-012. Local: 20 tests pass; ruff and mypy clean.
   License: MIT (confirmed). Node v26 installed; Svelte kept (D-010).
   Next: commit, push, get CI green on all three OSes → M0 done → M1.
+- 2026-12-20 — CI fixes: pinned setup-uv to v10.4.2 (no floating major tag); guarded a
+  Windows-only subprocess flag so mypy passes on macOS/Linux. CI green on all three → M0 done.
