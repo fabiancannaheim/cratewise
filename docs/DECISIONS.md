@@ -127,3 +127,17 @@ matches are shown for confirmation, never silently accepted.
 Consequences: v1 must store ISRC and normalized artist/title/mix (already planned in the
 tags analyzer). Spotify's Web API access rules for personal apps must be re-checked when
 v2 starts; a CSV playlist import is the fallback if API access is restricted.
+
+## D-015 M1 details: config writing, test isolation, root rules
+2026-12-20 · accepted
+- `tomli-w` (tiny, pure Python) writes config.toml; reading uses stdlib `tomllib`.
+  Unknown settings are an error naming the setting, so typos don't silently do nothing.
+- `CRATEWISE_HOME` env var puts config/data/logs under one folder. Every test sets it
+  (autouse fixture), so tests can never touch the real app data.
+- Root paths are made absolute with `os.path.abspath`, not `Path.resolve()`: resolve
+  would turn a mapped NAS drive (Z:\) into its UNC path and follow junctions.
+- Nested roots are refused (a folder inside, or containing, an existing root), so no file
+  can be scanned twice. Removing a root forgets its tracks in the DB; files are never
+  touched. `action_log` rows survive (track_id set to NULL) so history is never lost.
+- Statuses/kinds are validated in code, not via SQL CHECK constraints, so adding a value
+  never requires rebuilding a table.

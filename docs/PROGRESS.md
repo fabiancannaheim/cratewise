@@ -4,14 +4,14 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M1 — Config, DB, migrations (next; not started)
+M1 — Config, DB, migrations (built locally; waiting for CI)
 
 ## Status
 
 | Milestone | Status |
 |---|---|
 | M0 Project skeleton | ☑ done (CI green on Windows/macOS/Linux) |
-| M1 Config, DB, migrations | ☐ |
+| M1 Config, DB, migrations | ◐ done locally, CI pending |
 | M2 Scanner | ☐ |
 | M3 Jobs + cheap analyzers | ☐ |
 | M4 Audio analyzers | ☐ |
@@ -40,3 +40,10 @@ M1 — Config, DB, migrations (next; not started)
   Next: commit, push, get CI green on all three OSes → M0 done → M1.
 - 2026-12-20 — CI fixes: pinned setup-uv to v10.4.2 (no floating major tag); guarded a
   Windows-only subprocess flag so mypy passes on macOS/Linux. CI green on all three → M0 done.
+- 2026-12-20 — Decisions: roots only in DB (D-013); Spotify playlist matching becomes
+  roadmap v2 (D-014); library is local + kDrive, NAS should work (docs updated).
+- 2026-12-20 — M1 built: config.py (TOML, validation, CRATEWISE_HOME), paths.py (path_key,
+  UNC/long paths, cloud placeholders for Windows + macOS), db/ (pragmas, migration runner
+  with backup + too-new guard, 0001_initial.sql incl. FTS5), core/library.py, CLI
+  `roots add|list|remove` and `status`. 83 tests pass; ruff + mypy (all 3 platforms) clean.
+  Next: push, CI green → M1 done → M2 (scanner); needs the test-copy folder path.

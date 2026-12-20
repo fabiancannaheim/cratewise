@@ -31,6 +31,18 @@ Windows (primary), macOS, Linux.
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Current status, updated as work happens |
 | [CLAUDE.md](CLAUDE.md) | Working rules for AI coding assistants on this repo |
 
+## Using Cratewise (so far)
+
+```powershell
+uv run cratewise roots add "D:\Music"   # remember a music folder (nothing is read or changed)
+uv run cratewise roots list             # show music folders
+uv run cratewise roots remove 1         # forget folder #1 (files stay untouched)
+uv run cratewise status                 # where data lives + counts
+uv run cratewise serve                  # start the browser UI
+```
+
+Scanning and analysis come in the next milestones (see docs/MILESTONES.md).
+
 ## Development quick start
 
 You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) (LTS).

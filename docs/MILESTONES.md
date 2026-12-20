@@ -38,7 +38,8 @@ Tasks:
   (Windows), tests with Unicode, long and UNC paths.
 - DB connection + pragmas, migration runner with backup, `0001_initial.sql` with all v1
   tables from DATA_MODEL.md, FTS5 table + triggers.
-- CLI: `cratewise roots add <path>`, `cratewise roots list`, `cratewise status` (counts).
+- CLI: `cratewise roots add <path>`, `cratewise roots list`, `cratewise roots remove`,
+  `cratewise status` (counts).
 
 Done when: tests cover migrations from empty DB, re-running migrations is a no-op,
 roots can be added/listed, path keys behave correctly per OS.
