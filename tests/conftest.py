@@ -19,6 +19,16 @@ def long_path(p: Path) -> Path:
     return p
 
 
+@pytest.fixture(autouse=True)
+def isolated_app_home(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """Every test gets its own Cratewise config/data/log folders, never the real ones."""
+    home = tmp_path_factory.mktemp("cratewise-home")
+    monkeypatch.setenv("CRATEWISE_HOME", str(home))
+    return home
+
+
 @pytest.fixture(scope="session")
 def fixtures_dir() -> Path:
     if not (FIXTURES_GEN / "manifest.json").is_file():
