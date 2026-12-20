@@ -91,6 +91,11 @@ more duplicates"). Don't ask about things that are already decided in these docs
   re-downloads, differently named copies).
 - They plan to re-download their Beatport purchases (lossless) into the library, which
   will create many duplicates on purpose; Cratewise should prefer the better copy.
+- Music lives on local drives and in **kDrive** (Infomaniak cloud sync). They have a NAS
+  (unused so far); network shares must work too.
+- **Top priority after v1's cleanup features:** Spotify playlist matching: pick a
+  Spotify playlist, find the matching files in the library, rebuild the playlist from own
+  files and report what's missing (roadmap version 2, D-014).
 - Later they want: their own genre list, mood / time-of-day labels (morning, day, evening,
   night …), an inbox workflow for new downloads, Rekordbox playlist export, and integrations
   (Spotify playlists, Discogs/MusicBrainz, Beatport/Bandcamp shopping lists).

@@ -9,7 +9,8 @@ fits into a set. It runs locally, is open source, and doesn't depend on any clou
 ## The user
 
 A DJ with a large (tens of thousands of tracks, likely), 10+ year old library on
-Windows, played through Rekordbox on CDJs. Buys mainly on Beatport and Bandcamp, digs on
+Windows, played through Rekordbox on CDJs. Music is on local drives and in kDrive
+(Infomaniak cloud sync); a home NAS exists and should be supported. Buys mainly on Beatport and Bandcamp, digs on
 Spotify. Not necessarily a programmer.
 
 ## Problems to solve (in priority order)
@@ -59,10 +60,11 @@ Spotify. Not necessarily a programmer.
 | Version | Theme | Main features |
 |---|---|---|
 | 1 | Know & clean | Scan, analyze, explore, duplicates, issues, quarantine/undo |
-| 2 | Enrich | User genre list, mood & time-of-day labels (rules + local audio models), correction loop, label locking |
-| 3 | Flow | Inbox folder workflow (rename, tag, dedupe, file), tag writing, Rekordbox XML playlist export (smart playlists by genre/mood/BPM) |
-| 4 | Connect | Discogs/MusicBrainz tag repair, Spotify playlist import → "own / missing" list, Beatport/Bandcamp shopping list |
-| 5 | Play | Set builder (next-track suggestions by BPM, Camelot key, energy, mood), backup/USB sync helper |
+| 2 | Spotify match | Import Spotify playlists; match each track to own files (ISRC, else artist/title/mix + duration); show owned / missing / uncertain; export the rebuilt playlist (M3U, later Rekordbox); missing tracks as a shopping list |
+| 3 | Enrich | User genre list, mood & time-of-day labels (rules + local audio models), correction loop, label locking |
+| 4 | Flow | Inbox folder workflow (rename, tag, dedupe, file), tag writing, Rekordbox XML playlist export (smart playlists by genre/mood/BPM) |
+| 5 | Connect | Discogs/MusicBrainz tag repair, Beatport/Bandcamp shopping list |
+| 6 | Play | Set builder (next-track suggestions by BPM, Camelot key, energy, mood), backup/USB sync helper |
 
 Each roadmap item must be addable as a plugin or new module **without changing the core
 data model in breaking ways**. Design version 1 with that in mind (see ARCHITECTURE.md).

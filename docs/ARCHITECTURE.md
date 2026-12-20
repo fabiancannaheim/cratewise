@@ -202,7 +202,8 @@ after; see CLEANUP.md for crash safety.
 
 ```toml
 [library]
-roots = ["D:\\Music"]
+# Library roots are NOT configured here: they live in the DB table `library_roots`
+# (D-013). Manage them with `cratewise roots ...` or the Settings screen.
 quarantine_dir = ""          # default: <first root>/_cratewise_quarantine
 exclude_globs = ["**/_cratewise_quarantine/**", "**/.Trash*/**", "**/$RECYCLE.BIN/**"]
 
@@ -233,8 +234,12 @@ The DB lives in `platformdirs.user_data_dir("cratewise")/cratewise.sqlite3`; log
   configured path → system PATH. The settings screen shows which one is used.
 - **Locked files:** Windows may refuse to move a file that's open (e.g. in Rekordbox).
   Report it clearly ("file is in use"), skip it, let the user retry.
-- **Cloud placeholders:** OneDrive/Dropbox "online-only" files must not be force-
+- **Cloud placeholders:** OneDrive/Dropbox/kDrive (Lite Sync) "online-only" files must not be force-
   downloaded by a scan. Detect via file attributes on Windows
   (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` / `FILE_ATTRIBUTE_OFFLINE`) and mark them
   `cloud_only` instead of analyzing.
+- **Network shares (NAS):** roots may be UNC paths (`\\nas\music`) or mapped drives.
+  The long-path helper must produce `\\?\UNC\server\share\...` for UNC paths. SMB shares
+  can report coarse mtimes (2 s) and can go offline: an unreachable root is reported as
+  *offline*, and its tracks are never marked `missing` because of it.
 - **CI** runs the full test suite on windows-latest, macos-latest, ubuntu-latest.

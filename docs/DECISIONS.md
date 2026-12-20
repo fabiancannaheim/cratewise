@@ -106,3 +106,24 @@ file's expected results (BPM, key, format, quality verdict, duplicate group, pro
 Analyzer tests read expectations from the manifest. Tests needing fixtures skip with a
 hint if they haven't been generated; CI always generates them. Bump `GENERATOR_VERSION`
 when the fixtures change.
+
+## D-013 Library roots live only in the database
+2026-12-20 · accepted
+Context: roots were listed both in config.toml and in the `library_roots` table, which
+could disagree.
+Decision: `library_roots` is the single source of truth (tracks reference it by id).
+config.toml keeps only settings (quarantine dir, excludes, analysis, server).
+Consequences: roots are managed via `cratewise roots add|list|remove` and the Settings
+screen, not by editing config.toml.
+
+## D-014 Spotify playlist matching is version 2
+2026-12-20 · accepted
+Context: the user's most wanted feature after cleanup: choose a Spotify playlist,
+rebuild it from own files, list what's missing.
+Decision: moved from roadmap v4 to v2, directly after v1 (know & clean). Implemented as
+an optional, off-by-default integration plugin (D-002). Matching uses ISRC when the file
+has it, otherwise normalized artist/title/mix plus a duration tolerance; uncertain
+matches are shown for confirmation, never silently accepted.
+Consequences: v1 must store ISRC and normalized artist/title/mix (already planned in the
+tags analyzer). Spotify's Web API access rules for personal apps must be re-checked when
+v2 starts; a CSV playlist import is the fallback if API access is restricted.

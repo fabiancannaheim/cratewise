@@ -29,6 +29,8 @@ PRAGMA busy_timeout = 5000;
 ## Tables (version 1)
 
 ### library_roots
+The only place library roots are stored (D-013); not duplicated in config.toml.
+
 | column | type | notes |
 |---|---|---|
 | id | INTEGER PK | |

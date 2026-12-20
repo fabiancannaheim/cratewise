@@ -22,7 +22,6 @@ M1 — Config, DB, migrations (next; not started)
 ## Open questions for the user
 
 - Path of the test copy folder (needed from M3)?
-- Is the real library on one drive, or split across several? Any NAS or cloud folders?
 - Approximate size of the library (tracks / GB)?
 
 ## Known issues
