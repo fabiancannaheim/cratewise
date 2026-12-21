@@ -2,16 +2,30 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from cratewise import __version__
+from cratewise.api.routes import jobs
+from cratewise.config import AppPaths, load_config
+from cratewise.core.jobs import JobRunner
+from cratewise.db import open_database
 
 # Built UI (ui/dist) is copied here by the build; absent in a fresh dev checkout.
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+# Only the local machine may talk to the server (also blocks "DNS rebinding" tricks).
+ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
+# Requests that change something must carry this header. Browsers don't let other web
+# sites add custom headers to requests to us, so a random web page can't start jobs
+# (or later: move files) through your browser.
+CSRF_HEADER = "X-Cratewise"
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 _NO_UI_PAGE = """<!doctype html>
 <html><head><meta charset="utf-8"><title>Cratewise</title></head>
@@ -23,12 +37,53 @@ or run <code>npm run dev</code> there for development.</p>
 </body></html>"""
 
 
-def create_app(static_dir: Path | None = None) -> FastAPI:
-    app = FastAPI(title="Cratewise", version=__version__)
+def _host_name(host_header: str) -> str:
+    if host_header.startswith("["):
+        return host_header.split("]", 1)[0] + "]"
+    return host_header.rsplit(":", 1)[0] if host_header.count(":") == 1 else host_header
+
+
+def create_app(
+    static_dir: Path | None = None,
+    paths: AppPaths | None = None,
+    start_jobs: bool = True,
+) -> FastAPI:
+    app_paths = paths or AppPaths.default()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        open_database(app_paths.db_file).close()  # create / migrate before serving
+        runner = JobRunner(app_paths.db_file, lambda: load_config(app_paths.config_file))
+        app.state.runner = runner
+        if start_jobs:
+            runner.start()
+        try:
+            yield
+        finally:
+            runner.stop()
+
+    app = FastAPI(title="Cratewise", version=__version__, lifespan=lifespan)
+    app.state.paths = app_paths
+
+    @app.middleware("http")
+    async def local_only(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if _host_name(request.headers.get("host", "")) not in ALLOWED_HOSTS:
+            return JSONResponse({"detail": "Cratewise only accepts local requests."}, 403)
+        if (
+            request.method not in _SAFE_METHODS
+            and request.url.path.startswith("/api/")
+            and request.headers.get(CSRF_HEADER) != "1"
+        ):
+            return JSONResponse({"detail": f"Missing {CSRF_HEADER} header."}, 403)
+        return await call_next(request)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    app.include_router(jobs.router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():

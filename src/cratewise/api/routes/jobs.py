@@ -1,0 +1,150 @@
+"""Jobs API: start scan/analyze, list, inspect, pause/resume/cancel, live progress."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+import time
+from collections.abc import AsyncIterator
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from cratewise.api.deps import app_paths, db, runner
+from cratewise.config import AppPaths
+from cratewise.core.jobs import (
+    ACTIVE_STATUSES,
+    JobError,
+    JobRunner,
+    get_job,
+    list_job_errors,
+    list_jobs,
+)
+from cratewise.db import connect
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+Conn = Annotated[sqlite3.Connection, Depends(db)]
+Runner = Annotated[JobRunner, Depends(runner)]
+
+
+class ScanParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    root_ids: list[int] | None = None
+
+
+class AnalyzeParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cheap_only: bool = False
+    retry_failed: bool = False
+    track_ids: list[int] | None = None
+
+
+class ScanJobRequest(BaseModel):
+    kind: Literal["scan"]
+    params: ScanParams = Field(default_factory=ScanParams)
+
+
+class AnalyzeJobRequest(BaseModel):
+    kind: Literal["analyze"]
+    params: AnalyzeParams = Field(default_factory=AnalyzeParams)
+
+
+JobRequest = Annotated[ScanJobRequest | AnalyzeJobRequest, Field(discriminator="kind")]
+
+
+def _job_or_404(conn: sqlite3.Connection, job_id: int) -> dict[str, Any]:
+    job = get_job(conn, job_id)
+    if job is None:
+        raise HTTPException(404, f"No job {job_id}.")
+    return job
+
+
+@router.post("", status_code=202)
+def start_job(body: JobRequest, conn: Conn, jobs: Runner) -> dict[str, Any]:
+    params = body.params.model_dump(exclude_none=True)
+    job_id = jobs.submit(body.kind, params)
+    return _job_or_404(conn, job_id)
+
+
+@router.get("")
+def jobs_list(
+    conn: Conn,
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict[str, Any]:
+    items, total = list_jobs(conn, limit, offset)
+    return {"items": items, "total": total}
+
+
+@router.get("/stream")
+async def jobs_stream(
+    request: Request,
+    paths: Annotated[AppPaths, Depends(app_paths)],
+    until_idle: bool = False,
+    interval: Annotated[float, Query(ge=0.05, le=5)] = 0.5,
+) -> StreamingResponse:
+    """Server-Sent Events: a `jobs` event with the recent jobs whenever they change.
+
+    Watches the database, so jobs started from the CLI show up too. With `until_idle`
+    the stream ends once no job is queued, running or paused.
+    """
+
+    def snapshot() -> list[dict[str, Any]]:
+        conn = connect(paths.db_file)
+        try:
+            return list_jobs(conn, 20, 0)[0]
+        finally:
+            conn.close()
+
+    async def events() -> AsyncIterator[str]:
+        last = None
+        last_sent = time.monotonic()
+        while not await request.is_disconnected():
+            jobs = await asyncio.to_thread(snapshot)
+            payload = json.dumps({"jobs": jobs}, ensure_ascii=False)
+            if payload != last:
+                last, last_sent = payload, time.monotonic()
+                yield f"event: jobs\ndata: {payload}\n\n"
+            elif time.monotonic() - last_sent > 15:
+                last_sent = time.monotonic()
+                yield ": keep-alive\n\n"
+            if until_idle and not any(j["status"] in ACTIVE_STATUSES for j in jobs):
+                return
+            await asyncio.sleep(interval)
+
+    return StreamingResponse(
+        events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+    )
+
+
+@router.get("/{job_id}")
+def job_detail(job_id: int, conn: Conn) -> dict[str, Any]:
+    return _job_or_404(conn, job_id)
+
+
+@router.get("/{job_id}/errors")
+def job_errors(
+    job_id: int,
+    conn: Conn,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict[str, Any]:
+    _job_or_404(conn, job_id)
+    items, total = list_job_errors(conn, job_id, limit, offset)
+    return {"items": items, "total": total}
+
+
+@router.post("/{job_id}/{action}")
+def job_action(
+    job_id: int, action: Literal["pause", "resume", "cancel"], conn: Conn, jobs: Runner
+) -> dict[str, Any]:
+    _job_or_404(conn, job_id)
+    try:
+        jobs.control(job_id, action)
+    except JobError as e:
+        raise HTTPException(409, str(e)) from e
+    return _job_or_404(conn, job_id)
