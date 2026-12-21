@@ -49,6 +49,11 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+# Tests write tags with mutagen, whose writer API has no type hints.
+module = "tests.test_analyzers"
+disallow_untyped_calls = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"

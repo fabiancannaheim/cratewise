@@ -1,0 +1,424 @@
+"""Job system: long-running work (scan, analyze) with persisted state.
+
+- Every job is a row in `jobs`; problems go to `job_errors`. The CLI and the web server
+  use the same code, so a job looks the same wherever it was started.
+- `JobRunner` (used by the server) runs queued jobs one at a time in a background
+  thread, so the API never blocks.
+- Pause/cancel are cooperative: checked between tracks.
+- After a crash or restart, jobs that were running are marked `interrupted`; resuming
+  simply runs them again, and the pipeline skips work that is already done.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import queue
+import sqlite3
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from cratewise.config import Config
+from cratewise.db import connect, transaction, utc_now
+
+log = logging.getLogger(__name__)
+
+# queued -> running <-> paused -> completed | failed | cancelled ; running -> interrupted
+ACTIVE_STATUSES = ("queued", "running", "paused")
+FINAL_STATUSES = ("completed", "failed", "cancelled", "interrupted")
+PROGRESS_INTERVAL_S = 0.3
+
+
+class JobCancelled(Exception):
+    pass
+
+
+class JobError(ValueError):
+    """Invalid job request or state change; the message is shown to the user."""
+
+
+class JobControl:
+    """Pause/cancel flags shared between the API thread and the job thread."""
+
+    def __init__(self) -> None:
+        self._resume = threading.Event()
+        self._resume.set()
+        self._cancel = threading.Event()
+
+    def pause(self) -> None:
+        self._resume.clear()
+
+    def resume(self) -> None:
+        self._resume.set()
+
+    def cancel(self) -> None:
+        self._cancel.set()
+        self._resume.set()  # wake a paused job so it can stop
+
+    @property
+    def paused(self) -> bool:
+        return not self._resume.is_set()
+
+    @property
+    def cancelled(self) -> bool:
+        return self._cancel.is_set()
+
+    def wait_while_paused(self, timeout: float | None = None) -> bool:
+        return self._resume.wait(timeout)
+
+
+class JobContext:
+    """Handed to job functions: progress, errors, pause/cancel checkpoints."""
+
+    def __init__(self, conn: sqlite3.Connection, job_id: int, control: JobControl) -> None:
+        self.conn = conn
+        self.job_id = job_id
+        self.control = control
+        self.errors = 0
+        self._last_write = 0.0
+        self._on_progress: list[Callable[[int, int | None], None]] = []
+
+    def on_progress(self, fn: Callable[[int, int | None], None]) -> None:
+        self._on_progress.append(fn)
+
+    def progress(self, done: int, total: int | None) -> None:
+        for fn in self._on_progress:
+            fn(done, total)
+        now = time.monotonic()
+        if now - self._last_write < PROGRESS_INTERVAL_S and done != total:
+            return
+        self._last_write = now
+        self.conn.execute(
+            "UPDATE jobs SET done = ?, total = ?, errors = ? WHERE id = ?",
+            (done, total, self.errors, self.job_id),
+        )
+
+    def error(
+        self,
+        message: str,
+        *,
+        path: str | None = None,
+        track_id: int | None = None,
+        analyzer: str | None = None,
+    ) -> None:
+        self.errors += 1
+        self.conn.execute(
+            "INSERT INTO job_errors (job_id, track_id, path, analyzer, error, at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (self.job_id, track_id, path, analyzer, message, utc_now()),
+        )
+
+    def checkpoint(self) -> None:
+        if self.control.cancelled:
+            raise JobCancelled
+        if self.control.paused:
+            self._set_status("paused")
+            while not self.control.wait_while_paused(0.5):
+                pass
+            if self.control.cancelled:
+                raise JobCancelled
+            self._set_status("running")
+
+    def _set_status(self, status: str) -> None:
+        self.conn.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, self.job_id))
+
+
+JobFn = Callable[[JobContext, dict[str, Any], Config], dict[str, Any]]
+
+
+# ---------------------------------------------------------------------- job kinds
+
+
+def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core.scanner import PHASE_HASH, scan
+
+    def progress(phase: str, done: int, total: int | None) -> None:
+        # Walking has no known total; report it as "found so far".
+        ctx.progress(done, total if phase == PHASE_HASH else None)
+        ctx.checkpoint()
+
+    res = scan(ctx.conn, cfg.library.exclude_globs, params.get("root_ids"), progress)
+    for p in res.problems:
+        ctx.error(p.message, path=p.path)
+    out = asdict(res)
+    out["problems"] = len(res.problems)
+    out["seconds"] = round(res.seconds, 2)
+    return out
+
+
+def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core.pipeline import run_analysis
+    from cratewise.core.plugins import load_builtin_plugins
+
+    registry = load_builtin_plugins()
+    analyzers = registry.analyzers({"cheap"} if params.get("cheap_only") else None)
+    res = run_analysis(
+        ctx.conn,
+        analyzers,
+        hooks=ctx,
+        retry_failed=bool(params.get("retry_failed")),
+        track_ids=params.get("track_ids"),
+        workers=cfg.analysis.workers,
+    )
+    return res.to_dict()
+
+
+JOB_KINDS: dict[str, JobFn] = {"scan": _scan_job, "analyze": _analyze_job}
+
+
+# ---------------------------------------------------------------------- persistence
+
+
+def job_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+    d = dict(row)
+    d["params"] = json.loads(d["params"]) if d.get("params") else {}
+    d["result"] = json.loads(d["result"]) if d.get("result") else None
+    return d
+
+
+def create_job(conn: sqlite3.Connection, kind: str, params: dict[str, Any] | None = None) -> int:
+    if kind not in JOB_KINDS:
+        raise JobError(f"unknown job kind '{kind}'")
+    cur = conn.execute(
+        "INSERT INTO jobs (kind, params, status, created_at) VALUES (?, ?, 'queued', ?)",
+        (kind, json.dumps(params or {}), utc_now()),
+    )
+    return int(cur.lastrowid or 0)
+
+
+def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return job_to_dict(row) if row else None
+
+
+def list_jobs(
+    conn: sqlite3.Connection, limit: int = 50, offset: int = 0
+) -> tuple[list[dict[str, Any]], int]:
+    (total,) = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()
+    rows = conn.execute(
+        "SELECT * FROM jobs ORDER BY id DESC LIMIT ? OFFSET ?", (limit, offset)
+    ).fetchall()
+    return [job_to_dict(r) for r in rows], total
+
+
+def list_job_errors(
+    conn: sqlite3.Connection, job_id: int, limit: int = 100, offset: int = 0
+) -> tuple[list[dict[str, Any]], int]:
+    (total,) = conn.execute(
+        "SELECT COUNT(*) FROM job_errors WHERE job_id = ?", (job_id,)
+    ).fetchone()
+    rows = conn.execute(
+        "SELECT * FROM job_errors WHERE job_id = ? ORDER BY id LIMIT ? OFFSET ?",
+        (job_id, limit, offset),
+    ).fetchall()
+    return [dict(r) for r in rows], total
+
+
+def recover_interrupted(conn: sqlite3.Connection) -> list[int]:
+    """After a restart: running/paused jobs can't continue -> `interrupted`."""
+    with transaction(conn):
+        ids = [
+            r[0]
+            for r in conn.execute(
+                "SELECT id FROM jobs WHERE status IN ('running', 'paused') ORDER BY id"
+            )
+        ]
+        conn.executemany(
+            "UPDATE jobs SET status = 'interrupted', finished_at = ?, "
+            "message = 'Stopped when Cratewise closed. Resume to continue.' WHERE id = ?",
+            [(utc_now(), i) for i in ids],
+        )
+    return ids
+
+
+def requeue(conn: sqlite3.Connection, job_id: int) -> None:
+    """Run an interrupted/failed/cancelled job again from the start (work already done
+    is skipped by the pipeline)."""
+    with transaction(conn):
+        conn.execute("DELETE FROM job_errors WHERE job_id = ?", (job_id,))
+        conn.execute(
+            "UPDATE jobs SET status = 'queued', done = 0, total = NULL, errors = 0, "
+            "message = NULL, result = NULL, started_at = NULL, finished_at = NULL WHERE id = ?",
+            (job_id,),
+        )
+
+
+def run_job(
+    conn: sqlite3.Connection, job_id: int, cfg: Config, control: JobControl | None = None,
+    ctx_hook: Callable[[JobContext], None] | None = None,
+) -> str:  # fmt: skip
+    """Run one queued job to the end in the current thread. Returns the final status.
+
+    KeyboardInterrupt (Ctrl+C in the CLI) marks the job cancelled and is re-raised.
+    """
+    job = get_job(conn, job_id)
+    if job is None:
+        raise JobError(f"no job {job_id}")
+    control = control or JobControl()
+    ctx = JobContext(conn, job_id, control)
+    if ctx_hook:
+        ctx_hook(ctx)
+    conn.execute(
+        "UPDATE jobs SET status = 'running', started_at = ? WHERE id = ?", (utc_now(), job_id)
+    )
+    status, message, result = "completed", None, None
+    interrupted = False
+    try:
+        result = JOB_KINDS[job["kind"]](ctx, job["params"], cfg)
+    except (JobCancelled, KeyboardInterrupt) as e:
+        status, message = "cancelled", "Cancelled. Work already done is kept."
+        interrupted = isinstance(e, KeyboardInterrupt)
+    except Exception as e:
+        log.exception("job %s (%s) failed", job_id, job["kind"])
+        status, message = "failed", f"{type(e).__name__}: {e}"
+    if conn.in_transaction:
+        conn.rollback()
+    conn.execute(
+        "UPDATE jobs SET status = ?, message = ?, result = ?, errors = ?, finished_at = ? "
+        "WHERE id = ?",
+        (
+            status,
+            message,
+            json.dumps(result, ensure_ascii=False) if result is not None else None,
+            ctx.errors,
+            utc_now(),
+            job_id,
+        ),
+    )
+    if interrupted:
+        raise KeyboardInterrupt
+    return status
+
+
+# ---------------------------------------------------------------------- runner
+
+
+class JobRunner:
+    """Runs queued jobs one after another in a background thread (server only)."""
+
+    def __init__(self, db_file: Path, load_config: Callable[[], Config]) -> None:
+        self.db_file = db_file
+        self.load_config = load_config
+        self._queue: queue.Queue[int | None] = queue.Queue()
+        self._controls: dict[int, JobControl] = {}
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+
+    def _conn(self) -> sqlite3.Connection:
+        return connect(self.db_file)
+
+    def start(self) -> None:
+        conn = self._conn()
+        try:
+            recover_interrupted(conn)
+            queued = [
+                r[0]
+                for r in conn.execute("SELECT id FROM jobs WHERE status = 'queued' ORDER BY id")
+            ]
+        finally:
+            conn.close()
+        for job_id in queued:
+            self._enqueue(job_id)
+        self._thread = threading.Thread(target=self._loop, name="cw-jobs", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout: float = 10.0) -> None:
+        with self._lock:
+            for control in self._controls.values():
+                control.cancel()
+        self._queue.put(None)
+        if self._thread is not None:
+            self._thread.join(timeout)
+
+    def _enqueue(self, job_id: int) -> None:
+        with self._lock:
+            self._controls[job_id] = JobControl()
+        self._queue.put(job_id)
+
+    def submit(self, kind: str, params: dict[str, Any] | None = None) -> int:
+        conn = self._conn()
+        try:
+            job_id = create_job(conn, kind, params)
+        finally:
+            conn.close()
+        self._enqueue(job_id)
+        return job_id
+
+    def control(self, job_id: int, action: str) -> None:
+        conn = self._conn()
+        try:
+            job = get_job(conn, job_id)
+            if job is None:
+                raise KeyError(job_id)
+            status = job["status"]
+            with self._lock:
+                ctl = self._controls.get(job_id)
+            if action == "pause":
+                if status not in ("running", "queued") or ctl is None:
+                    raise JobError(f"can't pause a {status} job")
+                ctl.pause()
+                if status == "queued":
+                    conn.execute("UPDATE jobs SET status = 'paused' WHERE id = ?", (job_id,))
+            elif action == "resume":
+                if status == "paused" and ctl is not None:
+                    ctl.resume()
+                    conn.execute(
+                        "UPDATE jobs SET status = CASE WHEN started_at IS NULL "
+                        "THEN 'queued' ELSE 'running' END WHERE id = ?",
+                        (job_id,),
+                    )
+                elif status in ("interrupted", "failed", "cancelled"):
+                    requeue(conn, job_id)
+                    self._enqueue(job_id)
+                else:
+                    raise JobError(f"can't resume a {status} job")
+            elif action == "cancel":
+                if status not in ACTIVE_STATUSES:
+                    raise JobError(f"can't cancel a {status} job")
+                if ctl is not None:
+                    ctl.cancel()
+                if status in ("queued", "paused") and (
+                    ctl is None or not self._is_started(conn, job_id)
+                ):
+                    conn.execute(
+                        "UPDATE jobs SET status = 'cancelled', finished_at = ? WHERE id = ?",
+                        (utc_now(), job_id),
+                    )
+            else:
+                raise JobError(f"unknown action '{action}'")
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _is_started(conn: sqlite3.Connection, job_id: int) -> bool:
+        row = conn.execute("SELECT started_at FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        return bool(row and row[0])
+
+    def _loop(self) -> None:
+        while True:
+            job_id = self._queue.get()
+            if job_id is None:
+                return
+            with self._lock:
+                ctl = self._controls.get(job_id) or JobControl()
+            conn = self._conn()
+            try:
+                job = get_job(conn, job_id)
+                if job is None or job["status"] == "cancelled":
+                    continue
+                # A job paused while still queued waits here until resumed or cancelled.
+                while not ctl.wait_while_paused(0.5):
+                    pass
+                if ctl.cancelled:
+                    continue
+                run_job(conn, job_id, self.load_config(), ctl)
+            except Exception:
+                log.exception("job runner: job %s crashed", job_id)
+            finally:
+                conn.close()
+                with self._lock:
+                    self._controls.pop(job_id, None)
