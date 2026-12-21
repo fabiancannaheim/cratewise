@@ -65,7 +65,7 @@ class LibraryConfig:
 
 @dataclass
 class AnalysisConfig:
-    workers: int = 0  # 0 = auto (CPU cores - 1)
+    workers: int = 0  # 0 = auto (half the CPU cores for audio analysis)
     analyze_seconds: int = 90
 
 

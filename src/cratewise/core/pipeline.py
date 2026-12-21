@@ -301,7 +301,9 @@ def default_workers(cost: str) -> int:
     cores = os.cpu_count() or 2
     if cost == "cheap":
         return min(8, cores)  # mostly waiting for the disk: a few threads are plenty
-    return max(1, cores - 1)  # CPU-bound: one process per core, leave one for the system
+    # CPU- and memory-heavy (~70-250 MB per worker): half the cores keeps the PC usable
+    # while a big library is analyzed (D-018). Raise [analysis] workers for more speed.
+    return max(1, cores // 2)
 
 
 PHASE_LABELS = {"cheap": "Reading file info and tags", "audio": "Analyzing audio"}

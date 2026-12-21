@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.ndimage import uniform_filter1d
+from scipy.ndimage import median_filter, uniform_filter1d
 
 from cratewise.core import keys
 from cratewise.core.audio import Signal, excerpt, resample
@@ -40,7 +40,9 @@ from cratewise.core.plugins import (
 
 RATE = 11025
 ONSET_FFT, ONSET_HOP = 1024, 128  # ~86 onset frames per second
-CHROMA_FFT, CHROMA_HOP = 8192, 2048
+CHROMA_FFT, CHROMA_HOP = 8192, 1024
+CHROMA_LO_HZ, CHROMA_HI_HZ = 50.0, 2500.0
+HARMONIC_FILTER = 31  # frames / bins of the harmonic-vs-percussive median filters
 BPM_MIN, BPM_MAX = 70.0, 180.0
 SNAP_TOLERANCE = 0.1
 TAG_BPM_TOLERANCE = 0.02  # 2 %, after octave folding
@@ -107,6 +109,9 @@ def comb_score(ac: Floats, fps: float, bpm: Floats, beats: Floats) -> Floats:
     return _sample(ac, np.outer(lag, beats)).mean(axis=1)
 
 
+TERNARY_WEIGHT = 0.9  # 3:2 candidates must be clearly stronger to win
+
+
 def estimate_bpm(env: Floats, fps: float) -> tuple[float, float, float]:
     """(bpm, confidence 0-1, raw unfolded estimate)."""
     ac = autocorrelation(env)
@@ -114,15 +119,21 @@ def estimate_bpm(env: Floats, fps: float) -> tuple[float, float, float]:
     score = comb_score(ac, fps, grid, np.array([1.0, 2.0, 3.0, 4.0]))
     raw = float(grid[int(np.argmax(score))])
 
-    def octave_score(b: float) -> float:
+    def candidate_score(cand: tuple[float, float]) -> float:
+        b, weight = cand
         s = float(comb_score(ac, fps, np.array([b]), np.array([1.0, 2.0, 3.0, 4.0]))[0])
         prior = 1.0 if 100 <= b <= 150 else (0.9 if b > 150 else 0.8)
-        return s * prior
+        return s * prior * weight
 
-    candidates = [b for b in (raw / 4, raw / 2, raw, raw * 2, raw * 4) if BPM_MIN <= b <= BPM_MAX]
+    # Half/double tempo, plus 3:2 relatives: triplet grooves can make e.g. 80.67 look
+    # stronger than the real 121 (D-018).
+    candidates = [(raw * f, 1.0) for f in (0.25, 0.5, 1.0, 2.0, 4.0)] + [
+        (raw * f, TERNARY_WEIGHT) for f in (1 / 3, 2 / 3, 0.75, 4 / 3, 1.5, 3.0)
+    ]
+    candidates = [c for c in candidates if BPM_MIN <= c[0] <= BPM_MAX]
     if not candidates:
-        candidates = [min(max(raw, BPM_MIN), BPM_MAX)]
-    coarse = max(candidates, key=octave_score)
+        candidates = [(min(max(raw, BPM_MIN), BPM_MAX), 1.0)]
+    coarse = max(candidates, key=candidate_score)[0]
 
     fine = np.arange(coarse - 1.5, coarse + 1.5, 0.01)
     long_score = comb_score(ac, fps, fine, np.arange(1.0, 33.0))
@@ -149,21 +160,31 @@ def fold_ratio(a: float, b: float) -> float:
 
 
 def chroma(x: Signal, rate: int) -> Floats:
+    """Average pitch-class profile from the tonal part of the signal (D-018).
+
+    Drums are removed by comparing two median-smoothed spectrograms: smoothing along time
+    keeps sustained tones, smoothing along frequency keeps broadband hits. Only bins that
+    are local spectral peaks count, so the noise between notes doesn't blur the profile.
+    """
     mag = magnitude(x, CHROMA_FFT, CHROMA_HOP)
     freqs = np.fft.rfftfreq(CHROMA_FFT, 1.0 / rate)
-    band = (freqs >= 55.0) & (freqs <= 2000.0)
-    f = freqs[band]
-    midi = 69.0 + 12.0 * np.log2(f / 440.0)
+    band = (freqs >= CHROMA_LO_HZ) & (freqs <= CHROMA_HI_HZ)
+    spec = np.ascontiguousarray(mag[:, band])
+    del mag
+    tonal = median_filter(spec, size=(HARMONIC_FILTER, 1)) >= median_filter(
+        spec, size=(1, HARMONIC_FILTER)
+    )
+    peaks = np.zeros_like(tonal)
+    peaks[:, 1:-1] = (spec[:, 1:-1] > spec[:, :-2]) & (spec[:, 1:-1] > spec[:, 2:])
+    spec = np.where(tonal & peaks, np.sqrt(spec), 0.0).astype(np.float32)  # sqrt: tame bass
+    del tonal, peaks
+    midi = 69.0 + 12.0 * np.log2(freqs[band] / 440.0)
     nearest = np.round(midi)
     # Weight bins near the semitone centre; ignore those in between two notes.
-    weight = np.clip(1.0 - 2.0 * np.abs(midi - nearest), 0.0, 1.0)
-    classes = (nearest.astype(int)) % 12
-    mapping = np.zeros((len(f), 12))
-    mapping[np.arange(len(f)), classes] = weight
-    per_frame = np.sqrt(mag[:, band]) @ mapping  # sqrt: tame very loud bass notes
-    norms = np.linalg.norm(per_frame, axis=1, keepdims=True)
-    per_frame = per_frame / np.where(norms > 0, norms, 1.0)
-    result: Floats = per_frame.mean(axis=0)
+    weight = np.clip(1.0 - 2.0 * np.abs(midi - nearest), 0.0, 1.0).astype(np.float32)
+    mapping = np.zeros((len(midi), 12), dtype=np.float32)
+    mapping[np.arange(len(midi)), nearest.astype(int) % 12] = weight
+    result: Floats = (spec @ mapping).mean(axis=0).astype(np.float64)
     return result
 
 
@@ -199,7 +220,7 @@ def signal_11k(ctx: AnalysisContext) -> Signal:
 
 class TempoKey(Analyzer):
     name = "tempo_key"
-    version = 1
+    version = 2
     cost = "expensive"
     requires_audio = True
     depends_on = ("fileinfo",)
