@@ -2,8 +2,9 @@
 
 One ffmpeg run produces:
 - a mono float32 signal at 44.1 kHz (for tempo, key, quality, fingerprint), and
-- EBU R128 integrated loudness + true peak, measured by ffmpeg on the original
-  channels (stereo-correct, unlike measuring a mono downmix).
+- EBU R128 integrated loudness + sample peak, measured by ffmpeg on the original
+  channels (stereo-correct, unlike measuring a mono downmix). True peak (4x oversampled)
+  would cost ~1.2 s per track, more than everything else together (D-018).
 
 Very long files (DJ mixes) are only decoded up to `MAX_DECODE_SECONDS`.
 """
@@ -42,7 +43,7 @@ class DecodedAudio:
     samples: Signal  # mono float32, -1..1
     sample_rate: int
     lufs: float | None  # integrated loudness of the decoded part
-    true_peak_db: float | None
+    peak_db: float | None  # sample peak of the loudest channel, dBFS
     capped: bool  # True if the file is longer than what was decoded
     warnings: list[str] = field(default_factory=list)
 
@@ -87,7 +88,7 @@ def decode(path: Path, max_seconds: float = MAX_DECODE_SECONDS) -> DecodedAudio:
     args = [
         str(ffmpeg), "-hide_banner", "-nostdin", "-nostats", "-v", "info",
         "-t", str(max_seconds), "-i", str(path),
-        "-filter_complex", "[0:a:0]asplit=2[m][o];[m]ebur128=peak=true:framelog=quiet[l]",
+        "-filter_complex", "[0:a:0]asplit=2[m][o];[m]ebur128=peak=sample:framelog=quiet[l]",
         "-map", "[l]", "-f", "null", "-",
         "-map", "[o]", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "pipe:1",
     ]  # fmt: skip
@@ -116,7 +117,7 @@ def decode(path: Path, max_seconds: float = MAX_DECODE_SECONDS) -> DecodedAudio:
         samples=samples.astype(np.float32, copy=False),
         sample_rate=SAMPLE_RATE,
         lufs=_parse_level(_LUFS, err),
-        true_peak_db=_parse_level(_PEAK, err),
+        peak_db=_parse_level(_PEAK, err),
         capped=len(samples) >= int((max_seconds - 0.5) * SAMPLE_RATE),
         warnings=[f"decoder: {p[:200]}" for p in dict.fromkeys(problems)][:5],
     )

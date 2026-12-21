@@ -13,7 +13,8 @@ BPM
    resolution); snapped to a whole number if within 0.1 (most electronic tracks).
 
 Key
-Chroma (energy per pitch class, 55 Hz-2 kHz) averaged over the excerpt and correlated
+Tonal chroma (energy per pitch class, 50 Hz-2.5 kHz, drums filtered out), averaged over
+the excerpt and correlated
 with major/minor key profiles in all 24 keys. Confidence = gap between best and
 second-best key.
 
@@ -40,9 +41,9 @@ from cratewise.core.plugins import (
 
 RATE = 11025
 ONSET_FFT, ONSET_HOP = 1024, 128  # ~86 onset frames per second
-CHROMA_FFT, CHROMA_HOP = 8192, 1024
+CHROMA_FFT, CHROMA_HOP = 8192, 2048
 CHROMA_LO_HZ, CHROMA_HI_HZ = 50.0, 2500.0
-HARMONIC_FILTER = 31  # frames / bins of the harmonic-vs-percussive median filters
+HARMONIC_FILTER = 21  # frames / bins of the harmonic-vs-percussive median filters
 BPM_MIN, BPM_MAX = 70.0, 180.0
 SNAP_TOLERANCE = 0.1
 TAG_BPM_TOLERANCE = 0.02  # 2 %, after octave folding
@@ -207,20 +208,16 @@ def estimate_key(chroma_vec: Floats) -> tuple[int, bool, float, list[tuple[str, 
 # ---------------------------------------------------------------------- analyzer
 
 
-def signal_11k(ctx: AnalysisContext) -> Signal:
-    """Mono signal at 11.025 kHz, shared by tempo/key and fingerprinting."""
+def excerpt_11k(ctx: AnalysisContext, seconds: float) -> Signal:
+    """A centred excerpt at 11.025 kHz (only the excerpt is resampled: much faster)."""
     audio = ctx.audio()
-
-    def make() -> Signal:
-        return resample(audio.samples, audio.sample_rate, RATE)
-
-    result: Signal = ctx.cached("audio_11k", make)
-    return result
+    part = excerpt(audio.samples, audio.sample_rate, seconds)
+    return resample(np.ascontiguousarray(part), audio.sample_rate, RATE)
 
 
 class TempoKey(Analyzer):
     name = "tempo_key"
-    version = 2
+    version = 3
     cost = "expensive"
     requires_audio = True
     depends_on = ("fileinfo",)
@@ -228,7 +225,7 @@ class TempoKey(Analyzer):
 
     def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
         seconds = float(ctx.options.get("analyze_seconds", 90))
-        x = excerpt(signal_11k(ctx), RATE, seconds)
+        x = excerpt_11k(ctx, seconds)
         if len(x) < RATE * 5:
             raise AnalyzerError("too short for tempo/key analysis (under 5 s)")
         mag = magnitude(x, ONSET_FFT, ONSET_HOP)

@@ -90,7 +90,7 @@ One row per **audio file** (not per song). Duplicates are separate rows, linked 
 | key_camelot | TEXT | e.g. "8A" |
 | key_confidence | REAL | |
 | lufs | REAL | integrated loudness |
-| true_peak_db | REAL | |
+| peak_db | REAL | sample peak in dBFS (migration 0003; was `true_peak_db`) |
 | energy | REAL | 0–1, see ANALYSIS.md |
 | — quality — | | |
 | cutoff_hz | INTEGER | estimated effective bandwidth |

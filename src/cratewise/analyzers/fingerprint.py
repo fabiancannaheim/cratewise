@@ -13,7 +13,8 @@ import subprocess
 import numpy as np
 from numpy.typing import NDArray
 
-from cratewise.analyzers.tempo_key import RATE, signal_11k
+from cratewise.analyzers.tempo_key import RATE
+from cratewise.core.audio import resample
 from cratewise.core.binaries import find_tool, no_window
 from cratewise.core.plugins import (
     AnalysisContext,
@@ -47,7 +48,8 @@ class Fingerprint(Analyzer):
         fpcalc = find_tool("fpcalc")
         if fpcalc is None:
             raise AnalyzerError("fpcalc not found (run: uv run scripts/fetch_binaries.py)")
-        x = signal_11k(ctx)[: RATE * LENGTH_S]
+        audio = ctx.audio()
+        x = resample(audio.samples[: audio.sample_rate * LENGTH_S], audio.sample_rate, RATE)
         if len(x) < RATE * 3:
             raise AnalyzerError("too short to fingerprint (under 3 s)")
         pcm = (np.clip(x, -1.0, 1.0) * 32767).astype("<i2").tobytes()

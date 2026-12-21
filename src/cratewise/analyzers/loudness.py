@@ -34,18 +34,18 @@ def clipping_ratio(x: Signal) -> float:
 
 class Loudness(Analyzer):
     name = "loudness"
-    version = 1
+    version = 2
     cost = "expensive"
     requires_audio = True
     depends_on = ("fileinfo",)
-    columns = ("lufs", "true_peak_db", "clipping_ratio")
+    columns = ("lufs", "peak_db", "clipping_ratio")
 
     def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
         audio = ctx.audio()
         result = AnalyzerResult(
             fields={
                 "lufs": audio.lufs,
-                "true_peak_db": audio.true_peak_db,
+                "peak_db": audio.peak_db,
                 "clipping_ratio": round(clipping_ratio(audio.samples), 6),
             },
             warnings=list(audio.warnings),
