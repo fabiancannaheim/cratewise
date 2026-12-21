@@ -118,6 +118,9 @@ def test_registry_orders_by_dependency() -> None:
 def test_builtin_plugins() -> None:
     reg = load_builtin_plugins()
     assert [a.name for a in reg.analyzers({"cheap"})] == ["fileinfo", "tags"]
+    names = [a.name for a in reg.analyzers()]
+    assert names.index("fileinfo") < names.index("tempo_key")
+    assert set(names) == {"fileinfo", "tags", "loudness", "tempo_key", "quality", "fingerprint"}
 
 
 def test_runs_everything_once(conn: sqlite3.Connection, library: Path) -> None:
@@ -158,15 +161,72 @@ def test_version_bump_reruns_only_that_analyzer(conn: sqlite3.Connection, librar
     assert runs(conn)[("a.mp3", "words")]["version"] == 2
 
 
-def test_dependency_rerun_triggers_dependents(conn: sqlite3.Connection, library: Path) -> None:
+def test_dependency_rerun_triggers_only_opted_in_dependents(
+    conn: sqlite3.Connection, library: Path
+) -> None:
     run_analysis(conn, [Info(), Words()])
     Words.calls.clear()
 
     class Info2(Info):
         version = 2
 
+    # By default a dependency re-running doesn't re-run its dependents (a tags fix must
+    # not trigger hours of audio analysis) ...
     run_analysis(conn, [Info2(), Words()])
+    assert Words.calls == []
+
+    # ... unless the dependent says it uses the dependency's output.
+    class Info3(Info):
+        version = 3
+
+    class EagerWords(Words):
+        rerun_with_deps = True
+
+    run_analysis(conn, [Info3(), EagerWords()])
     assert sorted(Words.calls) == ["a.mp3", "b.mp3", "c.flac"]
+
+
+def test_skipped_runs_resume_when_dependency_recovers(
+    conn: sqlite3.Connection, library: Path
+) -> None:
+    run_analysis(conn, [Info(), Words()])
+
+    class Fixed(Info):
+        def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
+            return AnalyzerResult(fields={"codec": "mp3"})
+
+    run_analysis(conn, [Fixed()], retry_failed=True)
+    Words.calls.clear()
+    run_analysis(conn, [Words()])  # without retry_failed
+    assert Words.calls == ["bad.mp3"]
+
+
+class AudioLike(Analyzer):
+    """Runs in the audio phase, i.e. in worker processes."""
+
+    name = "audio_like"
+    version = 1
+    cost = "expensive"
+    columns = ("lufs",)
+
+    def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
+        import os
+
+        return AnalyzerResult(
+            fields={"lufs": -float(ctx.track.size_bytes or 0)},
+            extra={"pid": os.getpid(), "seconds": ctx.options.get("analyze_seconds")},
+        )
+
+
+def test_audio_phase_runs_in_worker_processes(conn: sqlite3.Connection, library: Path) -> None:
+    import os
+
+    res = run_analysis(conn, [AudioLike()], workers=2, options={"analyze_seconds": 42})
+    assert res.by_analyzer["audio_like"].ok == 4
+    extras = [json.loads(r["extra"]) for r in runs(conn).values()]
+    assert {e["seconds"] for e in extras} == {42}
+    assert os.getpid() not in {e["pid"] for e in extras}
+    assert tracks(conn)["a.mp3"]["lufs"] == -1000.0
 
 
 def test_changed_file_is_reanalyzed(conn: sqlite3.Connection, library: Path) -> None:

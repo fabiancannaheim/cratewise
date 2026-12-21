@@ -19,8 +19,17 @@ import os
 import sqlite3
 import time
 from collections.abc import Iterable, Sequence
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    Executor,
+    Future,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
+from multiprocessing import get_context
 from typing import Any, Protocol
 
 from cratewise.core.plugins import (
@@ -106,6 +115,7 @@ class _Work:
     status: str
     analyzers: list[Analyzer]
     deps_ok_before: set[str]  # dependencies that already succeeded in earlier jobs
+    options: dict[str, Any] = field(default_factory=dict)
 
 
 def _track_columns(conn: sqlite3.Connection) -> set[str]:
@@ -153,7 +163,15 @@ def plan(
             filename=row["filename"] or "",
             fields=fields,
         )
+        deps_ok = {
+            d
+            for d in all_deps
+            if (r := runs.get((track.id, d))) is not None
+            and r.status == "ok"
+            and r.file_mtime_ns == track.mtime_ns
+        }
         due: list[Analyzer] = []
+        due_names: set[str] = set()
         for a in analyzers:
             if not a.applies_to(track):
                 continue
@@ -163,24 +181,24 @@ def plan(
                 or run.version != a.version
                 or run.file_mtime_ns != track.mtime_ns
                 or (retry_failed and run.status != "ok")
-                or any(d in {x.name for x in due} for d in a.depends_on)
+                # Skipped because a dependency had failed, and that one works now.
+                or (run.status == "skipped" and all(d in deps_ok for d in a.depends_on))
+                or (a.rerun_with_deps and any(d in due_names for d in a.depends_on))
             ):
                 due.append(a)
+                due_names.add(a.name)
         if due:
-            deps_ok = {
-                d
-                for d in all_deps
-                if (r := runs.get((track.id, d))) is not None
-                and r.status == "ok"
-                and r.file_mtime_ns == track.mtime_ns
-            }
             work.append(_Work(track, row["status"], due, deps_ok))
     return work, len(rows)
 
 
 def analyze_track(item: _Work) -> list[_Outcome]:
-    """Run the due analyzers for one track (in a worker thread). Never raises."""
-    ctx = AnalysisContext(item.track)
+    """Run the due analyzers for one track (in a worker thread or process).
+
+    Top-level and picklable on purpose: Windows starts worker processes fresh
+    ("spawn"), so everything a worker needs must be importable. Never raises.
+    """
+    ctx = AnalysisContext(item.track, item.options)
     outcomes: list[_Outcome] = []
     status_now: dict[str, str] = {}
     for a in item.analyzers:
@@ -231,7 +249,6 @@ class _ResultWriter:
 
     def _write(self, item: _Work, outcomes: list[_Outcome], now: str) -> None:
         t = item.track
-        self.result.tracks_analyzed += 1
         new_status: str | None = None
         for o in outcomes:
             counts = self.result.by_analyzer.setdefault(o.analyzer.name, AnalyzerCounts())
@@ -280,9 +297,55 @@ class _ResultWriter:
             self.conn.execute("UPDATE tracks SET status = ? WHERE id = ?", (new_status, t.id))
 
 
-def default_workers() -> int:
-    """Cheap analyzers are mostly waiting for the disk: a few threads are plenty."""
-    return min(8, (os.cpu_count() or 2))
+def default_workers(cost: str) -> int:
+    cores = os.cpu_count() or 2
+    if cost == "cheap":
+        return min(8, cores)  # mostly waiting for the disk: a few threads are plenty
+    return max(1, cores - 1)  # CPU-bound: one process per core, leave one for the system
+
+
+PHASE_LABELS = {"cheap": "Reading file info and tags", "audio": "Analyzing audio"}
+
+
+def _execute(
+    conn: sqlite3.Connection,
+    work: list[_Work],
+    writer: _ResultWriter,
+    hooks: Hooks,
+    executor: Executor,
+    n_workers: int,
+) -> None:
+    total = len(work)
+    hooks.progress(0, total)
+    pending: dict[Future[list[_Outcome]], _Work] = {}
+    queue = iter(work)
+    done = 0
+    try:
+        while len(pending) < n_workers * 2 and (item := next(queue, None)) is not None:
+            pending[executor.submit(analyze_track, item)] = item
+        while pending:
+            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for fut in finished:
+                item = pending.pop(fut)
+                try:
+                    outcomes = fut.result()
+                except BrokenProcessPool:
+                    raise
+                except Exception as e:  # e.g. a worker crashed hard on one file
+                    outcomes = [
+                        _Outcome(a, "failed", error=f"worker crashed: {type(e).__name__}: {e}")
+                        for a in item.analyzers
+                    ]
+                writer.add(item, outcomes)
+                done += 1
+            hooks.progress(done, total)
+            hooks.checkpoint()  # pause blocks here; cancel raises
+            while len(pending) < n_workers * 2 and (nxt := next(queue, None)) is not None:
+                pending[executor.submit(analyze_track, nxt)] = nxt
+    finally:
+        executor.shutdown(wait=True, cancel_futures=True)
+        # Whatever finished is valid: keep it, even when the job was cancelled.
+        writer.flush()
 
 
 def run_analysis(
@@ -293,44 +356,47 @@ def run_analysis(
     retry_failed: bool = False,
     track_ids: Iterable[int] | None = None,
     workers: int = 0,
+    options: dict[str, Any] | None = None,
 ) -> AnalyzeResult:
+    """Run `analyzers` where needed. Cheap ones first over all tracks (threads), then the
+    audio analyzers (separate processes, one per core), so file info and tags are
+    available within minutes even for a big library."""
     hooks = hooks or NullHooks()
     started = time.monotonic()
     unknown = {c for a in analyzers for c in a.columns} - _track_columns(conn)
     if unknown:
         raise ValueError(f"analyzers write unknown track columns: {sorted(unknown)}")
-
-    work, total_tracks = plan(conn, analyzers, retry_failed=retry_failed, track_ids=track_ids)
-    result = AnalyzeResult(tracks_total=total_tracks)
+    ids = None if track_ids is None else list(track_ids)
+    result = AnalyzeResult()
     writer = _ResultWriter(conn, hooks, result)
-    total = len(work)
-    hooks.progress(0, total)
+    analyzed: set[int] = set()
 
-    n_workers = workers or default_workers()
-    pool = ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="cw-analyze")
-    pending: dict[Future[list[_Outcome]], _Work] = {}
-    queue = iter(work)
-    done = 0
-    try:
-        for item in queue:
-            pending[pool.submit(analyze_track, item)] = item
-            if len(pending) >= n_workers * 2:
-                break
-        while pending:
-            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
-            for fut in finished:
-                item = pending.pop(fut)
-                writer.add(item, fut.result())
-                done += 1
-            hooks.progress(done, total)
-            hooks.checkpoint()  # pause blocks here; cancel raises
-            while len(pending) < n_workers * 2 and (nxt := next(queue, None)) is not None:
-                pending[pool.submit(analyze_track, nxt)] = nxt
-    finally:
-        pool.shutdown(wait=True, cancel_futures=True)
-        # Whatever finished is valid: keep it, even when the job was cancelled.
-        writer.flush()
+    phases = [
+        ("cheap", [a for a in analyzers if a.cost == "cheap" and not a.requires_audio]),
+        ("audio", [a for a in analyzers if a.cost != "cheap" or a.requires_audio]),
+    ]
+    for phase, selected in phases:
+        if not selected:
+            continue
+        # Planned per phase: the audio phase needs the file info just written.
+        work, result.tracks_total = plan(conn, selected, retry_failed=retry_failed, track_ids=ids)
+        if not work:
+            continue
+        for item in work:
+            item.options = dict(options or {})
+        analyzed.update(item.track.id for item in work)
+        set_phase = getattr(hooks, "phase", None)
+        if set_phase is not None:
+            set_phase(PHASE_LABELS[phase])
+        n = workers or default_workers(phase)
+        executor: Executor
+        if phase == "cheap" or n == 1:
+            executor = ThreadPoolExecutor(max_workers=n, thread_name_prefix="cw-analyze")
+        else:
+            executor = ProcessPoolExecutor(max_workers=n, mp_context=get_context("spawn"))
+        _execute(conn, work, writer, hooks, executor, n)
 
+    result.tracks_analyzed = len(analyzed)
     # Files that came back from "missing" keep their old failed fileinfo run.
     unreadable_analyzers = [a.name for a in analyzers if a.marks_unreadable]
     if unreadable_analyzers:

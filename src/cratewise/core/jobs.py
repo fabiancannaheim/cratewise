@@ -81,6 +81,7 @@ class JobContext:
         self.errors = 0
         self._last_write = 0.0
         self._on_progress: list[Callable[[int, int | None], None]] = []
+        self._on_phase: list[Callable[[str], None]] = []
 
     def on_progress(self, fn: Callable[[int, int | None], None]) -> None:
         self._on_progress.append(fn)
@@ -123,6 +124,15 @@ class JobContext:
                 raise JobCancelled
             self._set_status("running")
 
+    def phase(self, label: str) -> None:
+        """What the job is doing right now (shown in the UI/CLI)."""
+        for fn in self._on_phase:
+            fn(label)
+        self.conn.execute("UPDATE jobs SET message = ? WHERE id = ?", (label, self.job_id))
+
+    def on_phase(self, fn: Callable[[str], None]) -> None:
+        self._on_phase.append(fn)
+
     def _set_status(self, status: str) -> None:
         self.conn.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, self.job_id))
 
@@ -151,6 +161,7 @@ def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str,
 
 
 def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core.energy import update_energy
     from cratewise.core.pipeline import run_analysis
     from cratewise.core.plugins import load_builtin_plugins
 
@@ -163,8 +174,13 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         retry_failed=bool(params.get("retry_failed")),
         track_ids=params.get("track_ids"),
         workers=cfg.analysis.workers,
+        options={"analyze_seconds": cfg.analysis.analyze_seconds},
     )
-    return res.to_dict()
+    out = res.to_dict()
+    if any(a.name == "tempo_key" for a in analyzers):
+        ctx.phase("Rating energy across the library")
+        out["energy_updated"] = update_energy(ctx.conn)
+    return out
 
 
 JOB_KINDS: dict[str, JobFn] = {"scan": _scan_job, "analyze": _analyze_job}

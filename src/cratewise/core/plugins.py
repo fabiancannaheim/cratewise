@@ -47,12 +47,13 @@ class AnalyzerResult:
 class AnalysisContext:
     """Per-track context, shared by all analyzers that run on the track in one job.
 
-    Expensive reads (the mutagen parse, later the decoded audio) are cached here so
-    they happen once per track.
+    Expensive reads (the mutagen parse, the decoded audio) are cached here so they
+    happen once per track. `options` carries settings such as `analyze_seconds`.
     """
 
-    def __init__(self, track: TrackInfo) -> None:
+    def __init__(self, track: TrackInfo, options: Mapping[str, Any] | None = None) -> None:
         self.track = track
+        self.options: Mapping[str, Any] = options or {}
         self.results: dict[str, AnalyzerResult] = {}  # finished dependencies
         self._cache: dict[str, Any] = {}
 
@@ -74,6 +75,18 @@ class AnalysisContext:
             raise value
         return value
 
+    def audio(self) -> Any:
+        """Decoded audio (core.audio.DecodedAudio), decoded once per track."""
+        from cratewise.core.audio import DecodeError, decode
+
+        def make() -> Any:
+            try:
+                return decode(self.path)
+            except DecodeError as e:
+                raise AnalyzerError(str(e)) from e
+
+        return self.cached("audio", make)
+
 
 class AnalyzerError(Exception):
     """Expected failure with a message meant for the user (e.g. "not an audio file")."""
@@ -91,6 +104,8 @@ class Analyzer:
     columns: ClassVar[tuple[str, ...]] = ()  # `tracks` columns this analyzer owns
     # If this analyzer fails, the file counts as unreadable (status `unreadable`).
     marks_unreadable: ClassVar[bool] = False
+    # Re-run whenever a dependency re-runs (only if this analyzer uses its output).
+    rerun_with_deps: ClassVar[bool] = False
 
     def applies_to(self, track: TrackInfo) -> bool:
         return True
