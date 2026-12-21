@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M3 — Job system + cheap analyzers (in progress)
+M3 — Job system + cheap analyzers (built locally; waiting for CI)
 
 ## Status
 
@@ -13,7 +13,7 @@ M3 — Job system + cheap analyzers (in progress)
 | M0 Project skeleton | ☑ done (CI green on Windows/macOS/Linux) |
 | M1 Config, DB, migrations | ☑ done (CI green on Windows/macOS/Linux) |
 | M2 Scanner | ☑ done (CI green on Windows/macOS/Linux) |
-| M3 Jobs + cheap analyzers | ☐ |
+| M3 Jobs + cheap analyzers | ◐ done locally, CI pending |
 | M4 Audio analyzers | ☐ |
 | M5 Explore UI | ☐ |
 | M6 Cleanup | ☐ |
@@ -56,3 +56,12 @@ M3 — Job system + cheap analyzers (in progress)
   Next: push, CI green → M2 done → M3 (job system + cheap analyzers).
 - 2026-12-21 — CI green → M2 done. kDrive online-only parked as "later" (user's call).
   M3 started; mutagen added for tags/file info.
+- 2026-12-21 — M3 built: core/plugins.py (Analyzer base, registry), core/pipeline.py
+  (what-to-run rules, threaded cheap analyzers, batched writes), core/jobs.py (job rows,
+  JobRunner thread, pause/resume/cancel, interrupted-job recovery), analyzers fileinfo +
+  tags (ID3/Vorbis/MP4/RIFF INFO, mix parsing, filename fallback), core/matching.py,
+  API /api/jobs (+ /errors, actions, SSE /stream) with local-only guard, CLI `analyze`,
+  `scan` now runs as a job. M4A fixture added. D-017.
+  228 tests pass; ruff + mypy (3 platforms) clean. Test copy: scan + cheap analysis of
+  2028 files, 0 errors, files verified unchanged; a tags version bump re-ran only tags.
+  Next: push, CI green → M3 done → M4 (audio analyzers).

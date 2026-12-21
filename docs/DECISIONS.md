@@ -164,3 +164,32 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
 - Measured on Windows (synthetic small files): rescan of 50k unchanged files 5 s; first
   scan 30 s (150 s if Defender is still checking freshly created files). With real
   music the first scan is bound by reading ~0.75 MB per file.
+
+## D-017 M3: jobs, analyzer pipeline, tags
+2026-12-21 · accepted
+- **mutagen** reads file info and tags (pure Python, wheels everywhere). It handles all
+  formats in scope; no ffprobe fallback in M3. Truncated files whose header is intact
+  (e.g. a cut-off FLAC) still look fine here; decoding in M4 will catch them.
+- No separate `hashing` analyzer: the scanner's quick hash already covers it (D-016).
+- Cheap analyzers run in threads (I/O-bound); one mutagen parse per track is shared by
+  `fileinfo` and `tags` through `AnalysisContext.cached`.
+- Re-run rule: never ran / different version / file changed / a dependency re-runs.
+  Failed or skipped runs are **not** retried automatically (a broken file would fail
+  every time); `--retry-failed` (API: `retry_failed`) retries them.
+- `fileinfo` failing marks the track `unreadable` (and `present` again once it succeeds).
+  The scanner keeps that status while the file is unchanged.
+- Analyzers own a declared list of `tracks` columns; a re-run writes all of them (missing
+  values become NULL), so stale values never survive. Unknown columns are refused.
+- Jobs: one at a time in a background thread (server) or in the foreground (CLI), same
+  code and bookkeeping. Running/paused jobs become `interrupted` on restart; resume
+  re-queues them and the pipeline skips finished work. Migration 0002 adds `jobs.result`.
+- Progress stream (SSE) polls the database every 0.5 s, so CLI-started jobs show up too.
+- Local-only API guard: Host check + required `X-Cratewise: 1` header on writes
+  (replaces the per-session token idea: same protection, nothing to hand to the UI).
+- `match_key`: featured artists dropped, multiple main artists sorted ("A & B" == "B, A"),
+  accents removed incl. ø/æ/œ/ł, trailing "Mix" dropped ("Extended Mix" == "Extended"),
+  no key when artist or title is unknown. Lives in `core/matching.py` for reuse by
+  Spotify matching (v2).
+- Test copy (2028 files): cheap analysis 4.9 s (~400 files/s), 0 failures; 74 files have
+  no tags at all, 79 artists and 154 titles come from file names, 88 Beatport WAVs carry
+  their Beatport id in the name but no artist (fingerprints in M4 will match those).

@@ -170,7 +170,8 @@ after; see CLEANUP.md for crash safety.
 
 - `JobRunner` runs in the server process. One job runs at a time per kind; scan and
   analyze can queue.
-- CPU-heavy analyzer work runs in a `ProcessPoolExecutor` (workers = CPU cores − 1,
+- Cheap analyzers (file info, tags) run in a small thread pool: they mostly wait for
+  the disk. CPU-heavy analyzer work (M4) runs in a `ProcessPoolExecutor` (workers = CPU cores − 1,
   configurable). Each worker decodes and analyzes one track and returns results; the
   main process writes to the DB in batches (e.g. every 50 tracks) in one transaction.
 - Job state (`jobs` table) is persisted: status, totals, done count, errors count,
@@ -193,8 +194,12 @@ after; see CLEANUP.md for crash safety.
   transcoded on the fly by ffmpeg to a temporary MP3/Opus stream.
 - Mutating endpoints (actions) are POST and require a plan ID returned by a prior
   "plan" call, so the UI always shows what will happen before it happens.
-- The server binds to 127.0.0.1 only. Add a random per-session token to API calls so
-  other local web pages can't drive the API (simple CSRF guard).
+- The server binds to 127.0.0.1 only, and refuses requests whose `Host` isn't
+  127.0.0.1 / localhost / ::1 (blocks DNS-rebinding tricks).
+- Every non-GET `/api/` request must send the header `X-Cratewise: 1`. Browsers don't
+  let other web sites add custom headers to cross-site requests (no CORS is allowed),
+  so a random web page can't start jobs or apply actions through the user's browser.
+  The UI's fetch wrapper adds the header (D-017).
 
 ## Configuration
 

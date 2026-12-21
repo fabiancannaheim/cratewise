@@ -132,11 +132,12 @@ Values that need filtering/sorting in the UI get a proper column via a migration
 | id | INTEGER PK | |
 | kind | TEXT | `scan`, `analyze`, `find_duplicates`, … |
 | params | TEXT JSON | |
-| status | TEXT | `queued`, `running`, `paused`, `done`, `failed`, `cancelled`, `interrupted` |
+| status | TEXT | `queued`, `running`, `paused`, `completed`, `failed`, `cancelled`, `interrupted` |
 | total | INTEGER | |
 | done | INTEGER | |
 | errors | INTEGER | |
-| message | TEXT | current step, human readable |
+| message | TEXT | human readable (why it failed / was cancelled) |
+| result | TEXT JSON | summary counts when finished (migration 0002) |
 | created_at / started_at / finished_at | TEXT | |
 
 ### job_errors

@@ -46,10 +46,20 @@ contains mix/remix/edit/dub/version/rework/bootleg/VIP/instrumental. Keep the ra
 from the filename, mark it as filename-derived in `extra`, and create a `missing_tags`
 issue anyway.
 
-## hashing (cheap)
+**Real-world cases handled (seen in the user's test copy, see `analyzers/titles.py`):**
+WAVs without ID3 but with RIFF INFO (`IART`, `INAM` …, own small reader); Beatport WAV
+names `<beatport id>_<Title>_(<Mix>).wav` (no artist; id kept in `extra.beatport_id`);
+` *Beatport*` / ` _Beatport_` markers; leading track numbers (`01 `, `1-02 `,
+`01 - Artist - Title`) without eating artist names like `808 State`; nested brackets
+`(E.T.H (Italy) Remix)`; doubled mixes `(Original) (Original)`; download-site leftovers
+(`my-free-mp3s.com`); mix words incl. Edition/Blend/Treatment/Original.
 
-Quick hash: blake2b over (size, first 1 MB, last 1 MB). Good enough to find exact
-copies; confirm candidate exact duplicates with a full-file hash before grouping them.
+## hashing (done by the scanner, D-016/D-017)
+
+There is no separate `hashing` analyzer: the scanner already computes the quick hash
+(`tracks.content_hash`, size + 3 × 256 KB) because it needs it to detect moved files.
+Candidate exact duplicates are confirmed with a full-file hash on demand (M6) before
+they are grouped.
 
 ## loudness
 
