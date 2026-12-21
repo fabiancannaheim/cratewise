@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M2 — Scanner (in progress)
+M2 — Scanner (built locally; waiting for CI)
 
 ## Status
 
@@ -12,7 +12,7 @@ M2 — Scanner (in progress)
 |---|---|
 | M0 Project skeleton | ☑ done (CI green on Windows/macOS/Linux) |
 | M1 Config, DB, migrations | ☑ done (CI green on Windows/macOS/Linux) |
-| M2 Scanner | ☐ |
+| M2 Scanner | ◐ done locally, CI pending |
 | M3 Jobs + cheap analyzers | ☐ |
 | M4 Audio analyzers | ☐ |
 | M5 Explore UI | ☐ |
@@ -48,3 +48,9 @@ M2 — Scanner (in progress)
   Next: push, CI green → M1 done → M2 (scanner); needs the test-copy folder path.
 - 2026-12-21 — CI green on all three → M1 done. User provided the test-copy folder
   (kept out of the repo; ~2000 files: mp3, wav, m4a). M2 started.
+- 2026-12-21 — M2 built: core/scanner.py (walk with os.scandir, exclude globs, change
+  detection, moved/renamed detection via size + quick hash, cloud placeholders, offline
+  roots, unreadable folders/files, interrupt-safe), CLI `cratewise scan`. D-016.
+  118 tests pass; ruff + mypy (all 3 platforms) clean. Real test copy (2028 audio files):
+  first scan 2.2 s, rescan 0.1 s, files verified unchanged on disk.
+  Next: push, CI green → M2 done → M3 (job system + cheap analyzers).

@@ -141,3 +141,26 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
   touched. `action_log` rows survive (track_id set to NULL) so history is never lost.
 - Statuses/kinds are validated in code, not via SQL CHECK constraints, so adding a value
   never requires rebuilding a table.
+
+## D-016 M2 scanner rules
+2026-12-21 · accepted
+- Quick hash = BLAKE2b (stdlib, no new dependency) over file size + three 256 KB pieces
+  (start, middle, end), stored as `b2q1:<hex>`. Was "first + last 1 MB": the middle piece
+  is real audio, so tracks with identical tags/artwork at both ends still differ, and a
+  first scan reads ~0.75 MB per file instead of 2 MB (matters on a NAS). The prefix lets the
+  scheme change later without confusing old values.
+- Moved/renamed = a new file with the same (size, quick hash) as a file that disappeared;
+  the old row gets the new path, so analysis results are kept. Among identical copies the
+  one with the same file name wins. A copy (original still there) is a new track.
+- Online-only (kDrive/OneDrive …) files are never opened: status `cloud_only`, no hash;
+  they are matched as "moved" only by size + file name, and only if exactly one fits.
+- Never marked `missing` by mistake: offline roots (NAS off, drive unplugged), folders that
+  can't be listed, and roots not included in this scan are left alone. Missing files are
+  written only at the very end, so an interrupted scan marks nothing missing. Missing rows
+  are kept and become `present` again when the file reappears.
+- Symlinks and Windows junctions are not followed (no loops, no double counting). macOS
+  `._*` sidecar files are ignored. Files newly matched by `exclude_globs` count as missing.
+- Hashing runs in 8 threads (I/O-bound); DB writes happen in batches of 500.
+- Measured on Windows (synthetic small files): rescan of 50k unchanged files 5 s; first
+  scan 30 s (150 s if Defender is still checking freshly created files). With real
+  music the first scan is bound by reading ~0.75 MB per file.

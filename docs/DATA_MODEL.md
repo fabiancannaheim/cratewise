@@ -54,7 +54,7 @@ One row per **audio file** (not per song). Duplicates are separate rows, linked 
 | ext | TEXT | lowercase, no dot |
 | size_bytes | INTEGER | |
 | mtime_ns | INTEGER | from `os.stat` |
-| content_hash | TEXT | xxhash/blake2 of first+last 1 MB + size ("quick hash"); full hash only on demand |
+| content_hash | TEXT | quick hash `b2q1:<hex>`: BLAKE2b of size + 256 KB at start, middle and end (D-016); NULL for online-only/unreadable files; full hash only on demand |
 | status | TEXT | `present`, `missing`, `quarantined`, `cloud_only`, `unreadable` |
 | first_seen_at | TEXT | |
 | last_seen_at | TEXT | |
