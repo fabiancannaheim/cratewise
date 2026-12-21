@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M2 — Scanner (built locally; waiting for CI)
+M3 — Job system + cheap analyzers (in progress)
 
 ## Status
 
@@ -12,7 +12,7 @@ M2 — Scanner (built locally; waiting for CI)
 |---|---|
 | M0 Project skeleton | ☑ done (CI green on Windows/macOS/Linux) |
 | M1 Config, DB, migrations | ☑ done (CI green on Windows/macOS/Linux) |
-| M2 Scanner | ◐ done locally, CI pending |
+| M2 Scanner | ☑ done (CI green on Windows/macOS/Linux) |
 | M3 Jobs + cheap analyzers | ☐ |
 | M4 Audio analyzers | ☐ |
 | M5 Explore UI | ☐ |
@@ -54,3 +54,5 @@ M2 — Scanner (built locally; waiting for CI)
   118 tests pass; ruff + mypy (all 3 platforms) clean. Real test copy (2028 audio files):
   first scan 2.2 s, rescan 0.1 s, files verified unchanged on disk.
   Next: push, CI green → M2 done → M3 (job system + cheap analyzers).
+- 2026-12-21 — CI green → M2 done. kDrive online-only parked as "later" (user's call).
+  M3 started; mutagen added for tags/file info.
