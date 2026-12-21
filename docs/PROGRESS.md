@@ -4,14 +4,14 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M1 — Config, DB, migrations (built locally; waiting for CI)
+M2 — Scanner (in progress)
 
 ## Status
 
 | Milestone | Status |
 |---|---|
 | M0 Project skeleton | ☑ done (CI green on Windows/macOS/Linux) |
-| M1 Config, DB, migrations | ◐ done locally, CI pending |
+| M1 Config, DB, migrations | ☑ done (CI green on Windows/macOS/Linux) |
 | M2 Scanner | ☐ |
 | M3 Jobs + cheap analyzers | ☐ |
 | M4 Audio analyzers | ☐ |
@@ -21,7 +21,6 @@ M1 — Config, DB, migrations (built locally; waiting for CI)
 
 ## Open questions for the user
 
-- Path of the test copy folder (needed from M3)?
 - Approximate size of the library (tracks / GB)?
 
 ## Known issues
@@ -47,3 +46,5 @@ M1 — Config, DB, migrations (built locally; waiting for CI)
   with backup + too-new guard, 0001_initial.sql incl. FTS5), core/library.py, CLI
   `roots add|list|remove` and `status`. 83 tests pass; ruff + mypy (all 3 platforms) clean.
   Next: push, CI green → M1 done → M2 (scanner); needs the test-copy folder path.
+- 2026-12-21 — CI green on all three → M1 done. User provided the test-copy folder
+  (kept out of the repo; ~2000 files: mp3, wav, m4a). M2 started.
