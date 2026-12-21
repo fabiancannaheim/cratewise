@@ -389,14 +389,17 @@ def scan(
                 if f.placeholder:
                     touches.append(("cloud_only", writer.now, k.id))
                     result.unchanged += 1
-                elif k.content_hash is None or k.status == "unreadable":
+                elif k.content_hash is None:
                     to_hash.append(_HashJob(f, k))  # finish what an earlier scan couldn't
                 else:
                     if k.status == "missing":
                         result.returned += 1
                     else:
                         result.unchanged += 1
-                    touches.append(("present", writer.now, k.id))
+                    # "unreadable" with a hash = opens fine but can't be decoded (set by
+                    # analysis); it stays that way until the file changes.
+                    keep = "unreadable" if k.status == "unreadable" else "present"
+                    touches.append((keep, writer.now, k.id))
             elif f.placeholder:
                 writer.update(k.id, f, None, "cloud_only")
                 result.changed += 1

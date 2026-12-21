@@ -26,7 +26,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SR = 44100
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / "tests" / "fixtures" / "gen"
@@ -207,6 +207,11 @@ def generate(out: Path, ff: str) -> list[dict[str, Any]]:
             "same_song_320.mp3",
             ["-c:a", "libmp3lame", "-b:a", "320k"],
             {"lossless": False, "bitrate_kbps": 320, "quality": "ok"},
+        ),
+        (
+            "same_song.m4a",
+            ["-c:a", "aac", "-b:a", "256k"],
+            {"lossless": False, "bitrate_kbps": 256, "quality": "ok"},
         ),
         (
             "same_song_128.mp3",
