@@ -118,6 +118,90 @@ def status() -> None:
         console.print("\nNo music folders yet. Add one with: cratewise roots add <folder>")
 
 
+MAX_PROBLEMS_SHOWN = 20
+
+
+@app.command()
+def scan(
+    folders: Annotated[
+        list[str] | None,
+        typer.Argument(help="Only these music folders (number or path). Default: all."),
+    ] = None,
+) -> None:
+    """Find audio files in the music folders. Read-only: never changes your files."""
+    from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
+
+    from cratewise.core.scanner import PHASE_WALK
+    from cratewise.core.scanner import scan as run_scan
+
+    cfg = get_config(AppPaths.default())
+    with database() as conn:
+        root_ids: list[int] | None = None
+        if folders:
+            root_ids = []
+            for ref in folders:
+                root = find_root(conn, ref)
+                if root is None:
+                    raise fail(f"No music folder matches '{ref}'. See: cratewise roots list")
+                root_ids.append(root.id)
+        elif not list_roots(conn):
+            raise fail("No music folders yet. Add one with: cratewise roots add <folder>")
+
+        with Progress(
+            TextColumn("{task.description}"),
+            BarColumn(),
+            MofNCompleteColumn(),
+            console=console,
+            transient=True,
+        ) as bar:
+            walk_task = bar.add_task("Looking for audio files", total=None)
+            hash_task = bar.add_task("Reading new/changed files", total=None, visible=False)
+
+            def on_progress(phase: str, done: int, total: int | None) -> None:
+                if phase == PHASE_WALK:
+                    bar.update(walk_task, completed=done)
+                else:
+                    bar.update(walk_task, visible=False)
+                    bar.update(hash_task, completed=done, total=total, visible=True)
+
+            try:
+                res = run_scan(conn, cfg.library.exclude_globs, root_ids, on_progress)
+            except KeyboardInterrupt:
+                console.print("Scan stopped. Nothing was marked missing; run it again anytime.")
+                raise typer.Exit(code=130) from None
+
+    n = len(res.roots_scanned)
+    console.print(
+        f"[bold]Scanned {n} music folder{'s' if n != 1 else ''}[/bold] in {res.seconds:.1f} s"
+    )
+    rows = [
+        ("Audio files found", res.files_seen),
+        ("New", res.new),
+        ("Changed", res.changed),
+        ("Moved / renamed", res.moved),
+        ("Unchanged", res.unchanged),
+        ("Back again (were missing)", res.returned),
+        ("Online-only (not downloaded)", res.cloud_only),
+        ("Newly missing", res.now_missing),
+        ("Unreadable", res.unreadable),
+    ]
+    for label, value in rows:
+        if value or label in ("Audio files found", "New"):
+            console.print(f"  {label:<30} {value}")
+    for path in res.roots_offline:
+        console.print(
+            f"[yellow]Offline:[/yellow] {path} — not reachable, skipped. "
+            "Its tracks were left as they were."
+        )
+    if res.problems:
+        console.print(f"[yellow]{len(res.problems)} problem(s):[/yellow]")
+        for p in res.problems[:MAX_PROBLEMS_SHOWN]:
+            console.print(f"  {p.path}: {p.message}")
+        if len(res.problems) > MAX_PROBLEMS_SHOWN:
+            console.print(f"  … and {len(res.problems) - MAX_PROBLEMS_SHOWN} more")
+    console.print("No files were changed.")
+
+
 @roots_app.command("add")
 def roots_add(
     folder: Annotated[str, typer.Argument(help="Music folder, e.g. D:\\Music")],
@@ -129,6 +213,7 @@ def roots_add(
         except RootError as e:
             raise fail(str(e)) from e
     console.print(f"Added music folder #{root.id}: {root.path}")
+    console.print("Next: cratewise scan")
 
 
 @roots_app.command("list")

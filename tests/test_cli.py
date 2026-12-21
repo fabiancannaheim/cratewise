@@ -74,3 +74,40 @@ def test_broken_config_is_reported(isolated_app_home: Path) -> None:
     result = runner.invoke(app, ["status"])
     assert result.exit_code == 1
     assert "unknown setting 'prot'" in result.output
+
+
+def test_scan_without_folders_explains_what_to_do() -> None:
+    result = runner.invoke(app, ["scan"])
+    assert result.exit_code == 1
+    assert "roots add" in result.output
+
+
+def test_scan_reports_counts_and_offline_folders(tmp_path: Path) -> None:
+    music = tmp_path / "Music"
+    (music / "House").mkdir(parents=True)
+    (music / "House" / "a.mp3").write_bytes(b"a" * 100)
+    (music / "b.flac").write_bytes(b"b" * 100)
+    nas = tmp_path / "NAS"
+    nas.mkdir()
+    runner.invoke(app, ["roots", "add", str(music)])
+    runner.invoke(app, ["roots", "add", str(nas)])
+    nas.rmdir()
+
+    result = runner.invoke(app, ["scan"])
+    assert result.exit_code == 0, result.output
+    assert "Scanned 1 music folder " in result.output
+    assert "New" in result.output
+    assert "Offline:" in result.output
+    assert "No files were changed." in result.output
+    assert "Tracks       : 2" in runner.invoke(app, ["status"]).output
+
+    result = runner.invoke(app, ["scan", "1"])
+    assert result.exit_code == 0, result.output
+    assert "Unchanged" in result.output
+    assert "Offline:" not in result.output
+
+
+def test_scan_unknown_folder() -> None:
+    result = runner.invoke(app, ["scan", "9"])
+    assert result.exit_code == 1
+    assert "No music folder matches" in result.output
