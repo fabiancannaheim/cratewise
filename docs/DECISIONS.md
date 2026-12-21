@@ -225,4 +225,23 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
   (cutoff 17.0 kHz), real WAV/FLAC/AIFF/M4A ok (no cliff), MP3 320 ok (20.4 kHz).
 - **Energy** = 0.5 · RMS + 0.3 · onset density + 0.2 · brightness, each as a library
   percentile; recomputed after every analyze job.
+- **Speed** (test copy, 4-core i5-10210U laptop, 4 workers): first version 22 tracks/min;
+  now **41 tracks/min** (2028 tracks in 50 min, 0 failures). Gains: sample peak instead of
+  true peak (`peak_db`, migration 0003; true peak alone cost ~1.2 s/track), resampling only
+  the excerpts used, key chroma at hop 2048 with a 21-step filter (2.7× faster, same
+  accuracy on 150 tagged tracks). More workers don't help on a 4-core laptop chip: it slows
+  down when all cores are busy (1 → 4 workers = 1.7×).
+- **Bug found on real files:** the decoder clipped samples to ±1.0. 93 % of the test copy
+  peaks above 0 dBFS, so clipping added broadband distortion that buried MP3 cutoffs.
+  Decoded audio is no longer clipped (only the 16-bit copy for fpcalc is).
+- **Quality cutoff rule** (quality v2, tuned on 410 test-copy files: 102 WAV, 58 AAC, 250
+  MP3): flat floor above (± 4 dB, ≥ 500 Hz) and music ≥ 20 dB above it, search 21.3–8 kHz,
+  near-silence (−60 dB) counts as flat. 12/15 dB variants found a few more lossy cutoffs
+  but flagged clearly more WAVs; 20 dB was chosen to avoid false "fake lossless" alarms.
+  Verdict thresholds unchanged.
+- **Full test-copy results:** BPM 99.2 % agree with tags (half/double counted), key 39.3 %
+  exact / 54.1 % same-or-neighbour. Quality: 3 WAVs `fake_lossless` (16–17 kHz cutoffs:
+  "Can't Stop" and two DJ-set recordings), 10 WAVs `suspicious` (19.7–20.4 kHz); 305 MP3s
+  `low_bitrate`, including ~150 files labelled 320 kbps whose cutoff is 15–17 kHz (made
+  from 128 kbps sources); all 58 AACs `low_bitrate`. 1803 tracks peak above 0 dBFS.
 

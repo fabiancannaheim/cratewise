@@ -14,7 +14,7 @@ M4 — Audio analyzers (in progress)
 | M1 Config, DB, migrations | ☑ done (CI green on Windows/macOS/Linux) |
 | M2 Scanner | ☑ done (CI green on Windows/macOS/Linux) |
 | M3 Jobs + cheap analyzers | ☑ done (CI green on Windows/macOS/Linux) |
-| M4 Audio analyzers | ◐ in progress (code + fixture tests done; test-copy run pending) |
+| M4 Audio analyzers | ◐ done locally; waiting for CI + Rekordbox spot-check |
 | M5 Explore UI | ☐ |
 | M6 Cleanup | ☐ |
 | M7 Packaging & release | ☐ |
@@ -82,3 +82,11 @@ M4 — Audio analyzers (in progress)
   Next: user OK → re-run full analysis on the test copy (measure tracks/minute),
   then the user spot-checks ~20 tracks' BPM/key against Rekordbox.
   Known issue: key agreement with Beatport tags is modest; decide after the spot-check.
+- 2026-12-21 (cont.) — Full test-copy run: 22 tracks/min at first (laptop CPU slows down
+  under full load). Made it ~2× faster (sample peak, excerpt-only resampling, faster key
+  chroma) → 41 tracks/min, 2028 tracks in 50 min, 0 failures, files verified unchanged.
+  Found and fixed: decoder clipping hid MP3 cutoffs; cutoff rule retuned on 410 real
+  files (quality v2). Results: BPM 99.2 %, key 39 % exact / 54 % neighbour vs tags;
+  3 fake-lossless WAVs, 10 suspicious, ~150 "320 kbps" MP3s made from 128 kbps sources.
+  295 tests. D-018 updated. Waiting for: CI (macOS runner capacity issue, re-run),
+  user's Rekordbox spot-check of 20 tracks → then M4 done.

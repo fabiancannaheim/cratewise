@@ -20,12 +20,14 @@ then the expensive ones. The UI shows which tracks still lack audio analysis.
 - One ffmpeg run per track (bundled binary, argument list, 180 s timeout), decoding at
   most the first 600 s (`MAX_DECODE_SECONDS`; DJ mixes are capped, `capped=True`).
   `asplit` sends the audio two ways:
-  - `ebur128=peak=true` on the original channels → integrated LUFS and true peak, parsed
-    from ffmpeg's log (stereo-correct; no pyloudnorm needed);
-  - mono float32 at 44.1 kHz to stdout → numpy (quality needs the full band).
+  - `ebur128=peak=sample` on the original channels → integrated LUFS and sample peak,
+    parsed from ffmpeg's log (stereo-correct; no pyloudnorm needed). True peak would cost
+    ~1.2 s per track, more than everything else together;
+  - mono float32 at 44.1 kHz to stdout → numpy (quality needs the full band). **Not
+    clipped**: loud masters go above 1.0, and clipping adds distortion that hides cutoffs.
 - Decoded once per track per job (`AnalysisContext.audio()`), shared by all audio
-  analyzers in the same worker process. Tempo/key/fingerprint use an 11,025 Hz copy
-  made with `scipy.signal.resample_poly` (also shared).
+  analyzers in the same worker process. Tempo/key (90 s excerpt) and fingerprint (first
+  120 s) resample only the part they use to 11,025 Hz (`scipy.signal.resample_poly`).
 - Decode errors become readable reasons ("damaged or not really audio data", "no
   playable audio stream found", …) instead of raw ffmpeg output.
 - Long files (`duration_s > 900`) can be tagged "mix/long" by the UI.
@@ -67,7 +69,7 @@ they are grouped.
 
 ## loudness
 
-Integrated loudness (LUFS) and true peak (dBTP) from ffmpeg's EBU R128 filter on the
+Integrated loudness (LUFS) and sample peak (`peak_db`, dBFS) from ffmpeg's EBU R128 filter on the
 decoded part. `clipping_ratio`: fraction of samples with |x| ≥ 0.999 in runs of ≥ 3
 samples (single full-scale samples are normal in mastered music).
 
@@ -86,8 +88,8 @@ removed) → autocorrelation → comb score over 50–250 BPM (lags at 1–4 bea
 - `extra`: `bpm_raw`, `tag_bpm_agrees` (within 2 % after half/double folding). Neither
   value is overwritten.
 
-**Key.** Tonal pitch-class profile: STFT (FFT 8192, hop 1024), 50–2500 Hz; drums removed
-with harmonic/percussive median filtering (31 frames vs 31 bins); only spectral peaks
+**Key.** Tonal pitch-class profile: STFT (FFT 8192, hop 2048), 50–2500 Hz; drums removed
+with harmonic/percussive median filtering (21 frames vs 21 bins); only spectral peaks
 count; sqrt magnitude; averaged over the excerpt. Correlated with the Krumhansl–Kessler
 major/minor profiles for all 24 keys. Output: key name, Camelot, Open Key (`extra`), and
 confidence (margin best vs second best). `core/keys.py` maps key ↔ Camelot ↔ Open Key and
@@ -115,8 +117,12 @@ essentially no energy. MP3 encoders low-pass predictably:
 | real lossless (CD) | ~21–22 kHz (sometimes lower for old masters) |
 
 Method: average power spectrum (100 Hz bands) over 5 × 10 s excerpts of the 44.1 kHz
-decode; search from 21.8 kHz down to 11 kHz for a "cliff": a drop of ≥ 25 dB versus the
-band just below, staying ≥ 8 dB down above it. `cutoff_hz` = the cliff, or 22,050 if none.
+decode. Real encoders roll off over ~1 kHz and leave a flat floor (not silence). Scanning
+down from 21.3 kHz to 8 kHz, a cutoff is found where everything above is flat (within
+4 dB of its median, at least 500 Hz of it; anything 60 dB below the 2–8 kHz level counts
+as silence) and the music 0.5–1.5 kHz below is ≥ 20 dB above that floor. `cutoff_hz` is
+where the level crosses halfway. Without a cutoff, `cutoff_hz` is the highest audible band
+(within 60 dB of the 2–10 kHz level) and nothing is flagged.
 
 Verdicts (thresholds in `analyzers/quality.py`, D-018):
 - lossless with cliff ≤ 19.5 kHz → `fake_lossless` ("looks like a ~128 kbps MP3")
@@ -140,8 +146,9 @@ duration. Matching happens in the duplicate finder (M6), not here.
 ## Performance
 
 - cheap analyzers: ~400 files/s on the test copy (I/O bound)
-- audio analysis: roughly 1–3 s per track per worker; workers default to half the CPU
-  cores, ~70–250 MB each (more for 10-minute files)
+- audio analysis: ~2.3 s per track on one core; workers default to half the CPU cores,
+  ~70–250 MB each. Test copy (2028 tracks, i5-10210U laptop, 4 workers): 41 tracks/min,
+  i.e. ~12 h for 30,000 tracks
 - resumable and non-blocking (job system), so a long first run is acceptable
 
 ## Testing
