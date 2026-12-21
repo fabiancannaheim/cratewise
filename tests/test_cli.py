@@ -111,3 +111,28 @@ def test_scan_unknown_folder() -> None:
     result = runner.invoke(app, ["scan", "9"])
     assert result.exit_code == 1
     assert "No music folder matches" in result.output
+
+
+def test_analyze_needs_tracks() -> None:
+    result = runner.invoke(app, ["analyze"])
+    assert result.exit_code == 1
+    assert "cratewise scan" in result.output
+
+
+def test_analyze_reports_counts_and_problems(tmp_path: Path) -> None:
+    music = tmp_path / "Music [Promos]"
+    music.mkdir()
+    (music / "broken [VIP].mp3").write_bytes(b"not audio" * 50)
+    runner.invoke(app, ["roots", "add", str(music)])
+    runner.invoke(app, ["scan"])
+
+    result = runner.invoke(app, ["analyze", "--cheap-only"])
+    assert result.exit_code == 0, result.output
+    assert "Analyzed 1 of 1 tracks" in result.output
+    assert "fileinfo" in result.output
+    flat = "".join(result.output.split())
+    assert "broken[VIP].mp3(fileinfo)" in flat  # square brackets survive in output
+    assert "can't be read" in result.output
+
+    result = runner.invoke(app, ["analyze", "--cheap-only"])
+    assert "everything was up to date" in result.output

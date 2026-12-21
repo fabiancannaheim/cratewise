@@ -6,10 +6,11 @@ import sqlite3
 import webbrowser
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from cratewise import __version__
@@ -42,7 +43,7 @@ DEFAULT_HOST = "127.0.0.1"
 
 
 def fail(message: str) -> typer.Exit:
-    console.print(f"[red]Error:[/red] {message}")
+    console.print(f"[red]Error:[/red] {escape(message)}")
     return typer.Exit(code=1)
 
 
@@ -107,9 +108,9 @@ def status() -> None:
         st = library_status(conn)
 
     console.print(f"[bold]Cratewise {__version__}[/bold]")
-    console.print(f"  Config file : {paths.config_file}")
-    console.print(f"  Database    : {paths.db_file}")
-    console.print(f"  Logs        : {paths.log_dir}")
+    console.print(f"  Config file : {escape(str(paths.config_file))}")
+    console.print(f"  Database    : {escape(str(paths.db_file))}")
+    console.print(f"  Logs        : {escape(str(paths.log_dir))}")
     console.print(f"  Music folders: {st.roots}")
     console.print(f"  Tracks       : {st.tracks}")
     for name, count in st.tracks_by_status.items():
@@ -121,6 +122,67 @@ def status() -> None:
 MAX_PROBLEMS_SHOWN = 20
 
 
+def run_cli_job(
+    conn: sqlite3.Connection,
+    kind: str,
+    params: dict[str, Any],
+    counting_label: str,
+    bar_label: str,
+) -> dict[str, Any]:
+    """Run a job in this process with a progress bar; same bookkeeping as the server."""
+    from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
+
+    from cratewise.core.jobs import JobContext, create_job, get_job, run_job
+
+    cfg = get_config(AppPaths.default())
+    job_id = create_job(conn, kind, params)
+    with Progress(
+        TextColumn("{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        console=console,
+        transient=True,
+    ) as bar:
+        task = bar.add_task(counting_label, total=None)
+
+        def on_progress(done: int, total: int | None) -> None:
+            if total is None:
+                bar.update(task, completed=done)
+            else:
+                bar.update(task, description=bar_label, completed=done, total=total)
+
+        def hook(ctx: JobContext) -> None:
+            ctx.on_progress(on_progress)
+
+        try:
+            run_job(conn, job_id, cfg, ctx_hook=hook)
+        except KeyboardInterrupt:
+            bar.stop()
+            console.print("Stopped. Work already done is kept; run it again to continue.")
+            raise typer.Exit(code=130) from None
+    job = get_job(conn, job_id)
+    assert job is not None
+    if job["status"] == "failed":
+        raise fail(f"{kind} failed: {job['message']} (job #{job_id})")
+    return job
+
+
+def print_problems(conn: sqlite3.Connection, job: dict[str, Any]) -> None:
+    from cratewise.core.jobs import list_job_errors
+
+    items, total = list_job_errors(conn, job["id"], MAX_PROBLEMS_SHOWN)
+    if not total:
+        return
+    console.print(f"[yellow]{total} problem(s):[/yellow]")
+    for e in items:
+        where = f" ({e['analyzer']})" if e["analyzer"] else ""
+        console.print(f"  {escape(e['path'] or '')}{where}: {escape(e['error'] or '')}")
+    if total > MAX_PROBLEMS_SHOWN:
+        console.print(
+            f"  … and {total - MAX_PROBLEMS_SHOWN} more (see job #{job['id']} in the app)"
+        )
+
+
 @app.command()
 def scan(
     folders: Annotated[
@@ -129,14 +191,8 @@ def scan(
     ] = None,
 ) -> None:
     """Find audio files in the music folders. Read-only: never changes your files."""
-    from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
-
-    from cratewise.core.scanner import PHASE_WALK
-    from cratewise.core.scanner import scan as run_scan
-
-    cfg = get_config(AppPaths.default())
     with database() as conn:
-        root_ids: list[int] | None = None
+        params: dict[str, Any] = {}
         if folders:
             root_ids = []
             for ref in folders:
@@ -144,61 +200,79 @@ def scan(
                 if root is None:
                     raise fail(f"No music folder matches '{ref}'. See: cratewise roots list")
                 root_ids.append(root.id)
+            params["root_ids"] = root_ids
         elif not list_roots(conn):
             raise fail("No music folders yet. Add one with: cratewise roots add <folder>")
 
-        with Progress(
-            TextColumn("{task.description}"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            console=console,
-            transient=True,
-        ) as bar:
-            walk_task = bar.add_task("Looking for audio files", total=None)
-            hash_task = bar.add_task("Reading new/changed files", total=None, visible=False)
-
-            def on_progress(phase: str, done: int, total: int | None) -> None:
-                if phase == PHASE_WALK:
-                    bar.update(walk_task, completed=done)
-                else:
-                    bar.update(walk_task, visible=False)
-                    bar.update(hash_task, completed=done, total=total, visible=True)
-
-            try:
-                res = run_scan(conn, cfg.library.exclude_globs, root_ids, on_progress)
-            except KeyboardInterrupt:
-                console.print("Scan stopped. Nothing was marked missing; run it again anytime.")
-                raise typer.Exit(code=130) from None
-
-    n = len(res.roots_scanned)
-    console.print(
-        f"[bold]Scanned {n} music folder{'s' if n != 1 else ''}[/bold] in {res.seconds:.1f} s"
-    )
-    rows = [
-        ("Audio files found", res.files_seen),
-        ("New", res.new),
-        ("Changed", res.changed),
-        ("Moved / renamed", res.moved),
-        ("Unchanged", res.unchanged),
-        ("Back again (were missing)", res.returned),
-        ("Online-only (not downloaded)", res.cloud_only),
-        ("Newly missing", res.now_missing),
-        ("Unreadable", res.unreadable),
-    ]
-    for label, value in rows:
-        if value or label in ("Audio files found", "New"):
-            console.print(f"  {label:<30} {value}")
-    for path in res.roots_offline:
-        console.print(
-            f"[yellow]Offline:[/yellow] {path} — not reachable, skipped. "
-            "Its tracks were left as they were."
+        job = run_cli_job(
+            conn, "scan", params, "Looking for audio files", "Reading new/changed files"
         )
-    if res.problems:
-        console.print(f"[yellow]{len(res.problems)} problem(s):[/yellow]")
-        for p in res.problems[:MAX_PROBLEMS_SHOWN]:
-            console.print(f"  {p.path}: {p.message}")
-        if len(res.problems) > MAX_PROBLEMS_SHOWN:
-            console.print(f"  … and {len(res.problems) - MAX_PROBLEMS_SHOWN} more")
+        res = job["result"] or {}
+        n = len(res.get("roots_scanned", []))
+        if job["status"] == "completed":
+            console.print(
+                f"[bold]Scanned {n} music folder{'s' if n != 1 else ''}[/bold] "
+                f"in {res.get('seconds', 0):.1f} s"
+            )
+        rows = [
+            ("Audio files found", "files_seen"),
+            ("New", "new"),
+            ("Changed", "changed"),
+            ("Moved / renamed", "moved"),
+            ("Unchanged", "unchanged"),
+            ("Back again (were missing)", "returned"),
+            ("Online-only (not downloaded)", "cloud_only"),
+            ("Newly missing", "now_missing"),
+            ("Unreadable", "unreadable"),
+        ]
+        for label, key in rows:
+            value = res.get(key, 0)
+            if value or key in ("files_seen", "new"):
+                console.print(f"  {label:<30} {value}")
+        for path in res.get("roots_offline", []):
+            console.print(
+                f"[yellow]Offline:[/yellow] {escape(path)} — not reachable, skipped. "
+                "Its tracks were left as they were."
+            )
+        print_problems(conn, job)
+    console.print("No files were changed.")
+
+
+@app.command()
+def analyze(
+    cheap_only: Annotated[
+        bool,
+        typer.Option(
+            "--cheap-only", help="Only the fast analyzers (file info and tags, no audio)."
+        ),
+    ] = False,
+    retry_failed: Annotated[
+        bool, typer.Option("--retry-failed", help="Try files that failed before again.")
+    ] = False,
+) -> None:
+    """Read file info and tags (later: BPM, key, quality). Read-only: never changes files."""
+    with database() as conn:
+        (present,) = conn.execute(
+            "SELECT COUNT(*) FROM tracks WHERE status IN ('present', 'unreadable')"
+        ).fetchone()
+        if not present:
+            raise fail("No tracks yet. Run: cratewise scan")
+        params = {"cheap_only": cheap_only, "retry_failed": retry_failed}
+        job = run_cli_job(conn, "analyze", params, "Preparing", "Analyzing")
+        res = job["result"] or {}
+        if job["status"] == "completed":
+            console.print(
+                f"[bold]Analyzed {res.get('tracks_analyzed', 0)} of "
+                f"{res.get('tracks_total', 0)} tracks[/bold] in {res.get('seconds', 0):.1f} s"
+                + ("" if res.get("tracks_analyzed") else " (everything was up to date)")
+            )
+        for name, c in (res.get("by_analyzer") or {}).items():
+            console.print(
+                f"  {name:<10} ok {c['ok']:<6} failed {c['failed']:<4} skipped {c['skipped']}"
+            )
+        if res.get("unreadable"):
+            console.print(f"  [yellow]{res['unreadable']} file(s) can't be read[/yellow]")
+        print_problems(conn, job)
     console.print("No files were changed.")
 
 
@@ -212,7 +286,7 @@ def roots_add(
             root = add_root(conn, folder)
         except RootError as e:
             raise fail(str(e)) from e
-    console.print(f"Added music folder #{root.id}: {root.path}")
+    console.print(f"Added music folder #{root.id}: {escape(root.path)}")
     console.print("Next: cratewise scan")
 
 
@@ -228,7 +302,7 @@ def roots_list() -> None:
     # Full paths matter: wrap long ones instead of cutting them off with "…".
     table.add_column("Folder", overflow="fold")
     for r in roots:
-        table.add_row(str(r.id), str(r.track_count), r.added_at, r.path)
+        table.add_row(str(r.id), str(r.track_count), r.added_at, escape(r.path))
     console.print(table)
 
 
@@ -249,4 +323,4 @@ def roots_remove(
                 abort=True,
             )
         remove_root(conn, root.id)
-    console.print(f"Removed music folder #{root.id}: {root.path} (no files were touched)")
+    console.print(f"Removed music folder #{root.id}: {escape(root.path)} (no files were touched)")
