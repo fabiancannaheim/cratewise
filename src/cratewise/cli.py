@@ -151,8 +151,14 @@ def run_cli_job(
             else:
                 bar.update(task, description=bar_label, completed=done, total=total)
 
+        def on_phase(label: str) -> None:
+            nonlocal bar_label
+            bar_label = label
+            bar.update(task, description=label, completed=0, total=None)
+
         def hook(ctx: JobContext) -> None:
             ctx.on_progress(on_progress)
+            ctx.on_phase(on_phase)
 
         try:
             run_job(conn, job_id, cfg, ctx_hook=hook)
@@ -250,7 +256,11 @@ def analyze(
         bool, typer.Option("--retry-failed", help="Try files that failed before again.")
     ] = False,
 ) -> None:
-    """Read file info and tags (later: BPM, key, quality). Read-only: never changes files."""
+    """Analyze tracks: file info, tags, BPM, key, loudness, quality, fingerprint.
+
+    Read-only: never changes your files. Only new or changed files are analyzed, so
+    running it again is quick. Stop anytime with Ctrl+C; finished tracks are kept.
+    """
     with database() as conn:
         (present,) = conn.execute(
             "SELECT COUNT(*) FROM tracks WHERE status IN ('present', 'unreadable')"
@@ -260,16 +270,18 @@ def analyze(
         params = {"cheap_only": cheap_only, "retry_failed": retry_failed}
         job = run_cli_job(conn, "analyze", params, "Preparing", "Analyzing")
         res = job["result"] or {}
+        seconds, analyzed = res.get("seconds") or 0, res.get("tracks_analyzed") or 0
         if job["status"] == "completed":
             console.print(
-                f"[bold]Analyzed {res.get('tracks_analyzed', 0)} of "
-                f"{res.get('tracks_total', 0)} tracks[/bold] in {res.get('seconds', 0):.1f} s"
-                + ("" if res.get("tracks_analyzed") else " (everything was up to date)")
+                f"[bold]Analyzed {analyzed} of {res.get('tracks_total', 0)} tracks[/bold] "
+                f"in {seconds:.1f} s" + ("" if analyzed else " (everything was up to date)")
             )
         for name, c in (res.get("by_analyzer") or {}).items():
             console.print(
-                f"  {name:<10} ok {c['ok']:<6} failed {c['failed']:<4} skipped {c['skipped']}"
+                f"  {name:<12} ok {c['ok']:<6} failed {c['failed']:<4} skipped {c['skipped']}"
             )
+        if analyzed and seconds > 10:
+            console.print(f"  Speed: {analyzed / seconds * 60:.0f} tracks/minute")
         if res.get("unreadable"):
             console.print(f"  [yellow]{res['unreadable']} file(s) can't be read[/yellow]")
         print_problems(conn, job)

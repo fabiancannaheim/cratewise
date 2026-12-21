@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M3 — Job system + cheap analyzers (built locally; waiting for CI)
+M4 — Audio analyzers (in progress)
 
 ## Status
 
@@ -13,8 +13,8 @@ M3 — Job system + cheap analyzers (built locally; waiting for CI)
 | M0 Project skeleton | ☑ done (CI green on Windows/macOS/Linux) |
 | M1 Config, DB, migrations | ☑ done (CI green on Windows/macOS/Linux) |
 | M2 Scanner | ☑ done (CI green on Windows/macOS/Linux) |
-| M3 Jobs + cheap analyzers | ◐ done locally, CI pending |
-| M4 Audio analyzers | ☐ |
+| M3 Jobs + cheap analyzers | ☑ done (CI green on Windows/macOS/Linux) |
+| M4 Audio analyzers | ◐ in progress (code + fixture tests done; test-copy run pending) |
 | M5 Explore UI | ☐ |
 | M6 Cleanup | ☐ |
 | M7 Packaging & release | ☐ |
@@ -65,3 +65,13 @@ M3 — Job system + cheap analyzers (built locally; waiting for CI)
   228 tests pass; ruff + mypy (3 platforms) clean. Test copy: scan + cheap analysis of
   2028 files, 0 errors, files verified unchanged; a tags version bump re-ran only tags.
   Next: push, CI green → M3 done → M4 (audio analyzers).
+- 2026-12-21 — CI green → M3 done. M4 started: core/audio.py (one ffmpeg run per track:
+  mono 44.1 kHz + EBU R128 loudness/true peak), analyzers loudness, tempo_key, quality,
+  fingerprint (fpcalc fed with the decoded PCM), core/keys.py, core/energy.py
+  (library-relative post-pass), pipeline phases (cheap: threads, audio: spawn process
+  pool). numpy + scipy added (no librosa/pyloudnorm). Fixture tests pass (BPM exact,
+  3/3 keys, fake lossless found, real lossless ok, truncated FLAC found). 291 tests.
+  Test-copy run: stopped by Claude Code at 550/2028 tracks because the PC ran low on
+  memory (7 workers + a parallel test run). 0 failures so far, files unchanged.
+  Fixed: per-worker memory for tempo/key 220 → 70 MB (chunked STFT), decode no longer
+  holds the audio twice. Waiting for the user's OK to resume the run.
