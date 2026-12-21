@@ -69,6 +69,16 @@ Spotify. Not necessarily a programmer.
 Each roadmap item must be addable as a plugin or new module **without changing the core
 data model in breaking ways**. Design version 1 with that in mind (see ARCHITECTURE.md).
 
+## Potential things to implement later (not scheduled)
+
+Ideas worth keeping, with no version assigned. Pick from here when planning a version.
+
+- **kDrive / cloud online-only files.** Today (M2) they are only detected and never
+  opened, so a scan can't download the cloud library by accident; they get status
+  `cloud_only` and no analysis. Later: test with real kDrive Lite Sync folders, show them
+  in the UI, optionally "download, analyze, free up space again" on request.
+  The user doesn't need this for now (2026-12-21).
+
 ## Success criteria for version 1
 
 - A full scan + analysis of the user's library completes without crashing, and any

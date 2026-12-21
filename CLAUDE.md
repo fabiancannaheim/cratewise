@@ -92,7 +92,8 @@ more duplicates"). Don't ask about things that are already decided in these docs
 - They plan to re-download their Beatport purchases (lossless) into the library, which
   will create many duplicates on purpose; Cratewise should prefer the better copy.
 - Music lives on local drives and in **kDrive** (Infomaniak cloud sync). They have a NAS
-  (unused so far); network shares must work too.
+  (unused so far); network shares must work too. kDrive online-only files don't matter
+  to them for now (parked in PLAN.md → "Potential things to implement later").
 - **Top priority after v1's cleanup features:** Spotify playlist matching: pick a
   Spotify playlist, find the matching files in the library, rebuild the playlist from own
   files and report what's missing (roadmap version 2, D-014).
