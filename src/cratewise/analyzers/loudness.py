@@ -1,6 +1,6 @@
-"""loudness: integrated loudness (LUFS), true peak (dBTP), clipping.
+"""loudness: integrated loudness (LUFS), sample peak (dBFS), clipping.
 
-LUFS and true peak come from ffmpeg's EBU R128 meter during the shared decode.
+LUFS and sample peak come from ffmpeg's EBU R128 meter during the shared decode.
 Clipping ratio: share of samples at full scale (|x| >= 0.999) that are part of a run of
 at least 3 such samples in a row (single full-scale samples are normal in loud masters).
 Measured on the mono mix, so clipping in only one channel is underestimated.

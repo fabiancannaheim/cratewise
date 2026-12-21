@@ -10,7 +10,7 @@ import pytest
 from cratewise.analyzers.fileinfo import FileInfo
 from cratewise.analyzers.fingerprint import Fingerprint, from_blob
 from cratewise.analyzers.loudness import Loudness, clipping_ratio
-from cratewise.analyzers.quality import Quality, verdict
+from cratewise.analyzers.quality import Quality, find_cliff, verdict
 from cratewise.analyzers.tempo_key import TempoKey, fold_ratio
 from cratewise.core.audio import decode, excerpts, resample
 from cratewise.core.plugins import AnalysisContext, AnalyzerError, TrackInfo
@@ -214,3 +214,45 @@ def test_excerpts_and_resample() -> None:
     assert all(len(p) == 10_000 for p in parts)
     assert parts[0][0] >= 10_000  # skips the first 10 %
     assert len(resample(np.zeros(44100, dtype=np.float32), 44100, 11025)) == 11025
+
+
+def _spectrum(shape: Any) -> tuple[np.ndarray, np.ndarray]:
+    centres = np.arange(50.0, 22050.0, 100.0)
+    return centres, np.array([shape(f) for f in centres], dtype=float)
+
+
+def test_cliff_with_a_real_world_floor_and_soft_rolloff() -> None:
+    # Like a real 128k MP3: music, a ~1 kHz roll-off, then a flat floor well above silence.
+    rng = np.random.default_rng(1)
+    centres, level = _spectrum(
+        lambda f: 10.0 if f < 15500 else (-45.0 if f > 16500 else 10 - 55 * (f - 15500) / 1000)
+    )
+    level += rng.normal(0, 0.7, level.size)
+    assert find_cliff(centres, level) == pytest.approx(16000, abs=300)
+
+
+def test_natural_fade_is_not_a_cliff() -> None:
+    centres, level = _spectrum(lambda f: 10.0 - f / 400.0)  # keeps falling to the top
+    assert find_cliff(centres, level) is None
+
+
+def test_full_band_is_not_a_cliff() -> None:
+    centres, level = _spectrum(lambda f: 5.0 - f / 4000.0)
+    assert find_cliff(centres, level) is None
+
+
+def test_decoded_audio_is_not_clipped(tmp_path: Path) -> None:
+    # Loud masters decode above 1.0; clipping them adds distortion that hides cutoffs.
+    import subprocess
+
+    from cratewise.core.binaries import find_tool
+
+    ffmpeg = find_tool("ffmpeg")
+    assert ffmpeg is not None
+    loud = tmp_path / "loud.wav"
+    subprocess.run(
+        [str(ffmpeg), "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+         "-af", "volume=24dB", "-c:a", "pcm_f32le", str(loud)],
+        check=True, capture_output=True,
+    )  # fmt: skip
+    assert float(np.abs(decode(loud).samples).max()) > 1.5

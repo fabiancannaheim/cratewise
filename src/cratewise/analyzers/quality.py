@@ -4,10 +4,13 @@ MP3/AAC encoders remove the highest frequencies with a steep low-pass filter (12
 MP3 ~16 kHz, 320 kbps ~20 kHz). A "lossless" file made from an MP3 keeps that hole, so
 a sharp "cliff" in the spectrum well below 20 kHz in a WAV/FLAC/AIFF is the giveaway.
 
-Method: average power spectrum of 5 x 10 s excerpts in 100 Hz bands. A cliff at f means
-the level drops by >= CLIFF_DB between [f-500, f-100] and [f+100, f+500] and stays down
-above. Highest such f wins. Music that just gets quieter towards the top (no cliff) is
-not flagged; dark or quiet material gives `unknown` instead of a false alarm.
+Method: average power spectrum of 5 x 10 s excerpts in 100 Hz bands. Real encoders roll
+off over ~1 kHz, then leave a flat floor. So, scanning down from the top, a cliff is found
+where everything above is flat (within FLAT_DB of its median) and the music 0.5-1.5 kHz
+below sits at least CLIFF_DB above that floor; the cutoff is where the level crosses
+halfway. Music that just gets quieter towards the top keeps falling, so it isn't flat and
+isn't flagged; dark or quiet material gives `unknown` instead of a false alarm.
+Tuned on 410 files of the user's test copy (D-018).
 
 Verdicts (docs/ANALYSIS.md): lossless with cliff <= 19.5 kHz -> fake_lossless;
 19.5-20.5 kHz -> suspicious; lossy below 256 kbps (or cliff < 17 kHz) -> low_bitrate.
@@ -23,9 +26,11 @@ from cratewise.core.plugins import AnalysisContext, Analyzer, AnalyzerResult, re
 
 N_FFT, HOP = 4096, 2048
 BAND_HZ = 100
-CLIFF_DB = 25.0
-STAYS_DOWN_DB = 8.0  # above the cliff, nothing may come back up by more than this
-SEARCH_FROM_HZ, SEARCH_TO_HZ = 11000, 21800
+CLIFF_DB = 20.0  # music must be this far above the floor
+FLAT_DB = 4.0  # the floor above the cutoff may vary this much
+MIN_FLOOR_HZ = 500  # need at least this much flat floor above a cutoff
+NEAR_SILENCE_DB = 60.0  # this far below the 2-8 kHz level counts as silence (flat)
+SEARCH_FROM_HZ, SEARCH_TO_HZ = 8000, 21800
 FAKE_MAX_HZ, SUSPICIOUS_MAX_HZ = 19500, 20500
 LOSSY_MIN_KBPS, LOSSY_MIN_CUTOFF_HZ = 256, 17000
 VBR_OK_KBPS, VBR_OK_CUTOFF_HZ = 200, 18500
@@ -62,22 +67,21 @@ def band_spectrum(x: Signal, rate: int) -> tuple[Floats, Floats]:
 
 
 def find_cliff(centres: Floats, level: Floats) -> int | None:
-    """Highest frequency with a steep, lasting drop; None if the spectrum just fades."""
-
-    def mean_db(lo: float, hi: float) -> float:
-        sel = (centres >= lo) & (centres < hi)
-        return float(np.mean(level[sel])) if np.any(sel) else SILENT_DB
-
-    top = float(centres[-1])
-    for f in range(SEARCH_TO_HZ, SEARCH_FROM_HZ - 1, -BAND_HZ):
-        below = mean_db(f - 500, f - 100)
-        above = mean_db(f + 100, min(f + 500, top))
-        if below - above < CLIFF_DB:
+    """Encoder low-pass frequency, or None if the spectrum just fades out."""
+    ref_sel = (centres >= 2000) & (centres < 8000)
+    if not np.any(ref_sel):
+        return None
+    lv = np.maximum(level, float(level[ref_sel].mean()) - NEAR_SILENCE_DB)
+    for f in range(SEARCH_TO_HZ - MIN_FLOOR_HZ, SEARCH_FROM_HZ - 1, -BAND_HZ):
+        rest = lv[centres > f]
+        floor = float(np.median(rest))
+        if float(rest.max()) - floor > FLAT_DB:
             continue
-        rest = level[centres > f + 100]
-        if rest.size and float(rest.max()) > above + STAYS_DOWN_DB:
+        content = lv[(centres >= f - 1500) & (centres < f - 500)]
+        if not content.size or float(content.mean()) - floor < CLIFF_DB:
             continue
-        return int(f)
+        loud = np.flatnonzero((centres < f) & (lv >= floor + CLIFF_DB / 2))
+        return int(centres[loud[-1]] + BAND_HZ / 2) if loud.size else f
     return None
 
 
@@ -97,7 +101,7 @@ def verdict(lossless: int | None, kbps: int | None, mode: str | None, cliff: int
 
 class Quality(Analyzer):
     name = "quality"
-    version = 1
+    version = 2
     cost = "expensive"
     requires_audio = True
     depends_on = ("fileinfo",)

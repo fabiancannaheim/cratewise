@@ -217,7 +217,7 @@ def excerpt_11k(ctx: AnalysisContext, seconds: float) -> Signal:
 
 class TempoKey(Analyzer):
     name = "tempo_key"
-    version = 3
+    version = 4
     cost = "expensive"
     requires_audio = True
     depends_on = ("fileinfo",)

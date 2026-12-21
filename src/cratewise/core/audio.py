@@ -40,7 +40,7 @@ class DecodeError(Exception):
 
 @dataclass
 class DecodedAudio:
-    samples: Signal  # mono float32, -1..1
+    samples: Signal  # mono float32, nominally -1..1 (loud masters go above)
     sample_rate: int
     lufs: float | None  # integrated loudness of the decoded part
     peak_db: float | None  # sample peak of the loudest channel, dBFS
@@ -102,8 +102,9 @@ def decode(path: Path, max_seconds: float = MAX_DECODE_SECONDS) -> DecodedAudio:
     returncode = proc.returncode
     raw = proc.stdout
     del proc  # don't keep the raw bytes and the array alive together longer than needed
-    # Clipping into a new array also makes it writable (frombuffer views are read-only).
-    samples = np.clip(np.frombuffer(raw, dtype="<f4", count=len(raw) // 4), -1.0, 1.0)
+    # Not clipped: loud masters decode to values above 1.0, and clipping them here would
+    # add distortion across the whole spectrum (it hid MP3 cutoffs, D-018).
+    samples = np.array(np.frombuffer(raw, dtype="<f4", count=len(raw) // 4))
     del raw
     problems = [
         line.strip()
