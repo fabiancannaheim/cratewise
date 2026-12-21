@@ -193,3 +193,36 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
 - Test copy (2028 files): cheap analysis 4.9 s (~400 files/s), 0 failures; 74 files have
   no tags at all, 79 artists and 154 titles come from file names, 88 Beatport WAVs carry
   their Beatport id in the name but no artist (fingerprints in M4 will match those).
+
+## D-018 M4: audio analyzers
+2026-12-21 · accepted (tuning may change after the Rekordbox spot-check)
+- **No librosa, no pyloudnorm.** librosa pulls in numba/llvmlite (big, slow first import,
+  occasional Windows wheel lag). Everything is numpy + **scipy** (both have wheels for all
+  three OSes). Loudness comes from ffmpeg's `ebur128` filter (stereo-correct, true peak).
+- **One decode per track:** ffmpeg `asplit` → loudness + mono 44.1 kHz PCM; max 600 s.
+  fpcalc gets the decoded PCM on stdin instead of reading the file again.
+- **Process pool** (spawn) for audio analyzers, threads for cheap ones. Auto worker count
+  for audio = **half the CPU cores** (not cores − 1): the first test-copy run with 7
+  workers plus a parallel test run made the PC run out of memory. Per-worker memory was
+  cut from ~220 MB to ~70 MB (chunked STFT, no double copy of the decoded audio).
+- **Re-runs:** a dependency re-running no longer re-runs every dependent. An analyzer
+  opts in with `rerun_with_deps` (none of the built-ins do; fixing tag parsing must not
+  trigger hours of audio analysis). Runs skipped because a dependency failed resume
+  automatically once the dependency succeeds.
+- **BPM** (test copy, 455 tracks with Beatport BPM tags): 98.5 % within ±0.5 BPM, 98.7 %
+  counting half/double. The remaining misses were 2:3 errors (121 → 80.67); adding 3:2
+  candidates fixed 6/6 of them with no regressions on 80 correct tracks (tempo_key v2).
+- **Key:** agreement with tag keys is low. On 700 tagged tracks (5-fold checked): first
+  version (plain chroma, Krumhansl) ~25 % exact; harmonic/percussive separation + spectral
+  peaks → **39.9 % exact, 56.6 % same-or-neighbour** (Krumhansl). Temperley / EDM
+  profiles were worse, and a profile learned from the tags only reached 41.6 %, so the
+  standard profile is kept. Part of the gap is the tags themselves: 18 % of tagged tracks
+  say "A minor", and many of those (minimal/tech house, 2014 Beatport) are centred on G#
+  or barely tonal. The Rekordbox spot-check decides whether this is good enough.
+- **Quality thresholds:** cliff = ≥ 25 dB drop staying ≥ 8 dB down, searched 21.8–11 kHz;
+  fake lossless ≤ 19.5 kHz, suspicious ≤ 20.5 kHz, lossy low bitrate < 256 kbps or cliff
+  < 17 kHz, VBR ≥ 200 kbps with cutoff ≥ 18.5 kHz is ok. Fixtures: fake-lossless WAV found
+  (cutoff 17.0 kHz), real WAV/FLAC/AIFF/M4A ok (no cliff), MP3 320 ok (20.4 kHz).
+- **Energy** = 0.5 · RMS + 0.3 · onset density + 0.2 · brightness, each as a library
+  percentile; recomputed after every analyze job.
+

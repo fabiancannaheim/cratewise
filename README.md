@@ -37,7 +37,8 @@ Windows (primary), macOS, Linux.
 uv run cratewise roots add "D:\Music"   # remember a music folder (nothing is read or changed)
 uv run cratewise roots list             # show music folders
 uv run cratewise scan                   # find audio files (read-only; rerun anytime)
-uv run cratewise analyze --cheap-only   # read file info + tags (read-only)
+uv run cratewise analyze --cheap-only   # read file info + tags only (fast, read-only)
+uv run cratewise analyze                # + BPM, key, loudness, quality, fingerprint (read-only)
 uv run cratewise roots remove 1         # forget folder #1 (files stay untouched)
 uv run cratewise status                 # where data lives + counts
 uv run cratewise serve                  # start the browser UI

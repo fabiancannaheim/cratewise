@@ -74,4 +74,11 @@ M4 — Audio analyzers (in progress)
   Test-copy run: stopped by Claude Code at 550/2028 tracks because the PC ran low on
   memory (7 workers + a parallel test run). 0 failures so far, files unchanged.
   Fixed: per-worker memory for tempo/key 220 → 70 MB (chunked STFT), decode no longer
-  holds the audio twice. Waiting for the user's OK to resume the run.
+  holds the audio twice. Audio workers now default to half the CPU cores.
+  Accuracy on the 550 finished tracks vs. tags: BPM 98.7 % (misses were 2:3 errors →
+  fixed with 3:2 candidates, tempo_key v2). Key only ~25 % exact vs Beatport tags →
+  new tonal chroma (harmonic/percussive + peaks): 39.9 % exact / 56.6 % neighbour on
+  700 tracks. D-018 written; ANALYSIS/ARCHITECTURE/README updated.
+  Next: user OK → re-run full analysis on the test copy (measure tracks/minute),
+  then the user spot-checks ~20 tracks' BPM/key against Rekordbox.
+  Known issue: key agreement with Beatport tags is modest; decide after the spot-check.

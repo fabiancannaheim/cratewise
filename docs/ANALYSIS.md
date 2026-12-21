@@ -17,14 +17,18 @@ then the expensive ones. The UI shows which tracks still lack audio analysis.
 
 ## Decoding (`core/audio.py`)
 
-- Use ffmpeg: `ffmpeg -nostdin -v error -i <path> -ac 1 -ar <sr> -f f32le -` and read
-  stdout into numpy. Time-limit the process (e.g. 120 s) and kill on timeout.
-- Different analyzers need different rates. Decode once at 44.1 kHz mono (quality needs
-  the full band); downsample in-process (e.g. `scipy.signal.resample_poly`) for
-  tempo/key (22.05 kHz) and fingerprinting (11.025 kHz, or let fpcalc decode itself).
-- For long files (> 15 min, DJ mixes), cap analysis: tempo/key use an excerpt, quality
-  uses a few excerpts. Mark long files (`duration_s > 900`) so the UI can tag them as
-  "mix/long".
+- One ffmpeg run per track (bundled binary, argument list, 180 s timeout), decoding at
+  most the first 600 s (`MAX_DECODE_SECONDS`; DJ mixes are capped, `capped=True`).
+  `asplit` sends the audio two ways:
+  - `ebur128=peak=true` on the original channels → integrated LUFS and true peak, parsed
+    from ffmpeg's log (stereo-correct; no pyloudnorm needed);
+  - mono float32 at 44.1 kHz to stdout → numpy (quality needs the full band).
+- Decoded once per track per job (`AnalysisContext.audio()`), shared by all audio
+  analyzers in the same worker process. Tempo/key/fingerprint use an 11,025 Hz copy
+  made with `scipy.signal.resample_poly` (also shared).
+- Decode errors become readable reasons ("damaged or not really audio data", "no
+  playable audio stream found", …) instead of raw ffmpeg output.
+- Long files (`duration_s > 900`) can be tagged "mix/long" by the UI.
 
 ## fileinfo (cheap)
 
@@ -63,32 +67,40 @@ they are grouped.
 
 ## loudness
 
-pyloudnorm integrated loudness (LUFS) on the full decode (or up to 10 min), and sample
-true peak (4× oversampled) in dBTP. Clipping ratio: fraction of samples with
-|x| ≥ 0.999 in runs of ≥ 3 samples.
+Integrated loudness (LUFS) and true peak (dBTP) from ffmpeg's EBU R128 filter on the
+decoded part. `clipping_ratio`: fraction of samples with |x| ≥ 0.999 in runs of ≥ 3
+samples (single full-scale samples are normal in mastered music).
 
 ## tempo_key
 
-**BPM.** librosa onset strength + tempogram on a centered excerpt (`analyze_seconds`,
-default 90 s, skipping intro/outro). Then:
-- Fold into the DJ range 70–180 BPM by doubling/halving; prefer 100–150 for electronic
-  music when ambiguous, but keep the raw estimate in `extra`.
-- Round to 0.01, and snap to integer if within 0.05 (most electronic tracks are integer BPM).
-- Confidence from tempogram peak sharpness.
-- If a `tag_bpm` exists and disagrees by > 2 % (after octave folding), raise a
-  `bpm_mismatch` info issue. Don't overwrite either value.
+Works on a centred excerpt of `analyze_seconds` (default 90 s) at 11,025 Hz. numpy/scipy
+only (D-018; no librosa).
 
-**Key.** Chroma (CQT) averaged over the excerpt, correlated with Krumhansl–Schmuckler
-(or Temperley/EDM-tuned) major/minor profiles for all 24 keys. Output key name, Camelot
-code, and confidence (margin between best and second best). Provide a mapping table
-key ↔ Camelot ↔ Open Key in one module.
+**BPM.** Spectral-flux onset envelope (FFT 1024, hop 128, log magnitude, slow drift
+removed) → autocorrelation → comb score over 50–250 BPM (lags at 1–4 beats). Then:
+- Candidates: the raw estimate ×½, ×2, ×¼, ×4 and the 3:2 relatives (×⅔, ×1.5, ×¾, ×4/3,
+  ×⅓, ×3; weighted 0.9, so they must be clearly stronger). Prior: 1.0 for 100–150 BPM,
+  0.9 above, 0.8 below. Result limited to 70–180 BPM.
+- Refined ±1.5 BPM in 0.01 steps with a 32-beat comb; snapped to an integer within 0.1.
+- Confidence 0–1 from how far the best score stands above the median.
+- `extra`: `bpm_raw`, `tag_bpm_agrees` (within 2 % after half/double folding). Neither
+  value is overwritten.
 
-This is a baseline. The interface must allow replacing it with a better model later
-(e.g. an ONNX key/tempo model) by bumping the analyzer version.
+**Key.** Tonal pitch-class profile: STFT (FFT 8192, hop 1024), 50–2500 Hz; drums removed
+with harmonic/percussive median filtering (31 frames vs 31 bins); only spectral peaks
+count; sqrt magnitude; averaged over the excerpt. Correlated with the Krumhansl–Kessler
+major/minor profiles for all 24 keys. Output: key name, Camelot, Open Key (`extra`), and
+confidence (margin best vs second best). `core/keys.py` maps key ↔ Camelot ↔ Open Key and
+parses tag values ("Amin", "F#m", "8A", "1m" …). `extra.tag_key_agrees` compares with
+the tag.
 
-**Energy (0–1).** Simple v1 metric: combination of RMS loudness in the excerpt,
-onset density and spectral flux, normalized against the library distribution
-(percentile), so it is relative to the user's own music. Document the formula in code.
+Accuracy against Beatport key tags on the user's test copy is limited (see D-018); the
+analyzer can be replaced by a better model later by bumping its version.
+
+**Energy (0–1).** Raw features per track in `extra.energy_raw`: RMS level (dB), onset
+density, spectral centroid (brightness). After every analyze job, `core/energy.py` turns
+each feature into a library percentile and stores
+`energy = 0.5·rms + 0.3·onsets + 0.2·brightness`, so it's relative to the user's own music.
 
 ## quality
 
@@ -102,32 +114,35 @@ essentially no energy. MP3 encoders low-pass predictably:
 | 256/320 kbps MP3 | ~19.5–20 kHz |
 | real lossless (CD) | ~21–22 kHz (sometimes lower for old masters) |
 
-Method: STFT over several excerpts (e.g. 5 × 10 s), average power spectrum in dB,
-find the highest frequency where the spectrum is within X dB of the 2–10 kHz band level
-before a steep drop (look for a "cliff": > 30 dB drop within ~500 Hz). Store `cutoff_hz`.
+Method: average power spectrum (100 Hz bands) over 5 × 10 s excerpts of the 44.1 kHz
+decode; search from 21.8 kHz down to 11 kHz for a "cliff": a drop of ≥ 25 dB versus the
+band just below, staying ≥ 8 dB down above it. `cutoff_hz` = the cliff, or 22,050 if none.
 
-Verdicts:
-- lossless file with a sharp cliff ≤ 19.5 kHz → `fake_lossless` (issue severity
-  `problem`, include the cutoff in details: "looks like a ~128 kbps MP3")
-- lossless with cliff 19.5–20.5 kHz → `suspicious` (could be 320 MP3, could be the master)
-- lossy with bitrate < 256 kbps or cutoff < 17 kHz → `low_bitrate` (warning)
+Verdicts (thresholds in `analyzers/quality.py`, D-018):
+- lossless with cliff ≤ 19.5 kHz → `fake_lossless` ("looks like a ~128 kbps MP3")
+- lossless with cliff 19.5–20.5 kHz → `suspicious`
+- lossy below 256 kbps, or with a cliff below 17 kHz → `low_bitrate`; VBR ≥ 200 kbps with a
+  cutoff ≥ 18.5 kHz counts as `ok` (LAME V0)
 - otherwise `ok`
+- silence, sample rate below 44.1 kHz, or a lossless cliff below 13 kHz → `unknown`
+  (old masters and dark tracks shouldn't raise false alarms)
 
-Quiet or very dark tracks can have no clear cliff: return `unknown`, not a false alarm.
-Tune thresholds against fixtures and the user's test folder; record final values in
-DECISIONS.md.
+Also: if the decoded audio is much shorter than the file claims (< 90 % − 1 s), `extra.
+truncated = true` plus a warning (a cut-off download).
 
 ## fingerprint
 
-Run `fpcalc -raw -json -length 120 <path>` (subprocess, arg list). Store the raw int32
-array as BLOB and the duration. Matching is done in the duplicate finder, not here.
+Chromaprint via the bundled `fpcalc`, fed with the already decoded audio (s16le 11,025 Hz
+mono on stdin, `-raw -json -length 120`), so the file isn't read twice. The result is the
+same as letting fpcalc decode the file. Stored as a little-endian uint32 BLOB plus the
+duration. Matching happens in the duplicate finder (M6), not here.
 
-## Performance targets (rough, on a normal laptop)
+## Performance
 
-- cheap analyzers: > 200 files/s (I/O bound)
-- full audio analysis: ~1–3 s per track per worker
-- a 30,000 track library on 7 workers: a few hours for the first full analysis; that's
-  acceptable but must be resumable and must not block the UI.
+- cheap analyzers: ~400 files/s on the test copy (I/O bound)
+- audio analysis: roughly 1–3 s per track per worker; workers default to half the CPU
+  cores, ~70–250 MB each (more for 10-minute files)
+- resumable and non-blocking (job system), so a long first run is acceptable
 
 ## Testing
 

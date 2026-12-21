@@ -37,8 +37,8 @@ app-data directory.
 | DB | SQLite via stdlib `sqlite3` | WAL mode, foreign keys on, own tiny migration runner |
 | Tags/file info | mutagen | pure Python, all formats |
 | Decoding | ffmpeg (bundled binary) | via `subprocess` with arg lists; decode to mono float PCM |
-| BPM / key / energy | numpy + librosa (v1), swappable | see ANALYSIS.md |
-| Loudness | pyloudnorm | EBU R128 |
+| BPM / key / energy | numpy + scipy (own code, D-018), swappable | see ANALYSIS.md |
+| Loudness | ffmpeg `ebur128` filter | EBU R128 LUFS + true peak (D-018) |
 | Fingerprint | Chromaprint `fpcalc` (bundled binary) | |
 | Frontend | Svelte 5 + Vite + TypeScript | built to static files, shipped inside the package |
 | Table | virtualized list, server-side filtering/sorting/paging | must handle 50k+ rows |
@@ -52,7 +52,7 @@ Node is needed only to develop/build the frontend. End users never need Node or 
 
 ### Why not Essentia directly?
 
-Essentia's Python package has no official Windows support. Version 1 uses librosa/numpy.
+Essentia's Python package has no official Windows support. Version 1 uses numpy/scipy.
 For version 2 (genre/mood models), use pretrained models exported to **ONNX** and run them
 with `onnxruntime`, which works on all three platforms. Record this in DECISIONS.md if it
 changes.
@@ -171,7 +171,7 @@ after; see CLEANUP.md for crash safety.
 - `JobRunner` runs in the server process. One job runs at a time per kind; scan and
   analyze can queue.
 - Cheap analyzers (file info, tags) run in a small thread pool: they mostly wait for
-  the disk. CPU-heavy analyzer work (M4) runs in a `ProcessPoolExecutor` (workers = CPU cores − 1,
+  the disk. CPU-heavy analyzer work (M4) runs in a `ProcessPoolExecutor` (workers = half the CPU cores,
   configurable). Each worker decodes and analyzes one track and returns results; the
   main process writes to the DB in batches (e.g. every 50 tracks) in one transaction.
 - Job state (`jobs` table) is persisted: status, totals, done count, errors count,
@@ -213,7 +213,7 @@ quarantine_dir = ""          # default: <first root>/_cratewise_quarantine
 exclude_globs = ["**/_cratewise_quarantine/**", "**/.Trash*/**", "**/$RECYCLE.BIN/**"]
 
 [analysis]
-workers = 0                  # 0 = auto (cores - 1)
+workers = 0                  # 0 = auto (half the CPU cores)
 analyze_seconds = 90         # length of excerpt used for tempo/key
 
 [server]
