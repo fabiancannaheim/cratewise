@@ -99,6 +99,18 @@ def serve(
     uvicorn.run(create_app(), host=DEFAULT_HOST, port=port, log_level="info")
 
 
+@app.command(name="app")
+def desktop_app(
+    no_window: Annotated[
+        bool, typer.Option("--no-window", help="No control window; stop with Ctrl+C.")
+    ] = False,
+) -> None:
+    """Start Cratewise like the downloadable app: server, browser and a small window."""
+    from cratewise.launcher import main
+
+    raise typer.Exit(main(["--no-window"] if no_window else []))
+
+
 @app.command()
 def status() -> None:
     """Show where Cratewise keeps its data and what's in the library."""

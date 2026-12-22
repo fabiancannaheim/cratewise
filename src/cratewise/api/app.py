@@ -81,7 +81,8 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
-        return {"status": "ok", "version": __version__}
+        # "app" lets a second start of the desktop app recognise a running Cratewise.
+        return {"status": "ok", "app": "cratewise", "version": __version__}
 
     app.include_router(jobs.router)
     app.include_router(tracks.router)

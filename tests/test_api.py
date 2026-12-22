@@ -44,7 +44,7 @@ def wait_done(client: TestClient, job_id: int, timeout: float = 20) -> dict[str,
 def test_health(client: TestClient) -> None:
     resp = client.get("/api/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok", "version": __version__}
+    assert resp.json() == {"status": "ok", "app": "cratewise", "version": __version__}
 
 
 def test_placeholder_page_without_built_ui(tmp_path: Path) -> None:
