@@ -265,3 +265,11 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
   quotes), `open -R` on macOS, `xdg-open <folder>` on Linux.
 - **UI preferences** (columns, saved filters) are JSON values in the `settings` table
   under `ui.<name>`; config.toml values are changed through `PUT /api/settings`.
+- **UI**: hash routes with the filters in the URL (bookmarkable, back button works);
+  the Library table is virtualized (only visible rows exist, pages of 200 fetched while
+  scrolling). "Re-analyze" on selected tracks sends `force: true` (re-runs even
+  up-to-date analyzers; only allowed together with `track_ids`). Energy (stored 0–1 as a
+  rank within the library) is shown as 0–10.
+- **DB connections in the API** are opened with `check_same_thread=False`: FastAPI may
+  open a request's connection in one worker thread and run the endpoint in another. Each
+  connection still serves one request only.

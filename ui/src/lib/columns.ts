@@ -1,0 +1,87 @@
+// Library table columns. `sort` is the API's sort name (null = not sortable).
+
+import type { Track } from './api'
+import * as f from './format'
+
+export type Column = {
+  id: string
+  label: string
+  width: number
+  sort: string | null
+  align?: 'right' | 'center'
+  value: (t: Track) => string
+  title?: (t: Track) => string
+}
+
+export const COLUMNS: Column[] = [
+  { id: 'artist', label: 'Artist', width: 200, sort: 'artist', value: (t) => t.artist ?? '' },
+  { id: 'title', label: 'Title', width: 240, sort: 'title', value: (t) => t.title ?? t.filename },
+  { id: 'mix', label: 'Mix', width: 140, sort: 'mix', value: (t) => t.mix ?? '' },
+  { id: 'bpm', label: 'BPM', width: 64, sort: 'bpm', align: 'right', value: (t) => f.bpm(t.bpm) },
+  { id: 'key', label: 'Key', width: 56, sort: 'key', align: 'center', value: (t) => t.key_camelot ?? '' },
+  {
+    id: 'duration',
+    label: 'Time',
+    width: 64,
+    sort: 'duration',
+    align: 'right',
+    value: (t) => f.duration(t.duration_s),
+  },
+  { id: 'format', label: 'Format', width: 64, sort: 'format', value: (t) => (t.ext ?? '').toUpperCase() },
+  { id: 'bitrate', label: 'Bitrate', width: 80, sort: 'bitrate', align: 'right', value: (t) => f.bitrate(t) },
+  {
+    id: 'quality',
+    label: 'Quality',
+    width: 110,
+    sort: 'quality',
+    value: (t) => (t.quality_verdict ? (f.VERDICTS[t.quality_verdict]?.label ?? t.quality_verdict) : ''),
+  },
+  { id: 'year', label: 'Year', width: 56, sort: 'year', align: 'right', value: (t) => (t.year ? String(t.year) : '') },
+  { id: 'label', label: 'Label', width: 140, sort: 'label', value: (t) => t.label ?? '' },
+  { id: 'genre', label: 'Genre', width: 120, sort: 'genre', value: (t) => t.genre_tag ?? '' },
+  { id: 'added', label: 'Added', width: 90, sort: 'added', value: (t) => f.fileDate(t.mtime_ns) },
+  // Off by default:
+  { id: 'album', label: 'Album', width: 160, sort: 'album', value: (t) => t.album ?? '' },
+  { id: 'energy', label: 'Energy', width: 64, sort: 'energy', align: 'right', value: (t) => f.energy(t.energy) },
+  { id: 'lufs', label: 'LUFS', width: 64, sort: 'lufs', align: 'right', value: (t) => f.num(t.lufs) },
+  {
+    id: 'cutoff',
+    label: 'Cutoff',
+    width: 72,
+    sort: 'cutoff',
+    align: 'right',
+    value: (t) => (t.cutoff_hz ? `${(t.cutoff_hz / 1000).toFixed(1)}k` : ''),
+  },
+  { id: 'size', label: 'Size', width: 72, sort: 'size', align: 'right', value: (t) => f.bytes(t.size_bytes) },
+  {
+    id: 'tag_bpm',
+    label: 'Tag BPM',
+    width: 70,
+    sort: null,
+    align: 'right',
+    value: (t) => f.bpm(t.tag_bpm),
+  },
+  { id: 'tag_key', label: 'Tag key', width: 70, sort: null, value: (t) => t.tag_key ?? '' },
+  { id: 'filename', label: 'File name', width: 260, sort: 'filename', value: (t) => t.filename },
+  { id: 'path', label: 'Path', width: 360, sort: 'path', value: (t) => t.path },
+]
+
+export const DEFAULT_VISIBLE = [
+  'artist',
+  'title',
+  'mix',
+  'bpm',
+  'key',
+  'duration',
+  'format',
+  'bitrate',
+  'quality',
+  'year',
+  'label',
+  'genre',
+  'added',
+]
+
+export type ColumnLayout = { visible: string[]; widths: Record<string, number> }
+
+export const COLUMN_BY_ID = new Map(COLUMNS.map((c) => [c.id, c]))

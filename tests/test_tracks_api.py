@@ -157,6 +157,11 @@ def test_sorting_puts_empty_values_last(client: TestClient, library: list[int]) 
     assert titles(client, sort="size", desc=True)[0] == "Guru"
 
 
+def test_ids_filter(client: TestClient, library: list[int]) -> None:
+    assert titles(client, ids=f"{library[0]},{library[2]}") == ["Other", "Jóga"]
+    assert client.get("/api/tracks", params={"ids": "1,x"}).status_code == 400
+
+
 def test_paging(client: TestClient, library: list[int]) -> None:
     page = client.get("/api/tracks", params={"limit": 2, "offset": 2}).json()
     assert page["total"] == 4
@@ -170,6 +175,16 @@ def test_bad_filters_are_400(
     resp = client.get("/api/tracks", params=params)
     assert resp.status_code == 400
     assert resp.json()["detail"]
+
+
+def test_parallel_requests(client: TestClient, library: list[int]) -> None:
+    # FastAPI may open a request's connection and run its endpoint in different threads.
+    from concurrent.futures import ThreadPoolExecutor
+
+    urls = ["/api/tracks/values/ext", "/api/stats", "/api/tracks", "/api/ui-settings"] * 10
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(lambda u: client.get(u).status_code, urls))
+    assert codes == [200] * len(urls)
 
 
 def test_value_lists(client: TestClient, library: list[int]) -> None:

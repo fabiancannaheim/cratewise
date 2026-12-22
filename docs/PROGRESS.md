@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M4 — Audio analyzers (in progress)
+M5 — Explore UI (built; M4 waits only for the Rekordbox spot-check)
 
 ## Status
 
@@ -14,8 +14,8 @@ M4 — Audio analyzers (in progress)
 | M1 Config, DB, migrations | ☑ done (CI green on Windows/macOS/Linux) |
 | M2 Scanner | ☑ done (CI green on Windows/macOS/Linux) |
 | M3 Jobs + cheap analyzers | ☑ done (CI green on Windows/macOS/Linux) |
-| M4 Audio analyzers | ◐ done locally; waiting for CI + Rekordbox spot-check |
-| M5 Explore UI | ☐ |
+| M4 Audio analyzers | ◐ CI green; waiting for the user's Rekordbox spot-check |
+| M5 Explore UI | ◐ built and tested locally; waiting for CI + the user's try-out |
 | M6 Cleanup | ☐ |
 | M7 Packaging & release | ☐ |
 
@@ -90,3 +90,14 @@ M4 — Audio analyzers (in progress)
   3 fake-lossless WAVs, 10 suspicious, ~150 "320 kbps" MP3s made from 128 kbps sources.
   295 tests. D-018 updated. Waiting for: CI (macOS runner capacity issue, re-run),
   user's Rekordbox spot-check of 20 tracks → then M4 done.
+- 2026-12-22 — M4 CI green. User OK'd starting M5 before their spot-check (key detection
+  is separate code). M5 built: API (track list with FTS search/filters/sort/paging,
+  detail, audio preview with range requests + FLAC conversion for AIFF/ALAC, spectrum,
+  show-in-folder, stats, settings, music folders, UI preferences, folder picker, forced
+  re-analysis of selected tracks) and the Svelte UI (sidebar, status bar with live job
+  progress + player, welcome screen, virtualized Library table with filter bar, Camelot
+  wheel, column chooser, saved views, track detail, Overview, Jobs, Settings). 50k-track
+  synthetic DB: all filters/sorts < 80 ms, Overview ~260 ms. Browser walkthrough on the
+  test-copy database (Edge via Playwright, read-only) found and fixed a thread bug in the
+  API's DB connections under parallel requests. 364 tests. D-019.
+  Next: user pushes → CI; user tries the UI on the test copy; Rekordbox spot-check (M4).

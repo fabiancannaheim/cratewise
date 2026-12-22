@@ -1,0 +1,194 @@
+<script lang="ts">
+  import { api, errorText, type Job, type JobError } from '../lib/api'
+  import { date } from '../lib/format'
+  import { ACTIVE, eta, jobState, JOB_LABELS } from '../lib/jobs.svelte'
+
+  let message = $state<string | null>(null)
+  let open = $state<number | null>(null)
+  let errors = $state<{ items: JobError[]; total: number } | null>(null)
+
+  const busy = $derived(jobState.jobs.some((j) => ACTIVE.includes(j.status)))
+
+  async function start(kind: string, params: Record<string, unknown> = {}) {
+    message = null
+    try {
+      await api.post('/api/jobs', { kind, params })
+    } catch (e) {
+      message = errorText(e)
+    }
+  }
+
+  async function control(job: Job, action: 'pause' | 'resume' | 'cancel') {
+    try {
+      await api.post(`/api/jobs/${job.id}/${action}`)
+    } catch (e) {
+      message = errorText(e)
+    }
+  }
+
+  async function toggle(job: Job) {
+    if (open === job.id) {
+      open = null
+      return
+    }
+    open = job.id
+    errors = null
+    try {
+      errors = await api.get(`/api/jobs/${job.id}/errors`, { limit: 500 })
+    } catch (e) {
+      message = errorText(e)
+    }
+  }
+
+  function summary(job: Job): string {
+    const r = job.result
+    if (!r) return job.message ?? ''
+    if (job.kind === 'scan') {
+      const parts = ['new', 'changed', 'moved', 'returned', 'now_missing']
+        .filter((k) => typeof r[k] === 'number' && (r[k] as number) > 0)
+        .map((k) => `${(r[k] as number).toLocaleString()} ${k.replace('now_', '')}`)
+      return parts.length ? parts.join(', ') : 'no changes'
+    }
+    if (job.kind === 'analyze') {
+      const n = r.tracks_analyzed as number | undefined
+      const s = r.seconds as number | undefined
+      return `${(n ?? 0).toLocaleString()} tracks analyzed${s && n ? ` in ${Math.round(s / 60)} min` : ''}`
+    }
+    return ''
+  }
+
+  function duration(job: Job): string {
+    if (!job.started_at) return ''
+    const end = job.finished_at ? new Date(job.finished_at).getTime() : Date.now()
+    const s = Math.round((end - new Date(job.started_at).getTime()) / 1000)
+    return s < 120 ? `${s} s` : `${Math.round(s / 60)} min`
+  }
+
+  const tone: Record<string, string> = {
+    completed: 'tone-ok',
+    failed: 'tone-bad',
+    interrupted: 'tone-warn',
+    cancelled: 'tone-muted',
+  }
+</script>
+
+<div class="page">
+  <h1>Jobs</h1>
+  <div class="buttons">
+    <button onclick={() => start('scan')}>Scan now</button>
+    <button onclick={() => start('analyze')} title="New tracks, changed files and analyzers that got better"
+      >Analyze new &amp; outdated</button
+    >
+    <button onclick={() => start('analyze', { retry_failed: true })}>Retry failed analyses</button>
+    {#if busy}<span class="muted">Jobs run one after another; new ones wait in the queue.</span>{/if}
+  </div>
+  {#if message}<p class="error">{message}</p>{/if}
+
+  <table class="plain">
+    <thead>
+      <tr><th>#</th><th>Job</th><th>Status</th><th>Progress</th><th>Result</th><th>Started</th><th>Took</th><th></th></tr>
+    </thead>
+    <tbody>
+      {#each jobState.jobs as job (job.id)}
+        <tr>
+          <td class="muted">{job.id}</td>
+          <td>{JOB_LABELS[job.kind] ?? job.kind}{job.params.track_ids ? ' (selected tracks)' : ''}{job.params
+              .retry_failed
+              ? ' (retry)'
+              : ''}</td>
+          <td class={tone[job.status] ?? ''}>{job.status}</td>
+          <td class="progress-cell">
+            {#if job.total}
+              <div class="progress"><div style="width: {(100 * job.done) / job.total}%"></div></div>
+              <span class="muted small">{job.done.toLocaleString()} / {job.total.toLocaleString()} {eta(job)}</span>
+            {:else if ACTIVE.includes(job.status)}
+              <span class="muted small">{job.message ?? 'waiting…'}</span>
+            {/if}
+          </td>
+          <td>
+            {summary(job)}
+            {#if job.errors}
+              <button class="link" onclick={() => toggle(job)}
+                >{job.errors.toLocaleString()} error{job.errors === 1 ? '' : 's'} {open === job.id ? '▴' : '▾'}</button
+              >
+            {/if}
+          </td>
+          <td class="muted small">{date(job.started_at ?? job.created_at)}</td>
+          <td class="muted small">{duration(job)}</td>
+          <td class="ctl">
+            {#if job.status === 'running'}
+              <button class="small" onclick={() => control(job, 'pause')}>Pause</button>
+            {:else if job.status === 'paused'}
+              <button class="small" onclick={() => control(job, 'resume')}>Resume</button>
+            {/if}
+            {#if ACTIVE.includes(job.status)}
+              <button class="small" onclick={() => control(job, 'cancel')}>Cancel</button>
+            {/if}
+          </td>
+        </tr>
+        {#if open === job.id}
+          <tr>
+            <td></td>
+            <td colspan="7">
+              {#if !errors}
+                <span class="muted">Loading…</span>
+              {:else}
+                <table class="plain errors">
+                  <tbody>
+                    {#each errors.items as e (e.id)}
+                      <tr>
+                        <td class="mono path" title={e.path}>{e.path}</td>
+                        <td class="muted">{e.analyzer ?? ''}</td>
+                        <td class="error">{e.error}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+                {#if errors.total > errors.items.length}
+                  <p class="muted">… and {errors.total - errors.items.length} more.</p>
+                {/if}
+                {#if job.kind === 'analyze'}
+                  <button class="small" onclick={() => start('analyze', { retry_failed: true })}>Retry failed</button>
+                {/if}
+              {/if}
+            </td>
+          </tr>
+        {/if}
+      {:else}
+        <tr><td colspan="8" class="muted">No jobs yet.</td></tr>
+      {/each}
+    </tbody>
+  </table>
+  <p class="muted small">
+    Pausing stops after the tracks in progress; resuming continues where it stopped. A cancelled or interrupted
+    analysis keeps everything finished so far — "Analyze new &amp; outdated" picks up the rest.
+  </p>
+</div>
+
+<style>
+  .buttons {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+  .progress-cell {
+    min-width: 180px;
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  .ctl {
+    white-space: nowrap;
+    text-align: right;
+  }
+  .errors td {
+    padding: 0.15rem 0.4rem;
+  }
+  .path {
+    max-width: 480px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>

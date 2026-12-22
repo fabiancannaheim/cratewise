@@ -1,0 +1,224 @@
+// Small hand-written client for the Python API (see src/cratewise/api/routes).
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+type Params = Record<string, string | number | boolean | string[] | null | undefined>
+
+export function queryString(params: Params): string {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v === null || v === undefined || v === '') continue
+    if (Array.isArray(v)) {
+      if (v.length) qs.set(k, v.join(','))
+    } else qs.set(k, String(v))
+  }
+  const s = qs.toString()
+  return s ? `?${s}` : ''
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  // Every request that changes something carries this header (CSRF guard, D-017).
+  if (method !== 'GET') headers['X-Cratewise'] = '1'
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const resp = await fetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!resp.ok) {
+    let msg = `${resp.status} ${resp.statusText}`
+    try {
+      const data = await resp.json()
+      if (typeof data.detail === 'string') msg = data.detail
+      else if (Array.isArray(data.detail)) msg = data.detail.map((d: { msg: string }) => d.msg).join('; ')
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(resp.status, msg)
+  }
+  return (await resp.json()) as T
+}
+
+export const api = {
+  get: <T>(path: string, params: Params = {}) => request<T>('GET', path + queryString(params)),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  del: <T>(path: string) => request<T>('DELETE', path),
+}
+
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+// ------------------------------------------------------------------- types
+
+export type Track = {
+  id: number
+  root_id: number
+  path: string
+  rel_path: string | null
+  filename: string
+  ext: string | null
+  size_bytes: number | null
+  status: string
+  first_seen_at: string | null
+  mtime_ns: number | null
+  codec: string | null
+  is_lossless: number | null
+  bitrate_kbps: number | null
+  bitrate_mode: string | null
+  sample_rate: number | null
+  bit_depth: number | null
+  duration_s: number | null
+  artist: string | null
+  title: string | null
+  mix: string | null
+  album: string | null
+  label: string | null
+  year: number | null
+  genre_tag: string | null
+  tag_bpm: number | null
+  tag_key: string | null
+  has_artwork: number | null
+  bpm: number | null
+  key_camelot: string | null
+  energy: number | null
+  lufs: number | null
+  quality_verdict: string | null
+  cutoff_hz: number | null
+}
+
+export type TrackPage = { items: Track[]; total: number; limit: number; offset: number }
+
+export type AnalysisRun = {
+  analyzer: string
+  version: number
+  status: string
+  error: string | null
+  ran_at: string | null
+  duration_ms: number | null
+  extra: Record<string, unknown> | null
+}
+
+export type DuplicateMember = {
+  id: number
+  path: string
+  artist: string | null
+  title: string | null
+  mix: string | null
+  ext: string | null
+  bitrate_kbps: number | null
+  is_lossless: number | null
+  duration_s: number | null
+  quality_verdict: string | null
+  score: number | null
+  reasons: unknown
+}
+
+export type TrackDetail = Track & {
+  [key: string]: unknown
+  key: string | null
+  bpm_confidence: number | null
+  key_confidence: number | null
+  peak_db: number | null
+  clipping_ratio: number | null
+  container: string | null
+  channels: number | null
+  album_artist: string | null
+  catalog_no: string | null
+  comment: string | null
+  isrc: string | null
+  has_fingerprint: boolean
+  analysis_runs: AnalysisRun[]
+  issues: { id: number; kind: string; severity: string; details: unknown; status: string }[]
+  duplicate_groups: {
+    id: number
+    kind: string
+    confidence: number | null
+    keeper_track_id: number | null
+    status: string
+    members: DuplicateMember[]
+  }[]
+}
+
+export type Job = {
+  id: number
+  kind: string
+  params: Record<string, unknown>
+  status: string
+  total: number | null
+  done: number
+  errors: number
+  message: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  result: Record<string, unknown> | null
+}
+
+export type JobError = {
+  id: number
+  track_id: number | null
+  path: string | null
+  analyzer: string | null
+  error: string | null
+  at: string
+}
+
+export type Root = {
+  id: number
+  path: string
+  added_at: string
+  enabled: boolean
+  track_count: number
+}
+
+export type Counted<T = string> = { value: T; n: number }
+
+export type Stats = {
+  totals: { tracks: number; size_bytes: number; duration_s: number; lossless: number; analyzed: number }
+  formats: Counted[]
+  quality: Counted[]
+  bpm: Counted<number>[]
+  keys: Counted[]
+  year_released: Counted<number>[]
+  year_added: Counted<number>[]
+  problems: {
+    fake_lossless: number
+    low_bitrate: number
+    suspicious: number
+    missing_tags: number
+    duplicate_groups: number
+    reclaimable_bytes: number
+    open_issues: number
+  }
+}
+
+export type Config = {
+  library: { quarantine_dir: string; exclude_globs: string[] }
+  analysis: { workers: number; analyze_seconds: number }
+  server: { port: number; open_browser: boolean }
+}
+
+export type Settings = {
+  config: Config | null
+  config_error: string | null
+  auto_workers: number
+  paths: { config_file: string; database: string; logs: string }
+  binaries: Record<string, { path: string | null; version: string | null }>
+}
+
+export type FolderList = {
+  path: string | null
+  parent: string | null
+  folders: { name: string; path: string }[]
+}

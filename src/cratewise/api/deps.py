@@ -18,8 +18,8 @@ def app_paths(request: Request) -> AppPaths:
 
 
 def db(request: Request) -> Iterator[sqlite3.Connection]:
-    """One connection per request (SQLite connections can't be shared across threads)."""
-    conn = connect(app_paths(request).db_file)
+    """One connection per request, used by that request only."""
+    conn = connect(app_paths(request).db_file, any_thread=True)
     try:
         yield conn
     finally:

@@ -1,0 +1,93 @@
+// Display helpers.
+
+export function duration(s: number | null | undefined): string {
+  if (s === null || s === undefined) return ''
+  const total = Math.round(s)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const sec = String(total % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+export function longDuration(s: number): string {
+  const h = s / 3600
+  if (h >= 48) return `${Math.round(h / 24)} days`
+  return h >= 1 ? `${h.toFixed(1)} hours` : `${Math.round(s / 60)} minutes`
+}
+
+export function bytes(n: number | null | undefined): string {
+  if (n === null || n === undefined) return ''
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let v = n
+  let i = 0
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000
+    i++
+  }
+  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`
+}
+
+export function bpm(v: number | null | undefined): string {
+  if (v === null || v === undefined) return ''
+  return Number.isInteger(v) ? String(v) : v.toFixed(1)
+}
+
+export function num(v: number | null | undefined, digits = 1): string {
+  return v === null || v === undefined ? '' : v.toFixed(digits)
+}
+
+/** Energy is stored 0–1 (rank within the library); shown as 0–10. */
+export function energy(v: number | null | undefined): string {
+  return v === null || v === undefined ? '' : (v * 10).toFixed(1)
+}
+
+export function count(n: number): string {
+  return n.toLocaleString()
+}
+
+/** "320 kbps" for lossy, "24-bit" for lossless. */
+export function bitrate(t: {
+  is_lossless: number | null
+  bitrate_kbps: number | null
+  bit_depth: number | null
+  bitrate_mode?: string | null
+}): string {
+  if (t.is_lossless) return t.bit_depth ? `${t.bit_depth}-bit` : 'lossless'
+  if (!t.bitrate_kbps) return ''
+  return `${t.bitrate_kbps}${t.bitrate_mode === 'VBR' ? ' VBR' : ''}`
+}
+
+export function date(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
+}
+
+export function fileDate(ns: number | null | undefined): string {
+  if (!ns) return ''
+  return new Date(ns / 1e6).toLocaleDateString()
+}
+
+export const VERDICTS: Record<string, { label: string; tone: string; help: string }> = {
+  ok: { label: 'OK', tone: 'ok', help: 'Sounds like its format promises.' },
+  fake_lossless: {
+    label: 'Fake lossless',
+    tone: 'bad',
+    help: 'A lossless file made from an MP3/AAC: it only sounds as good as that source.',
+  },
+  low_bitrate: {
+    label: 'Low bitrate',
+    tone: 'warn',
+    help: 'Lossy file below club quality, or made from a lower-bitrate source.',
+  },
+  suspicious: {
+    label: 'Suspicious',
+    tone: 'warn',
+    help: 'Lossless, but cut off around 20 kHz: maybe from a 320 kbps MP3, maybe just the master.',
+  },
+  unknown: { label: 'Unknown', tone: 'muted', help: 'Too quiet, dark or short to judge.' },
+}
+
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}

@@ -37,6 +37,13 @@ def _split(values: list[str]) -> list[str]:
     return [v.strip() for item in values for v in item.split(",") if v.strip()]
 
 
+def _ids(values: list[str]) -> list[int]:
+    try:
+        return [int(v) for v in _split(values)]
+    except ValueError as e:
+        raise HTTPException(400, "ids must be track numbers") from e
+
+
 @router.get("/tracks")
 def tracks_list(
     conn: Conn,
@@ -56,6 +63,7 @@ def tracks_list(
     label: str | None = None,
     genre: str | None = None,
     root_id: int | None = None,
+    ids: CsvList = [],  # noqa: B006
     status: CsvList = [],  # noqa: B006
     sort: str = "artist",
     desc: bool = False,
@@ -79,6 +87,7 @@ def tracks_list(
         label=label or None,
         genre=genre or None,
         root_id=root_id,
+        ids=_ids(ids),
         statuses=_split(status) or ["present"],
         sort=sort,
         desc=desc,

@@ -1,79 +1,83 @@
 <script lang="ts">
-  type Health = { status: string; version: string }
+  import { onMount } from 'svelte'
+  import { api, type Root } from './lib/api'
+  import { connectJobs, whenJobFinishes } from './lib/jobs.svelte'
+  import { route } from './lib/router.svelte'
+  import Sidebar from './components/Sidebar.svelte'
+  import StatusBar from './components/StatusBar.svelte'
+  import Welcome from './pages/Welcome.svelte'
+  import Library from './pages/Library.svelte'
+  import Overview from './pages/Overview.svelte'
+  import Jobs from './pages/Jobs.svelte'
+  import Settings from './pages/Settings.svelte'
+  import Later from './pages/Later.svelte'
 
-  let health = $state<Health | null>(null)
-  let error = $state<string | null>(null)
+  let roots = $state<Root[] | null>(null)
+  let serverDown = $state(false)
 
-  async function check() {
-    error = null
+  async function loadRoots() {
     try {
-      const resp = await fetch('/api/health')
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      health = (await resp.json()) as Health
-    } catch (e) {
-      health = null
-      error = e instanceof Error ? e.message : String(e)
+      roots = await api.get<Root[]>('/api/roots')
+      serverDown = false
+    } catch {
+      serverDown = true
     }
   }
 
-  check()
+  const theme = localStorage.getItem('cratewise.theme')
+  if (theme) document.documentElement.dataset.theme = theme
+
+  onMount(() => {
+    loadRoots()
+    connectJobs()
+    return whenJobFinishes(loadRoots)
+  })
 </script>
 
-<main>
-  <h1>Cratewise</h1>
-  <p class="muted">Local music library manager</p>
-
-  <section>
-    {#if health}
-      <p><span class="dot ok"></span> Server is running · version {health.version}</p>
-    {:else if error}
-      <p><span class="dot bad"></span> Can't reach the server ({error})</p>
+<div class="shell">
+  <Sidebar />
+  <main>
+    {#if serverDown}
+      <div class="page">
+        <h1>Can't reach Cratewise</h1>
+        <p>The Cratewise program doesn't answer. Is it still running?</p>
+        <button onclick={loadRoots}>Try again</button>
+      </div>
+    {:else if roots === null}
+      <div class="page muted">Loading…</div>
+    {:else if roots.length === 0 && route.page !== 'settings'}
+      <Welcome onadded={loadRoots} />
+    {:else if route.page === 'library'}
+      <Library />
+    {:else if route.page === 'overview'}
+      <Overview />
+    {:else if route.page === 'jobs'}
+      <Jobs />
+    {:else if route.page === 'settings'}
+      <Settings onrootschanged={loadRoots} />
+    {:else if route.page === 'duplicates' || route.page === 'issues' || route.page === 'history'}
+      <Later page={route.page} />
     {:else}
-      <p class="muted">Checking server…</p>
+      <div class="page">
+        <h1>Page not found</h1>
+        <a href="#/library">Go to the library</a>
+      </div>
     {/if}
-    <button onclick={check}>Check again</button>
-  </section>
-</main>
+  </main>
+  <StatusBar />
+</div>
 
 <style>
+  .shell {
+    display: grid;
+    grid-template-columns: var(--sidebar) 1fr;
+    grid-template-rows: 1fr auto;
+    height: 100vh;
+    min-width: 1024px;
+  }
   main {
-    max-width: 40rem;
-    margin: 4rem auto;
-    padding: 0 1rem;
-  }
-  h1 {
-    margin-bottom: 0;
-    color: var(--accent);
-  }
-  .muted {
-    color: var(--muted);
-  }
-  section {
-    margin-top: 2rem;
-    padding: 1rem 1.25rem;
-    background: var(--surface);
-    border-radius: 8px;
-  }
-  .dot {
-    display: inline-block;
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: 50%;
-    margin-right: 0.4rem;
-  }
-  .ok {
-    background: var(--ok);
-  }
-  .bad {
-    background: var(--bad);
-  }
-  button {
-    font: inherit;
-    padding: 0.35rem 0.9rem;
-    border-radius: 6px;
-    border: 1px solid var(--muted);
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
 </style>

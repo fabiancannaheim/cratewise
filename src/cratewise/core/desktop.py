@@ -39,6 +39,16 @@ def _drives() -> list[str]:
     return [f"{c}:\\" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{c}:\\").exists()]
 
 
+_HIDDEN_OR_SYSTEM = 0x2 | 0x4  # Windows FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM
+
+
+def _hidden(entry: os.DirEntry[str]) -> bool:
+    if entry.name.startswith((".", "$")):
+        return True
+    attrs = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+    return bool(attrs & _HIDDEN_OR_SYSTEM)
+
+
 def list_folders(path: str | None, platform: str = sys.platform) -> dict[str, Any]:
     """Subfolders of `path` for the folder picker. Without a path: the starting points
     (drives on Windows; home and / elsewhere)."""
@@ -66,7 +76,7 @@ def list_folders(path: str | None, platform: str = sys.platform) -> dict[str, An
         with os.scandir(p) as it:
             for entry in it:
                 try:
-                    if entry.is_dir() and not entry.name.startswith((".", "$")):
+                    if entry.is_dir() and not _hidden(entry):
                         folders.append({"name": entry.name, "path": entry.path})
                 except OSError:
                     continue

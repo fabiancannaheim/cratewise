@@ -1,0 +1,242 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { api, errorText, type Root, type Settings } from '../lib/api'
+  import { date } from '../lib/format'
+  import FolderPicker from '../components/FolderPicker.svelte'
+
+  let { onrootschanged }: { onrootschanged: () => void } = $props()
+
+  let roots = $state<Root[]>([])
+  let s = $state<Settings | null>(null)
+  let newRoot = $state('')
+  let message = $state<{ text: string; error: boolean } | null>(null)
+
+  // Editable copies of config values.
+  let workers = $state(0)
+  let seconds = $state(90)
+  let quarantine = $state('')
+  let port = $state(8765)
+  let openBrowser = $state(true)
+
+  function say(text: string, error = false) {
+    message = { text, error }
+  }
+
+  async function load() {
+    try {
+      ;[roots, s] = await Promise.all([api.get<Root[]>('/api/roots'), api.get<Settings>('/api/settings')])
+      if (s.config) {
+        workers = s.config.analysis.workers
+        seconds = s.config.analysis.analyze_seconds
+        quarantine = s.config.library.quarantine_dir
+        port = s.config.server.port
+        openBrowser = s.config.server.open_browser
+      }
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+  onMount(load)
+
+  async function addRoot() {
+    try {
+      const r = await api.post<Root>('/api/roots', { path: newRoot.trim() })
+      newRoot = ''
+      await load()
+      onrootschanged()
+      say(`Added ${r.path}. Start a scan to read it.`)
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  async function setEnabled(r: Root, enabled: boolean) {
+    try {
+      await api.patch(`/api/roots/${r.id}`, { enabled })
+      await load()
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  async function removeRoot(r: Root) {
+    const ok = confirm(
+      `Forget ${r.path}?\n\nCratewise forgets its ${r.track_count} tracks and their analysis. ` +
+        'Nothing on disk is touched; you can add the folder again later (it would need a new analysis).',
+    )
+    if (!ok) return
+    try {
+      await api.del(`/api/roots/${r.id}`)
+      await load()
+      onrootschanged()
+      say(`Forgot ${r.path}.`)
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  async function scan() {
+    try {
+      await api.post('/api/jobs', { kind: 'scan' })
+      await api.post('/api/jobs', { kind: 'analyze' })
+      say('Scan and analysis queued: see the status bar.')
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  async function save() {
+    try {
+      const before = s?.config?.server.port
+      s = await api.put<Settings>('/api/settings', {
+        analysis: { workers: Number(workers), analyze_seconds: Number(seconds) },
+        library: { quarantine_dir: quarantine.trim() },
+        server: { port: Number(port), open_browser: openBrowser },
+      })
+      say(before !== Number(port) ? 'Saved. The new port is used after restarting Cratewise.' : 'Saved.')
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+</script>
+
+<div class="page">
+  <h1>Settings</h1>
+  {#if message}<p class={{ error: message.error, 'tone-ok': !message.error }}>{message.text}</p>{/if}
+
+  <section class="card">
+    <h2>Music folders</h2>
+    <p class="muted small">Cratewise only reads these folders. Files are only ever changed from the Cleanup pages, after you confirm.</p>
+    <table class="plain">
+      <thead><tr><th>Folder</th><th>Tracks</th><th>Added</th><th>Scan</th><th></th></tr></thead>
+      <tbody>
+        {#each roots as r (r.id)}
+          <tr class={{ off: !r.enabled }}>
+            <td class="mono">{r.path}</td>
+            <td>{r.track_count.toLocaleString()}</td>
+            <td class="muted">{date(r.added_at)}</td>
+            <td>
+              <label
+                ><input
+                  type="checkbox"
+                  checked={r.enabled}
+                  onchange={(e) => setEnabled(r, (e.target as HTMLInputElement).checked)}
+                /> included</label
+              >
+            </td>
+            <td><button class="small" onclick={() => removeRoot(r)}>Forget…</button></td>
+          </tr>
+        {:else}
+          <tr><td colspan="5" class="muted">No music folders yet.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+    <div class="add">
+      <FolderPicker bind:value={newRoot} />
+      <button disabled={!newRoot.trim()} onclick={addRoot}>Add folder</button>
+      <button class="primary" disabled={!roots.length} onclick={scan}>Scan now</button>
+    </div>
+  </section>
+
+  {#if s}
+    <section class="card">
+      <h2>Analysis</h2>
+      {#if s.config_error}<p class="error">config.toml has an error: {s.config_error}</p>{/if}
+      <div class="form">
+        <label for="workers">Parallel workers</label>
+        <div>
+          <input id="workers" type="number" min="0" max="64" bind:value={workers} />
+          <span class="muted small"
+            >0 = automatic ({s.auto_workers} on this computer). More is faster but makes the computer busier and needs
+            ~250 MB memory each.</span
+          >
+        </div>
+        <label for="seconds">Seconds analyzed per track</label>
+        <div>
+          <input id="seconds" type="number" min="10" max="600" bind:value={seconds} />
+          <span class="muted small">BPM and key use this much from the middle of each track.</span>
+        </div>
+      </div>
+
+      <h2>Cleanup</h2>
+      <div class="form">
+        <label for="quarantine">Quarantine folder</label>
+        <div>
+          <input id="quarantine" class="wide" bind:value={quarantine} placeholder="(automatic)" />
+          <div class="muted small">
+            Where removed duplicates are moved (never deleted). Empty = a <span class="mono">_cratewise_quarantine</span>
+            folder inside your first music folder.
+          </div>
+        </div>
+      </div>
+
+      <h2>Server</h2>
+      <div class="form">
+        <label for="port">Port</label>
+        <div><input id="port" type="number" min="1" max="65535" bind:value={port} /></div>
+        <label for="open">Open browser on start</label>
+        <div><input id="open" type="checkbox" bind:checked={openBrowser} /></div>
+      </div>
+      <div class="save"><button class="primary" onclick={save}>Save settings</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Tools and files</h2>
+      <dl class="facts">
+        {#each Object.entries(s.binaries) as [name, b] (name)}
+          <dt>{name}</dt>
+          <dd>
+            {#if b.path}<span class="mono">{b.path}</span><br /><span class="muted small">{b.version}</span>{:else}<span
+                class="error">not found</span
+              >{/if}
+          </dd>
+        {/each}
+        <dt>Settings file</dt>
+        <dd class="mono">{s.paths.config_file}</dd>
+        <dt>Database</dt>
+        <dd class="mono">{s.paths.database}</dd>
+        <dt>Logs</dt>
+        <dd class="mono">{s.paths.logs}</dd>
+      </dl>
+    </section>
+  {/if}
+</div>
+
+<style>
+  section {
+    margin-bottom: 1rem;
+    max-width: 980px;
+  }
+  section h2:first-child {
+    margin-top: 0;
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  .add {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    align-items: start;
+  }
+  tr.off td {
+    opacity: 0.55;
+  }
+  .form {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 0.6rem 1rem;
+    align-items: baseline;
+  }
+  .form input[type='number'] {
+    width: 90px;
+    margin-right: 0.5rem;
+  }
+  .wide {
+    width: 100%;
+  }
+  .save {
+    margin-top: 1rem;
+  }
+</style>

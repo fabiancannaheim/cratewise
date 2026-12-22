@@ -73,6 +73,7 @@ class TrackQuery:
     label: str | None = None
     genre: str | None = None
     root_id: int | None = None
+    ids: list[int] = field(default_factory=list)  # only these tracks (e.g. a selection)
     statuses: list[str] = field(default_factory=lambda: ["present"])
     sort: str = "artist"
     desc: bool = False
@@ -159,6 +160,8 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     if query.genre:
         where.append("t.genre_tag = ? COLLATE NOCASE")
         args.append(query.genre)
+    if query.ids:
+        in_list("t.id", query.ids)
     if query.root_id is not None:
         where.append("t.root_id = ?")
         args.append(query.root_id)

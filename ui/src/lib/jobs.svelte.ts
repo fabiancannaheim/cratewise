@@ -1,0 +1,58 @@
+// Live job list from the server (Server-Sent Events). One connection for the whole app.
+
+import type { Job } from './api'
+
+export const ACTIVE = ['queued', 'running', 'paused']
+
+export const jobState = $state<{ jobs: Job[]; connected: boolean }>({
+  jobs: [],
+  connected: false,
+})
+
+type Listener = (finished: Job) => void
+const onFinish: Listener[] = []
+
+/** Call `fn` whenever a job finishes (e.g. to reload the track list after a scan). */
+export function whenJobFinishes(fn: Listener): () => void {
+  onFinish.push(fn)
+  return () => {
+    const i = onFinish.indexOf(fn)
+    if (i >= 0) onFinish.splice(i, 1)
+  }
+}
+
+let source: EventSource | null = null
+
+export function connectJobs(): void {
+  if (source) return
+  source = new EventSource('/api/jobs/stream')
+  source.addEventListener('open', () => (jobState.connected = true))
+  source.addEventListener('error', () => (jobState.connected = false))
+  source.addEventListener('jobs', (ev) => {
+    const next = (JSON.parse((ev as MessageEvent).data) as { jobs: Job[] }).jobs
+    const before = new Map(jobState.jobs.map((j) => [j.id, j.status]))
+    for (const j of next) {
+      const was = before.get(j.id)
+      if (was && ACTIVE.includes(was) && !ACTIVE.includes(j.status)) onFinish.forEach((fn) => fn(j))
+    }
+    jobState.jobs = next
+    jobState.connected = true
+  })
+}
+
+export function activeJob(): Job | undefined {
+  return jobState.jobs.find((j) => j.status === 'running') ?? jobState.jobs.find((j) => ACTIVE.includes(j.status))
+}
+
+/** Rough time left, from progress so far. */
+export function eta(job: Job): string {
+  if (!job.started_at || !job.total || job.done <= 0 || job.status !== 'running') return ''
+  const elapsed = (Date.now() - new Date(job.started_at).getTime()) / 1000
+  const left = (elapsed / job.done) * (job.total - job.done)
+  if (!Number.isFinite(left) || left < 0) return ''
+  if (left < 90) return `${Math.round(left)} s left`
+  if (left < 5400) return `${Math.round(left / 60)} min left`
+  return `${(left / 3600).toFixed(1)} h left`
+}
+
+export const JOB_LABELS: Record<string, string> = { scan: 'Scan', analyze: 'Analysis' }

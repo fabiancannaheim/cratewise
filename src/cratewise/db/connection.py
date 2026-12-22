@@ -21,10 +21,15 @@ def utc_now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def connect(db_file: Path) -> sqlite3.Connection:
-    """Open (creating if needed) the database. Transactions are explicit: see `transaction`."""
+def connect(db_file: Path, *, any_thread: bool = False) -> sqlite3.Connection:
+    """Open (creating if needed) the database. Transactions are explicit: see `transaction`.
+
+    `any_thread`: the connection may be used from another thread than the one that opened
+    it (never from two at once). The API needs this: FastAPI opens a request's connection
+    in one worker thread and may run the endpoint in another.
+    """
     db_file.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_file, isolation_level=None)
+    conn = sqlite3.connect(db_file, isolation_level=None, check_same_thread=not any_thread)
     conn.row_factory = sqlite3.Row
     for pragma in PRAGMAS:
         conn.execute(pragma)
