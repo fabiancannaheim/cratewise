@@ -1,0 +1,115 @@
+"""Issue finder: every v1 rule, and recomputing without losing "ignore"."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from cratewise.core import issues
+from cratewise.core.library import add_root
+from cratewise.db import open_database
+from tests.cleanup_helpers import insert_track
+
+
+def row(**kw: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "id": 1, "status": "present", "is_lossless": 0, "bitrate_kbps": 320, "cutoff_hz": 20000,
+        "quality_verdict": "ok", "artist": "A", "title": "T", "clipping_ratio": 0.01,
+        "duration_s": 400.0, "tag_bpm": None, "bpm": 124.0, "fileinfo_status": "ok",
+        "fileinfo_error": None, "tag_bpm_agrees": None,
+    }  # fmt: skip
+    return base | kw
+
+
+def kinds(r: dict[str, Any]) -> list[str]:
+    return [f.kind for f in issues.detect(r)]
+
+
+def test_clean_track_has_no_issues() -> None:
+    assert kinds(row()) == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected", "words"),
+    [
+        ({"status": "missing"}, ["missing_file"], "Not found"),
+        ({"status": "unreadable", "fileinfo_error": "bad header"}, ["unreadable"], "bad header"),
+        ({"fileinfo_status": "failed"}, ["unreadable"], "Can't be read"),
+        ({"is_lossless": 1, "quality_verdict": "fake_lossless", "cutoff_hz": 16100},
+         ["fake_lossless"], "16.1 kHz (typical of a 128 kbps MP3)"),
+        ({"is_lossless": 1, "quality_verdict": "suspicious", "cutoff_hz": 20100},
+         ["suspicious_lossless"], "20.1 kHz"),
+        ({"quality_verdict": "low_bitrate", "bitrate_kbps": 128, "cutoff_hz": 16000},
+         ["low_bitrate"], "128 kbps, sound up to 16.0 kHz"),
+        ({"quality_verdict": "low_bitrate", "bitrate_kbps": 320, "cutoff_hz": 16000},
+         ["low_bitrate"], "Says 320 kbps"),
+        ({"artist": "", "title": None}, ["missing_tags"], "No artist and no title tag"),
+        ({"clipping_ratio": 0.15}, ["clipping"], "15%"),
+        ({"tag_bpm": 150.0, "bpm": 120.0, "tag_bpm_agrees": 0}, ["bpm_mismatch"], "150"),
+        ({"duration_s": 12.0}, ["tiny_file"], "12 seconds"),
+    ],
+)  # fmt: skip
+def test_rules(changes: dict[str, Any], expected: list[str], words: str) -> None:
+    found = issues.detect(row(**changes))
+    assert [f.kind for f in found] == expected
+    assert words in found[0].details["text"]
+
+
+def test_tag_bpm_that_agrees_is_fine() -> None:
+    assert kinds(row(tag_bpm=62.0, bpm=124.0, tag_bpm_agrees=1)) == []
+
+
+@pytest.fixture
+def conn(tmp_path: Path) -> sqlite3.Connection:
+    c = open_database(tmp_path / "db.sqlite3")
+    music = tmp_path / "Music"
+    music.mkdir()
+    add_root(c, music)
+    return c
+
+
+def test_find_issues_recompute_keeps_ignored(conn: sqlite3.Connection) -> None:
+    a = insert_track(conn, 1, Path("/m/a.mp3"), artist="", title="T", duration_s=300.0)
+    b = insert_track(
+        conn, 1, Path("/m/b.flac"), artist="B", title="T", duration_s=300.0, is_lossless=1,
+        quality_verdict="fake_lossless", cutoff_hz=16000,
+    )  # fmt: skip
+    insert_track(conn, 1, Path("/m/q.mp3"), artist="", title="", status="quarantined")
+    res = issues.find_issues(conn)
+    assert (res.added, res.open) == (2, 2)
+    assert res.by_kind == {"missing_tags": 1, "fake_lossless": 1}
+
+    (issue_a,) = conn.execute("SELECT id FROM issues WHERE track_id=?", (a,)).fetchone()
+    assert issues.set_issue_status(conn, [issue_a], "ignored") == 1
+    res = issues.find_issues(conn)
+    assert (res.added, res.open, res.ignored) == (0, 1, 1)
+    status = conn.execute("SELECT status FROM issues WHERE id=?", (issue_a,)).fetchone()[0]
+    assert status == "ignored"
+
+    # Fixed outside Cratewise: the open issue goes away.
+    conn.execute("UPDATE tracks SET quality_verdict='ok' WHERE id=?", (b,))
+    res = issues.find_issues(conn)
+    assert (res.removed, res.open) == (1, 0)
+
+    counts = issues.issue_counts(conn)
+    assert counts["missing_tags"] == {"open": 0, "ignored": 1}
+    with pytest.raises(ValueError):
+        issues.set_issue_status(conn, [issue_a], "resolved")
+
+
+def test_bpm_mismatch_from_analysis_runs(conn: sqlite3.Connection) -> None:
+    t = insert_track(conn, 1, Path("/m/a.mp3"), artist="A", title="T", tag_bpm=150.0, bpm=120.0)
+    conn.execute(
+        "INSERT INTO analysis_runs (track_id, analyzer, version, status, extra)"
+        " VALUES (?, 'tempo_key', 4, 'ok', ?)",
+        (t, json.dumps({"tag_bpm_agrees": False})),
+    )
+    issues.find_issues(conn)
+    items, total = issues.list_issues(conn, kind="bpm_mismatch")
+    assert total == 1
+    assert items[0]["details"]["text"] == "Tag says 150 BPM, detected 120.0 BPM."
+    assert items[0]["artist"] == "A"

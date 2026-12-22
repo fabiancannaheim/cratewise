@@ -70,6 +70,13 @@ class AnalysisConfig:
 
 
 @dataclass
+class CleanupConfig:
+    # Keeper choice in duplicate groups (docs/CLEANUP.md -> Keeper scoring).
+    preferred_formats: list[str] = field(default_factory=lambda: ["aiff", "flac", "wav", "mp3"])
+    preferred_folders: list[str] = field(default_factory=list)  # e.g. the Beatport downloads
+
+
+@dataclass
 class ServerConfig:
     port: int = 8765
     open_browser: bool = True
@@ -79,12 +86,14 @@ class ServerConfig:
 class Config:
     library: LibraryConfig = field(default_factory=LibraryConfig)
     analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
+    cleanup: CleanupConfig = field(default_factory=CleanupConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
 
 
 _SECTIONS: dict[str, type[Any]] = {
     "library": LibraryConfig,
     "analysis": AnalysisConfig,
+    "cleanup": CleanupConfig,
     "server": ServerConfig,
 }
 
