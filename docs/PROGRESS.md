@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M6 — Cleanup (built; waiting for CI and the user's try-out on the test copy)
+M7 — Packaging & first release (built; waiting for the first tagged release + the user's test)
 
 ## Status
 
@@ -16,8 +16,8 @@ M6 — Cleanup (built; waiting for CI and the user's try-out on the test copy)
 | M3 Jobs + cheap analyzers | ☑ done (CI green on Windows/macOS/Linux) |
 | M4 Audio analyzers | ◐ CI green; waiting for the user's Rekordbox spot-check |
 | M5 Explore UI | ◐ CI green; waiting for the user's try-out |
-| M6 Cleanup | ◐ built and tested locally; waiting for CI + the user resolving/undoing on the test copy |
-| M7 Packaging & release | ☐ |
+| M6 Cleanup | ◐ CI green (macOS runner capacity aside); waiting for the user resolving/undoing on the test copy |
+| M7 Packaging & release | ◐ built; Windows build + self-test pass locally; waiting for the first release run + the user's real-library test |
 
 ## Open questions for the user
 
@@ -118,3 +118,21 @@ M6 — Cleanup (built; waiting for CI and the user's try-out on the test copy)
   status. 438 tests. D-020.
   Next: user pushes → CI; user tries resolving some groups on the test copy and undoes a
   batch (M6 done criterion); Rekordbox spot-check (M4); M5 try-out.
+- 2026-12-22 (cont.) — M6 CI green except macOS (runner capacity). User away until
+  later; asked to continue with M7. M7 built: desktop launcher (server thread, small Tk
+  window "Open Cratewise / Quit", logs to file, single instance, port fallback,
+  `cratewise app`), app icon (also replaces Vite's placeholder favicon), PyInstaller
+  one-folder spec + `scripts/build_app.py` (self-test of the built app: server, UI, scan
+  and full analysis of a generated tone with 2 worker processes; licenses incl. every
+  bundled Python package; "Read me first.txt"; archive), `release.yml` (tag v* → builds on
+  3 OSes → GitHub pre-release; manual runs = test builds), README user guide (install,
+  first scan, cleanup, quarantine, data folders, backup). Tray icon vs window decided as
+  window (D-021; user can still change it). Found and fixed during the build: a module
+  missing from the package (caught by the self-test). Windows zip 114 MB; built,
+  unzipped to a path with spaces and "ü", self-test passes; window shown and closed
+  cleanly. Note for the user: mutagen is GPL, so the packaged app is GPL as a whole.
+  448 tests. D-021.
+  Next: user pushes → CI; then either "Run workflow" (test build) or push tag v0.1.0 →
+  download the Windows zip, run it, first read-only scan + analysis of the real library
+  (M7 done criterion). Still open: M4 Rekordbox spot-check, M5 try-out, M6 resolve/undo
+  on the test copy.

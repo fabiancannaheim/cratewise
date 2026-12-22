@@ -69,50 +69,50 @@ cratewise/
 ├── src/cratewise/
 │   ├── __init__.py
 │   ├── __main__.py            # python -m cratewise
+│   ├── cli.py                 # `cratewise …` commands
+│   ├── launcher.py            # desktop app: server thread + small control window, self-test (D-021)
 │   ├── config.py              # load/save TOML, defaults, paths via platformdirs
 │   ├── paths.py               # all path helpers: normalization, long-path, comparison keys
 │   ├── db/
 │   │   ├── connection.py      # connect(), pragmas, transaction helpers
-│   │   ├── migrate.py         # migration runner
+│   │   ├── migrate.py         # migration runner (+ backup before upgrading)
 │   │   └── migrations/        # 0001_initial.sql, 0002_….sql
 │   ├── core/
 │   │   ├── library.py         # library roots, track lookup
 │   │   ├── scanner.py         # filesystem walk, change detection
-│   │   ├── jobs.py            # JobRunner, job state, progress events
+│   │   ├── jobs.py            # JobRunner (two lanes: main + file actions), job state, progress
 │   │   ├── plugins.py         # registry + base classes
 │   │   ├── pipeline.py        # decides which analyzers need to run for which tracks
-│   │   └── audio.py           # shared decoding (ffmpeg → numpy), caching per job
+│   │   ├── audio.py           # shared decoding (ffmpeg → numpy)
+│   │   ├── binaries.py        # finds the bundled ffmpeg / fpcalc
+│   │   ├── tracks.py  stats.py  preview.py  desktop.py   # browsing API helpers
+│   │   ├── duplicates.py      # duplicate groups + keeper scoring
+│   │   ├── issues.py          # issue rules
+│   │   └── actions.py         # quarantine / undo engine, crash recovery
 │   ├── analyzers/             # one module per analyzer plugin
-│   │   ├── fileinfo.py
-│   │   ├── tags.py
-│   │   ├── hashing.py
-│   │   ├── loudness.py
-│   │   ├── tempo_key.py
-│   │   ├── quality.py
-│   │   └── fingerprint.py
-│   ├── cleanup/
-│   │   ├── duplicates.py      # grouping + keeper scoring
-│   │   └── issues.py          # issue rules
-│   ├── actions/
-│   │   ├── base.py            # Action interface, ActionLog
-│   │   └── quarantine.py      # move to quarantine / restore
+│   │   ├── fileinfo.py  tags.py  loudness.py  tempo_key.py  quality.py  fingerprint.py
+│   │   └── …                  # shared helpers (audiofile, riff, titles)
 │   ├── api/
 │   │   ├── app.py             # FastAPI app factory, static UI mount
-│   │   └── routes/            # tracks.py, jobs.py, duplicates.py, issues.py, actions.py, settings.py, audio.py
-│   ├── cli.py
-│   └── bin/                   # bundled ffmpeg / fpcalc per platform (downloaded at build time, git-ignored)
+│   │   └── routes/            # tracks.py, jobs.py, cleanup.py, settings.py
+│   ├── resources/             # window icon
+│   ├── static/                # built UI (npm run build; git-ignored)
+│   └── bin/                   # ffmpeg / fpcalc for this platform (downloaded; git-ignored)
 ├── ui/                        # Svelte app
 │   ├── package.json
 │   └── src/
 ├── tests/
-│   ├── fixtures/              # generator script, NOT committed audio (except tiny files)
+│   ├── fixtures/              # generator output (git-ignored), no real music
 │   └── …
 ├── scripts/
 │   ├── fetch_binaries.py      # downloads ffmpeg + fpcalc for current platform
-│   └── make_fixtures.py
+│   ├── make_fixtures.py       # synthetic test audio
+│   ├── make_icon.py           # app icon
+│   └── build_app.py           # PyInstaller build + self-test + licenses + zip
+├── packaging/                 # PyInstaller spec, entry script, icons, license texts, release notes
 └── .github/workflows/
     ├── ci.yml                 # lint + tests on win/mac/linux
-    └── release.yml            # PyInstaller builds on tag
+    └── release.yml            # app builds on tag v* (or by hand), GitHub Release
 ```
 
 ## Plugin system

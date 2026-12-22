@@ -327,3 +327,47 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
 - **Plans** live in server memory for an hour and can be used once.
 - After an analysis (whole library), duplicates and issues are recomputed automatically;
   issues also after a scan and after moving files.
+
+
+## D-021 M7: packaging and release
+
+- **Control window, not a tray icon** (MILESTONES asked to decide with the user; they
+  were away, so this default was picked and can be swapped): double-clicking the app
+  starts the server, opens the browser and shows a small "Cratewise is running" window
+  with **Open Cratewise** / **Quit** and a "Show log files" link. Built with Tk, which
+  comes with Python: no extra dependency, behaves the same on Windows, macOS and Linux.
+  A tray icon (pystray) needs Pillow plus per-OS quirks (main thread on macOS,
+  AppIndicator on Linux). Closing the window = Quit; if a job is running it asks first
+  (work done is kept; quarantine moves stay undoable). Without a screen it serves until
+  Ctrl+C. `cratewise app` starts the same thing from a checkout.
+- **Single instance**: `/api/health` now says `"app": "cratewise"`. Starting again while
+  it runs just opens the browser. If the configured port is used by another program,
+  the next free one (up to +19) is taken.
+- **Windowed app, logs to file**: no console window; `cratewise.log` in the log folder
+  (rotating, 5 MB × 4). stdout/stderr go to the same file.
+- **PyInstaller one-folder build** (`packaging/cratewise.spec`, `scripts/build_app.py`):
+  the UI, migrations, ffmpeg/fpcalc and the window icon inside; `.app` bundle on macOS.
+  PyInstaller and Pillow are a separate `build` dependency group, so normal installs
+  and CI tests don't get them. Analysis worker processes work thanks to
+  `multiprocessing.freeze_support()` in `packaging/cratewise_app.py`.
+- **Self-test before packing**: the built app runs `--self-test` in a throw-away data
+  folder: start the server, load the UI, scan and fully analyze one generated test tone
+  with 2 worker processes. The build fails if any analyzer fails. Found a real problem
+  on the first try (a module missing from the build), so it stays.
+- **Archives**: `Cratewise-<version>-<os>-<arch>.zip` (`.tar.gz` on Linux, so file
+  permissions survive) containing the app, "Read me first.txt" (with the SmartScreen /
+  Gatekeeper steps) and `LICENSES/`. Windows x64 ~115 MB. macOS: Apple-chip build only
+  (GitHub's Intel Mac runners are being retired); unsigned, ad-hoc signed by PyInstaller.
+- **Licenses**: `LICENSES/` holds Cratewise's MIT license, GPL-3.0 (FFmpeg), Chromaprint's
+  license + LGPL-2.1, Python's license and every bundled Python package's license files,
+  listed in `THIRD-PARTY-NOTICES.md` (generated from the installed package metadata).
+  Note: **mutagen** (tag reading) is GPL-2.0-or-later and is linked into the app, so the
+  packaged app as a whole is distributed under GPL terms. That's fine for a free,
+  open-source app (the source is public); Cratewise's own code stays MIT. If the app
+  were ever sold closed-source, mutagen would have to be replaced.
+- **Release workflow** (`release.yml`): a tag `v*` builds on Windows, macOS and Linux,
+  checks the tag matches `pyproject.toml`'s version, and publishes a GitHub *pre-release*
+  (version 0.x) with the archives. "Run workflow" by hand makes test builds (archives
+  attached to the run, no release).
+- **Icon**: a record in a crate, teal on dark (`scripts/make_icon.py`, same drawing as
+  `ui/public/favicon.svg`, which replaces Vite's placeholder logo).

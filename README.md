@@ -10,7 +10,7 @@ be undone.
 
 It runs entirely on your own computer. No account, no cloud, no AI service required.
 
-> Status: in early development. See [docs/PROGRESS.md](docs/PROGRESS.md).
+> Status: first test releases (version 0.x). See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Platforms
 
@@ -31,7 +31,105 @@ Windows (primary), macOS, Linux.
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Current status, updated as work happens |
 | [CLAUDE.md](CLAUDE.md) | Working rules for AI coding assistants on this repo |
 
-## Using Cratewise (so far)
+## Using Cratewise
+
+### Install
+
+Download the file for your computer from the
+[Releases page](https://github.com/fabiancannaheim/cratewise/releases) (under "Assets"):
+
+| Your computer | File |
+|---|---|
+| Windows 10/11 (64-bit) | `Cratewise-<version>-windows-x86_64.zip` |
+| Mac with Apple chip (M1 or newer) | `Cratewise-<version>-macos-arm64.zip` |
+| Linux (64-bit) | `Cratewise-<version>-linux-x86_64.tar.gz` |
+
+Unzip it anywhere (e.g. `Documents\Cratewise`). Nothing else is needed: no Python, no
+installer. To update, replace the folder with the new one; your data is kept elsewhere
+(see below).
+
+**Start it:**
+
+- **Windows:** double-click `Cratewise\Cratewise.exe`. The first time, Windows may say
+  "Windows protected your PC" because the app isn't signed with a paid certificate:
+  click **More info → Run anyway**.
+- **macOS:** move `Cratewise.app` into Applications, then **right-click → Open → Open**
+  the first time. On newer macOS versions: open it once, then go to
+  **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Linux:** run `Cratewise/Cratewise`.
+
+Cratewise opens in your web browser (address `http://127.0.0.1:8765`; it only talks to
+your own computer). A small **"Cratewise is running"** window stays open: **Open
+Cratewise** brings the browser page back, **Quit** stops it. Starting Cratewise again
+while it runs just opens the browser page.
+
+### First scan
+
+1. Pick your music folder on the welcome screen and click **Start scan**. Cratewise
+   only reads your files: nothing is changed, moved or deleted.
+2. The scan finds the files and reads tags (a few minutes for a big library). Then the
+   audio analysis starts in the background: BPM, key, loudness, quality (fake lossless,
+   low bitrate) and a fingerprint for duplicates. It takes about 1–2 seconds per track
+   (a 10,000-track library: a few hours). Progress is in the status bar at the bottom.
+3. You can browse the **Library** while it works. Quitting is safe: next time it
+   continues where it stopped (**Jobs → Analyze new & outdated**).
+
+More folders (e.g. a second drive, a kDrive folder or a NAS share) can be added under
+**Settings → Music folders**. Run **Scan now** after adding files; only new and changed
+files are analyzed again.
+
+### Cleaning up
+
+- **Duplicates** lists groups of the same track (exact copies, the same recording in
+  different files, or the same name). The ★ marks the copy Cratewise suggests keeping,
+  with the reasons (lossless, real quality, complete tags …). Listen with ▶, pick
+  another copy with its number, then **Resolve**: the other copies go to quarantine.
+  **Not duplicates** hides a group for good. Keys: `J`/`K` next/previous, `1`–`9` choose,
+  `Enter` resolve, `N` not duplicates, `Space` play.
+  Prefer a folder (say your Beatport downloads) or format? **Settings → Which copy to
+  keep**.
+- **Issues** lists fake lossless files, low bitrates, missing tags, clipping and more,
+  each with a sentence explaining it. **Ignore** hides an issue for good; selected tracks
+  can be moved to quarantine.
+- Any track can also be moved to quarantine from the **Library** (select →
+  **Quarantine…**).
+
+Before anything moves, Cratewise shows exactly which files and asks you to confirm.
+
+### The quarantine (nothing is ever deleted)
+
+Cratewise never deletes music. Removed files are **moved** into a quarantine folder,
+by default `_cratewise_quarantine` inside your first music folder, one subfolder per
+action, with the original folder structure inside. The **History** page shows every
+action: **Undo** puts a whole action back, **Restore** a single file. When you're sure,
+delete the old folders inside the quarantine yourself to free disk space (**History →
+Open quarantine folder**).
+
+Tip: close Rekordbox before cleaning up, so no files are in use.
+
+### Your data and backups
+
+Cratewise keeps its own data (database, settings, logs) outside the app folder. The
+exact locations are on the **Settings** page (section "Tools and files"):
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Database | `%LOCALAPPDATA%\cratewise\cratewise.sqlite3` | `~/Library/Application Support/cratewise/` | `~/.local/share/cratewise/` |
+| Settings (`config.toml`) | `%LOCALAPPDATA%\cratewise\` | `~/Library/Application Support/cratewise/` | `~/.config/cratewise/` |
+| Logs | `%LOCALAPPDATA%\cratewise\Logs\` | `~/Library/Logs/cratewise/` | `~/.local/state/cratewise/log/` |
+
+**Backup:** quit Cratewise, then copy the database file (`cratewise.sqlite3`) somewhere
+safe. It holds all analysis results, your decisions (keepers, ignored issues) and the
+History needed to undo quarantine moves. Cratewise also makes an automatic copy
+(`cratewise.sqlite3.bak-…`) next to it before each database upgrade. To restore, quit
+Cratewise and copy the file back.
+
+**Uninstall:** delete the app folder, and the data folders above if you don't want to
+keep the analysis.
+
+### Command line (advanced)
+
+Everything above also works from a terminal in a development checkout:
 
 ```powershell
 uv run cratewise roots add "D:\Music"   # remember a music folder (nothing is read or changed)
@@ -41,10 +139,9 @@ uv run cratewise analyze --cheap-only   # read file info + tags only (fast, read
 uv run cratewise analyze                # + BPM, key, loudness, quality, fingerprint (read-only)
 uv run cratewise roots remove 1         # forget folder #1 (files stay untouched)
 uv run cratewise status                 # where data lives + counts
-uv run cratewise serve                  # start the browser UI
+uv run cratewise serve                  # start the browser UI (server only)
+uv run cratewise app                    # start like the downloadable app (with the small window)
 ```
-
-Audio analysis (BPM, key, quality) comes next (see docs/MILESTONES.md).
 
 ## Development quick start
 
@@ -84,3 +181,13 @@ uv run mypy src tests scripts
 
 Working on the UI with live reload: run `uv run cratewise serve --no-open` in one window
 and `cd ui; npm run dev` in another, then open http://localhost:5173.
+
+Building the downloadable app yourself (needs the built UI and the binaries from above):
+
+```powershell
+uv run --group build scripts/build_app.py   # -> dist\Cratewise-<version>-<os>-<arch>.zip
+```
+
+The GitHub workflow `release.yml` does this on Windows, macOS and Linux when a tag like
+`v0.1.0` is pushed (it must match the version in `pyproject.toml`), and publishes a
+Release. "Run workflow" on the Actions tab makes a test build without a release.
