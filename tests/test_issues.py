@@ -20,7 +20,7 @@ def row(**kw: Any) -> dict[str, Any]:
         "id": 1, "status": "present", "is_lossless": 0, "bitrate_kbps": 320, "cutoff_hz": 20000,
         "quality_verdict": "ok", "artist": "A", "title": "T", "clipping_ratio": 0.01,
         "duration_s": 400.0, "tag_bpm": None, "bpm": 124.0, "fileinfo_status": "ok",
-        "fileinfo_error": None, "tag_bpm_agrees": None,
+        "fileinfo_error": None, "tags_status": "ok", "tag_bpm_agrees": None,
     }  # fmt: skip
     return base | kw
 
@@ -59,6 +59,10 @@ def test_rules(changes: dict[str, Any], expected: list[str], words: str) -> None
     assert words in found[0].details["text"]
 
 
+def test_tags_not_read_yet_are_not_missing() -> None:
+    assert kinds(row(artist=None, title=None, tags_status=None)) == []
+
+
 def test_tag_bpm_that_agrees_is_fine() -> None:
     assert kinds(row(tag_bpm=62.0, bpm=124.0, tag_bpm_agrees=1)) == []
 
@@ -74,6 +78,11 @@ def conn(tmp_path: Path) -> sqlite3.Connection:
 
 def test_find_issues_recompute_keeps_ignored(conn: sqlite3.Connection) -> None:
     a = insert_track(conn, 1, Path("/m/a.mp3"), artist="", title="T", duration_s=300.0)
+    conn.execute(
+        "INSERT INTO analysis_runs (track_id, analyzer, version, status)"
+        " VALUES (?, 'tags', 1, 'ok')",
+        (a,),
+    )
     b = insert_track(
         conn, 1, Path("/m/b.flac"), artist="B", title="T", duration_s=300.0, is_lossless=1,
         quality_verdict="fake_lossless", cutoff_hz=16000,

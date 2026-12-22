@@ -257,7 +257,7 @@ def test_cross_drive_move_after_exdev(tmp_path: Path, monkeypatch: pytest.Monkey
     """Same drive by the numbers, but the OS says otherwise: fall back to copying."""
     src = write_file(tmp_path / "src.mp3", b"data")
     real_rename = Path.rename
-    calls = []
+    calls: list[int] = []
 
     def rename(self: Path, target: Any) -> Any:
         if not calls and self.name == "src.mp3":

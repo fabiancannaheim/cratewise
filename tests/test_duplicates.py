@@ -14,6 +14,7 @@ from cratewise.core import duplicates as d
 from cratewise.core.library import add_root
 from cratewise.core.matching import match_key
 from cratewise.db import open_database
+from cratewise.paths import path_key
 from tests.cleanup_helpers import insert_track, make_fp, noisy
 
 
@@ -191,7 +192,7 @@ def test_keeper_reasons_and_preferences() -> None:
         has_artwork=1, filename="A - T (M).aiff", path="/music/Beatport/A - T (M).aiff",
         cutoff_hz=None,
     )  # fmt: skip
-    score, reasons = d.score_track(t, preferred_folder_keys=[d.path_key("/music/Beatport")])
+    score, reasons = d.score_track(t, preferred_folder_keys=[path_key("/music/Beatport")])
     texts = [r.text for r in reasons]
     assert texts == [
         "lossless", "sound up to 22.1 kHz", "AIFF (preferred format)", "complete tags",

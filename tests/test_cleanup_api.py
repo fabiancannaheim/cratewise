@@ -50,6 +50,11 @@ def ids(paths: AppPaths, music: Path) -> dict[str, int]:
         conn, root.id, write_file(music / "untagged.mp3", b"other"), root=music,
         content_hash="o", title="Other", duration_s=300.0,
     )  # fmt: skip
+    conn.executemany(
+        "INSERT INTO analysis_runs (track_id, analyzer, version, status)"
+        " VALUES (?, 'tags', 1, 'ok')",
+        [(keep,), (copy,), (other,)],
+    )
     conn.close()
     return {"keep": keep, "copy": copy, "other": other}
 
@@ -209,7 +214,7 @@ def test_quarantine_folder_endpoints(
     info = client.get("/api/actions/quarantine").json()
     assert info == {"folder": str(music / "_cratewise_quarantine"), "exists": False}
     opened: list[Any] = []
-    monkeypatch.setattr(desktop.subprocess, "Popen", lambda *a, **k: opened.append(a))
+    monkeypatch.setattr("cratewise.core.desktop.subprocess.Popen", lambda *a, **k: opened.append(a))
     assert client.post("/api/actions/quarantine/open", headers=WRITE).status_code == 404
     (music / "_cratewise_quarantine").mkdir()
     assert client.post("/api/actions/quarantine/open", headers=WRITE).status_code == 200

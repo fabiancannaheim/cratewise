@@ -77,11 +77,13 @@ def _rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         SELECT t.id, t.status, t.is_lossless, t.bitrate_kbps, t.cutoff_hz, t.quality_verdict,
                t.artist, t.title, t.clipping_ratio, t.duration_s, t.tag_bpm, t.bpm,
                fi.status AS fileinfo_status, fi.error AS fileinfo_error,
+               tg.status AS tags_status,
                json_extract(tk.extra, '$.tag_bpm_agrees') AS tag_bpm_agrees
         FROM tracks t
         JOIN library_roots r ON r.id = t.root_id AND r.enabled = 1
         LEFT JOIN analysis_runs fi ON fi.track_id = t.id AND fi.analyzer = 'fileinfo'
         LEFT JOIN analysis_runs tk ON tk.track_id = t.id AND tk.analyzer = 'tempo_key'
+        LEFT JOIN analysis_runs tg ON tg.track_id = t.id AND tg.analyzer = 'tags'
         WHERE t.status IN ('present', 'missing', 'unreadable')
         """
     ).fetchall()
@@ -129,8 +131,9 @@ def detect(r: sqlite3.Row | dict[str, Any]) -> list[Found]:
             text = f"Low quality: {kbps or '?'} kbps."
         add("low_bitrate", text, bitrate_kbps=kbps, cutoff_hz=cutoff)
 
+    # Only once the tags were read: right after a scan every track would look untagged.
     missing = [f for f in ("artist", "title") if not (r[f] or "").strip()]
-    if missing:
+    if missing and r["tags_status"] == "ok":
         add("missing_tags", f"No {' and no '.join(missing)} tag.", fields=missing)
 
     ratio = r["clipping_ratio"]
