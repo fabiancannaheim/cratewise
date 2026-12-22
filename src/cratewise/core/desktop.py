@@ -1,0 +1,77 @@
+"""Talking to the user's desktop: show a file in Explorer/Finder, and list folders for
+the folder picker (browsers can't hand out absolute paths). Nothing here changes files."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from cratewise.core.binaries import no_window
+
+
+def reveal_command(path: Path, platform: str = sys.platform) -> list[str] | str:
+    """Command that opens the file's folder with the file selected (Linux: just the folder)."""
+    if platform == "win32":
+        # Explorer only understands `/select,"C:\path"` with the quotes after the comma,
+        # which an argument list can't express, so this one is a command line. Windows
+        # paths can't contain quotes, so the path can't break out of them.
+        return f'explorer /select,"{path}"'
+    if platform == "darwin":
+        return ["open", "-R", str(path)]
+    return ["xdg-open", str(path.parent)]
+
+
+def reveal(path: Path) -> None:
+    if not path.exists() and not path.parent.is_dir():
+        raise FileNotFoundError(f"{path.parent} doesn't exist (any more).")
+    cmd = reveal_command(path if path.exists() else path.parent)
+    # Explorer returns exit code 1 even on success; fire and forget.
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **no_window())
+
+
+def _drives() -> list[str]:
+    listdrives = getattr(os, "listdrives", None)  # Python 3.12+, Windows only
+    if listdrives is not None:
+        return list(listdrives())
+    return [f"{c}:\\" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if Path(f"{c}:\\").exists()]
+
+
+def list_folders(path: str | None, platform: str = sys.platform) -> dict[str, Any]:
+    """Subfolders of `path` for the folder picker. Without a path: the starting points
+    (drives on Windows; home and / elsewhere)."""
+    if not path:
+        if platform == "win32":
+            places = [{"name": d, "path": d} for d in _drives()]
+        else:
+            places = [{"name": "/", "path": "/"}]
+            for extra in ("/Volumes", "/mnt", "/media"):
+                if Path(extra).is_dir():
+                    places.append({"name": extra, "path": extra})
+        home = Path.home()
+        music = home / "Music"
+        shortcuts = [{"name": "Home", "path": str(home)}]
+        if music.is_dir():
+            shortcuts.append({"name": "Music", "path": str(music)})
+        return {"path": None, "parent": None, "folders": shortcuts + places}
+    p = Path(path).expanduser()
+    if not p.is_absolute():
+        raise ValueError("Please give a full path, starting at a drive or /.")
+    if not p.is_dir():
+        raise FileNotFoundError(f"{p} is not a folder.")
+    folders = []
+    try:
+        with os.scandir(p) as it:
+            for entry in it:
+                try:
+                    if entry.is_dir() and not entry.name.startswith((".", "$")):
+                        folders.append({"name": entry.name, "path": entry.path})
+                except OSError:
+                    continue
+    except PermissionError as e:
+        raise PermissionError(f"No permission to look inside {p}.") from e
+    folders.sort(key=lambda f: f["name"].casefold())
+    parent = str(p.parent) if p.parent != p else None
+    return {"path": str(p), "parent": parent, "folders": folders}

@@ -245,3 +245,23 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
   `low_bitrate`, including ~150 files labelled 320 kbps whose cutoff is 15–17 kHz (made
   from 128 kbps sources); all 58 AACs `low_bitrate`. 1803 tracks peak above 0 dBFS.
 
+
+## D-019 M5: browsing API
+
+- **Track list**: filters become one SQL `WHERE` (FTS5 for text: every word must match as
+  a word prefix, words are quoted so user text can't break the query). Sorting puts empty
+  values last in both directions; ids are sorted first and the page's columns fetched
+  afterwards, so deep pages stay fast. 50k synthetic tracks: every filter/sort < 80 ms,
+  Overview numbers ~260 ms (`tests/test_tracks_perf.py`; target < 300 ms).
+- **"Added"** (sort and Overview chart) is the file's date on disk, not the scan date:
+  the first scan sees the whole library at once.
+- **Preview audio**: files browsers can play (MP3, FLAC, PCM WAV, AAC, Ogg) are sent as
+  they are, with range requests for seeking. Others (AIFF, ALAC, MP3-in-WAV, WMA …) are
+  converted once by ffmpeg into a 16-bit FLAC copy in `<data>/preview-cache/` (max 1 GB,
+  oldest removed first). FLAC because it's lossless, always built into ffmpeg and plays in
+  every current browser; a whole file (not a live stream) so seeking works.
+- **Show in folder**: `explorer /select,"<path>"` on Windows (Explorer needs the quotes
+  after the comma, so this one call uses a command line; Windows paths can't contain
+  quotes), `open -R` on macOS, `xdg-open <folder>` on Linux.
+- **UI preferences** (columns, saved filters) are JSON values in the `settings` table
+  under `ui.<name>`; config.toml values are changed through `PUT /api/settings`.

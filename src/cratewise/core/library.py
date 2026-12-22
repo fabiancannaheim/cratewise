@@ -111,6 +111,18 @@ def remove_root(conn: sqlite3.Connection, root_id: int) -> int:
     return root.track_count
 
 
+def set_root_enabled(conn: sqlite3.Connection, root_id: int, enabled: bool) -> Root:
+    """Disabled folders are skipped by scans; their tracks stay in the database."""
+    with transaction(conn):
+        cur = conn.execute(
+            "UPDATE library_roots SET enabled = ? WHERE id = ?", (int(enabled), root_id)
+        )
+    root = get_root(conn, root_id)
+    if cur.rowcount == 0 or root is None:
+        raise RootError(f"No library folder with number {root_id}.")
+    return root
+
+
 @dataclass(frozen=True)
 class LibraryStatus:
     roots: int
