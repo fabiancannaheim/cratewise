@@ -54,6 +54,19 @@
       const s = r.seconds as number | undefined
       return `${(n ?? 0).toLocaleString()} tracks analyzed${s && n ? ` in ${Math.round(s / 60)} min` : ''}`
     }
+    if (job.kind === 'find_duplicates') {
+      const g = (r.groups as number | undefined) ?? 0
+      return `${g.toLocaleString()} duplicate group${g === 1 ? '' : 's'}`
+    }
+    if (job.kind === 'find_issues') {
+      const n = (r.open as number | undefined) ?? 0
+      return `${n.toLocaleString()} open issue${n === 1 ? '' : 's'}`
+    }
+    if (job.kind === 'apply_actions' || job.kind === 'undo_actions') {
+      const done = (r.done as number | undefined) ?? 0
+      const failed = (r.failed as number | undefined) ?? 0
+      return `${done.toLocaleString()} moved${failed ? `, ${failed.toLocaleString()} failed` : ''}`
+    }
     return ''
   }
 
@@ -80,7 +93,8 @@
       >Analyze new &amp; outdated</button
     >
     <button onclick={() => start('analyze', { retry_failed: true })}>Retry failed analyses</button>
-    {#if busy}<span class="muted">Jobs run one after another; new ones wait in the queue.</span>{/if}
+    <button onclick={() => start('find_duplicates')}>Find duplicates</button>
+    {#if busy}<span class="muted">Jobs run one after another; new ones wait in the queue (moving files doesn't wait for an analysis).</span>{/if}
   </div>
   {#if message}<p class="error">{message}</p>{/if}
 

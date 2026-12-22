@@ -10,7 +10,10 @@
   import Overview from './pages/Overview.svelte'
   import Jobs from './pages/Jobs.svelte'
   import Settings from './pages/Settings.svelte'
-  import Later from './pages/Later.svelte'
+  import Duplicates from './pages/Duplicates.svelte'
+  import Issues from './pages/Issues.svelte'
+  import History from './pages/History.svelte'
+  import QuarantineDialog from './components/QuarantineDialog.svelte'
 
   let roots = $state<Root[] | null>(null)
   let serverDown = $state(false)
@@ -55,8 +58,12 @@
       <Jobs />
     {:else if route.page === 'settings'}
       <Settings onrootschanged={loadRoots} />
-    {:else if route.page === 'duplicates' || route.page === 'issues' || route.page === 'history'}
-      <Later page={route.page} />
+    {:else if route.page === 'duplicates'}
+      <Duplicates />
+    {:else if route.page === 'issues'}
+      <Issues />
+    {:else if route.page === 'history'}
+      <History />
     {:else}
       <div class="page">
         <h1>Page not found</h1>
@@ -66,6 +73,7 @@
   </main>
   <StatusBar />
 </div>
+<QuarantineDialog />
 
 <style>
   .shell {

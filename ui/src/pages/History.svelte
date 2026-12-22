@@ -1,0 +1,221 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { api, errorText, type Batch, type BatchFile, type Job } from '../lib/api'
+  import * as f from '../lib/format'
+  import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
+
+  let batches = $state<Batch[]>([])
+  let folder = $state<{ folder: string | null; exists: boolean } | null>(null)
+  let open = $state<string | null>(null)
+  let files = $state<BatchFile[]>([])
+  let message = $state<{ text: string; error: boolean } | null>(null)
+  let loaded = $state(false)
+
+  function say(text: string, error = false) {
+    message = { text, error }
+  }
+
+  async function load() {
+    try {
+      ;[batches, folder] = await Promise.all([
+        api.get<Batch[]>('/api/actions/batches'),
+        api.get<{ folder: string | null; exists: boolean }>('/api/actions/quarantine'),
+      ])
+      if (open) await loadFiles(open)
+    } catch (e) {
+      say(errorText(e), true)
+    } finally {
+      loaded = true
+    }
+  }
+
+  async function loadFiles(batchId: string) {
+    const d = await api.get<Batch & { files: BatchFile[] }>(`/api/actions/batches/${encodeURIComponent(batchId)}`)
+    files = d.files
+  }
+
+  onMount(() => {
+    load()
+    return whenJobFinishes((job) => {
+      if (job.kind === 'apply_actions' || job.kind === 'undo_actions') {
+        load()
+        reportUndo(job)
+      }
+    })
+  })
+
+  function reportUndo(job: Job) {
+    if (job.kind !== 'undo_actions') return
+    const r = job.result as { done?: number; failed?: number } | null
+    if (job.status !== 'completed' || !r) say(job.message ?? `Undo ${job.status}.`, true)
+    else if (r.failed) say(`Put back ${r.done} file(s); ${r.failed} couldn't be restored (see below).`, true)
+    else say(`Put back ${r.done} file${r.done === 1 ? '' : 's'} where ${r.done === 1 ? 'it was' : 'they were'}.`)
+  }
+
+  async function toggle(b: Batch) {
+    if (open === b.batch_id) {
+      open = null
+      return
+    }
+    open = b.batch_id
+    files = []
+    try {
+      await loadFiles(b.batch_id)
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  async function undo(b: Batch, actionIds?: number[]) {
+    const what = actionIds ? 'this file' : `${b.applied} file${b.applied === 1 ? '' : 's'}`
+    if (!actionIds && !confirm(`Put ${what} back where ${b.applied === 1 ? 'it was' : 'they were'}?`)) return
+    try {
+      await api.post(`/api/actions/batches/${encodeURIComponent(b.batch_id)}/undo`, actionIds ? { action_ids: actionIds } : {})
+      say('Restoring: see the status bar.')
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  async function openFolder() {
+    try {
+      await api.post('/api/actions/quarantine/open')
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  const running = $derived(jobState.jobs.some((j) => ['apply_actions', 'undo_actions'].includes(j.kind) && ['queued', 'running'].includes(j.status)))
+
+  function batchState(b: Batch): { text: string; tone: string } {
+    if (b.busy) return { text: 'in progress', tone: 'tone-warn' }
+    const parts = []
+    if (b.applied) parts.push(`${b.applied} in quarantine`)
+    if (b.undone) parts.push(`${b.undone} put back`)
+    if (b.failed) parts.push(`${b.failed} failed`)
+    return { text: parts.join(', '), tone: b.failed ? 'tone-warn' : b.applied ? '' : 'tone-muted' }
+  }
+
+  const FILE_STATUS: Record<string, string> = {
+    planned: 'waiting',
+    moving: 'moving…',
+    applied: 'in quarantine',
+    failed: 'not moved',
+    restoring: 'putting back…',
+    undone: 'put back',
+  }
+</script>
+
+<div class="page">
+  <h1>History</h1>
+
+  <section class="card qfolder">
+    <div>
+      <strong>Quarantine folder</strong>
+      <div class="mono small">{folder?.folder ?? 'Add a music folder first.'}</div>
+      <p class="muted small">
+        Removed files wait here, in one folder per action, with their original folders inside. To free disk space,
+        delete folders in here yourself once you're sure. Cratewise never deletes anything.
+      </p>
+    </div>
+    <button disabled={!folder?.exists} onclick={openFolder}>Open quarantine folder</button>
+  </section>
+
+  {#if message}<p class={{ error: message.error, 'tone-ok': !message.error }}>{message.text}</p>{/if}
+
+  <table class="plain">
+    <thead>
+      <tr><th>When</th><th>What</th><th>Files</th><th>Size</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+      {#each batches as b (b.batch_id)}
+        <tr>
+          <td class="nowrap">{f.date(b.created_at)}</td>
+          <td>
+            <button class="link" onclick={() => toggle(b)}>{b.label ?? b.action} {open === b.batch_id ? '▴' : '▾'}</button>
+          </td>
+          <td>{f.count(b.files)}</td>
+          <td class="nowrap">{f.bytes(b.bytes)}</td>
+          <td class={batchState(b).tone}>{batchState(b).text}</td>
+          <td class="nowrap">
+            {#if b.applied && !b.busy}
+              <button class="small" disabled={running} onclick={() => undo(b)}>Undo</button>
+            {/if}
+          </td>
+        </tr>
+        {#if open === b.batch_id}
+          <tr class="files">
+            <td colspan="6">
+              <div class="mono small muted">{b.folder ? `${b.folder} › ` : ''}{b.batch_id}</div>
+              <table class="plain inner">
+                <tbody>
+                  {#each files as file (file.id)}
+                    <tr>
+                      <td class="name">
+                        <div>{file.artist ?? '?'} – {file.title ?? ''}{file.mix ? ` (${file.mix})` : ''}</div>
+                        <div class="mono path" title={file.src_path}>{file.restored_path ?? file.src_path}</div>
+                        {#if file.error}<div class="small tone-warn">{file.error}</div>{/if}
+                      </td>
+                      <td class="nowrap">{f.bytes(file.size_bytes)}</td>
+                      <td class="nowrap">{FILE_STATUS[file.status] ?? file.status}</td>
+                      <td class="nowrap">
+                        {#if file.status === 'applied'}
+                          <button class="small" disabled={running} onclick={() => undo(b, [file.id])}>Restore</button>
+                        {/if}
+                      </td>
+                    </tr>
+                  {:else}
+                    <tr><td class="muted">Loading…</td></tr>
+                  {/each}
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        {/if}
+      {:else}
+        {#if loaded}
+          <tr><td colspan="6" class="muted">Nothing moved yet. Files you remove on the Duplicates or Issues pages show up here.</td></tr>
+        {/if}
+      {/each}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .qfolder {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    max-width: 980px;
+  }
+  .qfolder p {
+    margin: 0.4rem 0 0;
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  .nowrap {
+    white-space: nowrap;
+  }
+  tr.files > td {
+    background: var(--surface);
+  }
+  .inner {
+    width: 100%;
+    margin-top: 0.4rem;
+  }
+  .name {
+    max-width: 640px;
+  }
+  .name > div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .path {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+</style>

@@ -17,6 +17,9 @@
   let quarantine = $state('')
   let port = $state(8765)
   let openBrowser = $state(true)
+  let formats = $state('')
+  let preferredFolders = $state<string[]>([])
+  let newPreferred = $state('')
 
   function say(text: string, error = false) {
     message = { text, error }
@@ -31,6 +34,8 @@
         quarantine = s.config.library.quarantine_dir
         port = s.config.server.port
         openBrowser = s.config.server.open_browser
+        formats = s.config.cleanup.preferred_formats.join(', ')
+        preferredFolders = [...s.config.cleanup.preferred_folders]
       }
     } catch (e) {
       say(errorText(e), true)
@@ -92,6 +97,13 @@
         analysis: { workers: Number(workers), analyze_seconds: Number(seconds) },
         library: { quarantine_dir: quarantine.trim() },
         server: { port: Number(port), open_browser: openBrowser },
+        cleanup: {
+          preferred_formats: formats
+            .split(',')
+            .map((x) => x.trim().toLowerCase().replace(/^\./, ''))
+            .filter(Boolean),
+          preferred_folders: preferredFolders,
+        },
       })
       say(before !== Number(port) ? 'Saved. The new port is used after restarting Cratewise.' : 'Saved.')
     } catch (e) {
@@ -170,6 +182,42 @@
         </div>
       </div>
 
+      <h2>Which copy to keep</h2>
+      <p class="muted small">
+        When Cratewise suggests which file of a duplicate group to keep, real lossless and higher quality always win
+        first. These settings break the remaining ties. Click "Save settings", then "Search again" on the Duplicates
+        page.
+      </p>
+      <div class="form">
+        <label for="formats">Preferred formats</label>
+        <div>
+          <input id="formats" class="wide" bind:value={formats} placeholder="aiff, flac, wav, mp3" />
+          <div class="muted small">Best first, separated by commas.</div>
+        </div>
+        <span>Preferred folders</span>
+        <div>
+          {#each preferredFolders as folder, i (folder)}
+            <div class="pref">
+              <span class="mono">{folder}</span>
+              <button class="small link" onclick={() => (preferredFolders = preferredFolders.filter((_, k) => k !== i))}
+                >remove</button
+              >
+            </div>
+          {/each}
+          <div class="add-pref">
+            <FolderPicker bind:value={newPreferred} />
+            <button
+              disabled={!newPreferred.trim()}
+              onclick={() => {
+                preferredFolders = [...new Set([...preferredFolders, newPreferred.trim()])]
+                newPreferred = ''
+              }}>Add</button
+            >
+          </div>
+          <div class="muted small">Files inside these folders are preferred, e.g. your Beatport download folder.</div>
+        </div>
+      </div>
+
       <h2>Server</h2>
       <div class="form">
         <label for="port">Port</label>
@@ -238,5 +286,17 @@
   }
   .save {
     margin-top: 1rem;
+  }
+  .pref {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+  }
+  .add-pref {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem;
+    align-items: start;
+    margin-top: 0.3rem;
   }
 </style>

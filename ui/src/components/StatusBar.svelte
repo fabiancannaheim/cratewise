@@ -14,7 +14,7 @@
     try {
       const s = await api.get<Stats>('/api/stats')
       const p = s.problems
-      problems = p.fake_lossless + p.duplicate_groups + p.open_issues
+      problems = p.duplicate_groups + p.open_issues
     } catch {
       problems = null
     }

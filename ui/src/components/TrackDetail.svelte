@@ -2,6 +2,8 @@
   import { api, errorText, type TrackDetail } from '../lib/api'
   import * as f from '../lib/format'
   import { play, player } from '../lib/player.svelte'
+  import { quarantineTracks } from '../lib/quarantine.svelte'
+  import { href } from '../lib/router.svelte'
   import Spectrum from './Spectrum.svelte'
 
   let { trackId, onclose }: { trackId: number; onclose: () => void } = $props()
@@ -80,6 +82,11 @@
     <div class="actions">
       <button class="small" onclick={reveal}>Show in folder</button>
       <button class="small" onclick={reanalyze}>Re-analyze</button>
+      {#if t.status === 'present'}
+        <button class="small" onclick={() => quarantineTracks([trackId], () => load(trackId))} title="Move to the quarantine folder (can be undone)"
+          >Quarantine…</button
+        >
+      {/if}
     </div>
     {#if note}<p class="muted small">{note}</p>{/if}
     {#if t.status !== 'present'}
@@ -165,7 +172,7 @@
     </dl>
 
     {#if t.duplicate_groups.length}
-      <h2>Duplicates</h2>
+      <h2>Duplicates <a class="small-link" href={href('duplicates')}>review</a></h2>
       {#each t.duplicate_groups as g (g.id)}
         <table class="plain small">
           <tbody>
@@ -185,7 +192,11 @@
     {#if t.issues.length}
       <h2>Issues</h2>
       <ul>
-        {#each t.issues as i (i.id)}<li>{i.kind} <span class="muted">({i.severity}, {i.status})</span></li>{/each}
+        {#each t.issues as i (i.id)}
+          <li class={{ muted: i.status !== 'open' }}>
+            {i.details?.text ?? i.kind}{#if i.status !== 'open'} <span class="muted">({i.status})</span>{/if}
+          </li>
+        {/each}
       </ul>
     {/if}
 
@@ -252,6 +263,12 @@
     letter-spacing: 0.05em;
     color: var(--muted);
     margin: 1.25rem 0 0.4rem;
+  }
+  .small-link {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: normal;
+    margin-left: 0.4rem;
   }
   .small {
     font-size: 0.85rem;

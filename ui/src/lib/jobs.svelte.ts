@@ -28,13 +28,18 @@ export function connectJobs(): void {
   source = new EventSource('/api/jobs/stream')
   source.addEventListener('open', () => (jobState.connected = true))
   source.addEventListener('error', () => (jobState.connected = false))
+  let first = true
   source.addEventListener('jobs', (ev) => {
     const next = (JSON.parse((ev as MessageEvent).data) as { jobs: Job[] }).jobs
     const before = new Map(jobState.jobs.map((j) => [j.id, j.status]))
     for (const j of next) {
+      if (ACTIVE.includes(j.status)) continue
       const was = before.get(j.id)
-      if (was && ACTIVE.includes(was) && !ACTIVE.includes(j.status)) onFinish.forEach((fn) => fn(j))
+      // Finished since the last update; quick jobs may never be seen running at all.
+      const finished = was ? ACTIVE.includes(was) : !first
+      if (finished) onFinish.forEach((fn) => fn(j))
     }
+    first = false
     jobState.jobs = next
     jobState.connected = true
   })
@@ -55,4 +60,11 @@ export function eta(job: Job): string {
   return `${(left / 3600).toFixed(1)} h left`
 }
 
-export const JOB_LABELS: Record<string, string> = { scan: 'Scan', analyze: 'Analysis' }
+export const JOB_LABELS: Record<string, string> = {
+  scan: 'Scan',
+  analyze: 'Analysis',
+  find_duplicates: 'Find duplicates',
+  find_issues: 'Check for issues',
+  apply_actions: 'Move to quarantine',
+  undo_actions: 'Undo (put files back)',
+}

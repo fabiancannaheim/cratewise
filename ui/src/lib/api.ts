@@ -109,19 +109,118 @@ export type AnalysisRun = {
   extra: Record<string, unknown> | null
 }
 
+export type Reason = { text: string; points: number }
+
 export type DuplicateMember = {
   id: number
   path: string
+  filename: string
+  ext: string | null
+  codec: string | null
+  status: string
+  size_bytes: number | null
+  is_lossless: number | null
+  bitrate_kbps: number | null
+  bitrate_mode: string | null
+  sample_rate: number | null
+  bit_depth: number | null
+  duration_s: number | null
   artist: string | null
   title: string | null
   mix: string | null
+  label: string | null
+  year: number | null
+  has_artwork: number | null
+  cutoff_hz: number | null
+  quality_verdict: string | null
+  bpm: number | null
+  key_camelot: string | null
+  score: number | null
+  reasons: Reason[]
+}
+
+export type DuplicateGroup = {
+  id: number
+  kind: 'exact' | 'same_audio' | 'same_metadata'
+  confidence: number | null
+  keeper_track_id: number | null
+  keeper_source: 'auto' | 'user'
+  status: 'open' | 'resolved' | 'ignored'
+  size_bytes: number
+  reclaimable_bytes: number
+  members: DuplicateMember[]
+}
+
+export type DuplicateSummary = {
+  counts: Record<'open' | 'resolved' | 'ignored', Record<string, number>>
+  reclaimable_bytes: number
+  extra_files: number
+}
+
+export type IssueItem = {
+  id: number
+  track_id: number
+  kind: string
+  severity: 'info' | 'warning' | 'problem'
+  details: { text?: string; [key: string]: unknown }
+  status: string
+  path: string
+  filename: string
   ext: string | null
+  artist: string | null
+  title: string | null
+  mix: string | null
   bitrate_kbps: number | null
-  is_lossless: number | null
   duration_s: number | null
   quality_verdict: string | null
-  score: number | null
-  reasons: unknown
+  size_bytes: number | null
+}
+
+export type IssueKind = { kind: string; label: string; severity: string; open: number; ignored: number }
+
+export type Plan = {
+  plan_id: string | null
+  batch_id: string
+  label: string
+  folder: string
+  count: number
+  total_bytes: number
+  moves: { track_id: number; src: string; dst: string; size_bytes: number; cross_volume: boolean; note: string | null }[]
+  skipped: { track_id: number; path: string | null; reason: string }[]
+  groups: number[]
+  warnings: string[]
+}
+
+export type Batch = {
+  batch_id: string
+  action: string
+  label: string | null
+  folder: string | null
+  groups: number[]
+  created_at: string
+  files: number
+  bytes: number
+  applied: number
+  failed: number
+  undone: number
+  busy: number
+  bytes_in_quarantine: number
+}
+
+export type BatchFile = {
+  id: number
+  track_id: number | null
+  src_path: string
+  dst_path: string
+  status: string
+  error: string | null
+  size_bytes: number | null
+  applied_at: string | null
+  undone_at: string | null
+  restored_path: string | null
+  artist: string | null
+  title: string | null
+  mix: string | null
 }
 
 export type TrackDetail = Track & {
@@ -139,7 +238,7 @@ export type TrackDetail = Track & {
   isrc: string | null
   has_fingerprint: boolean
   analysis_runs: AnalysisRun[]
-  issues: { id: number; kind: string; severity: string; details: unknown; status: string }[]
+  issues: { id: number; kind: string; severity: string; details: { text?: string } | null; status: string }[]
   duplicate_groups: {
     id: number
     kind: string
@@ -206,6 +305,7 @@ export type Stats = {
 export type Config = {
   library: { quarantine_dir: string; exclude_globs: string[] }
   analysis: { workers: number; analyze_seconds: number }
+  cleanup: { preferred_formats: string[]; preferred_folders: string[] }
   server: { port: number; open_browser: boolean }
 }
 

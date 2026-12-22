@@ -3,6 +3,7 @@
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
   import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, type ColumnLayout } from '../lib/columns'
   import { whenJobFinishes } from '../lib/jobs.svelte'
+  import { quarantineTracks } from '../lib/quarantine.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import FilterBar from '../components/FilterBar.svelte'
   import TrackTable from '../components/TrackTable.svelte'
@@ -192,6 +193,9 @@
       <button class="small" onclick={reanalyze}>Re-analyze</button>
       <button class="small" disabled={selected.size !== 1} onclick={revealFirst}>Show in folder</button>
       <button class="small" onclick={copyPaths}>Copy paths</button>
+      <button class="small" onclick={() => quarantineTracks([...selected], () => reload++)} title="Move to the quarantine folder (can be undone)"
+        >Quarantine…</button
+      >
       <button class="small link" onclick={() => (selected = new Set())}>Clear selection</button>
     {/if}
     {#if message}<span class="muted msg">{message}</span>{/if}
