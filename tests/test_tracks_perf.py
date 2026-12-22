@@ -80,7 +80,7 @@ QUERIES = {
     "sort by title, deep page": TrackQuery(sort="title", offset=40_000),
     "search": TrackQuery(q="deep hou"),
     "search + sort": TrackQuery(q="night", sort="bpm"),
-    "bpm range + compatible key": TrackQuery(bpm_min=122, bpm_max=126, compatible_with="8A"),
+    "bpm range + compatible key": TrackQuery(bpm_min=122, bpm_max=126, compatible_with=["8A"]),
     "lossless + verdict + year": TrackQuery(
         lossless=True, verdicts=["fake_lossless"], year_min=2010, sort="year"
     ),

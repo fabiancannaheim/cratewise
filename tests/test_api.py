@@ -103,7 +103,7 @@ def test_scan_and_analyze_jobs(client: TestClient, paths: AppPaths, tmp_path: Pa
     )
     job = wait_done(client, resp.json()["id"])
     assert job["status"] == "completed"
-    assert job["params"] == {"cheap_only": True, "retry_failed": False}
+    assert job["params"] == {"cheap_only": True, "retry_failed": False, "force": False}
     assert job["errors"] == 1
     errors = client.get(f"/api/jobs/{job['id']}/errors").json()
     assert errors["total"] == 1
@@ -123,6 +123,7 @@ def test_scan_and_analyze_jobs(client: TestClient, paths: AppPaths, tmp_path: Pa
         {"kind": "dance"},
         {"kind": "scan", "params": {"root_ids": "all"}},
         {"kind": "analyze", "params": {"cheap_only": True, "typo": 1}},
+        {"kind": "analyze", "params": {"force": True}},
     ],
 )
 def test_invalid_job_requests(client: TestClient, body: dict[str, Any]) -> None:

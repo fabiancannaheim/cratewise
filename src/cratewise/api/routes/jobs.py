@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths
@@ -41,6 +41,13 @@ class AnalyzeParams(BaseModel):
     cheap_only: bool = False
     retry_failed: bool = False
     track_ids: list[int] | None = None
+    force: bool = False  # re-run even up-to-date analyzers (only with track_ids)
+
+    @model_validator(mode="after")
+    def _force_needs_tracks(self) -> AnalyzeParams:
+        if self.force and not self.track_ids:
+            raise ValueError("force only works together with track_ids")
+        return self
 
 
 class ScanJobRequest(BaseModel):

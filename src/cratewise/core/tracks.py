@@ -60,7 +60,8 @@ class TrackQuery:
     bpm_min: float | None = None
     bpm_max: float | None = None
     keys: list[str] = field(default_factory=list)
-    compatible_with: str | None = None  # Camelot code: same, ±1, relative major/minor
+    # Camelot codes; adds each one's compatible keys: same, ±1, relative major/minor.
+    compatible_with: list[str] = field(default_factory=list)
     formats: list[str] = field(default_factory=list)  # file extensions without dot
     lossless: bool | None = None
     verdicts: list[str] = field(default_factory=list)
@@ -118,8 +119,7 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
         where.append("t.bpm <= ?")
         args.append(query.bpm_max)
     keys = {_check_key(k) for k in query.keys}
-    if query.compatible_with:
-        base = _check_key(query.compatible_with)
+    for base in map(_check_key, query.compatible_with):
         keys |= {k for k in ALL_KEYS if compatible(base, k)}
     if keys:
         in_list("t.key_camelot", sorted(keys))

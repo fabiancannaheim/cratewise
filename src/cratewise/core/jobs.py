@@ -173,6 +173,7 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         hooks=ctx,
         retry_failed=bool(params.get("retry_failed")),
         track_ids=params.get("track_ids"),
+        force=bool(params.get("force")),
         workers=cfg.analysis.workers,
         options={"analyze_seconds": cfg.analysis.analyze_seconds},
     )

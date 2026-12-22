@@ -128,8 +128,10 @@ def plan(
     *,
     retry_failed: bool = False,
     track_ids: Iterable[int] | None = None,
+    force: bool = False,
 ) -> tuple[list[_Work], int]:
-    """(work items, number of analyzable tracks)."""
+    """(work items, number of analyzable tracks). `force` re-runs every analyzer, even
+    up-to-date ones (the UI's "Re-analyze" on selected tracks)."""
     names = [a.name for a in analyzers]
     marks = ",".join("?" * len(ANALYZABLE_STATUSES))
     sql = f"SELECT * FROM tracks WHERE status IN ({marks})"
@@ -177,7 +179,8 @@ def plan(
                 continue
             run = runs.get((track.id, a.name))
             if (
-                run is None
+                force
+                or run is None
                 or run.version != a.version
                 or run.file_mtime_ns != track.mtime_ns
                 or (retry_failed and run.status != "ok")
@@ -357,6 +360,7 @@ def run_analysis(
     hooks: Hooks | None = None,
     retry_failed: bool = False,
     track_ids: Iterable[int] | None = None,
+    force: bool = False,
     workers: int = 0,
     options: dict[str, Any] | None = None,
 ) -> AnalyzeResult:
@@ -381,7 +385,9 @@ def run_analysis(
         if not selected:
             continue
         # Planned per phase: the audio phase needs the file info just written.
-        work, result.tracks_total = plan(conn, selected, retry_failed=retry_failed, track_ids=ids)
+        work, result.tracks_total = plan(
+            conn, selected, retry_failed=retry_failed, track_ids=ids, force=force
+        )
         if not work:
             continue
         for item in work:

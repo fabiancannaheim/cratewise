@@ -9,8 +9,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 
+from cratewise.analyzers.quality import band_spectrum
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
+from cratewise.core.audio import DecodeError, decode
 from cratewise.core.desktop import reveal
 from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
 from cratewise.core.stats import library_stats
@@ -42,7 +44,7 @@ def tracks_list(
     bpm_min: float | None = None,
     bpm_max: float | None = None,
     key: CsvList = [],  # noqa: B006 - FastAPI copies defaults per request
-    compatible_with: str | None = None,
+    compatible_with: CsvList = [],  # noqa: B006
     format: CsvList = [],  # noqa: B006
     lossless: bool | None = None,
     verdict: CsvList = [],  # noqa: B006
@@ -65,7 +67,7 @@ def tracks_list(
         bpm_min=bpm_min,
         bpm_max=bpm_max,
         keys=_split(key),
-        compatible_with=compatible_with or None,
+        compatible_with=_split(compatible_with),
         formats=_split(format),
         lossless=lossless,
         verdicts=_split(verdict),
@@ -131,6 +133,27 @@ def track_audio(track_id: int, conn: Conn, paths: Paths) -> FileResponse:
     except PreviewError as e:
         raise HTTPException(415, f"Can't play this file in the browser: {e}") from e
     return FileResponse(preview, media_type="audio/flac")
+
+
+@router.get("/tracks/{track_id}/spectrum")
+def track_spectrum(track_id: int, conn: Conn) -> dict[str, Any]:
+    """Average frequency spectrum (100 Hz bands, dB relative to the 2-10 kHz level) for
+    the Quality section's plot. Computed on demand: decoding takes a second or two."""
+    row = conn.execute("SELECT path, cutoff_hz FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"No track {track_id}.")
+    try:
+        audio = decode(long_path(Path(row["path"])))
+    except DecodeError as e:
+        raise HTTPException(422, f"Can't read the audio: {e}") from e
+    centres, level = band_spectrum(audio.samples, audio.sample_rate)
+    mid = (centres >= 2000) & (centres <= 10000)
+    ref = float(level[mid].mean()) if mid.any() else 0.0
+    return {
+        "hz": [int(c) for c in centres],
+        "db": [round(max(float(v) - ref, -100.0), 1) for v in level],
+        "cutoff_hz": row["cutoff_hz"],
+    }
 
 
 @router.post("/tracks/{track_id}/reveal")

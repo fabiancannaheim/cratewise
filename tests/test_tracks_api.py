@@ -127,6 +127,7 @@ def test_search_ignores_accents_and_matches_word_prefixes(
         ({"key": "8A,9A"}, ["Guru", "Jóga"]),
         ({"key": ["8a", "8B"]}, ["Other", "Jóga"]),
         ({"compatible_with": "8A"}, ["Guru", "Other", "Jóga"]),
+        ({"compatible_with": "3A,9B"}, ["Guru", "Other"]),
         ({"format": "WAV,flac"}, ["Guru", "Other"]),
         ({"lossless": True}, ["Guru", "Other"]),
         ({"lossless": False}, ["Jóga", "No Analysis"]),
@@ -279,6 +280,17 @@ def test_aiff_is_converted_for_the_browser(
     assert len(cached) == 1
     # Second request comes from the cache.
     assert client.get(f"/api/tracks/{track_id}/audio").content == resp.content
+
+
+@pytest.mark.skipif(find_tool("ffmpeg") is None, reason="ffmpeg not available")
+def test_spectrum_shows_the_cutoff(client: TestClient, paths: AppPaths, fixtures_dir: Path) -> None:
+    src = fixtures_dir / "formats" / "same_song_fake_lossless.wav"
+    track_id = _track_for(paths, src, "wav", "pcm_s16le")
+    data = client.get(f"/api/tracks/{track_id}/spectrum").json()
+    assert len(data["hz"]) == len(data["db"]) > 200
+    db = dict(zip(data["hz"], data["db"], strict=True))
+    assert db[19050] < db[5050] - 30  # nothing above the fake file's ~16 kHz cutoff
+    assert client.get("/api/tracks/9999/spectrum").status_code == 404
 
 
 def test_audio_of_missing_file_is_404(client: TestClient, paths: AppPaths, tmp_path: Path) -> None:

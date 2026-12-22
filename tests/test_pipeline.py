@@ -237,6 +237,16 @@ def test_changed_file_is_reanalyzed(conn: sqlite3.Connection, library: Path) -> 
     assert Info.calls == ["b.mp3"]
 
 
+def test_force_reruns_selected_tracks(conn: sqlite3.Connection, library: Path) -> None:
+    run_analysis(conn, [Info(), Words()])
+    Info.calls.clear()
+    b = conn.execute("SELECT id FROM tracks WHERE filename = 'b.mp3'").fetchone()[0]
+    run_analysis(conn, [Info(), Words()], track_ids=[b])
+    assert Info.calls == []  # up to date
+    run_analysis(conn, [Info(), Words()], track_ids=[b], force=True)
+    assert Info.calls == ["b.mp3"]
+
+
 def test_retry_failed_and_recovery(conn: sqlite3.Connection, library: Path) -> None:
     run_analysis(conn, [Info(), Words()])
 
