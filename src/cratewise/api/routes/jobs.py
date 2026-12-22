@@ -60,7 +60,18 @@ class AnalyzeJobRequest(BaseModel):
     params: AnalyzeParams = Field(default_factory=AnalyzeParams)
 
 
-JobRequest = Annotated[ScanJobRequest | AnalyzeJobRequest, Field(discriminator="kind")]
+class EmptyParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class FindJobRequest(BaseModel):
+    kind: Literal["find_duplicates", "find_issues"]
+    params: EmptyParams = Field(default_factory=EmptyParams)
+
+
+JobRequest = Annotated[
+    ScanJobRequest | AnalyzeJobRequest | FindJobRequest, Field(discriminator="kind")
+]
 
 
 def _job_or_404(conn: sqlite3.Connection, job_id: int) -> dict[str, Any]:

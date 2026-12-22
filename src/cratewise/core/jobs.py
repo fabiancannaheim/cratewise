@@ -3,7 +3,9 @@
 - Every job is a row in `jobs`; problems go to `job_errors`. The CLI and the web server
   use the same code, so a job looks the same wherever it was started.
 - `JobRunner` (used by the server) runs queued jobs one at a time in a background
-  thread, so the API never blocks.
+  thread, so the API never blocks. File actions (quarantine, undo) have their own lane:
+  they don't wait behind a long analysis, but they never run during a scan
+  (`LIBRARY_LOCK`), so a scan can't mistake a file being moved for a missing one.
 - Pause/cancel are cooperative: checked between tracks.
 - After a crash or restart, jobs that were running are marked `interrupted`; resuming
   simply runs them again, and the pipeline skips work that is already done.
@@ -31,6 +33,10 @@ log = logging.getLogger(__name__)
 ACTIVE_STATUSES = ("queued", "running", "paused")
 FINAL_STATUSES = ("completed", "failed", "cancelled", "interrupted")
 PROGRESS_INTERVAL_S = 0.3
+
+# Held by scans and by file actions: the two must never overlap.
+LIBRARY_LOCK = threading.Lock()
+FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 
 
 class JobCancelled(Exception):
@@ -151,12 +157,24 @@ def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str,
         ctx.progress(done, total if phase == PHASE_HASH else None)
         ctx.checkpoint()
 
-    res = scan(ctx.conn, cfg.library.exclude_globs, params.get("root_ids"), progress)
+    exclude_dirs = []
+    if cfg.library.quarantine_dir.strip():
+        exclude_dirs.append(cfg.library.quarantine_dir.strip())
+    _wait_for_library(ctx, "Waiting for a file action to finish")
+    try:
+        res = scan(
+            ctx.conn, cfg.library.exclude_globs, params.get("root_ids"), progress,
+            exclude_dirs=exclude_dirs,
+        )  # fmt: skip
+    finally:
+        LIBRARY_LOCK.release()
     for p in res.problems:
         ctx.error(p.message, path=p.path)
     out = asdict(res)
     out["problems"] = len(res.problems)
     out["seconds"] = round(res.seconds, 2)
+    ctx.phase("Checking for issues")
+    out["issues"] = _issues(ctx.conn)
     return out
 
 
@@ -181,10 +199,83 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
     if any(a.name == "tempo_key" for a in analyzers):
         ctx.phase("Rating energy across the library")
         out["energy_updated"] = update_energy(ctx.conn)
+    if not params.get("track_ids") and not params.get("cheap_only"):
+        ctx.phase("Finding duplicates")
+        out["duplicates"] = _duplicates(ctx, cfg)
+    ctx.phase("Checking for issues")
+    out["issues"] = _issues(ctx.conn)
     return out
 
 
-JOB_KINDS: dict[str, JobFn] = {"scan": _scan_job, "analyze": _analyze_job}
+def _wait_for_library(ctx: JobContext, message: str) -> None:
+    """Take LIBRARY_LOCK; while someone else has it, say so and stay cancellable."""
+    if LIBRARY_LOCK.acquire(blocking=False):
+        return
+    ctx.phase(message)
+    while not LIBRARY_LOCK.acquire(timeout=0.5):
+        ctx.checkpoint()
+
+
+def _duplicates(ctx: JobContext, cfg: Config) -> dict[str, Any]:
+    from cratewise.core.duplicates import find_duplicates
+
+    def progress(done: int, total: int) -> None:
+        ctx.progress(done, total)
+        ctx.checkpoint()
+
+    res = find_duplicates(
+        ctx.conn, cfg.cleanup.preferred_formats, cfg.cleanup.preferred_folders, progress
+    )
+    return res.to_dict()
+
+
+def _issues(conn: sqlite3.Connection) -> dict[str, Any]:
+    from cratewise.core.issues import find_issues
+
+    return find_issues(conn).to_dict()
+
+
+def _find_duplicates_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    return _duplicates(ctx, cfg)
+
+
+def _find_issues_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    return _issues(ctx.conn)
+
+
+def _file_action_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core import actions
+
+    def progress(done: int, total: int) -> None:
+        ctx.progress(done, total)
+
+    batch = str(params["batch_id"])
+    _wait_for_library(ctx, "Waiting for the scan to finish")
+    try:
+        if params.get("undo"):
+            res = actions.undo(ctx.conn, batch, params.get("action_ids"), progress, ctx.checkpoint)
+        else:
+            res = actions.apply_batch(ctx.conn, batch, progress, ctx.checkpoint)
+    finally:
+        LIBRARY_LOCK.release()
+    for e in res.errors:
+        ctx.error(e["error"], path=e["path"])
+    out = res.to_dict()
+    out.pop("errors")
+    if res.done:
+        ctx.phase("Checking for issues")
+        out["issues"] = _issues(ctx.conn)
+    return out
+
+
+JOB_KINDS: dict[str, JobFn] = {
+    "scan": _scan_job,
+    "analyze": _analyze_job,
+    "find_duplicates": _find_duplicates_job,
+    "find_issues": _find_issues_job,
+    "apply_actions": _file_action_job,
+    "undo_actions": _file_action_job,
+}
 
 
 # ---------------------------------------------------------------------- persistence
@@ -250,6 +341,23 @@ def recover_interrupted(conn: sqlite3.Connection) -> list[int]:
             [(utc_now(), i) for i in ids],
         )
     return ids
+
+
+def recover_file_actions(conn: sqlite3.Connection) -> dict[str, int]:
+    """After a restart: settle unfinished file moves (see actions.recover_actions) and
+    cancel file-action jobs that never started; their files were marked "not moved"."""
+    from cratewise.core.actions import recover_actions
+
+    out = recover_actions(conn)
+    kinds = ",".join("?" * len(FILE_ACTION_KINDS))
+    with transaction(conn):
+        conn.execute(
+            f"UPDATE jobs SET status = 'cancelled', finished_at = ?, "
+            f"message = 'Cratewise was closed before this started; nothing was moved.' "
+            f"WHERE status IN ('queued', 'paused') AND kind IN ({kinds})",
+            (utc_now(), *sorted(FILE_ACTION_KINDS)),
+        )
+    return out
 
 
 def requeue(conn: sqlite3.Connection, job_id: int) -> None:
@@ -320,10 +428,14 @@ class JobRunner:
     def __init__(self, db_file: Path, load_config: Callable[[], Config]) -> None:
         self.db_file = db_file
         self.load_config = load_config
-        self._queue: queue.Queue[int | None] = queue.Queue()
+        # Two lanes: library work (scan, analyze, find ...) and file actions.
+        self._queues: dict[str, queue.Queue[int | None]] = {
+            "main": queue.Queue(),
+            "files": queue.Queue(),
+        }
         self._controls: dict[int, JobControl] = {}
         self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
+        self._threads: list[threading.Thread] = []
 
     def _conn(self) -> sqlite3.Connection:
         return connect(self.db_file)
@@ -332,29 +444,37 @@ class JobRunner:
         conn = self._conn()
         try:
             recover_interrupted(conn)
+            recover_file_actions(conn)
             queued = [
-                r[0]
-                for r in conn.execute("SELECT id FROM jobs WHERE status = 'queued' ORDER BY id")
+                (r[0], r[1])
+                for r in conn.execute(
+                    "SELECT id, kind FROM jobs WHERE status = 'queued' ORDER BY id"
+                )
             ]
         finally:
             conn.close()
-        for job_id in queued:
-            self._enqueue(job_id)
-        self._thread = threading.Thread(target=self._loop, name="cw-jobs", daemon=True)
-        self._thread.start()
+        for job_id, kind in queued:
+            self._enqueue(job_id, kind)
+        for lane in self._queues:
+            t = threading.Thread(
+                target=self._loop, args=(lane,), name=f"cw-jobs-{lane}", daemon=True
+            )
+            t.start()
+            self._threads.append(t)
 
     def stop(self, timeout: float = 10.0) -> None:
         with self._lock:
             for control in self._controls.values():
                 control.cancel()
-        self._queue.put(None)
-        if self._thread is not None:
-            self._thread.join(timeout)
+        for q in self._queues.values():
+            q.put(None)
+        for t in self._threads:
+            t.join(timeout)
 
-    def _enqueue(self, job_id: int) -> None:
+    def _enqueue(self, job_id: int, kind: str) -> None:
         with self._lock:
             self._controls[job_id] = JobControl()
-        self._queue.put(job_id)
+        self._queues["files" if kind in FILE_ACTION_KINDS else "main"].put(job_id)
 
     def submit(self, kind: str, params: dict[str, Any] | None = None) -> int:
         conn = self._conn()
@@ -362,7 +482,7 @@ class JobRunner:
             job_id = create_job(conn, kind, params)
         finally:
             conn.close()
-        self._enqueue(job_id)
+        self._enqueue(job_id, kind)
         return job_id
 
     def control(self, job_id: int, action: str) -> None:
@@ -389,8 +509,10 @@ class JobRunner:
                         (job_id,),
                     )
                 elif status in ("interrupted", "failed", "cancelled"):
+                    if job["kind"] in FILE_ACTION_KINDS:
+                        raise JobError("File actions can't be resumed; start them again.")
                     requeue(conn, job_id)
-                    self._enqueue(job_id)
+                    self._enqueue(job_id, job["kind"])
                 else:
                     raise JobError(f"can't resume a {status} job")
             elif action == "cancel":
@@ -415,9 +537,9 @@ class JobRunner:
         row = conn.execute("SELECT started_at FROM jobs WHERE id = ?", (job_id,)).fetchone()
         return bool(row and row[0])
 
-    def _loop(self) -> None:
+    def _loop(self, lane: str) -> None:
         while True:
-            job_id = self._queue.get()
+            job_id = self._queues[lane].get()
             if job_id is None:
                 return
             with self._lock:

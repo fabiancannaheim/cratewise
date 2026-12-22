@@ -116,8 +116,13 @@ def glob_to_regex(pattern: str) -> str:
 class ExcludeMatcher:
     """Matches `exclude_globs` against paths relative to a root, or absolute paths."""
 
-    def __init__(self, globs: Iterable[str], platform: str = sys.platform) -> None:
+    def __init__(
+        self, globs: Iterable[str], platform: str = sys.platform, dirs: Iterable[str] = ()
+    ) -> None:
         self._fold = is_case_insensitive(platform)
+        self._platform = platform
+        # Whole folders by absolute path (the quarantine folder, wherever it is).
+        self._dir_keys = {path_key(d, platform) for d in dirs if d}
         flags = re.IGNORECASE if self._fold else 0
         self._patterns = [
             re.compile(glob_to_regex(unicodedata.normalize("NFC", g)), flags) for g in globs if g
@@ -131,6 +136,8 @@ class ExcludeMatcher:
         return self._match(rel, full)
 
     def excludes_dir(self, rel: str, full: str) -> bool:
+        if self._dir_keys and path_key(full, self._platform) in self._dir_keys:
+            return True
         # "dir/" lets patterns like "**/.Trash*/**" prune the whole folder.
         return self._match(rel + "/", full.rstrip("/\\") + "/")
 
@@ -339,12 +346,13 @@ def scan(
     exclude_globs: Sequence[str] = (),
     root_ids: Iterable[int] | None = None,
     progress: ProgressFn | None = None,
+    exclude_dirs: Sequence[str] = (),
 ) -> ScanResult:
     """Scan enabled music folders (or only `root_ids`) and update the database."""
     started = time.monotonic()
     wanted = None if root_ids is None else set(root_ids)
     roots = [r for r in list_roots(conn) if r.enabled and (wanted is None or r.id in wanted)]
-    excludes = ExcludeMatcher(exclude_globs)
+    excludes = ExcludeMatcher(exclude_globs, dirs=exclude_dirs)
     result = ScanResult()
     known = _load_known(conn)
     writer = _Writer(conn, utc_now())

@@ -297,7 +297,12 @@ class _ResultWriter:
         if new_status and new_status != item.status:
             if new_status == "unreadable":
                 self.result.unreadable += 1
-            self.conn.execute("UPDATE tracks SET status = ? WHERE id = ?", (new_status, t.id))
+            # Only if nothing else changed it meanwhile (e.g. moved to quarantine while
+            # this track was being analyzed).
+            self.conn.execute(
+                "UPDATE tracks SET status = ? WHERE id = ? AND status = ?",
+                (new_status, t.id, item.status),
+            )
 
 
 def default_workers(cost: str) -> int:

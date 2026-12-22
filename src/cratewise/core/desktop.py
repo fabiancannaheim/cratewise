@@ -32,6 +32,23 @@ def reveal(path: Path) -> None:
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **no_window())
 
 
+def open_folder_command(path: Path, platform: str = sys.platform) -> list[str]:
+    if platform == "win32":
+        return ["explorer", str(path)]
+    if platform == "darwin":
+        return ["open", str(path)]
+    return ["xdg-open", str(path)]
+
+
+def open_folder(path: Path) -> None:
+    if not path.is_dir():
+        raise FileNotFoundError(f"{path} doesn't exist yet.")
+    subprocess.Popen(
+        open_folder_command(path), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        **no_window(),
+    )  # fmt: skip
+
+
 def _drives() -> list[str]:
     listdrives = getattr(os, "listdrives", None)  # Python 3.12+, Windows only
     if listdrives is not None:
