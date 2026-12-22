@@ -37,7 +37,8 @@ Comparing every pair is O(n²). Use an index:
   (e.g. take the first 30 values of the raw fingerprint, shifted by 16 bits, as keys).
 - For candidate pairs compute bit-error similarity over the aligned overlap (allow a
   small offset search, ±few frames, for different intros/padding).
-- Threshold to tune with fixtures + the user's test folder; start at ~0.85 similarity.
+- Threshold: **0.90** similarity, tuned on the user's test copy (D-020). Different mix
+  names need ≥ 0.97.
 
 ### Grouping
 
@@ -77,8 +78,8 @@ The issue finder runs after analysis and on demand. Version 1 issues:
 | `fake_lossless` | problem | quality verdict |
 | `suspicious_lossless` | info | quality verdict `suspicious` |
 | `low_bitrate` | warning | quality verdict |
-| `missing_tags` | warning | artist or title empty (details: which fields) |
-| `clipping` | info | clipping_ratio above threshold |
+| `missing_tags` | warning | artist or title empty after the tags were read (details: which fields) |
+| `clipping` | info | clipping_ratio ≥ 10 % (D-020) |
 | `bpm_mismatch` | info | tag BPM vs detected BPM disagree |
 | `tiny_file` | warning | duration < 30 s (probably preview clip or broken) |
 
@@ -102,7 +103,7 @@ inspection easy and restore unambiguous.
    - per-file failures don't abort the batch
 4. Result summary in UI, with "Undo this batch".
 
-**Crash safety:** on startup, look for `planned` rows. For each, check where the file
+**Crash safety:** on startup, look for unfinished rows (`planned`, `moving`, `restoring`; D-020). For each, check where the file
 actually is (src or dst) and set status accordingly. Never leave a file in an unknown
 state.
 

@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M5 — Explore UI (built; M4 waits only for the Rekordbox spot-check)
+M6 — Cleanup (built; waiting for CI and the user's try-out on the test copy)
 
 ## Status
 
@@ -15,8 +15,8 @@ M5 — Explore UI (built; M4 waits only for the Rekordbox spot-check)
 | M2 Scanner | ☑ done (CI green on Windows/macOS/Linux) |
 | M3 Jobs + cheap analyzers | ☑ done (CI green on Windows/macOS/Linux) |
 | M4 Audio analyzers | ◐ CI green; waiting for the user's Rekordbox spot-check |
-| M5 Explore UI | ◐ built and tested locally; waiting for CI + the user's try-out |
-| M6 Cleanup | ☐ |
+| M5 Explore UI | ◐ CI green; waiting for the user's try-out |
+| M6 Cleanup | ◐ built and tested locally; waiting for CI + the user resolving/undoing on the test copy |
 | M7 Packaging & release | ☐ |
 
 ## Open questions for the user
@@ -101,3 +101,20 @@ M5 — Explore UI (built; M4 waits only for the Rekordbox spot-check)
   test-copy database (Edge via Playwright, read-only) found and fixed a thread bug in the
   API's DB connections under parallel requests. 364 tests. D-019.
   Next: user pushes → CI; user tries the UI on the test copy; Rekordbox spot-check (M4).
+- 2026-12-22 (cont.) — M5 CI green (user). User OK'd continuing before their try-out.
+  M6 built: duplicate finder (exact / fingerprint / metadata, union-find groups, keeper
+  scoring with reasons, user decisions kept on recompute), issue finder (9 kinds, each
+  with a plain sentence), quarantine engine (plan → confirm → job; logged before each
+  move; cross-drive copy + verify; never overwrites; undo per batch or file; crash
+  recovery), separate job lane for file actions (never during a scan), cleanup API, and
+  the Duplicates (keyboard flow J/K/1–9/Enter/N/Space, A/B play, bulk resolve), Issues
+  and History pages, "Quarantine…" in Library and track detail, keeper preferences in
+  Settings. Fingerprint threshold tuned read-only on the test-copy database: 0.90
+  (real duplicates ≥ 0.92, different songs ≤ 0.84); test copy → 473 groups, 8.3 GB
+  reclaimable, 474 issues. Browser walkthrough: test-copy DB look-only (dialog opened and
+  cancelled, nothing moved); resolve/undo/restore done for real on generated fixtures in
+  a scratch folder. Found and fixed: "missing tags" flagged before tags were read; quick
+  jobs not reported as finished to the UI; analysis could overwrite a "quarantined"
+  status. 438 tests. D-020.
+  Next: user pushes → CI; user tries resolving some groups on the test copy and undoes a
+  batch (M6 done criterion); Rekordbox spot-check (M4); M5 try-out.

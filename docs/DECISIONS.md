@@ -273,3 +273,57 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
 - **DB connections in the API** are opened with `check_same_thread=False`: FastAPI may
   open a request's connection in one worker thread and run the endpoint in another. Each
   connection still serves one request only.
+
+
+## D-020 M6: cleanup (duplicates, issues, quarantine)
+
+- **Fingerprint matching**: similarity = share of identical bits between two Chromaprint
+  fingerprints over the aligned overlap (random audio ≈ 0.5). On the user's test copy
+  every real duplicate scored ≥ 0.92 and every different song ≤ 0.84, so the threshold
+  is **0.90** (CLEANUP.md said "start at ~0.85"). Confidence 0.80 at the threshold up to
+  0.99 for identical audio. Different mix names ("Original" vs "Radio Edit") need
+  **≥ 0.97** (near-identical audio, e.g. the same file retagged), on top of the length
+  guard (±3 s or ±2 %).
+- **Candidate search** without comparing every pair: each track is indexed by ~15 s of
+  fingerprint values (low 4 bits dropped) plus an 8-second length bucket; pairs sharing
+  ≥ 4 values are compared at small shifts (±3 frames) and at the most common shift
+  (different silence at the start). Shared values rarely line up at one shift, so
+  counting per shift (first try) missed real duplicates. 50k synthetic tracks: ~13 s;
+  the test copy (2,028 tracks): 0.5 s, 473 groups (439 exact copies, 33 same audio, 1
+  same name).
+- **same_metadata**: confidence 0.7 if a fingerprint is missing; if both exist but don't
+  match, 0.5–0.7 by similarity (the audio argues against it, so it is shown, not
+  auto-resolved: "Resolve all ≥ 95 %" never includes these).
+- **Groups**: union-find, strongest links first, so kind/confidence are the weakest link
+  actually needed. Recompute keeps a group's id, "not duplicates" status and the user's
+  keeper when its members are unchanged; a new copy makes it a new open group.
+- **Keeper scoring** as in CLEANUP.md, with: cutoff points capped at the file's Nyquist
+  frequency (a missing cutoff = full range), "tidy filename" not for names ending in
+  "(2)"/"copy", ties broken by the shorter path. New `[cleanup]` config section:
+  `preferred_formats` (default aiff, flac, wav, mp3 → +10/+8/+6/+2) and
+  `preferred_folders` (+5), editable in Settings.
+- **Issues**: `clipping` only from 10 % clipped samples (loud club masters: median 2.8 %
+  on the test copy, so a lower limit would flag most of the library); `missing_tags`
+  only after the tags were read (right after a scan every track would look untagged).
+  Each issue stores a ready sentence (`details.text`), e.g. "Says 320 kbps, but the sound
+  stops at 16.1 kHz (typical of a 128 kbps MP3): probably re-encoded from a worse file."
+- **Quarantine engine** (`core/actions.py`): plan (nothing changes) → user confirms →
+  `planned` rows written in one transaction → a job moves the files. Each file goes
+  `planned → moving → applied|failed`, undo `applied → restoring → undone` (or back to
+  `applied` with an error). Startup recovery looks where each `moving`/`restoring` file
+  really is; never-started `planned` rows become `failed` ("nothing changed"). Between
+  drives: copy to `<name>.cratewise-partial`, compare size + full hash, rename, then
+  remove the original; if the original can't be removed (file in use), the copy is
+  removed again. Nothing is ever overwritten: plan targets get " (2)", restores to a taken
+  spot get " (restored)" and the track row follows the new path. Empty batch folders are
+  removed after an undo (only empty folders). New table `action_batches` (one row per
+  user action: label, folder, duplicate groups to mark resolved) — migration 0004.
+- **File-action job lane**: moving files is a job (progress, errors, cancel), but runs in
+  its own lane so it doesn't wait behind a 50-minute analysis. Scans and file actions
+  share a lock and never overlap (a scan could otherwise take a file being moved for a
+  missing one). Analysis may run alongside; it no longer overwrites a track status that
+  changed meanwhile. File-action jobs can't be resumed after a restart (their files were
+  already marked "not moved"); the user starts them again.
+- **Plans** live in server memory for an hour and can be used once.
+- After an analysis (whole library), duplicates and issues are recomputed automatically;
+  issues also after a scan and after moving files.

@@ -179,9 +179,16 @@ Unique on (track_id, kind). Issue finder recomputes `open` issues; `ignored` sta
 | track_id | INTEGER FK NULL | |
 | src_path | TEXT | |
 | dst_path | TEXT | |
-| status | TEXT | `planned`, `applied`, `failed`, `undone` |
+| status | TEXT | `planned`, `moving`, `applied`, `failed`, `restoring`, `undone` (D-020) |
 | error | TEXT | |
 | created_at / applied_at / undone_at | TEXT | |
+| size_bytes | INTEGER | size when moved (migration 0004) |
+| restored_path | TEXT | where an undo put the file, if not its old place (0004) |
+
+### action_batches
+One row per user action (migration 0004): `batch_id TEXT PK, action TEXT, label TEXT`
+(e.g. "Resolved 12 duplicate groups"), `folder TEXT` (quarantine folder used),
+`groups TEXT JSON` (duplicate groups to mark resolved), `created_at TEXT`.
 
 ### settings
 `key TEXT PK, value TEXT JSON` — for UI state that shouldn't live in config.toml
