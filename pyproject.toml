@@ -60,6 +60,11 @@ mypy_path = "src"
 module = "tests.test_analyzers"
 disallow_untyped_calls = false
 
+[[tool.mypy.overrides]]
+# Pillow is only in the "build" group (scripts/make_icon.py); CI type-checks without it.
+module = ["PIL", "PIL.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
