@@ -149,6 +149,13 @@ for the user to connect their own Spotify account
   shapes), migration 0005 (playlists, playlist_items), `spotify_import` job in a new
   "net" lane, CSV import (Exportify), Playlists page + Settings → Spotify, README guide.
   28 new tests against a local fake Spotify; browser flow checked against the fake.
-  Perf tests fail only while the CPU is saturated by the key experiment (rerun later).
+  Perf tests failed only while the CPU was saturated by the key experiment; idle: pass.
+  Key experiment (all 2028 test tracks, read-only): 96 chroma variants (signal, segment
+  choice, bass cut, Krumhansl/Temperley/Shaath/diatonic) + profiles learned from tags.
+  Current v4 = 39.3 % exact vs tags; best fixed variant 42.4 %, learned 44.7 %; none
+  removes the 5A/7A/10A pull on 8A-tagged tracks (their average chroma has C and D as
+  strong as A). Tags agree with Rekordbox on only 5/16 spot-check tracks, so tags are a
+  weak target. Decision: no change to the analyzer now; tune against a Rekordbox XML
+  export (Tonality per track) if the user provides one.
   Next: user creates the Spotify app and connects (README → Spotify playlists); then M9
   matching with the version rule ("radio edit ↔ extended counts, remix doesn't").
