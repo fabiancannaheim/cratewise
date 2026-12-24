@@ -4,8 +4,8 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M8 — Spotify connection and playlist import (version 2, docs/PLAN_V2.md): built, waiting
-for the user to connect their own Spotify account
+M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
+it on a real playlist (≥ 90 % agreement). UI plan proposed: docs/UI_PLAN.md
 
 ## Status
 
@@ -20,7 +20,7 @@ for the user to connect their own Spotify account
 | M6 Cleanup | ◐ CI green (macOS runner capacity aside); waiting for the user resolving/undoing on the test copy |
 | M7 Packaging & release | ◐ built; Windows build + self-test pass locally; waiting for the first release run + the user's real-library test |
 | M8 Spotify connect + import | ◐ built; tests against a fake Spotify pass; waiting for the user's real Spotify login |
-| M9 Playlist matching | ☐ next |
+| M9 Playlist matching | ◐ built; waiting for the user's check on a real playlist |
 | M10 Export + missing list | ☐ |
 
 ## Open questions for the user
@@ -159,3 +159,11 @@ for the user to connect their own Spotify account
   export (Tonality per track) if the user provides one.
   Next: user creates the Spotify app and connects (README → Spotify playlists); then M9
   matching with the version rule ("radio edit ↔ extended counts, remix doesn't").
+- 2026-12-24 — CI fix: mypy without the build group (Pillow optional). Key experiment
+  finished (see above; no analyzer change). M9 built (D-024): matcher with the user's
+  version rule, decisions table (migration 0006), playlist view (cover, coverage bar,
+  status tabs, Yes/No, "Use it", pick a file, play own file), coverage on the playlist
+  cards. Checked on the scratch DB copy: all 1954 tagged tracks find themselves, no
+  made-up remix counted as owned; a 22-track test CSV came out as expected. 523 tests.
+  UI review of every page → docs/UI_PLAN.md (U1–U7) with 5 open choices for the user.
+  Next: user tries M9 on a real playlist; answers the UI choices; then M10 or U1.
