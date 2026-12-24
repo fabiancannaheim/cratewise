@@ -157,6 +157,52 @@ Cleanup on the real library only after they've reviewed the results.
 
 ---
 
+## M8 — Spotify connection + playlist import (version 2, docs/PLAN_V2.md)
+
+Tasks:
+- `[spotify] client_id` in config; Settings: Client ID field with the exact redirect URI
+  to register, **Connect / Disconnect**, connected account name.
+- OAuth PKCE login (`/api/spotify/login`, `/api/spotify/callback`), token refresh,
+  token file in the data folder; clear errors (no Premium, user not added to the app,
+  wrong redirect URI, port changed).
+- Spotify client on the standard library: paging, 429 Retry-After, both the old and the
+  2026 playlist-item shapes.
+- Migration: `playlists`, `playlist_items`.
+- Jobs (own "net" lane): `spotify_import` (one or more playlists, Liked Songs).
+- CSV import (Exportify columns; generic artist/title CSV).
+- Playlists page: connect state, Spotify playlists with Import, imported playlists with
+  their tracks.
+- Tests with a fake Spotify server (no real network in tests).
+
+Done when: the user connects their account and imports a playlist and Liked Songs; a
+CSV import works too.
+
+## M9 — Matching + Playlists page
+
+Tasks:
+- Matcher per PLAN_V2.md (ISRC, artist/title/mix, edit families vs remixes, length),
+  results stored per playlist item; re-run after scans/imports.
+- Playlist view: owned / other edit / uncertain / missing tabs, confirm / reject,
+  play own file, "other versions you own" hint.
+- Tests with tricky real-world names (feat., several artists, "Title - Radio Edit",
+  accents, remix vs edit).
+
+Done when: on a real playlist the user agrees with ≥ 90 % of the automatic decisions
+and can fix the rest with one click each.
+
+## M10 — Export + refresh
+
+Tasks:
+- M3U8 export of the owned tracks (in playlist order) that Rekordbox imports; file name
+  from the playlist name; tested with Rekordbox by the user.
+- Missing list: copy as text, CSV, Beatport / Bandcamp search links.
+- Refresh a playlist (Spotify snapshot id: only changed playlists are fetched again).
+
+Done when: the user rebuilds a Spotify playlist in Rekordbox from own files and has the
+shopping list for the rest.
+
+---
+
 ## After version 1
 
 Plan version 2 (Enrich) together with the user: collect their genre list and

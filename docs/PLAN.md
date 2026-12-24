@@ -60,7 +60,7 @@ Spotify. Not necessarily a programmer.
 | Version | Theme | Main features |
 |---|---|---|
 | 1 | Know & clean | Scan, analyze, explore, duplicates, issues, quarantine/undo |
-| 2 | Spotify match | Import Spotify playlists; match each track to own files (ISRC, else artist/title/mix + duration); show owned / missing / uncertain; export the rebuilt playlist (M3U, later Rekordbox); missing tracks as a shopping list |
+| 2 | Spotify match (in progress, docs/PLAN_V2.md) | Import Spotify playlists; match each track to own files (ISRC, else artist/title/mix + duration); show owned / missing / uncertain; export the rebuilt playlist (M3U, later Rekordbox); missing tracks as a shopping list |
 | 3 | Enrich | User genre list, mood & time-of-day labels (rules + local audio models), correction loop, label locking |
 | 4 | Flow | Inbox folder workflow (rename, tag, dedupe, file), tag writing, Rekordbox XML playlist export (smart playlists by genre/mood/BPM) |
 | 5 | Connect | Discogs/MusicBrainz tag repair, Beatport/Bandcamp shopping list |
