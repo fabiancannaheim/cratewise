@@ -405,3 +405,19 @@ lane for network work.
 - The token is tied to the Client ID; changing the ID in Settings asks to reconnect.
 - CSV import: Exportify columns or any file with artist + title (also `;`/tab separated,
   `m:ss` durations), max 20 000 rows.
+
+## D-024 M9: playlist matching computed live
+2026-12-24 · accepted
+- Match results are computed when a playlist (or the list of playlists) is requested,
+  from an in-memory index of the library that is rebuilt when tracks change (cheap
+  signature query). 2028 tracks: index 0.2–0.3 s, matching 2000 entries 0.2 s. Nothing
+  goes stale after scans, quarantine moves or undo, and there is no re-match job.
+- Only the user's decisions are stored (`playlist_decisions`, migration 0006), keyed by
+  Spotify id / ISRC / normalized artist-title-mix, so they apply in every playlist.
+- "Version" = the mix name minus edit words (original, extended, radio, edit, club,
+  remaster, years …). Same version = the same production (user's rule); remixer names,
+  dub, instrumental, VIP, live, acapella, someone's "Edit"/"Re-Edit" stay different.
+- Same artist + title + version but a different length counts as another edit (owned),
+  not as uncertain: on the test library this is almost always an unlabeled radio edit.
+- Checked on the test library (scratch DB copy): every tagged track (1954) finds itself
+  from a Spotify-style entry; a made-up remix of each is never counted as owned.

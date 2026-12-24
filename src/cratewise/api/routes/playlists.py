@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 import urllib.parse
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import playlists, spotify
+from cratewise.core import playlist_match, playlists, spotify
 
 router = APIRouter(prefix="/api", tags=["playlists"])
 
@@ -135,15 +135,46 @@ def spotify_playlists(paths: Paths, conn: Conn) -> dict[str, Any]:
 
 @router.get("/playlists")
 def playlists_list(conn: Conn) -> list[dict[str, Any]]:
-    return playlists.list_playlists(conn)
+    """Imported playlists, each with how many tracks are owned / missing ..."""
+    counts = playlist_match.summaries(conn)
+    return [{**p, "counts": counts.get(p["id"])} for p in playlists.list_playlists(conn)]
 
 
 @router.get("/playlists/{playlist_id}")
 def playlist_get(playlist_id: int, conn: Conn) -> dict[str, Any]:
+    """The playlist with every track matched against the library (computed now)."""
     p = playlists.get_playlist(conn, playlist_id)
     if p is None:
         raise HTTPException(404, f"No playlist {playlist_id}.")
+    p["items"] = playlist_match.match_playlist(conn, playlist_id)
+    p["counts"] = playlist_match.summarize(p["items"])
     return p
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_id: int
+    verdict: Literal["same", "not", "clear"]
+
+
+@router.post("/playlists/{playlist_id}/items/{position}/decision")
+def playlist_decide(
+    playlist_id: int, position: int, body: Annotated[Decision, Body()], conn: Conn
+) -> dict[str, Any]:
+    """'This file is / isn't that song'. Remembered for the song in every playlist."""
+    item = playlist_match.get_item(conn, playlist_id, position)
+    if item is None:
+        raise HTTPException(404, f"No track {position} in playlist {playlist_id}.")
+    if conn.execute("SELECT 1 FROM tracks WHERE id = ?", (body.track_id,)).fetchone() is None:
+        raise HTTPException(404, f"No track {body.track_id} in the library.")
+    try:
+        playlist_match.decide(conn, item, body.track_id, body.verdict)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    updated = next(
+        it for it in playlist_match.match_playlist(conn, playlist_id) if it["position"] == position
+    )
+    return updated
 
 
 @router.delete("/playlists/{playlist_id}")

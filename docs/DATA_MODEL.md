@@ -219,6 +219,13 @@ never point at or change files.
 title: "Strobe - Radio Edit" → "Strobe" + "Radio Edit"), `album`, `isrc` (upper case;
 indexed), `duration_s REAL`, `url`, `added_at`.
 
+### playlist_decisions
+The user's answers "this file is / isn't that song" (migration 0006): `item_key TEXT`
+(`sp:<spotify id>`, `isrc:<ISRC>` or `meta:<artist|title|mix>`), `track_id → tracks(id)
+ON DELETE CASCADE`, `verdict` (`same` / `not`), `decided_at`; PK `(item_key, track_id)`.
+Keyed by the song, so an answer applies in every playlist and survives re-imports.
+Match results themselves are not stored; they're computed on request (D-024).
+
 The Spotify login itself is **not** in the database: it lives in `spotify-token.json`
 next to it (data folder), so a database backup or copy never carries account access.
 

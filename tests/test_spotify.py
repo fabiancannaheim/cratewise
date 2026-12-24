@@ -299,3 +299,37 @@ def test_csv_import_api(client: TestClient) -> None:
         "/api/playlists/import-csv", json={"name": "x", "text": "a,b\n"}, headers=WRITE
     )
     assert bad.status_code == 400
+
+
+def test_matching_api(client: TestClient, paths: AppPaths, tmp_path: Path) -> None:
+    from cratewise.core.library import add_root
+    from tests.cleanup_helpers import insert_track, write_file
+
+    music = tmp_path / "Music"
+    music.mkdir()
+    conn = open_database(paths.db_file)
+    root = add_root(conn, music)
+    strobe = insert_track(
+        conn, root.id, write_file(music / "strobe.flac", b"x"), root=music,
+        artist="deadmau5", title="Strobe", mix="Original Mix", duration_s=637.0,
+    )  # fmt: skip
+    conn.close()
+    resp = client.post(
+        "/api/playlists/import-csv", json={"name": "Mine", "text": EXPORTIFY}, headers=WRITE
+    )
+    pid = resp.json()["id"]
+
+    (listed,) = client.get("/api/playlists").json()
+    assert listed["counts"] == {"owned": 0, "owned_edit": 1, "uncertain": 0, "missing": 1}
+    items = client.get(f"/api/playlists/{pid}").json()["items"]
+    assert items[0]["match"]["status"] == "owned_edit"  # Strobe - Radio Edit: user's rule
+    assert items[0]["match"]["track"]["id"] == strobe
+    assert items[1]["match"]["status"] == "missing"  # Cola
+
+    url = f"/api/playlists/{pid}/items/1/decision"
+    resp = client.post(url, json={"track_id": strobe, "verdict": "same"}, headers=WRITE)
+    assert resp.status_code == 200 and resp.json()["match"]["source"] == "user"
+    resp = client.post(url, json={"track_id": strobe, "verdict": "clear"}, headers=WRITE)
+    assert resp.json()["match"]["status"] == "missing"
+    bad = client.post(url, json={"track_id": 999, "verdict": "same"}, headers=WRITE)
+    assert bad.status_code == 404

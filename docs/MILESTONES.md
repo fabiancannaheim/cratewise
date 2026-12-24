@@ -181,7 +181,8 @@ CSV import works too.
 
 Tasks:
 - Matcher per PLAN_V2.md (ISRC, artist/title/mix, edit families vs remixes, length),
-  results stored per playlist item; re-run after scans/imports.
+  computed when a playlist is opened (always current after scans, clean-ups and
+  imports; D-024); the user's decisions are stored.
 - Playlist view: owned / other edit / uncertain / missing tabs, confirm / reject,
   play own file, "other versions you own" hint.
 - Tests with tricky real-world names (feat., several artists, "Title - Radio Edit",

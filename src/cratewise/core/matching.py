@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 
 _FEAT = re.compile(r"[\(\[]?\b(?:feat|ft|featuring)\b\.?.*?(?:[\)\]]|$)", re.IGNORECASE)
 _ARTIST_SPLIT = re.compile(r"\s*(?:,|&|;|/|\+|\band\b|\bx\b|\bvs\.?)\s*", re.IGNORECASE)
@@ -62,3 +63,29 @@ def match_key(artist: str | None, title: str | None, mix: str | None) -> str | N
     if not a or not t:
         return None
     return f"{a}|{t}|{normalize_mix(mix)}"
+
+
+def _artist_parts(text: str) -> set[str]:
+    parts = (fold(p).removeprefix("the ") for p in _ARTIST_SPLIT.split(text))
+    return {p for p in parts if p}
+
+
+def artist_names(artist: str) -> tuple[frozenset[str], frozenset[str]]:
+    """(main artists, main + featured artists), normalized like `normalize_artist`.
+
+    "CamelPhat & Elderbrook feat. X" -> ({camelphat, elderbrook}, {camelphat, elderbrook, x}).
+    """
+    main = _artist_parts(strip_featuring(artist))
+    featured: set[str] = set()
+    for m in _FEAT.finditer(artist):
+        text = re.sub(r"^[\(\[]?\s*(?:feat|ft|featuring)\b\.?", "", m.group(0), flags=re.I)
+        featured |= _artist_parts(text.rstrip(")]"))
+    return frozenset(main), frozenset(main | featured)
+
+
+def artist_set(artists: Iterable[str]) -> frozenset[str]:
+    """Several artist names (e.g. Spotify's list), split and normalized like a tag."""
+    out: set[str] = set()
+    for a in artists:  # "Artist ft. X" in a CSV cell counts both people
+        out |= artist_names(a)[1]
+    return frozenset(out)

@@ -48,10 +48,13 @@ Matching order:
 1. **ISRC** (identifies the exact recording; 58 % of the test files have one) → owned.
 2. Normalized artist + title (shared helpers in `core/matching.py`), with Spotify's
    "Title - Extended Mix" style split into title and mix:
-   - same mix (or both "original family") → owned; when the mix is the same, the length
-     must also agree (± 3 s or 2 %), otherwise uncertain;
-   - other edit of the same song → owned (other edit);
-   - only similar (artist subset, small title differences) → uncertain.
+   - same mix and the length agrees (± 3 s or 2 %) → owned;
+   - other edit of the same song, or the same mix name with another length (Spotify
+     often leaves the radio edit unlabeled) → owned (other edit);
+   - only similar (title nearly the same, or one side lists more artists and the length
+     differs) → uncertain.
+   The remixer that Spotify lists as an artist is ignored when comparing artists.
+   Several files of the same version: the best copy (duplicate keeper scoring) is used.
 3. Otherwise missing (+ "other versions you own").
 
 User decisions (this file is / isn't that track) are stored and win over the matcher.

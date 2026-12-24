@@ -7,13 +7,15 @@
     errorText,
     type Job,
     type Playlist,
-    type PlaylistItem,
     type SpotifyPlaylist,
     type SpotifyStatus,
   } from '../lib/api'
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
+  import { ownedShare } from '../lib/match'
+  import Coverage from '../components/Coverage.svelte'
+  import PlaylistView from '../components/PlaylistView.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
 
   let imported = $state<Playlist[]>([])
@@ -23,7 +25,6 @@
   let loadingRemote = $state(false)
   let picked = $state(new Set<string>())
   let message = $state<{ text: string; error: boolean } | null>(null)
-  let detail = $state<(Playlist & { items: PlaylistItem[] }) | null>(null)
   let csvName = $state('')
   let csvInput: HTMLInputElement | undefined = $state()
   let filter = $state('')
@@ -59,17 +60,6 @@
     if (s.connected && remote === null) loadRemote()
     if (!s.connected) remote = null
   }
-
-  $effect(() => {
-    const id = openId
-    detail = null
-    if (id) {
-      api
-        .get<Playlist & { items: PlaylistItem[] }>(`/api/playlists/${id}`)
-        .then((d) => (detail = d))
-        .catch((e) => say(errorText(e), true))
-    }
-  })
 
   onMount(() => {
     // Back from Spotify's login page: show what happened, then tidy the address.
@@ -160,6 +150,7 @@
     const p = new URLSearchParams(route.params)
     p.delete('id')
     replaceParams(p)
+    loadImported() // decisions may have changed the counts
   }
 
   const sourceLabel: Record<string, string> = { spotify: 'Spotify', spotify_liked: 'Spotify', csv: 'CSV file' }
@@ -169,33 +160,8 @@
 </script>
 
 <div class="page playlists">
-  {#if detail}
-    <div class="head">
-      <button class="link" onclick={close}>← All playlists</button>
-    </div>
-    <h1>{detail.name}</h1>
-    <p class="muted">
-      {sourceLabel[detail.source]}{detail.owner ? ` · by ${detail.owner}` : ''} · {f.count(detail.track_count)} tracks ·
-      imported {f.date(detail.imported_at)}
-      {#if detail.url}· <a href={detail.url} target="_blank" rel="noreferrer">open in Spotify</a>{/if}
-    </p>
-    <p class="muted small">Next step (coming soon): which of these you already own, and a shopping list for the rest.</p>
-    <table class="plain">
-      <thead><tr><th>#</th><th>Artist</th><th>Title</th><th>Mix</th><th>Time</th><th>ISRC</th><th></th></tr></thead>
-      <tbody>
-        {#each detail.items as it (it.position)}
-          <tr>
-            <td class="muted">{it.position + 1}</td>
-            <td>{it.artist}</td>
-            <td>{it.title}</td>
-            <td>{it.mix ?? ''}</td>
-            <td class="num">{f.duration(it.duration_s)}</td>
-            <td class="mono small muted">{it.isrc ?? ''}</td>
-            <td>{#if it.url}<a class="small" href={it.url} target="_blank" rel="noreferrer">Spotify</a>{/if}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+  {#if openId}
+    <PlaylistView id={openId} onback={close} />
   {:else}
     <h1>Playlists</h1>
     <p class="muted">
@@ -209,11 +175,29 @@
         <div class="cards">
           {#each imported as p (p.id)}
             <div class="card pl">
-              <button class="link name" onclick={() => open(p.id)}>{p.name}</button>
-              <div class="muted small">
-                {sourceLabel[p.source]} · {f.count(p.track_count)} tracks · {f.date(p.imported_at)}
-              </div>
-              <button class="link small forget" onclick={() => forget(p)}>Forget</button>
+              <button class="open" onclick={() => open(p.id)} aria-label="Open {p.name}">
+                {#if p.image_url}
+                  <img src={p.image_url} alt="" />
+                {:else}
+                  <div class="art">{p.source === 'spotify_liked' ? '♥' : '♫'}</div>
+                {/if}
+                <div class="body">
+                  <div class="name">{p.name}</div>
+                  <div class="muted small">{sourceLabel[p.source]} · {f.count(p.track_count)} tracks</div>
+                  {#if p.counts}
+                    <div class="cov">
+                      <Coverage counts={p.counts} height={6} />
+                      <span class="share">{Math.round(ownedShare(p.counts) * 100)} %</span>
+                    </div>
+                    <div class="muted tiny">
+                      {p.counts.missing ? `${p.counts.missing} missing` : 'complete'}{p.counts.uncertain
+                        ? ` · ${p.counts.uncertain} to check`
+                        : ''}
+                    </div>
+                  {/if}
+                </div>
+              </button>
+              <button class="link small forget" onclick={() => forget(p)} title="Forget this playlist">✕</button>
             </div>
           {/each}
         </div>
@@ -287,22 +271,84 @@
   }
   .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 0.6rem;
   }
   .pl {
     position: relative;
-    padding: 0.7rem 0.9rem;
+    padding: 0;
+    overflow: hidden;
+    transition:
+      border-color 0.15s,
+      transform 0.15s;
   }
-  .pl .name {
-    font-weight: 600;
+  .pl:hover {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+    transform: translateY(-1px);
+  }
+  .open {
+    display: flex;
+    gap: 0.8rem;
+    width: 100%;
+    padding: 0.7rem;
+    background: none;
+    border: none;
     text-align: left;
+    white-space: normal;
+  }
+  .open img,
+  .art {
+    width: 64px;
+    height: 64px;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .art {
+    display: grid;
+    place-items: center;
+    font-size: 1.6rem;
+    color: var(--accent-text);
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #4c3fbf));
+  }
+  .body {
+    flex: 1;
+    min-width: 0;
+  }
+  .name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-right: 1rem;
+  }
+  .cov {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.45rem;
+  }
+  .share {
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ok);
+    min-width: 2.6rem;
+    text-align: right;
+  }
+  .tiny {
+    font-size: 0.75rem;
+    margin-top: 0.15rem;
   }
   .forget {
     position: absolute;
-    top: 0.5rem;
-    right: 0.6rem;
-    opacity: 0.6;
+    top: 0.4rem;
+    right: 0.55rem;
+    color: var(--muted);
+    opacity: 0;
+  }
+  .pl:hover .forget,
+  .forget:focus-visible {
+    opacity: 1;
   }
   .toolbar {
     display: flex;

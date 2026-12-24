@@ -11,6 +11,7 @@
   --ok: #48bb78;
   --warn: #ecc94b;
   --bad: #f56565;
+  --missing: #e0707a;
   --row: 28px;
   --radius: 6px;
   --sidebar: 200px;
@@ -30,7 +31,9 @@
   --muted: #5b6270;
   --accent: #1f9e93;
   --accent-text: #ffffff;
+  --ok: #2f855a;
   --warn: #b7791f;
+  --missing: #c24d5a;
   color-scheme: light;
 }
 

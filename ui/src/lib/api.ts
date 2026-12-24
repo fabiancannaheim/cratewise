@@ -356,6 +356,7 @@ export type Playlist = {
   snapshot_id: string | null
   track_count: number
   imported_at: string
+  counts?: MatchCounts | null
 }
 
 export type PlaylistItem = {
@@ -371,3 +372,29 @@ export type PlaylistItem = {
   url: string | null
   added_at: string | null
 }
+
+export type MatchStatus = 'owned' | 'owned_edit' | 'uncertain' | 'missing'
+export type MatchCounts = Record<MatchStatus, number>
+
+export type MatchedFile = {
+  id: number
+  artist: string
+  title: string
+  mix: string | null
+  duration_s: number | null
+  ext: string
+  is_lossless: number | null
+  bitrate_kbps: number | null
+  path: string
+}
+
+export type PlaylistMatch = {
+  status: MatchStatus
+  source: 'auto' | 'user'
+  reason: string
+  track: MatchedFile | null
+  others: (MatchedFile & { relation: string })[]
+}
+
+export type MatchedItem = PlaylistItem & { match: PlaylistMatch }
+export type PlaylistDetail = Playlist & { items: MatchedItem[]; counts: MatchCounts }

@@ -1,0 +1,70 @@
+<script lang="ts">
+  // Stacked bar: how much of a playlist is owned / other edit / to check / missing.
+  import type { MatchCounts, MatchStatus } from '../lib/api'
+  import { ORDER, STATUS } from '../lib/match'
+
+  let {
+    counts,
+    height = 8,
+    active = null,
+    onpick,
+  }: {
+    counts: MatchCounts
+    height?: number
+    active?: MatchStatus | null
+    onpick?: (s: MatchStatus) => void
+  } = $props()
+
+  const total = $derived(ORDER.reduce((n, s) => n + counts[s], 0))
+</script>
+
+<div class="bar" style:height="{height}px" role="img" aria-label={ORDER.map((s) => `${counts[s]} ${STATUS[s].short}`).join(', ')}>
+  {#each ORDER as s (s)}
+    {#if counts[s] > 0}
+      <button
+        class={['seg', { dim: active && active !== s }]}
+        style:flex-grow={counts[s]}
+        style:background={STATUS[s].color}
+        title="{counts[s]} {STATUS[s].label.toLowerCase()} ({Math.round((100 * counts[s]) / total)} %)"
+        tabindex={onpick ? 0 : -1}
+        disabled={!onpick}
+        onclick={() => onpick?.(s)}
+        aria-label="{counts[s]} {STATUS[s].label}"
+      ></button>
+    {/if}
+  {/each}
+  {#if total === 0}<div class="seg empty"></div>{/if}
+</div>
+
+<style>
+  .bar {
+    display: flex;
+    gap: 2px;
+    width: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .seg {
+    flex-basis: 0;
+    min-width: 3px;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    transition: opacity 0.15s;
+  }
+  .seg:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+  .seg:not(:disabled):hover {
+    filter: brightness(1.15);
+  }
+  .seg.dim {
+    opacity: 0.3 !important;
+  }
+  .empty {
+    flex-grow: 1;
+    background: transparent;
+  }
+</style>
