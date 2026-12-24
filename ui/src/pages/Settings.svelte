@@ -5,6 +5,7 @@
   import { KEY_NOTATIONS, showKey, type KeyNotation } from '../lib/keys'
   import { prefs, setKeyNotation } from '../lib/prefs.svelte'
   import FolderPicker from '../components/FolderPicker.svelte'
+  import SpotifyConnect from '../components/SpotifyConnect.svelte'
 
   let { onrootschanged }: { onrootschanged: () => void } = $props()
 
@@ -228,6 +229,12 @@
         <div><input id="open" type="checkbox" bind:checked={openBrowser} /></div>
       </div>
       <div class="save"><button class="primary" onclick={save}>Save settings</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Spotify</h2>
+      <p class="muted small">To compare Spotify playlists with your library (Playlists page).</p>
+      <SpotifyConnect />
     </section>
 
     <section class="card">

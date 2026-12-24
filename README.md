@@ -107,6 +107,27 @@ Open quarantine folder**).
 
 Tip: close Rekordbox before cleaning up, so no files are in use.
 
+### Spotify playlists
+
+The **Playlists** page imports Spotify playlists (and your Liked Songs) so Cratewise can
+show which tracks you already own. Cratewise only reads; it never changes your Spotify
+account. Spotify asks every app to be registered once:
+
+1. Open [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) and
+   log in (the account needs Spotify Premium).
+2. **Create app**. Name "Cratewise", any description. As **Redirect URI** add exactly the
+   address shown in Cratewise under **Settings → Spotify** (normally
+   `http://127.0.0.1:8765/api/spotify/callback`). Tick **Web API**, save.
+3. Under **User Management**, add your name and your Spotify e-mail address.
+4. Copy the app's **Client ID** into Cratewise (**Settings → Spotify** or the
+   Playlists page) and click **Connect Spotify**, then **Agree** on Spotify's page.
+
+No password or secret is stored; the login token is in `spotify-token.json` in the
+data folder (delete it or click **Disconnect** to log out). Spotify doesn't let personal
+apps read playlists Spotify made itself (Discover Weekly, Release Radar, editorial
+playlists); import those as a CSV file instead, e.g. made with
+[Exportify](https://exportify.app).
+
 ### Your data and backups
 
 Cratewise keeps its own data (database, settings, logs) outside the app folder. The

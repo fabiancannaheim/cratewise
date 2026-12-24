@@ -67,6 +67,12 @@
       const failed = (r.failed as number | undefined) ?? 0
       return `${done.toLocaleString()} moved${failed ? `, ${failed.toLocaleString()} failed` : ''}`
     }
+    if (job.kind === 'spotify_import') {
+      const lists = (r.imported as { name: string; tracks: number }[] | undefined) ?? []
+      const failed = (r.failed as number | undefined) ?? 0
+      const names = lists.map((l) => `${l.name} (${l.tracks.toLocaleString()})`).join(', ')
+      return `${names || 'nothing imported'}${failed ? `; ${failed} failed` : ''}`
+    }
     return ''
   }
 

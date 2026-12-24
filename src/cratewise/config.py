@@ -77,6 +77,13 @@ class CleanupConfig:
 
 
 @dataclass
+class SpotifyConfig:
+    # Client ID of the user's own Spotify developer app (docs/PLAN_V2.md). Not a secret:
+    # the login uses PKCE, so there is no client secret anywhere.
+    client_id: str = ""
+
+
+@dataclass
 class ServerConfig:
     port: int = 8765
     open_browser: bool = True
@@ -88,6 +95,7 @@ class Config:
     analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
     cleanup: CleanupConfig = field(default_factory=CleanupConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
+    spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
 
 
 _SECTIONS: dict[str, type[Any]] = {
@@ -95,6 +103,7 @@ _SECTIONS: dict[str, type[Any]] = {
     "analysis": AnalysisConfig,
     "cleanup": CleanupConfig,
     "server": ServerConfig,
+    "spotify": SpotifyConfig,
 }
 
 

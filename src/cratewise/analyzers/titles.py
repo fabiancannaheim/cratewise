@@ -20,6 +20,7 @@ _MIX_WORDS = re.compile(
     r"remake|acapella|a cappella|live|refix|rerub|blend|treatment|remode)\b",
     re.IGNORECASE,
 )
+MIX_WORDS = _MIX_WORDS  # words that mark a mix/version name
 _FEAT_START = re.compile(r"^\s*(?:feat|ft|featuring)\b", re.IGNORECASE)
 _STORE_MARK = re.compile(
     r"\s*[*_\"]\s*(?P<store>beatport|bandcamp|traxsource)\s*[*_\"]\s*$", re.IGNORECASE

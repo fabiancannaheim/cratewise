@@ -37,6 +37,8 @@ PROGRESS_INTERVAL_S = 0.3
 # Held by scans and by file actions: the two must never overlap.
 LIBRARY_LOCK = threading.Lock()
 FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
+# Talking to online services: own lane, so an import never waits behind a long analysis.
+NET_KINDS = frozenset({"spotify_import"})
 
 
 class JobCancelled(Exception):
@@ -268,6 +270,41 @@ def _file_action_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> di
     return out
 
 
+def _spotify_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """Import Spotify playlists (and/or Liked Songs) into the database. Read-only on Spotify."""
+    from cratewise.core import playlists, spotify
+
+    client = spotify.SpotifyClient(spotify.data_dir_of(ctx.conn), cfg.spotify.client_id)
+    targets: list[str] = ([spotify.LIKED_ID] if params.get("liked") else []) + list(
+        params.get("playlists") or []
+    )
+    imported: list[dict[str, Any]] = []
+    failed = 0
+    for n, pid in enumerate(targets, 1):
+        ctx.checkpoint()
+        try:
+            if pid == spotify.LIKED_ID:
+                source, info = "spotify_liked", playlists.liked_info(client.liked_count())
+            else:
+                source, info = "spotify", client.playlist(pid)
+            ctx.phase(f"Importing {info.name} ({n} of {len(targets)})")
+            ctx.progress(0, info.track_count or None)
+            items = (
+                client.liked(ctx.progress)
+                if source == "spotify_liked"
+                else client.playlist_items(pid, ctx.progress)
+            )
+            ctx.checkpoint()
+            new_id = playlists.save_playlist(ctx.conn, source, info, items)
+            imported.append({"id": new_id, "name": info.name, "tracks": len(items)})
+        except spotify.NotConnected:
+            raise
+        except spotify.SpotifyError as e:
+            failed += 1
+            ctx.error(str(e), path=f"Spotify playlist {pid}")
+    return {"imported": imported, "failed": failed}
+
+
 JOB_KINDS: dict[str, JobFn] = {
     "scan": _scan_job,
     "analyze": _analyze_job,
@@ -275,7 +312,14 @@ JOB_KINDS: dict[str, JobFn] = {
     "find_issues": _find_issues_job,
     "apply_actions": _file_action_job,
     "undo_actions": _file_action_job,
+    "spotify_import": _spotify_import_job,
 }
+
+
+def lane_of(kind: str) -> str:
+    if kind in FILE_ACTION_KINDS:
+        return "files"
+    return "net" if kind in NET_KINDS else "main"
 
 
 # ---------------------------------------------------------------------- persistence
@@ -398,8 +442,13 @@ def run_job(
         status, message = "cancelled", "Cancelled. Work already done is kept."
         interrupted = isinstance(e, KeyboardInterrupt)
     except Exception as e:
-        log.exception("job %s (%s) failed", job_id, job["kind"])
-        status, message = "failed", f"{type(e).__name__}: {e}"
+        status = "failed"
+        if getattr(e, "user_facing", False):  # expected problem, already explained
+            log.warning("job %s (%s) failed: %s", job_id, job["kind"], e)
+            message = str(e)
+        else:
+            log.exception("job %s (%s) failed", job_id, job["kind"])
+            message = f"{type(e).__name__}: {e}"
     if conn.in_transaction:
         conn.rollback()
     conn.execute(
@@ -428,10 +477,11 @@ class JobRunner:
     def __init__(self, db_file: Path, load_config: Callable[[], Config]) -> None:
         self.db_file = db_file
         self.load_config = load_config
-        # Two lanes: library work (scan, analyze, find ...) and file actions.
+        # Lanes: library work (scan, analyze, find ...), file actions, online services.
         self._queues: dict[str, queue.Queue[int | None]] = {
             "main": queue.Queue(),
             "files": queue.Queue(),
+            "net": queue.Queue(),
         }
         self._controls: dict[int, JobControl] = {}
         self._lock = threading.Lock()
@@ -474,7 +524,7 @@ class JobRunner:
     def _enqueue(self, job_id: int, kind: str) -> None:
         with self._lock:
             self._controls[job_id] = JobControl()
-        self._queues["files" if kind in FILE_ACTION_KINDS else "main"].put(job_id)
+        self._queues[lane_of(kind)].put(job_id)
 
     def submit(self, kind: str, params: dict[str, Any] | None = None) -> int:
         conn = self._conn()

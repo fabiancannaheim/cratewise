@@ -322,3 +322,52 @@ export type FolderList = {
   parent: string | null
   folders: { name: string; path: string }[]
 }
+
+// ------------------------------------------------------------------- playlists (v2)
+
+export type SpotifyStatus = {
+  client_id: string
+  redirect_uri: string
+  connected: boolean
+  user: string | null
+  needs_reconnect: boolean
+}
+
+export type SpotifyPlaylist = {
+  id: string
+  name: string
+  owner: string | null
+  tracks: number
+  image_url: string | null
+  url: string | null
+  imported_id: number | null
+  changed: boolean
+}
+
+export type Playlist = {
+  id: number
+  source: 'spotify' | 'spotify_liked' | 'csv'
+  source_id: string | null
+  name: string
+  owner: string | null
+  description: string | null
+  url: string | null
+  image_url: string | null
+  snapshot_id: string | null
+  track_count: number
+  imported_at: string
+}
+
+export type PlaylistItem = {
+  position: number
+  external_id: string | null
+  artist: string | null
+  artists: string[]
+  title: string | null
+  mix: string | null
+  album: string | null
+  isrc: string | null
+  duration_s: number | null
+  url: string | null
+  added_at: string | null
+}

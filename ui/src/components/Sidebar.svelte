@@ -8,6 +8,7 @@
     { page: 'duplicates', label: 'Duplicates', indent: true },
     { page: 'issues', label: 'Issues', indent: true },
     { page: 'history', label: 'History' },
+    { page: 'playlists', label: 'Playlists' },
     { page: 'jobs', label: 'Jobs' },
     { page: 'settings', label: 'Settings' },
   ]

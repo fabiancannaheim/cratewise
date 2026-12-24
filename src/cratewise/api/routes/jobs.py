@@ -69,8 +69,26 @@ class FindJobRequest(BaseModel):
     params: EmptyParams = Field(default_factory=EmptyParams)
 
 
+class SpotifyImportParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    playlists: list[str] = Field(default_factory=list, max_length=500)
+    liked: bool = False
+
+    @model_validator(mode="after")
+    def _something(self) -> SpotifyImportParams:
+        if not self.playlists and not self.liked:
+            raise ValueError("choose at least one playlist or Liked Songs")
+        return self
+
+
+class SpotifyImportJobRequest(BaseModel):
+    kind: Literal["spotify_import"]
+    params: SpotifyImportParams
+
+
 JobRequest = Annotated[
-    ScanJobRequest | AnalyzeJobRequest | FindJobRequest, Field(discriminator="kind")
+    ScanJobRequest | AnalyzeJobRequest | FindJobRequest | SpotifyImportJobRequest,
+    Field(discriminator="kind"),
 ]
 
 

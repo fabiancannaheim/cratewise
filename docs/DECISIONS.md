@@ -371,3 +371,37 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
   attached to the run, no release).
 - **Icon**: a record in a crate, teal on dark (`scripts/make_icon.py`, same drawing as
   `ui/public/favicon.svg`, which replaces Vite's placeholder logo).
+
+
+## D-022 Version 2 starts: Spotify match (PLAN_V2.md)
+2026-12-24 · accepted
+Context: the user wants Spotify playlists compared with the library right after v1. They
+have Spotify Premium; Spotify's rules changed in Feb 2026 (personal/"development" apps
+need a Premium owner, max 5 users; Spotify-made playlists stay blocked; playlist items
+moved to `/playlists/{id}/items` with a new item shape).
+Decision: each user registers their own Spotify app and pastes its Client ID; login via
+PKCE on the loopback redirect URI; read-only scopes; CSV import as fallback for blocked
+playlists. "Owned" follows the user's rule: other *edits* of the same song count (radio ↔
+extended ↔ original), remixes / other remixers / dub / instrumental don't (shown as
+"other version owned"). Liked Songs importable. Milestones M8–M10.
+Consequences: no new dependency (stdlib HTTPS); tokens in a separate file; a third job
+lane for network work.
+
+## D-023 M8: Spotify connection and playlist import
+2026-12-24 · accepted
+- HTTP with `urllib` only; retries on 429 (honours Retry-After up to 60 s) and 5xx; an
+  expired/revoked access token (401) is refreshed once, then the call is retried.
+- Playlist items: `/playlists/{id}/items` first, `/tracks` on 404 (pre-2026 route); the
+  parser accepts both item shapes (`item` object, or `track` object). Podcasts and empty
+  slots are skipped.
+- Spotify titles carry the mix after " - " ("Opus - Extended Mix"); it is split into
+  `mix` only when the tail contains a mix word (same list as the title analyzer), so
+  "Stay - Bonus" stays whole.
+- Login state (PKCE verifier) is kept in memory for 10 minutes; the callback always
+  redirects back to `#/playlists` with `connected=` or `spotify_error=`.
+- Errors the user can fix (not connected, 403 user not added, 404 Spotify-made playlist)
+  carry `user_facing = True`, so the job shows the plain message instead of a traceback
+  name. One failing playlist doesn't stop the others in the same import.
+- The token is tied to the Client ID; changing the ID in Settings asks to reconnect.
+- CSV import: Exportify columns or any file with artist + title (also `;`/tab separated,
+  `m:ss` durations), max 20 000 rows.

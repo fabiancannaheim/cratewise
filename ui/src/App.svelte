@@ -14,6 +14,7 @@
   import Duplicates from './pages/Duplicates.svelte'
   import Issues from './pages/Issues.svelte'
   import History from './pages/History.svelte'
+  import Playlists from './pages/Playlists.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
 
   let roots = $state<Root[] | null>(null)
@@ -50,7 +51,7 @@
       </div>
     {:else if roots === null}
       <div class="page muted">Loading…</div>
-    {:else if roots.length === 0 && route.page !== 'settings'}
+    {:else if roots.length === 0 && route.page !== 'settings' && route.page !== 'playlists'}
       <Welcome onadded={loadRoots} />
     {:else if route.page === 'library'}
       <Library />
@@ -66,6 +67,8 @@
       <Issues />
     {:else if route.page === 'history'}
       <History />
+    {:else if route.page === 'playlists'}
+      <Playlists />
     {:else}
       <div class="page">
         <h1>Page not found</h1>

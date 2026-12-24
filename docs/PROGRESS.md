@@ -4,7 +4,8 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M7 — Packaging & first release (built; waiting for the first tagged release + the user's test)
+M8 — Spotify connection and playlist import (version 2, docs/PLAN_V2.md): built, waiting
+for the user to connect their own Spotify account
 
 ## Status
 
@@ -18,6 +19,9 @@ M7 — Packaging & first release (built; waiting for the first tagged release + 
 | M5 Explore UI | ◐ CI green; waiting for the user's try-out |
 | M6 Cleanup | ◐ CI green (macOS runner capacity aside); waiting for the user resolving/undoing on the test copy |
 | M7 Packaging & release | ◐ built; Windows build + self-test pass locally; waiting for the first release run + the user's real-library test |
+| M8 Spotify connect + import | ◐ built; tests against a fake Spotify pass; waiting for the user's real Spotify login |
+| M9 Playlist matching | ☐ next |
+| M10 Export + missing list | ☐ |
 
 ## Open questions for the user
 
@@ -136,3 +140,15 @@ M7 — Packaging & first release (built; waiting for the first tagged release + 
   download the Windows zip, run it, first read-only scan + analysis of the real library
   (M7 done criterion). Still open: M4 Rekordbox spot-check, M5 try-out, M6 resolve/undo
   on the test copy.
+- 2026-12-24 — Key-notation setting (Camelot / musical like Rekordbox / Open Key).
+  Rekordbox spot-check (11 tracks): BPM 11/11, key 4 exact + 4 related; our key picks
+  lean towards 5A/10A vs tags → experiment with chroma variants running (not in the app
+  yet). Version 2 planned (PLAN_V2.md, D-022): Spotify match, M8–M10.
+  M8 built (D-023): `[spotify] client_id`, PKCE login on the loopback redirect, token in
+  `spotify-token.json`, stdlib client (paging, 429/5xx retries, 401 refresh, both item
+  shapes), migration 0005 (playlists, playlist_items), `spotify_import` job in a new
+  "net" lane, CSV import (Exportify), Playlists page + Settings → Spotify, README guide.
+  28 new tests against a local fake Spotify; browser flow checked against the fake.
+  Perf tests fail only while the CPU is saturated by the key experiment (rerun later).
+  Next: user creates the Spotify app and connects (README → Spotify playlists); then M9
+  matching with the version rule ("radio edit ↔ extended counts, remix doesn't").

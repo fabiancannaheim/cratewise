@@ -1,0 +1,146 @@
+<script lang="ts">
+  // Spotify setup: Client ID, the redirect URI to register, connect / disconnect.
+  // Used on the Playlists page and in Settings. docs/PLAN_V2.md.
+  import { onMount } from 'svelte'
+  import { api, errorText, type SpotifyStatus } from '../lib/api'
+
+  let { onchange }: { onchange?: (s: SpotifyStatus) => void } = $props()
+
+  let status = $state<SpotifyStatus | null>(null)
+  let clientId = $state('')
+  let error = $state<string | null>(null)
+  let busy = $state(false)
+  let showSteps = $state(false)
+  let copied = $state(false)
+
+  async function load() {
+    try {
+      status = await api.get<SpotifyStatus>('/api/spotify/status')
+      clientId = status.client_id
+      showSteps = !status.client_id
+      onchange?.(status)
+    } catch (e) {
+      error = errorText(e)
+    }
+  }
+
+  onMount(load)
+
+  async function saveClientId() {
+    error = null
+    try {
+      await api.put('/api/settings', { spotify: { client_id: clientId.trim() } })
+      await load()
+    } catch (e) {
+      error = errorText(e)
+    }
+  }
+
+  async function connect() {
+    error = null
+    busy = true
+    try {
+      if (clientId.trim() !== status?.client_id) await saveClientId()
+      const { url } = await api.post<{ url: string }>('/api/spotify/login')
+      window.location.href = url // Spotify's page; it sends the browser back here
+    } catch (e) {
+      error = errorText(e)
+      busy = false
+    }
+  }
+
+  async function disconnect() {
+    if (!confirm('Disconnect Spotify? Imported playlists stay in Cratewise.')) return
+    try {
+      await api.post('/api/spotify/disconnect')
+      await load()
+    } catch (e) {
+      error = errorText(e)
+    }
+  }
+
+  async function copyUri() {
+    if (!status) return
+    await navigator.clipboard.writeText(status.redirect_uri)
+    copied = true
+    setTimeout(() => (copied = false), 1500)
+  }
+</script>
+
+{#if status}
+  <div class="spotify">
+    {#if status.connected}
+      <p>
+        <span class="tone-ok">●</span> Connected to Spotify{status.user ? ` as ${status.user}` : ''}. Cratewise only
+        reads your playlists; it never changes anything in your account.
+      </p>
+      <button class="small" onclick={disconnect}>Disconnect</button>
+    {:else}
+      {#if status.needs_reconnect}<p class="tone-warn">The Client ID changed: connect again.</p>{/if}
+      <div class="row">
+        <label for="spotify-client">Spotify Client ID</label>
+        <input id="spotify-client" class="mono" bind:value={clientId} placeholder="32 letters and digits" spellcheck="false" />
+        <button class="primary" disabled={!clientId.trim() || busy} onclick={connect}>
+          {busy ? 'Opening Spotify…' : 'Connect Spotify'}
+        </button>
+      </div>
+      <button class="link small" onclick={() => (showSteps = !showSteps)}
+        >{showSteps ? 'Hide' : 'How do I get a Client ID?'} {showSteps ? '▴' : '▾'}</button
+      >
+      {#if showSteps}
+        <ol class="small steps">
+          <li>
+            Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer"
+              >developer.spotify.com/dashboard</a
+            > and log in with your Spotify account (it needs Premium).
+          </li>
+          <li>Click <strong>Create app</strong>. Name: "Cratewise", description: "My music library".</li>
+          <li>
+            Redirect URI: paste <span class="mono uri">{status.redirect_uri}</span>
+            <button class="small" onclick={copyUri}>{copied ? 'Copied' : 'Copy'}</button> and click
+            <strong>Add</strong>.
+          </li>
+          <li>Tick <strong>Web API</strong>, accept the terms, click <strong>Save</strong>.</li>
+          <li>
+            Under <strong>User Management</strong>, add your own name and the e-mail address of your Spotify
+            account.
+          </li>
+          <li>In the app's <strong>Settings</strong>, copy the <strong>Client ID</strong> and paste it above.</li>
+        </ol>
+        <p class="muted small">
+          No password or secret is needed. If you ever start Cratewise on another port, add that redirect URI in
+          the dashboard too.
+        </p>
+      {/if}
+    {/if}
+    {#if error}<p class="error">{error}</p>{/if}
+  </div>
+{/if}
+
+<style>
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 0.4rem;
+  }
+  .row input {
+    width: 22rem;
+  }
+  .steps {
+    padding-left: 1.3rem;
+    line-height: 1.7;
+  }
+  .uri {
+    background: var(--surface);
+    padding: 0.1rem 0.3rem;
+    border-radius: 4px;
+  }
+  .small {
+    font-size: 0.85rem;
+  }
+  p {
+    margin: 0.3rem 0;
+  }
+</style>

@@ -194,6 +194,34 @@ One row per user action (migration 0004): `batch_id TEXT PK, action TEXT, label 
 `key TEXT PK, value TEXT JSON` — for UI state that shouldn't live in config.toml
 (column choices, saved filters).
 
+## Tables (version 2: playlists)
+
+### playlists
+Imported playlists (migration 0005, docs/PLAN_V2.md). They describe songs only; they
+never point at or change files.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | INTEGER PK | kept when the same playlist is imported again |
+| source | TEXT | `spotify`, `spotify_liked` (Liked Songs) or `csv` |
+| source_id | TEXT NULL | Spotify playlist id; `liked` for Liked Songs; NULL for CSV |
+| name, owner, description, url, image_url | TEXT | as Spotify reports them |
+| snapshot_id | TEXT NULL | Spotify's version marker; differs → "changed since import" |
+| track_count | INTEGER | number of imported items (podcasts and empty slots skipped) |
+| imported_at | TEXT | UTC ISO time of the last import |
+
+`UNIQUE(source, source_id)`; re-importing replaces the items.
+
+### playlist_items
+`playlist_id → playlists(id) ON DELETE CASCADE, position INTEGER` (PK together),
+`external_id` (Spotify track id; NULL for local files and CSV rows without URI),
+`artist` (display, ", "-joined), `artists TEXT JSON`, `title`, `mix` (split off the
+title: "Strobe - Radio Edit" → "Strobe" + "Radio Edit"), `album`, `isrc` (upper case;
+indexed), `duration_s REAL`, `url`, `added_at`.
+
+The Spotify login itself is **not** in the database: it lives in `spotify-token.json`
+next to it (data folder), so a database backup or copy never carries account access.
+
 ## Reserved for version 2+ (don't create yet; keep names free)
 
 - `labels(track_id, namespace, value, source, confidence, locked, created_at)`
