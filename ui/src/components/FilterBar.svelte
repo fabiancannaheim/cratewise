@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { api, type Counted } from '../lib/api'
   import { VERDICTS } from '../lib/format'
+  import { showKey } from '../lib/keys'
   import KeyWheel from './KeyWheel.svelte'
 
   let { params, onchange }: { params: URLSearchParams; onchange: (p: URLSearchParams) => void } = $props()
@@ -138,7 +139,7 @@
 
   <div class="pop-wrap">
     <button class={{ on: keys.length > 0 }} onclick={() => (open = open === 'key' ? null : 'key')}>
-      Key{keys.length ? `: ${keys.join(', ')}${compat ? ' +compatible' : ''}` : ''} ▾
+      Key{keys.length ? `: ${keys.map((k) => showKey(k)).join(', ')}${compat ? ' +compatible' : ''}` : ''} ▾
     </button>
     {#if open === 'key'}
       <div class="pop card">

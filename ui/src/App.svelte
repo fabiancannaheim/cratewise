@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { api, type Root } from './lib/api'
   import { connectJobs, whenJobFinishes } from './lib/jobs.svelte'
+  import { loadPrefs } from './lib/prefs.svelte'
   import { route } from './lib/router.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import StatusBar from './components/StatusBar.svelte'
@@ -32,6 +33,7 @@
 
   onMount(() => {
     loadRoots()
+    loadPrefs()
     connectJobs()
     return whenJobFinishes(loadRoots)
   })

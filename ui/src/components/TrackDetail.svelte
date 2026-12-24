@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, errorText, type TrackDetail } from '../lib/api'
   import * as f from '../lib/format'
+  import { showKey } from '../lib/keys'
+  import { prefs } from '../lib/prefs.svelte'
   import { play, player } from '../lib/player.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { href } from '../lib/router.svelte'
@@ -103,14 +105,14 @@
       </dd>
       <dt>Key</dt>
       <dd>
-        {t.key_camelot ?? '–'}
-        {#if t.key}<span class="muted">({t.key})</span>{/if}
+        {showKey(t.key_camelot) || '–'}
+        {#if t.key}<span class="muted">({prefs.keyNotation === 'camelot' ? t.key : `${t.key_camelot} · ${t.key}`})</span>{/if}
         {#if t.tag_key}<span class="muted">· tag {t.tag_key}</span>{/if}
         {#if tagCompare.keyDiffers}<span class="badge tone-warn">differs from tag</span>{/if}
       </dd>
       {#if tagCompare.candidates.length > 1}
         <dt>Other keys</dt>
-        <dd class="muted">{tagCompare.candidates.slice(1).map(([k]) => k).join(', ')}</dd>
+        <dd class="muted">{tagCompare.candidates.slice(1).map(([k]) => showKey(k)).join(', ')}</dd>
       {/if}
       <dt>Key certainty</dt>
       <dd>{t.key_confidence !== null ? `${Math.round(t.key_confidence * 100)} %` : '–'}</dd>

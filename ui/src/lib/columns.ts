@@ -2,6 +2,7 @@
 
 import type { Track } from './api'
 import * as f from './format'
+import { showKey } from './keys'
 
 export type Column = {
   id: string
@@ -18,7 +19,7 @@ export const COLUMNS: Column[] = [
   { id: 'title', label: 'Title', width: 240, sort: 'title', value: (t) => t.title ?? t.filename },
   { id: 'mix', label: 'Mix', width: 140, sort: 'mix', value: (t) => t.mix ?? '' },
   { id: 'bpm', label: 'BPM', width: 64, sort: 'bpm', align: 'right', value: (t) => f.bpm(t.bpm) },
-  { id: 'key', label: 'Key', width: 56, sort: 'key', align: 'center', value: (t) => t.key_camelot ?? '' },
+  { id: 'key', label: 'Key', width: 56, sort: 'key', align: 'center', value: (t) => showKey(t.key_camelot) },
   {
     id: 'duration',
     label: 'Time',

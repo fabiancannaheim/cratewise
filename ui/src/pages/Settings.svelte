@@ -2,6 +2,8 @@
   import { onMount } from 'svelte'
   import { api, errorText, type Root, type Settings } from '../lib/api'
   import { date } from '../lib/format'
+  import { KEY_NOTATIONS, showKey, type KeyNotation } from '../lib/keys'
+  import { prefs, setKeyNotation } from '../lib/prefs.svelte'
   import FolderPicker from '../components/FolderPicker.svelte'
 
   let { onrootschanged }: { onrootschanged: () => void } = $props()
@@ -226,6 +228,25 @@
         <div><input id="open" type="checkbox" bind:checked={openBrowser} /></div>
       </div>
       <div class="save"><button class="primary" onclick={save}>Save settings</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Display</h2>
+      <div class="form">
+        <label for="notation">Key notation</label>
+        <div>
+          <select
+            id="notation"
+            value={prefs.keyNotation}
+            onchange={(e) => setKeyNotation((e.target as HTMLSelectElement).value as KeyNotation).catch(() => {})}
+          >
+            {#each KEY_NOTATIONS as n (n.id)}<option value={n.id}>{n.label}: {n.example}</option>{/each}
+          </select>
+          <div class="muted small">
+            How keys are shown everywhere. A minor is {showKey('8A')} · C major is {showKey('8B')}. Saved right away.
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="card">
