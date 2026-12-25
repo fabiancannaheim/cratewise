@@ -213,6 +213,7 @@ correction loop. Write `docs/PLAN_V2.md` before coding.
 ## M11–M16 — Enrich (version 3, proposed)
 
 Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 identify
-(AcoustID, MusicBrainz, Cover Art Archive), M13 sound models, M14 Discogs, M15 own genres
-and mood / time-of-day labels, M16 LLM gap filler. Full acceptance criteria are written
+(AcoustID, MusicBrainz, Cover Art Archive), M13 sound models, M14 Discogs, M15 own genre
+tree (docs/PLAN_GENRES.md, D-033; proposed to come right after M11), M16 LLM gap filler,
+M17 mood / time-of-day / set-role labels. Full acceptance criteria are written
 here when each milestone starts, after the user has answered the open questions.

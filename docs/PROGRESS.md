@@ -27,7 +27,7 @@ waiting for the user's look.
 | U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
 | U3 Library list + track drawer | ◐ built; waiting for the user's look |
 | U4 Overview dashboard | ◐ built; waiting for the user's look |
-| U5 Duplicates cards + Issues groups | ◐ built; waiting for the user's look (Beatport link confirmed by the user) |
+| U5 Duplicates cards + Issues groups | ☑ user liked it; Beatport link confirmed |
 | U6 Playlist set flow + mosaics | ☑ user liked it |
 | U7 Palette, shortcuts, undo message, accessibility | ◐ built; waiting for the user's look (Undo message untested live: needs a real quarantine on the test copy) |
 
@@ -35,6 +35,7 @@ waiting for the user's look.
 
 - Approximate size of the library (tracks / GB)?
 - Enrich plan (docs/PLAN_ENRICH.md section 14): Q2–Q4, Q10–Q12 need the user.
+- Genre plan (docs/PLAN_GENRES.md section 13): Q-G1 (move the genre tree right after M11?), Q-G2 (first tree), Q-G3–Q-G7.
 
 ## Known issues
 
@@ -216,3 +217,8 @@ waiting for the user's look.
   the quarantine message, optimistic playlist answers, page fade, accessibility pass
   (axe-core: 0 violations on every page, both themes). The user confirmed the Beatport
   link format.
+- 2026-12-25 — Planned the own genre tree (docs/PLAN_GENRES.md, D-033 proposed): several
+  parents and aliases, no loops, most specific genres per track with source and
+  confidence, genre map with an Unmapped list, filters with descendants / only / exclude,
+  separate mood / time-of-day / set-role labels (M17), sunburst genre map with drill-down,
+  and a first tree of about 65 genres from the test copy's tags. Open questions Q-G1–Q-G7.

@@ -69,10 +69,11 @@ R1–R12, the acceptance rules every milestone below must keep:
 | Milestone | What | Online? | Why here |
 |---|---|---|---|
 | M11 | **Value layers + review queue**: the data model of section 3, editing own values, the review UI, "forget source" | no | Everything else writes into it. Also gives the user value editing and "label locking" from the old v3 scope. |
+| M15 | **Own genre tree** (PLAN_GENRES.md): hierarchy with several parents and aliases, the genre map with the file-tag source, filters, genre map view and genre pages | no | Proposed to come right after M11 (Q-G1): works with file tags alone; each later milestone adds its mapper. |
 | M12 | **Identify**: AcoustID + MusicBrainz + Cover Art Archive | yes, opt-in | Biggest win: facts and ISRCs for the whole library, which helps duplicates and Spotify matching. |
 | M13 | **Sound models**: onnxruntime, model download, embeddings, mood/style/instrument heads, arousal/valence, "sounds like" | no (one download) | Offline and needed for the old v3 mood/time-of-day labels. |
 | M14 | **Discogs**: label, catalogue number, genres/styles | yes, opt-in | Fills what MusicBrainz lacks for electronic music. |
-| M15 | **Own genre list + mood / time-of-day labels**, from rules over M13 outputs and the user's corrections | no | The old v3 scope, now with real inputs. |
+| M17 | **Mood, time-of-day and set-role labels** (PLAN_GENRES.md section 8), from rules over M13 outputs and the user's corrections | no | Needs M13's mood outputs. |
 | M16 | **LLM gap filler** | yes, opt-in, paid | Last: costs money, least reliable, only useful once the databases have had their turn. |
 
 **Roadmap changes** (PLAN.md):
@@ -123,7 +124,7 @@ Per field, the first that exists wins:
    "www.…", Beatport id numbers as title, …);
 3. **found** value with `status` auto or accepted, ordered by source priority per field
    (identity fields: MusicBrainz > Discogs > LLM; label/catalogue: Discogs > MusicBrainz >
-   LLM; style: user genre list (M15) > Discogs > model);
+   LLM; genre/style: resolved through the own genre tree, PLAN_GENRES.md 3.1);
 4. nothing.
 
 **Conflicts** (a non-empty tag disagrees with an accepted found value) don't change the
@@ -556,8 +557,10 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
   - Arousal vs. energy report. Speed within 2× of section 8.
 - **M14 Discogs:** token setup, search plus release linking, label, catalogue number,
   genres and styles; Q2 answered first.
-- **M15 Genres and labels:** the user's own genre list (mapping from Discogs styles and
-  model styles), mood and time-of-day rules, corrections feed back as user values.
+- **M15 Genre tree** (moved up, after M11): see PLAN_GENRES.md sections 3–7 and 11.
+  M12, M13 and M14 each add their mapper (MusicBrainz genres, model styles, Discogs).
+- **M17 Labels:** mood, time-of-day and set-role lists (PLAN_GENRES.md section 8), rules
+  over M13 outputs, corrections feed back as user values.
 - **M16 LLM:** interface plus one adapter first (the user's choice), estimate, limit,
   verification, review. R5, R9, R10 tested with recorded fake answers, including
   hostile page text.

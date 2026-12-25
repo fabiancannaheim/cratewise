@@ -252,3 +252,9 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
 `track_values` (found and own values with provenance), `track_display` (the shown value
 per field), `ext_cache` (raw answers from online services), an enrich queue and a request
 log. Design in PLAN_ENRICH.md section 3; migrations are written in M11/M12.
+
+Genres (M15, PLAN_GENRES.md section 3): `genres`, `genre_parents` (several parents, no
+loops), `genre_aliases`, `genre_closure` (derived: every ancestor/descendant pair),
+`genre_map` (outside name → own genre / label / ignore), `track_genres` (the most specific
+genres per track with source, confidence and status; user rows never recomputed). Labels
+(M17): `label_sets`, `labels`, `track_labels`.

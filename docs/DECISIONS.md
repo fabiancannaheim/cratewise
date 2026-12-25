@@ -577,3 +577,22 @@ lane for network work.
   status fills carry white text in light mode (`--on-status`); grid cells, chart sliders
   and empty table headers got proper roles/names; links inside text are underlined;
   skip-to-content link; dialogs keep focus and return it when closed.
+
+## D-033 Own genre tree, genre map and separate labels
+2026-12-25 · **proposed**, waiting for the user's answers (PLAN_GENRES.md section 13)
+- Genres form an editable hierarchy with several parents and aliases. Loops are refused
+  in the application (closure lookup inside the write transaction; SQLite triggers can't
+  recurse), with a startup self-check and a property test.
+- Tracks store only their most specific accepted genres (`track_genres`), each with
+  source, confidence and status. User additions and removals are never recomputed; a
+  removal also blocks the genre's descendants.
+- Outside names (file tags, Discogs genres/styles, MusicBrainz genres, the model's 400
+  Discogs styles) go through one `genre_map`; unmapped names are listed with counts and
+  examples. The model reuses the Discogs style mappings.
+- Filters: a genre includes its descendants (`genre_closure`), with "only this genre",
+  exclusions (one match excludes) and "no genre".
+- Mood, time of day and set role are separate flat label lists, never genres (M17).
+- Seen as a zoomable sunburst with drill-down to genre pages; the outline is the editor
+  and the table view.
+- Order: M15 genre tree proposed right after M11 (works with file tags alone); the old
+  M15 label part becomes M17.
