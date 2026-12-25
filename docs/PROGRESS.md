@@ -36,6 +36,15 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M15 Own genre tree | ◐ built, CI green; works for the user; genre map to polish later |
 | M18 USB export (XDJ-1000MK2) | ☐ planned (docs/PLAN_USB.md); Q-U1–Q-U5 answered; after M12 |
 
+## Reminders: the user still has to test
+
+- **M12 Identify online** (user, 2026-12-26: "I will test the online stuff later"). Ask
+  at the start of each session until done: enter both AcoustID keys in Settings → Online
+  services, switch the three services on, run "Identify new tracks" on the test copy,
+  then report accepted / asked / not found and spot-check. After that: calibrate the
+  thresholds and run Q1 (50 tracks, our fingerprints vs. `fpcalc <file>`; needs the
+  user's OK for the real lookups).
+
 ## Open questions for the user
 
 - Enrich plan (docs/PLAN_ENRICH.md section 14): Q2, Q4, Q10, Q12 need the user; Q1 needs
