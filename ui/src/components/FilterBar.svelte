@@ -5,6 +5,7 @@
   import { VERDICTS } from '../lib/format'
   import { showKey } from '../lib/keys'
   import KeyWheel from './KeyWheel.svelte'
+  import GenreFilter from './GenreFilter.svelte'
 
   let { params, onchange }: { params: URLSearchParams; onchange: (p: URLSearchParams) => void } = $props()
 
@@ -19,16 +20,14 @@
 
   let formats = $state<Counted[]>([])
   let labels = $state<Counted[]>([])
-  let genres = $state<Counted[]>([])
-  let open = $state<'key' | 'format' | 'more' | null>(null)
+  let open = $state<'key' | 'format' | 'genre' | 'more' | null>(null)
   let q = $state('')
   let qTimer: ReturnType<typeof setTimeout> | undefined
 
   onMount(async () => {
-    ;[formats, labels, genres] = await Promise.all([
+    ;[formats, labels] = await Promise.all([
       api.get<Counted[]>('/api/tracks/values/ext'),
       api.get<Counted[]>('/api/tracks/values/label'),
-      api.get<Counted[]>('/api/tracks/values/genre_tag'),
     ])
   })
 
@@ -82,7 +81,7 @@
   }
 
   const moreCount = $derived(
-    ['has_issues', 'in_duplicates', 'not_analyzed', 'status', 'year_min', 'year_max', 'label', 'genre'].filter((k) =>
+    ['has_issues', 'in_duplicates', 'not_analyzed', 'status', 'year_min', 'year_max', 'label'].filter((k) =>
       params.has(k),
     ).length,
   )
@@ -191,6 +190,8 @@
     {/each}
   </select>
 
+  <GenreFilter {params} {update} open={open === 'genre'} ontoggle={() => (open = open === 'genre' ? null : 'genre')} />
+
   <div class="pop-wrap">
     <button class={{ on: moreCount > 0 }} onclick={() => (open = open === 'more' ? null : 'more')}>
       More{moreCount ? ` (${moreCount})` : ''} ▾
@@ -254,19 +255,8 @@
             onchange={(e) => update({ label: (e.target as HTMLInputElement).value })}
           />
         </div>
-        <div class="row">
-          <span>Genre</span>
-          <input
-            list="genres"
-            value={params.get('genre') ?? ''}
-            onchange={(e) => update({ genre: (e.target as HTMLInputElement).value })}
-          />
-        </div>
         <datalist id="labels">
           {#each labels as l (l.value)}<option value={l.value}></option>{/each}
-        </datalist>
-        <datalist id="genres">
-          {#each genres as g (g.value)}<option value={g.value}></option>{/each}
         </datalist>
       </div>
     {/if}

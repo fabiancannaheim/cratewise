@@ -4,9 +4,9 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
-it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U7 done; U7
-waiting for the user's look.
+M15 — Own genre tree (docs/PLAN_GENRES.md, D-037): built, waiting for the user's try-out.
+Next: M18 USB export (docs/PLAN_USB.md) or M12, depending on Q-U4. Still open from
+earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 ## Status
 
@@ -31,12 +31,15 @@ waiting for the user's look.
 | U6 Playlist set flow + mosaics | ☑ user liked it |
 | U7 Palette, shortcuts, undo message, accessibility | ☑ user: Undo in the message works |
 | M11 Value layers + review | ☑ user: everything works (2026-12-25) |
+| M15 Own genre tree | ◐ built (2026-12-25); waiting for the user's try-out |
+| M18 USB export (XDJ-1000MK2) | ☐ planned (docs/PLAN_USB.md); Q-U1–Q-U5 open |
 
 ## Open questions for the user
 
 - Approximate size of the library (tracks / GB)?
 - Enrich plan (docs/PLAN_ENRICH.md section 14): Q2–Q4, Q10–Q12 need the user.
-- Genre plan (docs/PLAN_GENRES.md section 13): Q-G1–Q-G3 answered; Q-G4–Q-G7 settle while building.
+- Genre plan (docs/PLAN_GENRES.md section 13): Q-G6/Q-G7 settled in M15 (D-037; user to confirm); Q-G4/Q-G5 in M13/M12.
+- USB export (docs/PLAN_USB.md): Q-U1–Q-U5, including when to build M18 (Q-U4).
 
 ## Known issues
 
@@ -246,3 +249,11 @@ waiting for the user's look.
   - Next: the user tries M11, then M15 (genre tree).
 - 2026-12-25 — User confirmed M11 works. Planned M18 USB export for the XDJ-1000MK2
   (PLAN_USB.md, D-036; proposed right after M15; open questions Q-U1–Q-U5). Started M15.
+
+- 2026-12-25 — M15 built (D-037): migration 0009 (genres, parents, aliases, closure,
+  genre map, track genres), seed tree + tag map, mapping, most-specific recompute, tempo
+  hints, filters, API; UI: Genres page (map, tree editor, Unmapped, genre pages), drawer
+  genres, bulk Genre… (G), Genre filter and columns, Overview chart, Review suggestions,
+  palette entries. 598 tests pass; ruff, mypy (3 platforms), svelte-check clean; axe
+  clean in both themes. Test copy: all tags map from the seed. Next: user try-out, then
+  M18 or M12 (Q-U4).

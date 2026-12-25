@@ -4,6 +4,13 @@ import type { Track } from './api'
 import * as f from './format'
 import { showKey } from './keys'
 
+/** The column shows two genre names, then "+n" (Q-G6). */
+function shortGenres(names: string | null): string {
+  if (!names) return ''
+  const all = names.split(', ')
+  return all.length > 2 ? `${all.slice(0, 2).join(', ')} +${all.length - 2}` : all.join(', ')
+}
+
 export type Column = {
   id: string
   label: string
@@ -51,9 +58,17 @@ export const COLUMNS: Column[] = [
   },
   { id: 'year', label: 'Year', width: 56, sort: 'year', align: 'right', value: (t) => (t.year ? String(t.year) : '') },
   { id: 'label', label: 'Label', width: 140, sort: 'label', value: (t) => t.label ?? '' },
-  { id: 'genre', label: 'Genre', width: 120, sort: 'genre', value: (t) => t.genre_tag ?? '' },
+  {
+    id: 'genre',
+    label: 'Genre',
+    width: 150,
+    sort: 'genre',
+    value: (t) => shortGenres(t.genre_names),
+    title: (t) => t.genre_names ?? '',
+  },
   { id: 'added', label: 'Added', width: 90, sort: 'added', value: (t) => f.fileDate(t.mtime_ns) },
   // Off by default:
+  { id: 'genre_tag', label: 'Genre tag', width: 120, sort: 'genre_tag', value: (t) => t.genre_tag ?? '' },
   { id: 'album', label: 'Album', width: 160, sort: 'album', value: (t) => t.album ?? '' },
   {
     id: 'energy',

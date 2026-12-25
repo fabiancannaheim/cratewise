@@ -17,6 +17,7 @@
   import History from './pages/History.svelte'
   import Playlists from './pages/Playlists.svelte'
   import Review from './pages/Review.svelte'
+  import Genres from './pages/Genres.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
   import ShortcutHelp from './components/ShortcutHelp.svelte'
@@ -89,6 +90,8 @@
       <Duplicates />
     {:else if route.page === 'issues'}
       <Issues />
+    {:else if route.page === 'genres'}
+      <Genres />
     {:else if route.page === 'review'}
       <Review />
     {:else if route.page === 'history'}

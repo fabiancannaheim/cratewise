@@ -1025,3 +1025,62 @@ def top_level_counts(conn: sqlite3.Connection) -> list[dict[str, Any]]:
            GROUP BY g.id ORDER BY n DESC, g.name"""
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def genre_stats(conn: sqlite3.Connection, gid: int, only: bool = False) -> dict[str, Any]:
+    """Charts for the genre page: BPM, keys, years, top artists and labels, energy."""
+    _genre(conn, gid)
+    where, args = filter_sql([] if only else [gid], [gid] if only else [], [], False)
+    base = f"FROM tracks t WHERE t.status = 'present' AND {' AND '.join(where)}"
+
+    def pairs(sql: str, n: int = 0) -> list[dict[str, Any]]:
+        rows = conn.execute(sql + (f" LIMIT {n}" if n else ""), args).fetchall()
+        return [{"value": r[0], "n": r[1]} for r in rows]
+
+    return {
+        "tracks": conn.execute(f"SELECT COUNT(*) {base}", args).fetchone()[0],
+        "bpm": pairs(
+            f"SELECT CAST(ROUND(t.bpm) AS INTEGER) AS b, COUNT(*) {base} AND t.bpm BETWEEN 60"
+            " AND 200 GROUP BY b ORDER BY b"
+        ),
+        "keys": pairs(
+            f"SELECT t.key_camelot, COUNT(*) {base} AND t.key_camelot IS NOT NULL GROUP BY 1"
+        ),
+        "years": pairs(f"SELECT t.year, COUNT(*) {base} AND t.year > 1900 GROUP BY 1 ORDER BY 1"),
+        "artists": pairs(
+            f"SELECT t.artist, COUNT(*) AS n {base} AND COALESCE(t.artist, '') != ''"
+            " GROUP BY t.artist COLLATE NOCASE ORDER BY n DESC, t.artist",
+            8,
+        ),
+        "labels": pairs(
+            f"SELECT t.label, COUNT(*) AS n {base} AND COALESCE(t.label, '') != ''"
+            " GROUP BY t.label COLLATE NOCASE ORDER BY n DESC, t.label",
+            8,
+        ),
+        "energy": pairs(
+            f"SELECT CAST(ROUND(t.energy) AS INTEGER) AS e, COUNT(*) {base} AND t.energy IS NOT"
+            " NULL GROUP BY e ORDER BY e"
+        ),
+    }
+
+
+def suggestion_items(conn: sqlite3.Connection, limit: int = 100) -> dict[str, Any]:
+    """Genre suggestions waiting for the user (tempo hints, later model guesses)."""
+    rows = conn.execute(
+        """SELECT tg.track_id, tg.genre_id, g.name, tg.source, tg.confidence, t.artist,
+                  t.title, t.mix, t.bpm, t.genre_names, t.duration_s, t.has_artwork, t.filename
+           FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
+           JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+           WHERE tg.status = 'review' ORDER BY g.name, t.bpm LIMIT ?""",
+        (limit,),
+    ).fetchall()
+    return {"items": [dict(r) for r in rows], "total": suggestion_count(conn)}
+
+
+def suggestion_count(conn: sqlite3.Connection) -> int:
+    return int(
+        conn.execute(
+            "SELECT COUNT(DISTINCT tg.track_id) FROM track_genres tg JOIN tracks t ON t.id ="
+            " tg.track_id AND t.status = 'present' WHERE tg.status = 'review'"
+        ).fetchone()[0]
+    )

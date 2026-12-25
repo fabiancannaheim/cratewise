@@ -12,9 +12,10 @@
   import TrackDetail from '../components/TrackDetail.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
   import EditDialog from '../components/EditDialog.svelte'
+  import GenreDialog from '../components/GenreDialog.svelte'
   import { EDITED } from '../lib/values'
   import { play } from '../lib/player.svelte'
-  import { Archive, ClipboardCopy, Columns3, FolderOpen, PanelRight, Pencil, Play, RotateCw, Bookmark } from '@lucide/svelte'
+  import { Archive, ClipboardCopy, Columns3, FolderOpen, Network, PanelRight, Pencil, Play, RotateCw, Bookmark } from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
 
@@ -26,6 +27,7 @@
   let chooserOpen = $state(false)
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let editIds = $state<number[] | null>(null)
+  let genreIds = $state<number[] | null>(null)
 
   const params = $derived(route.params)
   const sort = $derived(params.get('sort') ?? 'artist')
@@ -194,6 +196,7 @@
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
+        { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
         { label: `Analyze again${many}`, icon: RotateCw, onclick: reanalyze },
         'separator',
@@ -208,12 +211,16 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (overlayOpen() || editIds) return
+    if (overlayOpen() || editIds || genreIds) return
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
     if (e.key === 'Escape' && detailId !== null && !typing) openDetail(null)
     if ((e.key === 'e' || e.key === 'E') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       editIds = [...selected]
+    }
+    if ((e.key === 'g' || e.key === 'G') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      genreIds = [...selected]
     }
     if (e.key === '/' && !typing) {
       e.preventDefault()
@@ -237,6 +244,9 @@
       <span class="muted">· {selected.size.toLocaleString()} selected</span>
       <button class="small" onclick={() => (editIds = [...selected])} title="Set artist, label, year … for the selected tracks (E)"
         ><Pencil size={13} /> Edit…</button
+      >
+      <button class="small" onclick={() => (genreIds = [...selected])} title="Add or rule out a genre for the selected tracks (G)"
+        ><Network size={13} /> Genre…</button
       >
       <button class="small" onclick={reanalyze}><RotateCw size={13} /> Re-analyze</button>
       <button class="small" disabled={selected.size !== 1} onclick={revealFirst}><FolderOpen size={13} /> Show in folder</button>
@@ -322,6 +332,7 @@
 
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 {#if editIds}<EditDialog ids={editIds} onclose={() => (editIds = null)} />{/if}
+{#if genreIds}<GenreDialog ids={genreIds} onclose={() => (genreIds = null)} />{/if}
 
 <style>
   .library {

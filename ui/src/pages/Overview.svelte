@@ -20,10 +20,16 @@
   let s = $state<Stats | null>(null)
   let ins = $state<Insights | null>(null)
   let error = $state<string | null>(null)
+  let topGenres = $state<{ id: number; name: string; n: number }[]>([])
 
   async function load() {
     try {
-      const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights')])
+      const [a, b, g] = await Promise.all([
+        api.get<Stats>('/api/stats'),
+        api.get<Insights>('/api/stats/insights'),
+        api.get<{ id: number; name: string; n: number }[]>('/api/genres-overview').catch(() => []),
+      ])
+      topGenres = g
       s = a
       ins = b
     } catch (e) {
@@ -281,10 +287,15 @@
         {:else}<p class="muted">No year tags.</p>{/if}
       </ChartCard>
 
-      <ChartCard title="Genres" subtitle="The 12 biggest, from the tags." head={['Genre', 'Tracks']} rows={ins.genres.map((g) => [g.value, g.n])}>
-        {#if ins.genres.length}
-          <RankedBars data={ins.genres} {total} link={(v) => href('library', { genre: v })} />
-        {:else}<p class="muted"><FileQuestion size={14} /> No genre tags.</p>{/if}
+      <ChartCard title="Genres" subtitle="Your top-level genres; a track counts once per genre." head={['Genre', 'Tracks']} rows={topGenres.map((g) => [g.name, g.n])}>
+        {#if topGenres.length}
+          <RankedBars
+            data={topGenres.map((g) => ({ value: g.name, n: g.n }))}
+            {total}
+            link={(v) => href('genres', { g: topGenres.find((g) => g.name === v)?.id ?? '' })}
+          />
+          <p class="small"><a href={href('genres')}>Genre map <ArrowRight size={12} /></a></p>
+        {:else}<p class="muted"><FileQuestion size={14} /> No genres yet. <a href={href('genres', { tab: 'unmapped' })}>Map your genre tags</a></p>{/if}
       </ChartCard>
 
       <ChartCard title="Labels" subtitle="The 12 you own the most of." head={['Label', 'Tracks']} rows={ins.labels.map((g) => [g.value, g.n])}>

@@ -151,6 +151,20 @@ Playlist page: **Export for Rekordbox (n)** (M3U8 download), **Copy shopping lis
 CSV download, refresh from Spotify, "include the ones to check"; each missing row has
 Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for all.
 
+## Genres (M15, D-037)
+
+- **Genres page** (sidebar): **Map** (zoomable sunburst; click a genre to zoom in, the
+  centre to go up; hatched = no more specific genre, grey = no genre; table view),
+  **Edit tree** (rename, add below, other names, parents, merge, delete; drag to move,
+  Ctrl-drag to add a parent), **Unmapped** (tag names to map, with suggestions and a
+  count of tracks that change). Each genre has a page (`#/genres?g=id`) with its paths,
+  other names, sources, the genres below, tempo, keys, top artists and labels, tracks.
+- **Library:** Genre column (two names + "+n"), "Genre tag" column, **Genre ▾** filter
+  (show / only this / leave out / no genre / tag contains), **Genre…** for a selection (G).
+- **Drawer → Details:** genre chips (× = not this genre), + Genre, tempo suggestions
+  with Yes / No, "Not:" list with take-back, the tag text.
+- **Review:** genre suggestions grouped by genre, Yes / No (to all).
+
 ## Value editing and review (M11, D-035)
 
 - **Track drawer → Details:** each field shows its source ("You", "Other copy",

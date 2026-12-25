@@ -680,3 +680,38 @@ building)
   Rekordbox-made reference stick and on the user's XDJ-1000MK2.
 - Dedicated sticks only at first; a Rekordbox-made stick is refused, not modified.
 - **Order:** proposed right after M15 (Q-U4).
+
+## D-037 M15: own genre tree, genre map, track genres
+2026-12-25 · built
+- **Tables** (migration 0009): `genres`, `genre_parents` (several parents, no loops),
+  `genre_aliases`, `genre_closure` (rebuilt after every tree edit), `genre_map` (outside
+  name per source → genre / label / ignore), `track_genres` (one row per track, genre and
+  source; status auto / review / accepted / rejected; `shown` marks the most specific
+  ones) and `tracks.genre_names` (the shown names, for the column and sorting).
+- **Seed:** about 67 genres from PLAN_GENRES.md section 9 (Slow House included) and a tag
+  map for the compound Beatport names, written once (settings key `genres_seeded`); the
+  user's edits are never overwritten.
+- **Lookup order differs from plan 5.2:** a genre's own name or alias comes *before* a
+  mapping made for another source. Reason: "Deep House" as a tag should land on Deep
+  House even if a Discogs "Deep House" was once mapped elsewhere; the explicit mapping
+  for the same source still wins over everything.
+- **Most specific across all sources** (Q-G7): an ancestor is hidden when a descendant
+  is present, whatever the sources; siblings stay. Shown names are ordered: the user's
+  first, then by confidence, then by name.
+- **The user wins:** accepting a genre removes the user's own rejections of its
+  ancestors; rejecting one removes the user's accepts of its descendants (rejecting
+  House drops an accepted Slow House) and blocks it and everything below from all sources.
+- **Tempo hints** suggest a genre with a BPM range when the track's BPM fits and a
+  shown genre is its parent, a sibling, or a sibling of its parent (so "Techno at 100"
+  and "Electronica at 95" get "Slow House?"; "Electronic" alone and other branches
+  don't). Only 60–200 BPM. Suggestions never filter; they show in the drawer and on
+  Review, grouped by genre with Yes / No to all.
+- **Library column:** two names, then "+n" (Q-G6); the old tag text is its own column
+  "Genre tag". Filters: genre (with the ones below), only this, leave out, no genre yet,
+  genre tag contains. Old saved views with `genre=<text>` still work (read as the tag).
+- **Genre map:** a zoomable sunburst; colour follows the first-ring genre (slots 1–8,
+  validated in both themes; slots 6–8 added to app.css), deeper rings are lighter
+  steps, hatched arcs are tracks with no more specific genre, grey is no genre. The
+  table view lists the tree. Keyboard: arrows, Enter to zoom, Backspace to go up.
+- **Speed (50,000 tracks):** full recompute 2.2 s; genre filters and the tree payload
+  under 300 ms.

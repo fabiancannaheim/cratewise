@@ -12,7 +12,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import values
+from cratewise.core import genres, values
 
 router = APIRouter(prefix="/api", tags=["values"])
 
@@ -75,7 +75,7 @@ def review(
 
 @router.get("/review/count")
 def review_count(conn: Conn) -> dict[str, int]:
-    return {"tracks": values.review_count(conn)}
+    return {"tracks": values.review_count(conn), "genres": genres.suggestion_count(conn)}
 
 
 @router.post("/review/decide")

@@ -26,14 +26,14 @@ export function refreshCounts(): Promise<void> {
         api.get<Stats>("/api/stats"),
         api.get<Playlist[]>("/api/playlists").catch(() => [] as Playlist[]),
         api
-          .get<{ tracks: number }>("/api/review/count")
-          .catch(() => ({ tracks: 0 })),
+          .get<{ tracks: number; genres?: number }>("/api/review/count")
+          .catch(() => ({ tracks: 0, genres: 0 })),
       ]);
       counts.tracks = s.totals.tracks;
       counts.duplicates = s.problems.duplicate_groups;
       counts.issues = s.problems.open_issues;
       counts.toCheck = pl.reduce((n, p) => n + (p.counts?.uncertain ?? 0), 0);
-      counts.review = rv.tracks;
+      counts.review = rv.tracks + (rv.genres ?? 0);
     } catch {
       /* keep the last numbers */
     } finally {

@@ -25,6 +25,7 @@
         [['Enter'], 'Open the track detail'],
         [['Space'], 'Play the selected track'],
         [['E'], 'Edit details of the selected tracks'],
+        [['G'], 'Set a genre for the selected tracks'],
       ],
     },
     {

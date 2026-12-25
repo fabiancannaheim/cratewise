@@ -2,6 +2,7 @@
   // Ctrl+K: jump to a page, find a track, or run an action (U7).
   import {
     Activity,
+    Network,
     AudioLines,
     Copy,
     FolderSearch,
@@ -24,6 +25,7 @@
   import { tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
   import * as f from '../lib/format'
+  import { genreState, loadGenres } from '../lib/genres.svelte'
   import { play, player, toggle } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -61,6 +63,9 @@
     { id: 'p-library', group: 'Go to', label: 'Library', icon: Library, words: 'tracks songs files', run: go('library') },
     { id: 'p-overview', group: 'Go to', label: 'Overview', icon: LayoutDashboard, words: 'dashboard health charts stats', run: go('overview') },
     { id: 'p-playlists', group: 'Go to', label: 'Playlists', icon: ListMusic, words: 'spotify csv', run: go('playlists') },
+    { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
+    { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },
+    { id: 'p-genre-unmapped', group: 'Go to', label: 'Unmapped genre tags', icon: Network, words: 'genres map tags', run: go('genres', { tab: 'unmapped' }) },
     { id: 'p-duplicates', group: 'Go to', label: 'Duplicates', icon: Copy, words: 'copies double', run: go('duplicates') },
     { id: 'p-issues', group: 'Go to', label: 'Issues', icon: TriangleAlert, words: 'problems', run: go('issues') },
     { id: 'p-review', group: 'Go to', label: 'Review suggestions', icon: ListChecks, words: 'tags details accept', run: go('review') },
@@ -82,7 +87,16 @@
     { id: 'a-theme', group: 'Actions', label: ui.light ? 'Dark theme' : 'Light theme', icon: ui.light ? Moon : Sun, words: 'colours mode', run: toggleTheme },
     { id: 'a-side', group: 'Actions', label: ui.collapsed ? 'Show sidebar labels' : 'Sidebar: icons only', icon: PanelLeft, words: 'collapse menu', run: toggleSidebar },
     { id: 'a-keys', group: 'Actions', label: 'Keyboard shortcuts', icon: Keyboard, words: 'help keys', hint: '?', run: () => (ui.shortcuts = true) },
+    // Every own genre, found by name or other name (only while typing).
+    ...(genreState.tree?.nodes ?? []).map((g) => ({
+      id: `g-${g.id}`, group: 'Go to' as const, label: `Genre: ${g.name}`, icon: Network,
+      words: `${g.aliases.join(' ')} genre`, hint: g.tracks.toLocaleString(), run: go('genres', { g: String(g.id) }),
+    })),
   ]) // prettier-ignore
+
+  $effect(() => {
+    if (ui.palette) loadGenres()
+  })
 
   /** Every word of the query must start a word in the label or keywords (or appear
    * inside the label); words at the start of the label count most. */
@@ -108,7 +122,7 @@
           .sort((a, b) => b.s - a.s)
           .map((x) => x.c)
           .slice(0, 8)
-      : commands.filter((c) => c.group !== 'Problems')
+      : commands.filter((c) => c.group !== 'Problems' && !c.id.startsWith('g-'))
     const found: Cmd[] = tracks.map((t) => ({
       id: `t-${t.id}`,
       group: 'Tracks',

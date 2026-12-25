@@ -6,6 +6,7 @@
     ListChecks,
     LayoutDashboard,
     Library,
+    Network,
     ListMusic,
     Moon,
     PanelLeftClose,
@@ -39,6 +40,7 @@
         { page: 'library', label: 'Library', icon: Library, count: () => counts.tracks },
         { page: 'overview', label: 'Overview', icon: LayoutDashboard },
         { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck || null, tone: 'info' },
+        { page: 'genres', label: 'Genres', icon: Network },
       ],
     },
     {

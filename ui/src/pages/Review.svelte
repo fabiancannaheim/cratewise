@@ -8,6 +8,7 @@
   import EmptyState from '../components/EmptyState.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
+  import ReviewGenres from '../components/ReviewGenres.svelte'
   import { api, errorText } from '../lib/api'
   import { refreshCounts } from '../lib/counts.svelte'
   import { duration } from '../lib/format'
@@ -24,6 +25,7 @@
   let loaded = $state(false)
   let error = $state<string | null>(null)
   let busy = $state(new Set<number>())
+  let genreCount = $state(0)
 
   async function load() {
     try {
@@ -100,8 +102,12 @@
     {/if}
   </PageHeader>
 
+  <ReviewGenres bind:count={genreCount} />
+
   {#if error}
     <p class="error">{error}</p>
+  {:else if loaded && !items.length && genreCount}
+    <!-- only genre suggestions right now -->
   {:else if loaded && !items.length}
     <EmptyState
       icon={Sparkles}

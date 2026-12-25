@@ -269,8 +269,11 @@ def test_tempo_hint_suggests_slow_house(conn: sqlite3.Connection, music: Path) -
     assert [s["name"] for s in genres.track_genres(conn, techno)["suggestions"]] == ["Slow House"]
     assert genres.track_genres(conn, electronic)["suggestions"] == []
     assert genres.track_genres(conn, hiphop)["suggestions"] == []
-    # Suggestions don't filter.
+    # Suggestions don't filter; the review list shows them, one row per track.
     assert slow not in ids(conn, genres=[gid(conn, "Slow House")])
+    listed = genres.suggestion_items(conn)
+    assert {i["track_id"] for i in listed["items"]} == {slow, techno}
+    assert listed["total"] == genres.suggestion_count(conn) == 2
     genres.set_track_genre(conn, [slow], gid(conn, "Slow House"), "rejected")
     assert genres.track_genres(conn, slow)["suggestions"] == []
 
@@ -343,3 +346,7 @@ def test_api(client: tuple[TestClient, int]) -> None:
     prev = c.post("/api/genre-map/preview", headers=WRITE,
                   json={"raw": "Elektronische Musik", "targets": [deep]})  # fmt: skip
     assert prev.json() == {"changed": 1}  # Deep House would join Garbicz (siblings)
+    stats = c.get(f"/api/genres/{house}/stats").json()
+    assert stats["tracks"] == 1 and stats["artists"] == []
+    assert c.get(f"/api/genres/{deep}/stats", params={"only": True}).json()["tracks"] == 0
+    assert c.get("/api/genres/suggestions").json() == {"items": [], "total": 0}

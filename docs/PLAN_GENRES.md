@@ -1,8 +1,9 @@
 # Plan: own genre tree, labels and the genre map
 
-Status: **accepted** (2026-12-25, D-033). The user answered Q-G1–Q-G3 and accepted the
-first tree with one addition (Slow House, section 9.1). Q-G4–Q-G7 are settled while
-building M15 / M13.
+Status: **built** in M15 (2026-12-25, D-037; accepted as D-033). Q-G1–Q-G3 answered by
+the user, Q-G6 and Q-G7 settled while building (see section 13 and D-037, including two
+small deviations: the lookup order of 5.2 and the tempo-hint rule of 5.5). Q-G4 and
+Q-G5 wait for M13 / M12.
 Part of version 3 "Enrich" (PLAN_ENRICH.md). Docs only: no code, migrations or
 dependencies yet.
 
@@ -400,11 +401,10 @@ no new dependency is needed.
   (`genre-rels` is listed, yet "relationships are available for all entity types except
   genres"), and genre aliases aren't documented in the API. Check by hand in M12. If they
   can be fetched, they could suggest where an unmapped genre belongs.
-- **Q-G6** How many genres should a track show at most in the library column (proposed:
-  2, the rest in the drawer)?
-- **Q-G7** Should the most specific rule apply per source (so a weak model guess of
-  "Deep House" can't hide a Discogs "Tech House"), or across all sources (proposed:
-  across all, ordered by confidence; both stay because they're siblings)?
+- **Q-G6** ~~How many genres in the library column?~~ **Two**, then "+n"; all in the
+  drawer (built, D-037; the user can still change it).
+- **Q-G7** ~~Most specific per source or across all?~~ **Across all**, ordered by the
+  user first, then confidence (built, D-037).
 
 ## Sources
 

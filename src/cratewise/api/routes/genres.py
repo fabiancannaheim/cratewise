@@ -97,6 +97,18 @@ def genre_unmapped(conn: Conn, source: str = "tag") -> list[dict[str, Any]]:
     return genres.unmapped(conn, source)
 
 
+@router.get("/genres/suggestions")
+def genre_suggestions(
+    conn: Conn, limit: Annotated[int, Query(ge=1, le=500)] = 100
+) -> dict[str, Any]:
+    return genres.suggestion_items(conn, limit)
+
+
+@router.get("/genres/{gid}/stats")
+def genre_stats(gid: int, conn: Conn, only: bool = False) -> dict[str, Any]:
+    return _run(lambda: genres.genre_stats(conn, gid, only))  # type: ignore[no-any-return]
+
+
 @router.get("/genres/{gid}")
 def genre_get(gid: int, conn: Conn) -> dict[str, Any]:
     return _run(lambda: genres.genre_detail(conn, gid))  # type: ignore[no-any-return]

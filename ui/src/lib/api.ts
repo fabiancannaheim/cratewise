@@ -38,6 +38,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     try {
       const data = await resp.json()
       if (typeof data.detail === 'string') msg = data.detail
+      else if (typeof data.detail?.message === 'string') msg = data.detail.message
       else if (Array.isArray(data.detail)) msg = data.detail.map((d: { msg: string }) => d.msg).join('; ')
     } catch {
       /* not JSON */
@@ -64,6 +65,7 @@ export async function download(path: string, params: Params = {}): Promise<Heade
     try {
       const data = await resp.json()
       if (typeof data.detail === 'string') msg = data.detail
+      else if (typeof data.detail?.message === 'string') msg = data.detail.message
     } catch {
       /* not JSON */
     }
@@ -115,6 +117,7 @@ export type Track = {
   label: string | null
   year: number | null
   genre_tag: string | null
+  genre_names: string | null
   tag_bpm: number | null
   tag_key: string | null
   has_artwork: number | null

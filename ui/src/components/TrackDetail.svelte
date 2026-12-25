@@ -29,6 +29,7 @@
   import Skeleton from './Skeleton.svelte'
   import Spectrum from './Spectrum.svelte'
   import TrackFields from './TrackFields.svelte'
+  import TrackGenres from './TrackGenres.svelte'
   import Waveform from './Waveform.svelte'
 
   let {
@@ -141,7 +142,7 @@
         <div class="title">{t.title ?? t.filename}</div>
         {#if t.mix}<div class="mixname">{t.mix}</div>{/if}
         <div class="artist">{t.artist ?? 'Unknown artist'}</div>
-        <div class="meta">{[t.label, t.year].filter(Boolean).join(' · ')}</div>
+        <div class="meta">{[t.genre_names, t.label, t.year].filter(Boolean).join(' · ')}</div>
       </div>
     </section>
 
@@ -278,6 +279,10 @@
 
       <details open>
         <summary>Details</summary>
+        <div class="genre-row">
+          <span class="glabel">Genre</span>
+          <div><TrackGenres trackId={t.id} copies={copies.map((c) => c.id)} /></div>
+        </div>
         <TrackFields trackId={t.id} onchange={() => load(trackId)} />
       </details>
 
@@ -690,5 +695,16 @@
   }
   .small {
     font-size: 0.85rem;
+  }
+  .genre-row {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  .glabel {
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding-top: 0.2rem;
   }
 </style>

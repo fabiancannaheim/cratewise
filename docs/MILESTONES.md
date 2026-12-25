@@ -221,6 +221,23 @@ M17 mood / time-of-day / set-role labels, M18 USB export for the XDJ-1000MK2
 (docs/PLAN_USB.md, D-036; proposed right after M15). Full acceptance criteria are written
 here when each milestone starts, after the user has answered the open questions.
 
+### M15 — Own genre tree (built 2026-12-25, D-037)
+
+Acceptance (PLAN_GENRES.md section 11):
+- [x] Tree with several parents and no loops (property test; the refusal names the path).
+- [x] Most specific genres per track; siblings stay; a rejection blocks the genre and
+      everything below; recompute is idempotent and never touches the user's rows.
+- [x] Mapping (own name / alias / per source / other source), rename keeps old tags
+      mapped, merge moves everything, delete sends mappings back to Unmapped; Unicode.
+- [x] Filters: with the ones below, only this, leave out, no genre; counts each track once.
+- [x] Genres page: map (with table view), tree editor, Unmapped list, genre pages;
+      genres in the drawer, bulk "Genre…" (G), Overview chart, tempo hints on Review.
+- [x] axe-core clean in both themes; under 300 ms at 50,000 tracks.
+- [x] Test copy: every genre tag maps from the seed alone (0 unmapped); about 270 of
+      1,841 tracks with a genre sit deeper than "Electronic" (most are tagged only
+      "Elektronische Musik").
+- [ ] The user tried it and is happy with the tree and the map.
+
 ### M11 — Value layers + review (built 2026-12-25, D-035)
 
 Acceptance:
