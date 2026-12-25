@@ -380,6 +380,8 @@ export type Playlist = {
   track_count: number
   imported_at: string
   counts?: MatchCounts | null
+  /** Up to four owned files with artwork, for a cover mosaic. */
+  covers?: number[]
 }
 
 export type PlaylistItem = {
@@ -409,6 +411,10 @@ export type MatchedFile = {
   is_lossless: number | null
   bitrate_kbps: number | null
   path: string
+  bpm?: number | null
+  key_camelot?: string | null
+  energy?: number | null
+  has_artwork?: number | null
 }
 
 export type PlaylistMatch = {

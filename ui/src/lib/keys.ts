@@ -49,3 +49,15 @@ export function keyColor(code: string | null | undefined): string | null {
   const l = code.toUpperCase().endsWith('A') ? 'var(--key-l-a)' : 'var(--key-l-b)'
   return `oklch(${l} var(--key-c) ${h})`
 }
+
+/** Harmonic mixing, same rule as core/keys.py: the same key, ±1 on the wheel, or the
+ * relative major/minor. */
+export function keysMix(a: string, b: string): boolean {
+  const na = parseInt(a, 10)
+  const nb = parseInt(b, 10)
+  const la = a.slice(-1).toUpperCase()
+  const lb = b.slice(-1).toUpperCase()
+  if (!(na >= 1 && na <= 12 && nb >= 1 && nb <= 12)) return true
+  if (la === lb) return [0, 1, 11].includes((((na - nb) % 12) + 12) % 12)
+  return na === nb
+}

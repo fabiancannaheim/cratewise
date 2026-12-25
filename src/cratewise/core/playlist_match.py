@@ -128,12 +128,19 @@ class LibTrack:
     all: frozenset[str]
     mix_n: str
     version: str
+    # for the set flow chart and covers (U6)
+    bpm: float | None = None
+    key_camelot: str | None = None
+    energy: float | None = None
+    has_artwork: int | None = None
 
     def public(self) -> dict[str, Any]:
         return {
             "id": self.id, "artist": self.artist, "title": self.title, "mix": self.mix,
             "duration_s": self.duration_s, "ext": self.ext, "is_lossless": self.is_lossless,
-            "bitrate_kbps": self.bitrate_kbps, "path": self.path,
+            "bitrate_kbps": self.bitrate_kbps, "path": self.path, "bpm": self.bpm,
+            "key_camelot": self.key_camelot, "energy": self.energy,
+            "has_artwork": self.has_artwork,
         }  # fmt: skip
 
 
@@ -149,7 +156,7 @@ _SQL = """
     SELECT t.id, t.path, r.path AS root_path, t.filename, t.ext, t.size_bytes, t.content_hash,
            t.status, t.is_lossless, t.bitrate_kbps, t.sample_rate, t.duration_s, t.artist,
            t.title, t.mix, t.label, t.year, t.has_artwork, t.cutoff_hz, t.quality_verdict,
-           t.match_key, t.isrc
+           t.match_key, t.isrc, t.bpm, t.key_camelot, t.energy
     FROM tracks t JOIN library_roots r ON r.id = t.root_id
     WHERE t.status = 'present' AND r.enabled = 1
 """
@@ -160,6 +167,7 @@ def build_index(conn: sqlite3.Connection) -> LibraryIndex:
     for row in conn.execute(_SQL):
         d = dict(row)
         isrc = (d.pop("isrc") or "").strip().upper() or None
+        bpm, key, energy = d.pop("bpm"), d.pop("key_camelot"), d.pop("energy")
         cand = Candidate(**d)
         title, mix = cand.title or "", cand.mix
         if title and not mix:  # mix still inside the title tag ("Song - Radio Edit")
@@ -172,7 +180,8 @@ def build_index(conn: sqlite3.Connection) -> LibraryIndex:
             is_lossless=cand.is_lossless, bitrate_kbps=cand.bitrate_kbps, path=cand.path,
             quality=score_track(cand)[0], title_n=normalize_title(title),
             main=_without_remixers(main, version), all=_without_remixers(every, version),
-            mix_n=normalize_mix(mix), version=version,
+            mix_n=normalize_mix(mix), version=version, bpm=bpm, key_camelot=key,
+            energy=energy, has_artwork=cand.has_artwork,
         )  # fmt: skip
         idx.tracks[t.id] = t
         if isrc:
@@ -195,7 +204,9 @@ def library_index(conn: sqlite3.Connection) -> LibraryIndex:
         conn.execute(
             "SELECT count(*), max(id), max(last_seen_at), sum(status = 'present'),"
             " total(length(coalesce(artist, '')) + length(coalesce(title, ''))"
-            " + length(coalesce(mix, '')) + length(coalesce(isrc, ''))) FROM tracks"
+            " + length(coalesce(mix, '')) + length(coalesce(isrc, ''))),"
+            " total(bpm), total(energy), total(length(key_camelot)), total(has_artwork)"
+            " FROM tracks"
         ).fetchone()
     )
     with _cache_lock:
@@ -400,18 +411,38 @@ def summarize(items: Iterable[dict[str, Any]]) -> dict[str, int]:
     return counts
 
 
-def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:
-    """Counts per status for every imported playlist (for the overview cards)."""
+COVERS = 4
+
+
+def overviews(conn: sqlite3.Connection) -> dict[int, dict[str, Any]]:
+    """Per imported playlist: counts per status, and up to four owned files with cover
+    art in playlist order (a 2x2 mosaic for playlists without an image, U6)."""
     idx = library_index(conn)
     decisions = load_decisions(conn)
     ids = [r[0] for r in conn.execute("SELECT id FROM playlists")]
-    return {
-        pid: summarize(
-            {"match": {"status": match_item(want_of(it), idx, decisions).status}}
-            for it in _items(conn, pid)
-        )
-        for pid in ids
-    }
+    out: dict[int, dict[str, Any]] = {}
+    for pid in ids:
+        statuses: list[dict[str, Any]] = []
+        covers: list[int] = []
+        for it in _items(conn, pid):
+            v = match_item(want_of(it), idx, decisions)
+            statuses.append({"match": {"status": v.status}})
+            t = v.track
+            if (
+                len(covers) < COVERS
+                and t is not None
+                and v.status in ("owned", "owned_edit")
+                and t.has_artwork
+                and t.id not in covers
+            ):
+                covers.append(t.id)
+        out[pid] = {"counts": summarize(statuses), "covers": covers}
+    return out
+
+
+def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:
+    """Counts per status for every imported playlist (for the overview cards)."""
+    return {pid: o["counts"] for pid, o in overviews(conn).items()}
 
 
 def playlists_with_track(conn: sqlite3.Connection, track_id: int) -> list[dict[str, Any]]:

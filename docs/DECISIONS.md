@@ -543,3 +543,17 @@ lane for network work.
   `<id>_<Title>_(<Mix>)` a link to `beatport.com/track/-/<id>`. On the test copy 68 of
   74 untagged files get the link. Shown only; tag writing stays later. The link format
   couldn't be checked automatically (Beatport blocks scripts).
+
+## D-031 U6: set flow chart and cover mosaics for playlists
+2026-12-25 · accepted
+- Set flow on the playlist page: BPM and energy of your own files in playlist order, as
+  two stacked charts sharing one x-axis (not one chart with two y-scales). BPM dots wear
+  their key colour; a dashed amber mark sits between two **neighbouring** owned tracks
+  whose keys don't mix (same rule as `core/keys.compatible`: same key, ±1, or relative
+  major/minor). No mark across a missing song: the mix there is still unknown. Missing
+  songs break the lines. Hover / arrow keys show the track, click / Enter plays it, and
+  there's a table view.
+- Playlists without an image (CSV) get a 2×2 mosaic of the covers of the first four
+  owned files with artwork (`covers` in `GET /api/playlists`; matched files now carry
+  `bpm`, `key_camelot`, `energy`, `has_artwork`). The match index cache also notices
+  changes to those columns.

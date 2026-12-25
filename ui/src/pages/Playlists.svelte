@@ -17,6 +17,7 @@
   import { replaceParams, route } from '../lib/router.svelte'
   import { ownedShare } from '../lib/match'
   import Coverage from '../components/Coverage.svelte'
+  import Mosaic from '../components/Mosaic.svelte'
   import PlaylistView from '../components/PlaylistView.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
 
@@ -178,6 +179,8 @@
               <button class="open" onclick={() => open(p.id)} aria-label="Open {p.name}">
                 {#if p.image_url}
                   <img src={p.image_url} alt="" />
+                {:else if p.covers?.length}
+                  <Mosaic ids={p.covers} size={64} />
                 {:else}
                   <div class="art">{p.source === 'spotify_liked' ? '♥' : '♫'}</div>
                 {/if}

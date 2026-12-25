@@ -16,6 +16,10 @@
   import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import Coverage from './Coverage.svelte'
+  import Mosaic from './Mosaic.svelte'
+  import ChartCard from './charts/ChartCard.svelte'
+  import SetFlow, { type FlowPoint } from './charts/SetFlow.svelte'
+  import { showKey } from '../lib/keys'
 
   let { id, onback }: { id: number; onback: () => void } = $props()
 
@@ -52,6 +56,28 @@
   })
 
   const total = $derived(detail ? detail.items.length : 0)
+
+  // Set flow: every song in playlist order, with your file's BPM / key / energy.
+  const flow = $derived<FlowPoint[]>(
+    (detail?.items ?? []).map((it) => {
+      const t = it.match.status !== 'missing' ? it.match.track : null
+      return {
+        position: it.position,
+        label: `${it.artist ?? '?'} – ${it.title ?? ''}`,
+        trackId: t?.id ?? null,
+        bpm: t?.bpm ?? null,
+        key: t?.key_camelot ?? null,
+        energy: t?.energy ?? null,
+      }
+    }),
+  )
+  const covers = $derived(
+    [...new Set((detail?.items ?? []).flatMap((it) => (it.match.status !== 'missing' && it.match.track?.has_artwork ? [it.match.track.id] : [])))].slice(0, 4),
+  )
+  function playPoint(p: FlowPoint) {
+    const it = detail?.items.find((x) => x.position === p.position)
+    if (it?.match.track && it.match.status !== 'missing') playFile(it.match.track)
+  }
 
   async function decide(it: MatchedItem, trackId: number, verdict: 'same' | 'not' | 'clear') {
     if (!detail) return
@@ -123,6 +149,8 @@
     <header>
       {#if detail.image_url}
         <img class="cover" src={detail.image_url} alt="" />
+      {:else if covers.length}
+        <div class="cover mosaic"><Mosaic ids={covers} size={112} radius="10px" /></div>
       {:else}
         <div class="cover placeholder">{detail.source === 'spotify_liked' ? '♥' : '♫'}</div>
       {/if}
@@ -163,6 +191,25 @@
         <input class="find" placeholder="Filter…" bind:value={query} />
       </div>
     </div>
+
+    {#if flow.some((p) => p.bpm !== null)}
+      <div class="flowcard">
+        <ChartCard
+          title="Set flow"
+          subtitle="Your files in playlist order: tempo, key and energy. Handy to turn a playlist into a DJ set."
+          head={['#', 'Track', 'BPM', 'Key', 'Energy']}
+          rows={flow.map((p) => [
+            p.position + 1,
+            p.label,
+            p.bpm !== null ? Math.round(p.bpm) : '–',
+            p.key ? showKey(p.key) : '–',
+            p.energy !== null ? (p.energy * 10).toFixed(1) : '–',
+          ])}
+        >
+          <SetFlow points={flow} onpick={playPoint} />
+        </ChartCard>
+      </div>
+    {/if}
 
     {#if show === 'uncertain' && detail.counts.uncertain}
       <p class="hint">Is it the same song? Click <strong>Yes</strong> or <strong>No</strong>. Cratewise remembers the answer for every playlist.</p>
@@ -272,6 +319,12 @@
     object-fit: cover;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
     flex-shrink: 0;
+  }
+  .mosaic {
+    overflow: hidden;
+  }
+  .flowcard {
+    margin-bottom: 0.8rem;
   }
   .placeholder {
     display: grid;

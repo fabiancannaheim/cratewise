@@ -136,8 +136,15 @@ def spotify_playlists(paths: Paths, conn: Conn) -> dict[str, Any]:
 @router.get("/playlists")
 def playlists_list(conn: Conn) -> list[dict[str, Any]]:
     """Imported playlists, each with how many tracks are owned / missing ..."""
-    counts = playlist_match.summaries(conn)
-    return [{**p, "counts": counts.get(p["id"])} for p in playlists.list_playlists(conn)]
+    info = playlist_match.overviews(conn)
+    return [
+        {
+            **p,
+            "counts": info.get(p["id"], {}).get("counts"),
+            "covers": info.get(p["id"], {}).get("covers", []),
+        }
+        for p in playlists.list_playlists(conn)
+    ]
 
 
 @router.get("/playlists/{playlist_id}")

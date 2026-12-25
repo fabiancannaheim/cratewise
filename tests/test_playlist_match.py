@@ -220,6 +220,23 @@ def test_summaries(conn: Any) -> None:
     assert counts == {"owned": 1, "owned_edit": 0, "uncertain": 0, "missing": 1}
 
 
+def test_overviews_covers_and_flow_fields(conn: Any) -> None:
+    conn.execute(
+        "UPDATE tracks SET has_artwork = 1, bpm = 128.0, key_camelot = '8A', energy = 0.7"
+        " WHERE id = ?",
+        (IDS["strobe"],),
+    )
+    run(conn, [item(["deadmau5"], "Strobe", dur=637), item(["Nobody"], "Nothing", dur=1)])
+    (info,) = pm.overviews(conn).values()
+    assert info["covers"] == [IDS["strobe"]]
+    assert info["counts"]["owned"] == 1
+    pid = conn.execute("SELECT id FROM playlists").fetchone()[0]
+    pub = pm.match_playlist(conn, pid)[0]["match"]["track"]
+    assert (pub["bpm"], pub["key_camelot"], pub["energy"], pub["has_artwork"]) == (
+        128.0, "8A", 0.7, 1,
+    )  # fmt: skip
+
+
 def test_playlists_with_track(conn: Any) -> None:
     pid = playlists.save_playlist(
         conn, "spotify", PlaylistInfo("p", "Peak", None, 0),

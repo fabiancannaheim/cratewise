@@ -5,8 +5,8 @@ Update at the end of every work session.
 ## Current milestone
 
 M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
-it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U5 done, waiting
-for the user's look; next U6.
+it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U6 done, waiting
+for the user's look; next U7.
 
 ## Status
 
@@ -28,6 +28,7 @@ for the user's look; next U6.
 | U3 Library list + track drawer | ◐ built; waiting for the user's look |
 | U4 Overview dashboard | ◐ built; waiting for the user's look |
 | U5 Duplicates cards + Issues groups | ◐ built; waiting for the user's look (and one click on a Beatport link) |
+| U6 Playlist set flow + mosaics | ◐ built; waiting for the user's look |
 
 ## Open questions for the user
 
@@ -207,3 +208,6 @@ for the user's look; next U6.
   progress ring (`freed_bytes`), issues grouped by problem with explanations, suggested
   fixes (other copy's tags, Beatport link) and bulk actions (shopping list, quarantine,
   ignore with confirmation). Edge check dark/light, no errors. 537 tests.
+- 2026-12-25 — U6 built (D-031): set flow chart on playlists (BPM with key colours,
+  energy, key clashes between neighbours, table view) and 2×2 cover mosaics for
+  playlists without an image. Edge check dark/light, no errors.
