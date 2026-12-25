@@ -318,11 +318,11 @@
                     aria-label="Select all"
                   />
                 </th>
-                <th class="cb"></th>
+                <th class="cb"><span class="sr-only">Play</span></th>
                 <th>Track</th>
                 <th>{kind === 'missing_tags' ? 'Suggested fix' : 'Problem'}</th>
                 <th>Format</th>
-                <th></th>
+                <th><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>

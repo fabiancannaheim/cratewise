@@ -97,7 +97,7 @@
     aria-label={ariaLabel}
     aria-valuemin={data[0]?.value}
     aria-valuemax={data[data.length - 1]?.value}
-    aria-valuenow={hover !== null ? data[hover]?.value : undefined}
+    aria-valuenow={hover !== null ? data[hover]?.value : data[0]?.value}
     aria-valuetext={tip ? `${tip.label}: ${tip.value} ${unit}` : undefined}
     class={{ pickable: !!onpick }}
     onpointerdown={down}

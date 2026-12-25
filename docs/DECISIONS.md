@@ -541,8 +541,8 @@ lane for network work.
 - Suggested fix for missing tags (`suggestion` on issue items): the tags of another copy
   of the same song (duplicate group), and for Beatport downloads named
   `<id>_<Title>_(<Mix>)` a link to `beatport.com/track/-/<id>`. On the test copy 68 of
-  74 untagged files get the link. Shown only; tag writing stays later. The link format
-  couldn't be checked automatically (Beatport blocks scripts).
+  74 untagged files get the link. Shown only; tag writing stays later. Beatport blocks
+  scripts, so the link format was checked by the user by hand (works, 2026-12-25).
 
 ## D-031 U6: set flow chart and cover mosaics for playlists
 2026-12-25 · accepted
@@ -557,3 +557,23 @@ lane for network work.
   owned files with artwork (`covers` in `GET /api/playlists`; matched files now carry
   `bpm`, `key_camelot`, `energy`, `has_artwork`). The match index cache also notices
   changes to those columns.
+
+## D-032 U7: command palette, shortcut sheet, undo message, accessibility pass
+2026-12-25 · accepted
+- **Ctrl+K / ⌘K** (also the "Search…" button in the sidebar): one box to jump to a page
+  or problem group, find a track (opens it in the library and plays it), or run an
+  action (scan, analyze, search duplicates, check issues, play/pause, theme, sidebar).
+  Matching is by word start, so "jamie" finds tracks, not pages.
+- **?** shows every keyboard shortcut. Page shortcuts stay quiet while an overlay is open.
+- After moving files to quarantine without problems, no dialog to click away: a message
+  "Moved N files (size) to quarantine" with **Undo** (same as Undo in History). With
+  failures the dialog stays and shows them.
+- Playlists: Yes / "Use it" show the answer immediately (optimistic), reload after,
+  and roll back on error.
+- Motion: pages fade in (160 ms); everything respects the system's "reduce motion".
+- Accessibility: axe-core on every page in both themes now reports **no violations**.
+  To get there: `--faint` text brightened (dark) / darkened (light) to ≥ 4.5:1; light
+  accent, ok and warn darkened so they read as text (teal `#087268`, also on teal tints);
+  status fills carry white text in light mode (`--on-status`); grid cells, chart sliders
+  and empty table headers got proper roles/names; links inside text are underlined;
+  skip-to-content link; dialogs keep focus and return it when closed.

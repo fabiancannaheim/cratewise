@@ -12,6 +12,7 @@
   import { api, errorText, type DuplicateGroup, type DuplicateMember, type DuplicateSummary } from '../lib/api'
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
+  import { overlayOpen } from '../lib/ui.svelte'
   import { fromList, play, player } from '../lib/player.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
   import { quarantine, resolveGroups } from '../lib/quarantine.svelte'
@@ -138,7 +139,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (quarantine.stage !== 'closed') return
+    if (quarantine.stage !== 'closed' || overlayOpen()) return
     const target = e.target as HTMLElement
     if (target.closest('input, select, textarea')) return
     // A focused button handles its own Enter/Space.
@@ -508,9 +509,6 @@
   .rowlabel.eq,
   .cell.eq {
     color: var(--faint);
-  }
-  .cell.eq :global(*) {
-    opacity: 0.85;
   }
   .cell:not(.eq) {
     font-weight: 560;

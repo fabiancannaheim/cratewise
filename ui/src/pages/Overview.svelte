@@ -137,7 +137,7 @@
           label: VERDICTS[q]?.label ?? q,
           n: s!.quality.find((x) => x.value === q)?.n ?? 0,
           color: QUALITY_COLOR[q],
-          ink: q === 'unknown' ? 'var(--text)' : undefined,
+          ink: q === 'unknown' ? 'var(--text)' : 'var(--on-status)',
           link: { verdict: q },
         }))
       : [],

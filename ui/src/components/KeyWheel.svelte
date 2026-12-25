@@ -72,10 +72,9 @@
       onblur={() => (hover = null)}
       onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onpick?.(s.code))}
     >
-      <title>{s.code} · {NAMES[s.code]}{counts ? ` · ${s.n.toLocaleString()} tracks` : ''}</title>
       <path class={{ heat: !!counts }} d={s.path} style={counts ? `fill-opacity: ${0.1 + (0.85 * s.n) / max}` : ''} />
-      <text x={s.lx} y={s.ly - 2}>{s.code}</text>
-      <text x={s.lx} y={s.ly + 7} class="name">{NAMES[s.code]}</text>
+      <!-- one text with a space, so it reads "10A Bm" like the label -->
+      <text x={s.lx} y={s.ly - 2}>{s.code}{' '}<tspan class="name" x={s.lx} y={s.ly + 7}>{NAMES[s.code]}</tspan></text>
     </g>
   {/each}
   {#if counts}
@@ -121,7 +120,7 @@
     pointer-events: none;
     font-weight: 600;
   }
-  text.name {
+  tspan.name {
     font-size: 6px;
     font-weight: 400;
     opacity: 0.8;

@@ -233,7 +233,7 @@
   onkeydown={keydown}
 >
   <div class="head" style="width: {totalWidth}px" role="row">
-    <div class="cell play" style="width: {PLAY_W}px"></div>
+    <div class="cell play" style="width: {PLAY_W}px" role="columnheader"><span class="sr-only">Play</span></div>
     {#each columns as c (c.id)}
       <div
         class={['cell th', { right: c.align === 'right', center: c.align === 'center' }]}
@@ -275,7 +275,7 @@
         oncontextmenu={(e) => t && contextmenu(e, i, t)}
       >
         {#if t}
-          <div class="cell play" style="width: {PLAY_W}px">
+          <div class="cell play" style="width: {PLAY_W}px" role="gridcell">
             <button
               class={['playbtn', { playing: player.track?.id === t.id && player.playing }]}
               title="Preview"
@@ -287,6 +287,7 @@
             <div
               class={['cell', { right: c.align === 'right', center: c.align === 'center' }]}
               style="width: {w(c)}px"
+              role="gridcell"
               title={c.kind ? undefined : c.value(t)}
             >
               {#if c.kind === 'art'}
@@ -305,7 +306,7 @@
             </div>
           {/each}
         {:else}
-          <div class="cell muted">…</div>
+          <div class="cell muted" role="gridcell">…</div>
         {/if}
       </div>
     {/each}

@@ -5,8 +5,8 @@ Update at the end of every work session.
 ## Current milestone
 
 M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
-it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U6 done, waiting
-for the user's look; next U7.
+it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U7 done; U7
+waiting for the user's look.
 
 ## Status
 
@@ -27,8 +27,9 @@ for the user's look; next U7.
 | U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
 | U3 Library list + track drawer | ◐ built; waiting for the user's look |
 | U4 Overview dashboard | ◐ built; waiting for the user's look |
-| U5 Duplicates cards + Issues groups | ◐ built; waiting for the user's look (and one click on a Beatport link) |
-| U6 Playlist set flow + mosaics | ◐ built; waiting for the user's look |
+| U5 Duplicates cards + Issues groups | ◐ built; waiting for the user's look (Beatport link confirmed by the user) |
+| U6 Playlist set flow + mosaics | ☑ user liked it |
+| U7 Palette, shortcuts, undo message, accessibility | ◐ built; waiting for the user's look (Undo message untested live: needs a real quarantine on the test copy) |
 
 ## Open questions for the user
 
@@ -211,3 +212,7 @@ for the user's look; next U7.
 - 2026-12-25 — U6 built (D-031): set flow chart on playlists (BPM with key colours,
   energy, key clashes between neighbours, table view) and 2×2 cover mosaics for
   playlists without an image. Edge check dark/light, no errors.
+- 2026-12-25 — U7 built (D-032): Ctrl+K command palette, `?` shortcut sheet, Undo in
+  the quarantine message, optimistic playlist answers, page fade, accessibility pass
+  (axe-core: 0 violations on every page, both themes). The user confirmed the Beatport
+  link format.

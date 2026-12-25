@@ -176,7 +176,7 @@
         <div class="cards">
           {#each imported as p (p.id)}
             <div class="card pl">
-              <button class="open" onclick={() => open(p.id)} aria-label="Open {p.name}">
+              <button class="open" onclick={() => open(p.id)}>
                 {#if p.image_url}
                   <img src={p.image_url} alt="" />
                 {:else if p.covers?.length}
@@ -222,7 +222,7 @@
         {#if remoteError}<p class="error">{remoteError}</p>{/if}
         {#if remote}
           <table class="plain">
-            <thead><tr><th></th><th>Playlist</th><th>By</th><th class="num">Tracks</th><th>In Cratewise</th></tr></thead>
+            <thead><tr><th><span class="sr-only">Cover</span></th><th>Playlist</th><th>By</th><th class="num">Tracks</th><th>In Cratewise</th></tr></thead>
             <tbody>
               {#each shown as p (p.id)}
                 <tr class={{ sel: picked.has(p.id) }}>
@@ -257,7 +257,7 @@
         <a href="https://exportify.app" target="_blank" rel="noreferrer">Exportify</a>.
       </p>
       <div class="toolbar">
-        <input type="file" accept=".csv,text/csv" bind:this={csvInput} />
+        <input type="file" aria-label="CSV file" accept=".csv,text/csv" bind:this={csvInput} />
         <input placeholder="Name (default: file name)" bind:value={csvName} />
         <button onclick={importCsv}>Import CSV</button>
       </div>

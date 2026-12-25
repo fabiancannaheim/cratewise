@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { overlayOpen } from '../lib/ui.svelte'
   // The bottom player: artwork, track, transport, waveform with position, volume.
   // Keys: Space play / pause, ← / → 10 s back / forward (Shift: 30 s).
   import { Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X, LoaderCircle } from '@lucide/svelte'
@@ -55,7 +56,7 @@
 
   function keydown(e: KeyboardEvent) {
     if (!player.track || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-    if (quarantine.stage !== 'closed') return
+    if (quarantine.stage !== 'closed' || overlayOpen()) return
     const target = e.target as HTMLElement
     if (target.closest('input, select, textarea, [contenteditable]')) return
     if (e.key === ' ') {
@@ -152,6 +153,7 @@
       <span>Press <kbd>▶</kbd> on any track to listen. In the player: <kbd>Space</kbd> play / pause, <kbd>←</kbd>
         <kbd>→</kbd> jump 10 s.</span
       >
+      <span class="more"><kbd>Ctrl</kbd> <kbd>K</kbd> commands · <kbd>?</kbd> all shortcuts</span>
     </div>
   {/if}
 </footer>
@@ -327,5 +329,8 @@
   }
   .volume:focus-visible::-webkit-slider-thumb {
     outline: 2px solid var(--accent);
+  }
+  .more {
+    margin-left: auto;
   }
 </style>

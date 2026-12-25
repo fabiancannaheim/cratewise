@@ -124,7 +124,7 @@
 
   <table class="plain">
     <thead>
-      <tr><th>When</th><th>What</th><th>Files</th><th>Size</th><th>Status</th><th></th></tr>
+      <tr><th>When</th><th>What</th><th>Files</th><th>Size</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
     </thead>
     <tbody>
       {#each batches as b (b.batch_id)}

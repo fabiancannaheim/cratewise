@@ -123,7 +123,7 @@
     <h2>Music folders</h2>
     <p class="muted small">Cratewise only reads these folders. Files are only ever changed from the Cleanup pages, after you confirm.</p>
     <table class="plain">
-      <thead><tr><th>Folder</th><th>Tracks</th><th>Added</th><th>Scan</th><th></th></tr></thead>
+      <thead><tr><th>Folder</th><th>Tracks</th><th>Added</th><th>Scan</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
         {#each roots as r (r.id)}
           <tr class={{ off: !r.enabled }}>

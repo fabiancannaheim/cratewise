@@ -82,6 +82,12 @@
   async function decide(it: MatchedItem, trackId: number, verdict: 'same' | 'not' | 'clear') {
     if (!detail) return
     busy = it.position
+    // Show the answer right away; the reload below brings the server's view (U7).
+    if (verdict === 'same' && it.match.track?.id === trackId) {
+      detail.counts[it.match.status]--
+      detail.counts.owned++
+      it.match = { ...it.match, status: 'owned', source: 'user' }
+    }
     try {
       await api.post(`/api/playlists/${detail.id}/items/${it.position}/decision`, { track_id: trackId, verdict })
       // A decision is about the song, so the same song elsewhere in the list changes too.
@@ -89,6 +95,7 @@
       picking = null
     } catch (e) {
       error = errorText(e)
+      await load(detail.id) // undo the optimistic change
     } finally {
       busy = null
     }

@@ -9,6 +9,7 @@
     Moon,
     PanelLeftClose,
     PanelLeftOpen,
+    Search,
     Settings,
     Sun,
     TriangleAlert,
@@ -18,8 +19,11 @@
   import { counts, refreshCounts } from '../lib/counts.svelte'
   import { activeJob, eta, jobState, JOB_LABELS, whenJobFinishes } from '../lib/jobs.svelte'
   import { route } from '../lib/router.svelte'
+  import { toggleSidebar, toggleTheme, ui } from '../lib/ui.svelte'
 
-  let { collapsed = $bindable(false) }: { collapsed?: boolean } = $props()
+  const collapsed = $derived(ui.collapsed)
+  const light = $derived(ui.light)
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 
   type Item = {
     page: string
@@ -53,13 +57,6 @@
     },
   ]
 
-  let light = $state(document.documentElement.dataset.theme === 'light')
-  function toggleTheme() {
-    light = !light
-    const next = light ? 'light' : 'dark'
-    document.documentElement.dataset.theme = next
-    localStorage.setItem('cratewise.theme', next)
-  }
 
   const job = $derived(activeJob())
   const pct = $derived(job && job.total ? Math.min(100, (100 * job.done) / job.total) : 0)
@@ -94,6 +91,11 @@
     </svg>
     {#if !collapsed}<span>Cratewise</span>{/if}
   </a>
+
+  <button class="find" onclick={() => (ui.palette = true)} title="Go to, find, run ({mac ? '⌘' : 'Ctrl'}+K)" aria-label={collapsed ? 'Search' : undefined}>
+    <Search size={16} />
+    {#if !collapsed}<span class="find-label">Search…</span><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>{/if}
+  </button>
 
   {#each sections as s (s.title ?? '')}
     {#if s.title}
@@ -133,7 +135,7 @@
     </button>
     <button
       class="icon"
-      onclick={() => (collapsed = !collapsed)}
+      onclick={toggleSidebar}
       title={collapsed ? 'Show labels' : 'Icons only'}
       aria-label="Collapse sidebar"
     >
@@ -350,5 +352,34 @@
   }
   nav.collapsed .footer {
     flex-direction: column;
+  }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    margin: 0 0 0.8rem;
+    padding: 0.4rem 0.6rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--faint);
+    font-size: 0.88rem;
+    justify-content: flex-start;
+  }
+  .find:hover {
+    color: var(--muted);
+    border-color: var(--border-strong);
+  }
+  .collapsed .find {
+    justify-content: center;
+    padding: 0.45rem 0;
+  }
+  .find-label {
+    flex: 1;
+    text-align: left;
+  }
+  .find kbd {
+    font-size: 0.68rem;
   }
 </style>

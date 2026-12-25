@@ -109,7 +109,7 @@
     aria-label="Set flow: BPM and energy along the playlist"
     aria-valuemin={1}
     aria-valuemax={n}
-    aria-valuenow={hp ? hp.position + 1 : undefined}
+    aria-valuenow={hp ? hp.position + 1 : 1}
     aria-valuetext={hp
       ? `${hp.position + 1}. ${hp.label}${hp.bpm ? `, ${Math.round(hp.bpm)} BPM` : ''}${hp.key ? `, key ${hp.key}` : ''}`
       : undefined}

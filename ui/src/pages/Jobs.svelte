@@ -105,7 +105,7 @@
 
   <table class="plain">
     <thead>
-      <tr><th>#</th><th>Job</th><th>Status</th><th>Progress</th><th>Result</th><th>Started</th><th>Took</th><th></th></tr>
+      <tr><th>#</th><th>Job</th><th>Status</th><th>Progress</th><th>Result</th><th>Started</th><th>Took</th><th><span class="sr-only">Actions</span></th></tr>
     </thead>
     <tbody>
       {#each jobState.jobs as job (job.id)}

@@ -2,7 +2,10 @@
 // show it in one confirm dialog (QuarantineDialog, mounted once in App), then apply.
 
 import { api, errorText, type Job, type Plan } from './api'
-import { jobState } from './jobs.svelte'
+import { bytes, count } from './format'
+import { jobState, whenJobFinishes } from './jobs.svelte'
+import { route } from './router.svelte'
+import { toast } from './toast.svelte'
 
 type Stage = 'closed' | 'planning' | 'confirm' | 'moving' | 'done' | 'error'
 
@@ -11,7 +14,8 @@ export const quarantine = $state<{
   plan: Plan | null
   jobId: number | null
   error: string | null
-}>({ stage: 'closed', plan: null, jobId: null, error: null })
+  batchId: string | null
+}>({ stage: 'closed', plan: null, jobId: null, error: null, batchId: null })
 
 let afterDone: (() => void) | null = null
 
@@ -50,6 +54,7 @@ export async function confirmPlan(): Promise<void> {
   try {
     const res = await api.post<{ batch_id: string; job: Job }>('/api/actions/apply', { plan_id: plan.plan_id })
     quarantine.jobId = res.job.id
+    quarantine.batchId = res.batch_id
   } catch (e) {
     quarantine.error = errorText(e)
     quarantine.stage = 'error'
@@ -64,10 +69,46 @@ export function moveJob(): Job | undefined {
 export function finishIfDone(): void {
   const job = moveJob()
   if (quarantine.stage === 'moving' && job && !['queued', 'running', 'paused'].includes(job.status)) {
-    quarantine.stage = 'done'
     afterDone?.()
+    const r = job.result as { done?: number; failed?: number; bytes?: number } | null
+    if (job.status === 'completed' && r && !r.failed && quarantine.batchId) {
+      // All went well: no dialog to click away, just a message with Undo (U7).
+      const batch = quarantine.batchId
+      const n = r.done ?? 0
+      quarantine.stage = 'closed'
+      quarantine.plan = null
+      toast(`Moved ${count(n)} file${n === 1 ? '' : 's'} (${bytes(r.bytes ?? 0)}) to quarantine.`, {
+        action: { label: 'Undo', run: () => void undoBatch(batch) },
+        timeout: 12000,
+      })
+    } else quarantine.stage = 'done' // something went wrong: show the details
   }
 }
+
+const undoJobs = new Set<number>()
+
+/** Put every file of a batch back where it was (same as Undo in History). */
+export async function undoBatch(batchId: string): Promise<void> {
+  try {
+    const res = await api.post<{ job: Job }>(`/api/actions/batches/${encodeURIComponent(batchId)}/undo`, {})
+    undoJobs.add(res.job.id)
+    toast('Putting the files back…', { tone: 'info' })
+  } catch (e) {
+    toast(errorText(e), { tone: 'error' })
+  }
+}
+
+whenJobFinishes((job) => {
+  if (!undoJobs.delete(job.id) || route.page === 'history') return // History reports it itself
+  const r = job.result as { done?: number; failed?: number } | null
+  if (job.status !== 'completed' || !r) toast(job.message ?? `Undo ${job.status}.`, { tone: 'error' })
+  else if (r.failed)
+    toast(`Put back ${count(r.done ?? 0)} file(s); ${count(r.failed)} couldn't be restored (see History).`, {
+      tone: 'error',
+      action: { label: 'History', run: () => (location.hash = '#/history') },
+    })
+  else toast(`Put back ${count(r.done ?? 0)} file${r.done === 1 ? '' : 's'} where they were.`)
+})
 
 export function closeDialog(): void {
   if (quarantine.stage === 'moving') return // keep it visible until the files are moved

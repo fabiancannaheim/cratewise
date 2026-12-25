@@ -190,9 +190,9 @@
   style:height="{height}px"
   role={onseek ? 'slider' : 'img'}
   aria-label={onseek ? 'Position' : 'Waveform'}
-  aria-valuemin={0}
-  aria-valuemax={Math.round(total)}
-  aria-valuenow={position === null ? undefined : Math.round(position)}
+  aria-valuemin={onseek ? 0 : undefined}
+  aria-valuemax={onseek ? Math.round(total) : undefined}
+  aria-valuenow={onseek ? Math.round(position ?? 0) : undefined}
   tabindex={onseek ? 0 : -1}
   title={error ? `No waveform: ${error}` : undefined}
   onpointerdown={down}

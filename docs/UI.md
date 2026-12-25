@@ -139,3 +139,8 @@ ignore); missing tags get suggestions from another copy or a Beatport link.
 
 Set flow chart (BPM with key-coloured dots, energy, key clashes between neighbours) on
 each playlist; cover mosaics for playlists without an image.
+
+## Keyboard and accessibility (U7, D-032)
+
+Ctrl+K command palette, `?` shortcut sheet, Undo in the message after quarantining,
+skip link and screen-reader names throughout; axe-core reports no violations.

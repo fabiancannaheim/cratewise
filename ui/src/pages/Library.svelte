@@ -4,6 +4,7 @@
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
   import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, LAYOUT_VERSION, type ColumnLayout } from '../lib/columns'
   import { whenJobFinishes } from '../lib/jobs.svelte'
+  import { overlayOpen } from '../lib/ui.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import FilterBar from '../components/FilterBar.svelte'
@@ -197,6 +198,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
+    if (overlayOpen()) return
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
     if (e.key === 'Escape' && detailId !== null && !typing) openDetail(null)
     if (e.key === '/' && !typing) {
@@ -209,6 +211,7 @@
 
 <svelte:window onkeydown={keydown} />
 
+<h1 class="sr-only">Library</h1>
 <div class={['library', { 'with-detail': detailId !== null }]}>
   <div class="filters">
     <FilterBar {params} onchange={setParams} />

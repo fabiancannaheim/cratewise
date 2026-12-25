@@ -1,6 +1,6 @@
 # UI plan — making Cratewise beautiful and pleasant to use
 
-Status: choices made (2026-12-25, section 9); **U1–U6 done** (D-025 … D-028, D-030, D-031), next U7. The
+Status: choices made (2026-12-25, section 9); **U1–U7 done** (D-025 … D-028, D-030 … D-032). The
 functional page descriptions stay in `UI.md`; this file is about look, feel and
 visualizations. Work happens in small steps (U1–U7), each one shippable on its own.
 
@@ -141,7 +141,7 @@ Charts are hand-made SVG in Svelte (no chart library needed, small and fast).
 | U4 ☑ | Overview dashboard: health card, interactive charts | small stats additions |
 | U5 ☑ | Duplicates comparison cards, Issues groups + suggested fixes | filename-parse suggestion API |
 | U6 ☑ | Playlists: set flow chart, mosaics | – |
-| U7 | Command palette, shortcut help, motion, accessibility pass | – |
+| U7 ☑ | Command palette, shortcut help, motion, accessibility pass | – |
 
 Each step: screenshots before/after in both themes, `npm run check`, browser check,
 the user looks at it before the next step. Spotify M10 (export + shopping list) can be

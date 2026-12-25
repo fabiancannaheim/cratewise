@@ -17,10 +17,12 @@
   import History from './pages/History.svelte'
   import Playlists from './pages/Playlists.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
+  import CommandPalette from './components/CommandPalette.svelte'
+  import ShortcutHelp from './components/ShortcutHelp.svelte'
+  import { quarantine } from './lib/quarantine.svelte'
+  import { typing, ui } from './lib/ui.svelte'
 
   let roots = $state<Root[] | null>(null)
-  let collapsed = $state(localStorage.getItem('cratewise.sidebar') === 'collapsed')
-  $effect(() => localStorage.setItem('cratewise.sidebar', collapsed ? 'collapsed' : 'open'))
   let serverDown = $state(false)
 
   async function loadRoots() {
@@ -35,6 +37,19 @@
   const theme = localStorage.getItem('cratewise.theme')
   if (theme) document.documentElement.dataset.theme = theme
 
+  // Ctrl+K (⌘K) everywhere, even in a text field; "?" outside text fields.
+  function keydown(e: KeyboardEvent) {
+    if (quarantine.stage !== 'closed') return
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      ui.shortcuts = false
+      ui.palette = !ui.palette
+    } else if (e.key === '?' && !typing(e) && !ui.palette && !ui.shortcuts && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault()
+      ui.shortcuts = true
+    }
+  }
+
   onMount(() => {
     loadRoots()
     loadPrefs()
@@ -43,9 +58,14 @@
   })
 </script>
 
-<div class="shell" style:--side={collapsed ? 'var(--sidebar-collapsed)' : 'var(--sidebar)'}>
-  <Sidebar bind:collapsed />
-  <main>
+<svelte:window onkeydown={keydown} />
+
+<a class="skip" href="#main" onclick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>Skip to content</a>
+<div class="shell" style:--side={ui.collapsed ? 'var(--sidebar-collapsed)' : 'var(--sidebar)'}>
+  <Sidebar />
+  <main id="main" tabindex="-1">
+    {#key route.page}
+    <div class="fade">
     {#if serverDown}
       <div class="page">
         <h1>Can't reach Cratewise</h1>
@@ -78,10 +98,14 @@
         <a href="#/library">Go to the library</a>
       </div>
     {/if}
+    </div>
+    {/key}
   </main>
   <Player />
 </div>
 <QuarantineDialog />
+<CommandPalette />
+<ShortcutHelp />
 <Toaster />
 
 <style>
@@ -99,6 +123,27 @@
     /* a faint teal glow in the corner: depth without noise */
     background: radial-gradient(900px 500px at 0% 0%, var(--accent-soft), transparent 60%) no-repeat;
     background-size: 100% 100%;
+  }
+  main:focus {
+    outline: none;
+  }
+  .fade {
+    height: 100%;
+    animation: cw-fade-in 160ms var(--ease);
+  }
+  .skip {
+    position: fixed;
+    left: 0.75rem;
+    top: -3rem;
+    z-index: 80;
+    padding: 0.45rem 0.8rem;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .skip:focus {
+    top: 0.75rem;
   }
   :global([data-theme='light']) main {
     background: none;

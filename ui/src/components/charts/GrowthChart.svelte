@@ -68,7 +68,7 @@
     aria-label="Tracks in the library over time"
     aria-valuemin={0}
     aria-valuemax={points.length - 1}
-    aria-valuenow={hover ?? undefined}
+    aria-valuenow={hover ?? 0}
     aria-valuetext={hp ? `${MONTHS[hp.m - 1]} ${hp.y}: ${hp.total} tracks, ${hp.added} added` : undefined}
     onpointermove={move}
     onpointerleave={() => (hover = null)}
