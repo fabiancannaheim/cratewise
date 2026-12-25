@@ -663,3 +663,20 @@ building)
   - a per-cell source marker in the library (the drawer shows it).
 - **Speed (50,000 tracks):** first full recompute about 11 s (once, during the first
   tag read); bulk edit of 5,000 tracks 1.4 s; the library list is unchanged.
+
+## D-036 USB export for CDJs / XDJs (M18)
+2026-12-25 · proposed
+- The user wants Cratewise playlists on a USB stick that the XDJ-1000MK2 reads like a
+  Rekordbox export. Plan: docs/PLAN_USB.md.
+- **Target format:** `PIONEER/rekordbox/export.pdb` plus per-track ANLZ files (.DAT /
+  .EXT) and `Contents/`. Not the newer Device Library Plus (the XDJ-1000MK2 doesn't
+  read it). File systems: FAT32 or HFS+; Cratewise never formats a stick.
+- **Beatgrid, in order of preference:**
+  1. a read-only copy of the grid the user's own Rekordbox already has;
+  2. a new Cratewise beatgrid analyzer, calibrated against those grids;
+  3. none, with the track listed in the report.
+- **Writer:** chosen after a spike (rekordbox-pdb in Python, or our own writer from the
+  crate-digger spec, with cdj-export and rekordcrate as references). Verified against a
+  Rekordbox-made reference stick and on the user's XDJ-1000MK2.
+- Dedicated sticks only at first; a Rekordbox-made stick is refused, not modified.
+- **Order:** proposed right after M15 (Q-U4).

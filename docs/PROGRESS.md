@@ -30,7 +30,7 @@ waiting for the user's look.
 | U5 Duplicates cards + Issues groups | ☑ user liked it; Beatport link confirmed |
 | U6 Playlist set flow + mosaics | ☑ user liked it |
 | U7 Palette, shortcuts, undo message, accessibility | ☑ user: Undo in the message works |
-| M11 Value layers + review | ◐ built; waiting for the user's try-out |
+| M11 Value layers + review | ☑ user: everything works (2026-12-25) |
 
 ## Open questions for the user
 
@@ -244,3 +244,5 @@ waiting for the user's look.
   - Also: key chips readable on selected rows; darker light-theme blue (contrast).
   - 570 tests pass.
   - Next: the user tries M11, then M15 (genre tree).
+- 2026-12-25 — User confirmed M11 works. Planned M18 USB export for the XDJ-1000MK2
+  (PLAN_USB.md, D-036; proposed right after M15; open questions Q-U1–Q-U5). Started M15.
