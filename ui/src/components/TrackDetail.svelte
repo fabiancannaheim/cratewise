@@ -30,6 +30,7 @@
   import Spectrum from './Spectrum.svelte'
   import TrackFields from './TrackFields.svelte'
   import TrackGenres from './TrackGenres.svelte'
+  import TrackIdentity from './TrackIdentity.svelte'
   import Waveform from './Waveform.svelte'
 
   let {
@@ -284,6 +285,11 @@
           <div><TrackGenres trackId={t.id} copies={copies.map((c) => c.id)} /></div>
         </div>
         <TrackFields trackId={t.id} onchange={() => load(trackId)} />
+      </details>
+
+      <details>
+        <summary>Found online</summary>
+        <TrackIdentity trackId={t.id} onchange={() => load(trackId)} />
       </details>
 
       <details>

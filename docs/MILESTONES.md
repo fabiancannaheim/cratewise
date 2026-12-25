@@ -221,6 +221,23 @@ M17 mood / time-of-day / set-role labels, M18 USB export for the XDJ-1000MK2
 (docs/PLAN_USB.md, D-036; after M12, user 2026-12-26). Full acceptance criteria are written
 here when each milestone starts, after the user has answered the open questions.
 
+### M12 — Identify online (built 2026-12-26, D-038)
+
+Acceptance (PLAN_ENRICH.md section 13):
+- [x] Fingerprint compression from the stored values, identical to fpcalc (test).
+- [x] AcoustID + MusicBrainz + Cover Art Archive clients with shared speed limits,
+      cache, retries and resume (cancel → the next run continues), tested with a fake
+      server (`tests/fake_online.py`).
+- [x] Section 6 rules: accept / ask / reject; another version is never accepted; copies
+      share one lookup; the user's yes / no is final.
+- [x] R1 (nothing online when off), R6, R7, R8 (no keys in the log), R12 (request log)
+      tested. Keys in the system password store (`keyring`).
+- [x] Settings → Online services, Review → "Is this the right recording?", drawer →
+      "Found online", library → Identify online; axe clean in both themes.
+- [ ] The user enters the keys and identifies the test copy; report how many tracks are
+      accepted, asked and rejected; spot checks by the user; calibrate the thresholds.
+- [ ] Q1: our fingerprints vs. `fpcalc <file>` on 50 tracks (same AcoustID answers?).
+
 ### M15 — Own genre tree (built 2026-12-25, D-037)
 
 Acceptance (PLAN_GENRES.md section 11):
@@ -237,6 +254,8 @@ Acceptance (PLAN_GENRES.md section 11):
       1,841 tracks with a genre sit deeper than "Electronic" (most are tagged only
       "Elektronische Musik").
 - [ ] The user tried it and is happy with the tree and the map.
+- [ ] Later (user, 2026-12-26): polish the genre map. Labels overflow and it doesn't
+      look appealing yet.
 
 ### M11 — Value layers + review (built 2026-12-25, D-035)
 

@@ -567,9 +567,17 @@ def run(
         ids = [r["id"] for r in members]
         facts = _facts(conn, ids)
         first = members[0]
+        isrc = next((r["isrc"] for r in members if r["isrc"]), None)
+        has_fp = any(r["fingerprint"] and r["duration_s"] for r in members)
+        if not isrc and not (use_acoustid and has_fp):
+            # Nothing to look up with yet (not analysed, or AcoustID off): left for later.
+            counts["skipped"] += len(members)
+            done += len(members)
+            if progress:
+                progress(done, len(rows))
+            continue
         try:
             cands: list[Candidate] = []
-            isrc = next((r["isrc"] for r in members if r["isrc"]), None)
             if isrc:
                 cands = mb_isrc(client, isrc.upper(), first["id"])
             if not any(c.score >= AUTO_SCORE for c in cands) and use_acoustid:
@@ -633,7 +641,9 @@ def run(
         "tracks": len(rows),
         "lookups": len(groups),
         "requests": client.requests,
-        **{k: counts.get(k, 0) for k in ("auto", "review", "rejected", "none", "failed")},
+        **{
+            k: counts.get(k, 0) for k in ("auto", "review", "rejected", "none", "failed", "skipped")
+        },
     }
 
 

@@ -4,9 +4,9 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M15 — Own genre tree (docs/PLAN_GENRES.md, D-037): built, waiting for the user's try-out.
-Next: M12 Identify (AcoustID, MusicBrainz, Cover Art Archive; docs/PLAN_ENRICH.md), then
-M18 USB export (user, 2026-12-26). Still open from
+M12 — Identify online (docs/PLAN_ENRICH.md, D-038): built; waiting for the user to enter the
+AcoustID keys and identify the test copy (calibration, Q1). Then M18 USB export
+(user, 2026-12-26). Later: polish the genre map (M15). Still open from
 earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 ## Status
@@ -32,13 +32,14 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
 | U6 Playlist set flow + mosaics | ☑ user liked it |
 | U7 Palette, shortcuts, undo message, accessibility | ☑ user: Undo in the message works |
 | M11 Value layers + review | ☑ user: everything works (2026-12-25) |
-| M15 Own genre tree | ◐ built (2026-12-25); waiting for the user's try-out |
+| M12 Identify online | ◐ built (2026-12-26); waiting for the user's keys and a test-copy run |
+| M15 Own genre tree | ◐ built, CI green; works for the user; genre map to polish later |
 | M18 USB export (XDJ-1000MK2) | ☐ planned (docs/PLAN_USB.md); Q-U1–Q-U5 answered; after M12 |
 
 ## Open questions for the user
 
-- Approximate size of the library (tracks / GB)?
-- Enrich plan (docs/PLAN_ENRICH.md section 14): Q2–Q4, Q10–Q12 need the user.
+- Enrich plan (docs/PLAN_ENRICH.md section 14): Q2, Q4, Q10, Q12 need the user; Q1 needs
+  a test-copy run with the user's keys.
 - Genre plan (docs/PLAN_GENRES.md section 13): Q-G6/Q-G7 settled in M15 (D-037; user to confirm); Q-G4/Q-G5 in M13/M12.
 
 ## Known issues
@@ -261,3 +262,9 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
   dedicated empty sticks, Rekordbox 7 with grids for some files; `exportExt.pdb` not
   needed for the XDJ-1000MK2 (researched; confirm in the spike). Order: M12 first, then
   M18.
+- 2026-12-26 — User: M15 works (CI green), genre map to polish later; AcoustID keys go
+  in Settings (Q3); library ~2,500 tracks (Q11). M12 built (D-038): migration 0010
+  (identifications, ext_cache, rate_limits, request_log), fingerprint compression,
+  online client, identify job, keys via `keyring`, review / drawer / settings UI,
+  found ISRCs in playlist matching. 617 tests pass; axe clean. Next: the user enters the
+  keys and identifies the test copy; calibrate; Q1.

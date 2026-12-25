@@ -276,9 +276,20 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
   Rows with source `user` are only changed by the user.
 - `tracks.genre_names`: the shown names, joined with ", " (column, sorting, search).
 
+## Identify online (migration 0010, M12, D-038)
+
+- `identifications`: one row per file, the latest result: `state` (auto / review /
+  accepted / rejected / none / failed), `recording_mbid`, `release_mbid`, `cover` (file
+  name in `<data>/online-covers`), `score`, `length_diff_s`, `via` (acoustid / isrc),
+  `reason`, `candidates` (JSON), `looked_up_at`, `decided_at` (set = the user decided).
+- `ext_cache(source, key)`: raw answers (zlib JSON) of AcoustID, MusicBrainz recordings,
+  releases and ISRCs, and "no cover" answers, shared by all files.
+- `rate_limits(service, next_at)`: the shared speed limits.
+- `request_log`: what was sent where (service, what, track, HTTP status, ms); never keys.
+- Found values themselves are `track_values` rows with source `musicbrainz`.
+
 ## Planned (version 3, not migrated yet)
 
-`ext_cache` (raw answers from online services), an enrich queue and a request log
-(M12). `track_values` was created in M11 (above); `track_display` isn't needed (D-035).
+`track_display` isn't needed (D-035).
 
 Labels (M17): `label_sets`, `labels`, `track_labels`.

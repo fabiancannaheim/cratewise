@@ -80,6 +80,8 @@
     { id: 'a-scan', group: 'Actions', label: 'Scan music folders', icon: FolderSearch, words: 'new files rescan', run: () => startJob('scan', 'Scan') },
     { id: 'a-analyze', group: 'Actions', label: 'Analyze new tracks', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },
     { id: 'a-dupes', group: 'Actions', label: 'Search for duplicates again', icon: ScanSearch, words: 'find copies', run: () => startJob('find_duplicates', 'Duplicate search') },
+    { id: 'a-identify', group: 'Actions', label: 'Identify new tracks online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
+    { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings') },
     { id: 'a-issues', group: 'Actions', label: 'Check for issues again', icon: ScanSearch, words: 'problems', run: () => startJob('find_issues', 'Issue check') },
     ...(player.track
       ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle }]

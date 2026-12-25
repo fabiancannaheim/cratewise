@@ -172,9 +172,11 @@ def test_nothing_goes_online_when_switched_off(
         run(conn, paths, Config())  # all off
     with pytest.raises(online.ServiceOff):
         run(conn, paths, on(musicbrainz=False))
-    # AcoustID off, MusicBrainz on: a file without ISRC isn't looked up at all
+    # AcoustID off, MusicBrainz on: a file without ISRC isn't looked up at all, and is
+    # left for later (not marked "not found")
     res = run(conn, paths, on(acoustid=False, coverart=False))
-    assert res["none"] == 1
+    assert res["skipped"] == 1
+    assert conn.execute("SELECT COUNT(*) FROM identifications").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM request_log").fetchone()[0] == 0
 
 

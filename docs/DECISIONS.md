@@ -718,3 +718,49 @@ building)
   table view lists the tree. Keyboard: arrows, Enter to zoom, Backspace to go up.
 - **Speed (50,000 tracks):** full recompute 2.2 s; genre filters and the tree payload
   under 300 ms.
+
+## D-038 M12: identify online (AcoustID, MusicBrainz, Cover Art Archive)
+2026-12-26 · accepted
+- **Switches:** `[online]` in config.toml: `acoustid`, `musicbrainz`, `coverart`, all off
+  by default (R1, tested). MusicBrainz is required to identify; AcoustID is needed for
+  files without an ISRC tag.
+- **Keys (Q3, user 2026-12-26):** the user pastes both AcoustID keys (the application
+  key of the app they registered, and their own user key) in Settings. They are stored
+  in the system password store through the new dependency **`keyring`** (pure Python,
+  wheels for all platforms; Windows Credential Manager). Fallback: environment variables
+  `CRATEWISE_ACOUSTID_CLIENT` / `CRATEWISE_ACOUSTID_USER`. No key is built into release
+  builds for now. Keys are never in the database, config, logs or the request log.
+- **Fingerprints:** the stored raw values are compressed in Python (`core/fpcompress.py`),
+  identical to fpcalc's output (test). No audio is decoded again. Q1 (do our fingerprints
+  give the same answers as `fpcalc <file>`) is still to check on the test copy with the
+  user's keys.
+- **Order of lookups:** the file's own ISRC (tag or the user's value; never one found
+  online) → MusicBrainz `isrc/`; otherwise AcoustID. Copies with the same fingerprint
+  share one lookup. Files with nothing to look up with (not analysed yet, or AcoustID
+  off and no ISRC) are skipped, not marked "not found", so they are picked up later.
+- **Rules:** PLAN_ENRICH 6.2 as written (accept ≥ 0.90 and ≤ 3 s and names agree and one
+  production; ask ≥ 0.70; reject other versions, > 30 s and > 10 % length difference,
+  low scores). Release choice 6.3 (file's album, official, single/EP, not compilation /
+  DJ-mix / live / remix, not Various Artists, digital for store downloads, earliest).
+- **Values:** source `musicbrainz`, status `auto`, confidence `min(s, 1 − d/30)` (1.0
+  after the user's yes). They fill only empty or junk tags and never replace a real tag
+  or the user's value (D-035 order). **Deviation from 3.3:** a real tag that disagrees
+  with a found value does **not** create a review item yet: on a library of real tags it
+  would flood Review. The drawer shows both; the user can edit. Revisit with real data.
+- **The user's say:** Review → "Is this the right recording?" (pick one, or none of
+  these; copies answer together). Drawer → "Found online": the recording, release,
+  "Not this recording" (values removed, never looked up again), "Look up again". A file
+  the user decided is never looked up again unless the user asks.
+- **Tables (migration 0010):** `identifications` (one row per file), `ext_cache` (zlib
+  JSON; 180 days, "not found" 30 days), `rate_limits` (shared speed limits, R7),
+  `request_log` (R12; last 20,000 kept). No separate queue table: the per-file state is
+  the queue, so a cancelled run resumes with the files not done yet (R6).
+- **Speed limits:** AcoustID 2/s, MusicBrainz 1 per 1.1 s, Cover Art Archive 1/s; 429 /
+  503 / 5xx retried up to 5 times with growing waits, honouring Retry-After.
+  About 3 s per new recording (AcoustID + recording + release lookups); ~2,500 tracks
+  (user's estimate of the real library, Q11) take about 2 hours the first time.
+- **Covers:** only for files without an embedded picture; kept in
+  `<data>/online-covers/`, served when the file and its folder have no picture.
+- **Playlist matching:** every ISRC found for a file counts (a recording can have several).
+- **User-Agent:** `Cratewise/<version> ( <project URL> )`, the public repository; never
+  the user's email.

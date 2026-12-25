@@ -15,7 +15,7 @@
   import GenreDialog from '../components/GenreDialog.svelte'
   import { EDITED } from '../lib/values'
   import { play } from '../lib/player.svelte'
-  import { Archive, ClipboardCopy, Columns3, FolderOpen, Network, PanelRight, Pencil, Play, RotateCw, Bookmark } from '@lucide/svelte'
+  import { Archive, ClipboardCopy, Columns3, FolderOpen, Network, PanelRight, Pencil, Play, RotateCw, Bookmark, ScanSearch } from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
 
@@ -165,6 +165,16 @@
     }
   }
 
+  async function identifyOnline() {
+    try {
+      // These files are looked up again, unless the user already decided on them.
+      await api.post('/api/jobs', { kind: 'identify', params: { track_ids: [...selected], again: true } })
+      toast(`Identifying ${selected.size} track${selected.size === 1 ? '' : 's'} online…`)
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+
   async function copyPaths() {
     try {
       const tracks = await selectedTracks()
@@ -199,6 +209,7 @@
         { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
         { label: `Analyze again${many}`, icon: RotateCw, onclick: reanalyze },
+        { label: `Identify online${many}`, icon: ScanSearch, onclick: identifyOnline },
         'separator',
         {
           label: `Move to quarantine…${many}`,

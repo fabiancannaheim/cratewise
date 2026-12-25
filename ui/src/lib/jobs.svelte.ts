@@ -68,4 +68,5 @@ export const JOB_LABELS: Record<string, string> = {
   spotify_import: 'Import from Spotify',
   apply_actions: 'Move to quarantine',
   undo_actions: 'Undo (put files back)',
+  identify: 'Identify online',
 }

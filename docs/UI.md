@@ -165,6 +165,20 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   with Yes / No, "Not:" list with take-back, the tag text.
 - **Review:** genre suggestions grouped by genre, Yes / No (to all).
 
+## Identify online (M12, D-038)
+
+- **Settings → Online services:** a switch per service with what it does and what it
+  sends; the AcoustID keys (password fields; "saved in the system password store", never
+  shown again; Remove); counts (identified, to check, not found, failed, not tried);
+  **Identify new tracks** / **Look up all again**; "What was sent" (the request log).
+- **Review → "Is this the right recording?":** the file(s), why it's not certain, the
+  candidate recordings (MusicBrainz links, length, match %), **This one** / **None of
+  these**; files with the same best guess answer together.
+- **Drawer → Found online:** the recording and release (links), how it was found,
+  **Not this recording**, **Look up again**, or why nothing was found.
+- **Library:** right-click → **Identify online** for the selection. Palette: "Identify new
+  tracks online", "Online services".
+
 ## Value editing and review (M11, D-035)
 
 - **Track drawer → Details:** each field shows its source ("You", "Other copy",

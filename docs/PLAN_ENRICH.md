@@ -1,6 +1,7 @@
 # Plan: Enrich (roadmap version 3, with the database part of version 5)
 
-Status: **proposed** (2026-12-25), waiting for the user's answers to section 14.
+Status: **accepted**; M11 and M12 built (D-035, D-038). Q3 and Q11 answered
+(2026-12-26, see section 14); the rest is open.
 Decision record: D-029. Milestones M11–M16 (section 13, MILESTONES.md).
 No code, migrations or dependencies exist for this yet.
 
@@ -577,8 +578,8 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
 - **Q2** Discogs: current rate limits, caching and attribution rules, and whether storing
   "restricted data" in a local database is allowed. The pages couldn't be read
   automatically; check by hand.
-- **Q3** AcoustID application key: embed in release builds from a CI secret (proposal),
-  or every user registers their own application?
+- **Q3** ✔ (user, 2026-12-26) The user enters both AcoustID keys (their registered
+  application's key and their user key) in Settings; nothing is built into releases.
 - **Q4** Essentia models are non-commercial (and the LICENSE file says NoDerivatives
   while the website says ShareAlike). Is using them on a working DJ's library OK for the
   user? Ask MTG if unsure.
@@ -591,7 +592,7 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
 - **Q9** Gemini's cheapest model price (not readable verbatim).
 - **Q10** Default per-field source priority (section 3.3): does the user trust Discogs
   over MusicBrainz for label/catalogue number (electronic music usually yes)?
-- **Q11** Real library size: the plan assumes up to 30,000 tracks.
+- **Q11** ✔ (user, 2026-12-26) About 2,500 tracks.
 - **Q12** AcoustID requires a user key from 1 January 2027. Each user then has to create
   a free AcoustID account; check how the key is obtained and say so in the setup screen.
 

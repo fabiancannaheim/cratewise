@@ -9,6 +9,7 @@
   import FolderPicker from '../components/FolderPicker.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
   import ValueSources from '../components/ValueSources.svelte'
+  import OnlineServices from '../components/OnlineServices.svelte'
 
   let { onrootschanged }: { onrootschanged: () => void } = $props()
 
@@ -236,6 +237,11 @@
       <h2>Spotify</h2>
       <p class="muted small">To compare Spotify playlists with your library (Playlists page).</p>
       <SpotifyConnect />
+    </section>
+
+    <section class="card" id="online">
+      <h2>Online services</h2>
+      <OnlineServices />
     </section>
 
     <section class="card">
