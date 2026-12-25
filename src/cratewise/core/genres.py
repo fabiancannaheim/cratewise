@@ -1,0 +1,1027 @@
+"""The user's own genre tree (M15, D-033, D-037, docs/PLAN_GENRES.md).
+
+- **Tree:** genres with several parents and aliases; no loops (checked here, inside the
+  write transaction, because SQLite triggers can't run recursive queries). The closure
+  table (every ancestor/descendant pair) is rebuilt after every change.
+- **Map:** outside names (file tag, later Discogs, MusicBrainz, model) -> own genres.
+- **Track genres:** per track the most specific known genres with source and confidence;
+  user rows (added / removed by hand) are never recomputed (G9).
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+import sqlite3
+import unicodedata
+from collections import defaultdict, deque
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from cratewise.core.genre_seed import TAG_MAP, TREE
+from cratewise.db import transaction, utc_now
+
+USER = "user"
+TAG = "tag"
+TEMPO = "tempo"
+SEED_KEY = "genres_seeded"
+SHOWN_NAMES = 2  # the library column shows at most this many names (Q-G6)
+
+# Confidence per source (PLAN_GENRES.md 5.3; later sources add theirs).
+CONFIDENCE = {USER: 1.0, TAG: 0.9, TEMPO: 0.5}
+# Tempo hints only fire on plausible tempos (5.5).
+_BPM_RANGE = (60.0, 200.0)
+
+_SPLIT_VALUES = re.compile(r"\s*[;,]\s*")  # several values in one tag field
+_SPLIT_COMPOUND = re.compile(r"\s*/\s*")  # "Tech House/Deep House"
+_PUNCT = re.compile(r"[\s\-_.,:;/\\()\[\]'\"!?" + chr(0x2019) + "]+")  # incl. curly apostrophe
+
+
+class GenreError(ValueError):
+    """A tree or mapping change that can't be done; the message is for the user."""
+
+    user_facing = True
+
+
+class LoopError(GenreError):
+    def __init__(self, message: str, path: list[str]) -> None:
+        super().__init__(message)
+        self.path = path
+
+
+def normalize(name: str) -> str:
+    """Comparison key: NFC, casefold, '&' = 'and', punctuation and spaces collapsed.
+    'Drum & Bass' == 'drum and bass' == 'Drum-and-Bass'."""
+    s = unicodedata.normalize("NFC", name).casefold()
+    s = s.replace("&", " and ").replace("+", " and ")
+    s = _PUNCT.sub(" ", s)
+    return s.strip()
+
+
+def _clean_name(name: str) -> str:
+    text = re.sub(r"\s+", " ", unicodedata.normalize("NFC", name or "")).strip()
+    if not text or not normalize(text):
+        raise GenreError("A genre needs a name.")
+    if len(text) > 80:
+        raise GenreError("That name is too long (80 characters at most).")
+    return text
+
+
+def split_values(raw: str | None) -> list[str]:
+    """One tag field can hold several genres ('Deep House, Organic House')."""
+    if not raw:
+        return []
+    return [v for v in (p.strip() for p in _SPLIT_VALUES.split(raw)) if v]
+
+
+# ---------------------------------------------------------------------- tree state
+
+
+@dataclass
+class Tree:
+    """An in-memory snapshot, enough for resolving and checking."""
+
+    names: dict[int, str] = field(default_factory=dict)
+    parents: dict[int, set[int]] = field(default_factory=lambda: defaultdict(set))
+    children: dict[int, set[int]] = field(default_factory=lambda: defaultdict(set))
+    ancestors: dict[int, set[int]] = field(default_factory=dict)  # incl. itself
+    by_norm: dict[str, int] = field(default_factory=dict)  # names and aliases
+    hints: dict[int, tuple[float, float]] = field(default_factory=dict)
+
+    def is_ancestor(self, a: int, d: int) -> bool:
+        return a in self.ancestors.get(d, {d})
+
+
+def load_tree(conn: sqlite3.Connection) -> Tree:
+    t = Tree()
+    for r in conn.execute("SELECT id, name, name_norm, bpm_hint_min, bpm_hint_max FROM genres"):
+        t.names[r[0]] = r[1]
+        t.by_norm[r[2]] = r[0]
+        if r[3] is not None and r[4] is not None:
+            t.hints[r[0]] = (float(r[3]), float(r[4]))
+    for a_norm, gid in conn.execute("SELECT alias_norm, genre_id FROM genre_aliases"):
+        t.by_norm.setdefault(a_norm, gid)
+    for c, p in conn.execute("SELECT child_id, parent_id FROM genre_parents"):
+        t.parents[c].add(p)
+        t.children[p].add(c)
+    t.ancestors = _ancestors(t.names, t.parents)
+    return t
+
+
+def _ancestors(nodes: Iterable[int], parents: dict[int, set[int]]) -> dict[int, set[int]]:
+    out: dict[int, set[int]] = {}
+    for n in nodes:
+        seen = {n}
+        todo = deque([n])
+        while todo:
+            for p in parents.get(todo.popleft(), ()):
+                if p not in seen:
+                    seen.add(p)
+                    todo.append(p)
+        out[n] = seen
+    return out
+
+
+def rebuild_closure(conn: sqlite3.Connection) -> int:
+    """Recompute genre_closure from genre_parents (shortest depth per pair)."""
+    ids = [r[0] for r in conn.execute("SELECT id FROM genres")]
+    parents: dict[int, set[int]] = defaultdict(set)
+    for c, p in conn.execute("SELECT child_id, parent_id FROM genre_parents"):
+        parents[c].add(p)
+    rows = []
+    for n in ids:
+        depth = {n: 0}
+        todo = deque([n])
+        while todo:
+            x = todo.popleft()
+            for p in parents.get(x, ()):
+                if p not in depth:
+                    depth[p] = depth[x] + 1
+                    todo.append(p)
+        rows += [(a, n, d) for a, d in depth.items()]
+    conn.execute("DELETE FROM genre_closure")
+    conn.executemany(
+        "INSERT INTO genre_closure (ancestor_id, descendant_id, depth) VALUES (?, ?, ?)", rows
+    )
+    return len(rows)
+
+
+def check_tree(conn: sqlite3.Connection) -> list[str]:
+    """Self-check (startup, tests): no cycles, closure up to date. Returns problems."""
+    problems = []
+    t = load_tree(conn)
+    for n in t.names:
+        for p in t.parents.get(n, ()):
+            if p in _descendants(t, n) - {n} or p == n:
+                problems.append(f"loop through {t.names[n]!r} and {t.names.get(p)!r}")
+    stored = {
+        tuple(r) for r in conn.execute("SELECT ancestor_id, descendant_id FROM genre_closure")
+    }
+    fresh = {(a, d) for d, anc in t.ancestors.items() for a in anc}
+    if stored != fresh:
+        problems.append("genre_closure is out of date")
+    return problems
+
+
+def _descendants(t: Tree, n: int) -> set[int]:
+    seen = {n}
+    todo = deque([n])
+    while todo:
+        for c in t.children.get(todo.popleft(), ()):
+            if c not in seen:
+                seen.add(c)
+                todo.append(c)
+    return seen
+
+
+def _path_down(t: Tree, top: int, bottom: int) -> list[str]:
+    """Names on a shortest path from `top` down to `bottom`."""
+    prev: dict[int, int | None] = {top: None}
+    todo = deque([top])
+    while todo:
+        x = todo.popleft()
+        if x == bottom:
+            break
+        for c in sorted(t.children.get(x, ())):
+            if c not in prev:
+                prev[c] = x
+                todo.append(c)
+    path: list[str] = []
+    node: int | None = bottom
+    while node is not None:
+        path.append(t.names[node])
+        node = prev.get(node)
+    return path[::-1]
+
+
+# ---------------------------------------------------------------------- seeding
+
+
+def ensure_seeded(conn: sqlite3.Connection) -> bool:
+    """Create the first tree once (an empty tree the user made stays empty)."""
+    done = conn.execute("SELECT value FROM settings WHERE key = ?", (SEED_KEY,)).fetchone()
+    if done:
+        return False
+    now = utc_now()
+    with transaction(conn):
+        if conn.execute("SELECT COUNT(*) FROM genres").fetchone()[0] == 0:
+            ids: dict[str, int] = {}
+            for s in TREE:
+                cur = conn.execute(
+                    "INSERT INTO genres (name, name_norm, bpm_hint_min, bpm_hint_max,"
+                    " created_by, created_at) VALUES (?, ?, ?, ?, 'seed', ?)",
+                    (s.name, normalize(s.name), *(s.bpm or (None, None)), now),
+                )
+                ids[s.name] = int(cur.lastrowid or 0)
+                for p in s.parents:
+                    conn.execute(
+                        "INSERT INTO genre_parents (child_id, parent_id) VALUES (?, ?)",
+                        (ids[s.name], ids[p]),
+                    )
+                for a in s.aliases:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO genre_aliases (genre_id, alias, alias_norm)"
+                        " VALUES (?, ?, ?)",
+                        (ids[s.name], a, normalize(a)),
+                    )
+            for raw, targets in TAG_MAP.items():
+                for name in targets:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO genre_map (source, raw_norm, raw_example,"
+                        " target_kind, target_id, created_by, created_at)"
+                        " VALUES (?, ?, ?, 'genre', ?, 'seed', ?)",
+                        (TAG, normalize(raw), raw, ids[name], now),
+                    )
+            rebuild_closure(conn)
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (SEED_KEY, now))
+        recompute(conn)
+    return True
+
+
+# ---------------------------------------------------------------------- editing
+
+
+def _genre(conn: sqlite3.Connection, gid: int) -> sqlite3.Row:
+    r = conn.execute("SELECT * FROM genres WHERE id = ?", (gid,)).fetchone()
+    if r is None:
+        raise LookupError(f"No genre {gid}.")
+    return r  # type: ignore[no-any-return]
+
+
+def _name_taken(conn: sqlite3.Connection, norm: str, except_id: int | None = None) -> str | None:
+    r = conn.execute("SELECT id, name FROM genres WHERE name_norm = ?", (norm,)).fetchone()
+    if r and r[0] != except_id:
+        return f"There is already a genre called {r[1]!r}."
+    r = conn.execute(
+        "SELECT a.genre_id, a.alias, g.name FROM genre_aliases a JOIN genres g ON g.id ="
+        " a.genre_id WHERE a.alias_norm = ?",
+        (norm,),
+    ).fetchone()
+    if r and r[0] != except_id:
+        return f"{r[1]!r} is already another name for {r[2]!r}."
+    return None
+
+
+def _after_tree_change(conn: sqlite3.Connection) -> None:
+    rebuild_closure(conn)
+    recompute(conn)
+
+
+def create(
+    conn: sqlite3.Connection,
+    name: str,
+    parent_ids: Sequence[int] = (),
+    aliases: Sequence[str] = (),
+    bpm_hint: tuple[float, float] | None = None,
+) -> int:
+    text = _clean_name(name)
+    with transaction(conn):
+        if problem := _name_taken(conn, normalize(text)):
+            raise GenreError(problem)
+        for p in parent_ids:
+            _genre(conn, p)
+        cur = conn.execute(
+            "INSERT INTO genres (name, name_norm, bpm_hint_min, bpm_hint_max, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (text, normalize(text), *(bpm_hint or (None, None)), utc_now()),
+        )
+        gid = int(cur.lastrowid or 0)
+        conn.executemany(
+            "INSERT INTO genre_parents (child_id, parent_id) VALUES (?, ?)",
+            [(gid, p) for p in dict.fromkeys(parent_ids)],
+        )
+        for a in aliases:
+            _add_alias(conn, gid, a)
+        _after_tree_change(conn)
+    return gid
+
+
+def update(
+    conn: sqlite3.Connection,
+    gid: int,
+    *,
+    name: str | None = None,
+    description: str | None = None,
+    bpm_hint: tuple[float, float] | bool | None = False,  # False = leave as is
+) -> None:
+    """Rename (the old name becomes an alias, so old tags keep mapping), describe, set
+    the tempo hint."""
+    with transaction(conn):
+        g = _genre(conn, gid)
+        if name is not None:
+            text = _clean_name(name)
+            norm = normalize(text)
+            if norm != g["name_norm"]:
+                if problem := _name_taken(conn, norm, except_id=gid):
+                    raise GenreError(problem)
+                conn.execute("DELETE FROM genre_aliases WHERE alias_norm = ?", (norm,))
+                conn.execute(
+                    "INSERT OR IGNORE INTO genre_aliases (genre_id, alias, alias_norm)"
+                    " VALUES (?, ?, ?)",
+                    (gid, g["name"], g["name_norm"]),
+                )
+            conn.execute(
+                "UPDATE genres SET name = ?, name_norm = ? WHERE id = ?", (text, norm, gid)
+            )
+        if description is not None:
+            conn.execute(
+                "UPDATE genres SET description = ? WHERE id = ?", (description.strip() or None, gid)
+            )
+        if bpm_hint is not False:
+            lo, hi = bpm_hint if isinstance(bpm_hint, tuple) else (None, None)
+            if lo is not None and hi is not None and not 40 <= lo < hi <= 250:
+                raise GenreError("The tempo range needs two values between 40 and 250 BPM.")
+            conn.execute(
+                "UPDATE genres SET bpm_hint_min = ?, bpm_hint_max = ? WHERE id = ?", (lo, hi, gid)
+            )
+        recompute(conn)
+
+
+def add_parent(conn: sqlite3.Connection, child: int, parent: int) -> None:
+    """Make `parent` a parent of `child`. Refused if it would make a loop (G2)."""
+    with transaction(conn):
+        _add_parent(conn, child, parent)
+        _after_tree_change(conn)
+
+
+def _add_parent(conn: sqlite3.Connection, child: int, parent: int) -> None:
+    c, p = _genre(conn, child), _genre(conn, parent)
+    if child == parent:
+        raise LoopError(f"{c['name']!r} can't be its own parent.", [c["name"]])
+    t = load_tree(conn)
+    if t.is_ancestor(child, parent):  # parent is below child already
+        path = _path_down(t, child, parent)
+        raise LoopError(
+            f"{p['name']!r} is already below {c['name']!r}: {' → '.join(path)}. "
+            "Putting it above as well would make a loop.",
+            path,
+        )
+    conn.execute(
+        "INSERT OR IGNORE INTO genre_parents (child_id, parent_id) VALUES (?, ?)", (child, parent)
+    )
+
+
+def remove_parent(conn: sqlite3.Connection, child: int, parent: int) -> None:
+    """Allowed; without parents left the genre becomes a top-level genre."""
+    with transaction(conn):
+        conn.execute(
+            "DELETE FROM genre_parents WHERE child_id = ? AND parent_id = ?", (child, parent)
+        )
+        _after_tree_change(conn)
+
+
+def move(
+    conn: sqlite3.Connection, child: int, old_parent: int | None, new_parent: int | None
+) -> None:
+    """Remove one parent and add another as one step (drag and drop)."""
+    with transaction(conn):
+        if old_parent is not None:
+            conn.execute(
+                "DELETE FROM genre_parents WHERE child_id = ? AND parent_id = ?",
+                (child, old_parent),
+            )
+        if new_parent is not None:
+            _add_parent(conn, child, new_parent)
+        _after_tree_change(conn)
+
+
+def _add_alias(conn: sqlite3.Connection, gid: int, alias: str) -> None:
+    text = _clean_name(alias)
+    norm = normalize(text)
+    if problem := _name_taken(conn, norm, except_id=None):
+        own = conn.execute(
+            "SELECT 1 FROM genre_aliases WHERE alias_norm = ? AND genre_id = ?", (norm, gid)
+        ).fetchone()
+        if own:
+            return
+        raise GenreError(problem)
+    conn.execute(
+        "INSERT INTO genre_aliases (genre_id, alias, alias_norm) VALUES (?, ?, ?)",
+        (gid, text, norm),
+    )
+
+
+def add_alias(conn: sqlite3.Connection, gid: int, alias: str) -> None:
+    with transaction(conn):
+        _genre(conn, gid)
+        _add_alias(conn, gid, alias)
+        recompute(conn)
+
+
+def remove_alias(conn: sqlite3.Connection, gid: int, alias: str) -> None:
+    with transaction(conn):
+        conn.execute(
+            "DELETE FROM genre_aliases WHERE genre_id = ? AND alias_norm = ?",
+            (gid, normalize(alias)),
+        )
+        recompute(conn)
+
+
+def merge(conn: sqlite3.Connection, source: int, into: int) -> None:
+    """A's tracks, aliases, mappings and children move to B; A's name becomes an alias."""
+    if source == into:
+        raise GenreError("A genre can't be merged into itself.")
+    with transaction(conn):
+        a, _b = _genre(conn, source), _genre(conn, into)
+        t = load_tree(conn)
+        # User rows move (a row B already has wins).
+        conn.execute(
+            "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, raw_name,"
+            " confidence, status, created_at) SELECT track_id, ?, source, raw_name,"
+            " confidence, status, created_at FROM track_genres WHERE genre_id = ? AND source = ?",
+            (into, source, USER),
+        )
+        conn.execute(
+            "UPDATE OR IGNORE genre_aliases SET genre_id = ? WHERE genre_id = ?", (into, source)
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO genre_aliases (genre_id, alias, alias_norm) VALUES (?, ?, ?)",
+            (into, a["name"], a["name_norm"]),
+        )
+        conn.execute(
+            "UPDATE OR IGNORE genre_map SET target_id = ? WHERE target_id = ?", (into, source)
+        )
+        # Children of A become children of B, parents of A parents of B (no loops).
+        below_b = _descendants(t, into)
+        for c in t.children.get(source, set()):
+            if c != into and c not in t.ancestors.get(into, set()):
+                conn.execute(
+                    "INSERT OR IGNORE INTO genre_parents (child_id, parent_id) VALUES (?, ?)",
+                    (c, into),
+                )
+        for p in t.parents.get(source, set()):
+            if p != into and p not in below_b:
+                conn.execute(
+                    "INSERT OR IGNORE INTO genre_parents (child_id, parent_id) VALUES (?, ?)",
+                    (into, p),
+                )
+        conn.execute("DELETE FROM genres WHERE id = ?", (source,))
+        _after_tree_change(conn)
+
+
+def delete(conn: sqlite3.Connection, gid: int, tracks: str = "up") -> None:
+    """Delete a genre. Its children attach to its parents. The user's genre choices on
+    tracks move up to the parents ('up') or are dropped ('drop'). Mappings pointing to
+    it go, so those names show up as unmapped again."""
+    if tracks not in ("up", "drop"):
+        raise GenreError("tracks must be 'up' or 'drop'")
+    with transaction(conn):
+        _genre(conn, gid)
+        t = load_tree(conn)
+        parents = t.parents.get(gid, set())
+        for c in t.children.get(gid, set()):
+            for p in parents:
+                conn.execute(
+                    "INSERT OR IGNORE INTO genre_parents (child_id, parent_id) VALUES (?, ?)",
+                    (c, p),
+                )
+        if tracks == "up":
+            for p in parents:
+                conn.execute(
+                    "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, confidence,"
+                    " status, created_at) SELECT track_id, ?, source, confidence, status,"
+                    " created_at FROM track_genres WHERE genre_id = ? AND source = ?",
+                    (p, gid, USER),
+                )
+        conn.execute("DELETE FROM genres WHERE id = ?", (gid,))
+        _after_tree_change(conn)
+
+
+# ---------------------------------------------------------------------- mapping
+
+
+@dataclass
+class Resolved:
+    genres: list[int]
+    kind: str  # 'map' | 'name' | 'other_source' | 'ignore' | 'label' | 'unmapped'
+
+
+def _map_index(conn: sqlite3.Connection) -> dict[tuple[str, str], list[tuple[str, int | None]]]:
+    idx: dict[tuple[str, str], list[tuple[str, int | None]]] = defaultdict(list)
+    for source, norm, kind, target in conn.execute(
+        "SELECT source, raw_norm, target_kind, target_id FROM genre_map ORDER BY id"
+    ):
+        idx[(source, norm)].append((kind, target))
+    return idx
+
+
+class Mapper:
+    """Resolves outside names for one recompute run (PLAN_GENRES.md 5.2, D-037):
+    1. an explicit mapping for this source; 2. a genre name or alias;
+    3. an explicit mapping from another source; otherwise unmapped.
+    (Name before other source, so a per-source scene word like the user's "Downtempo"
+    tag doesn't leak into Discogs' "Downtempo".)"""
+
+    def __init__(self, conn: sqlite3.Connection, tree: Tree) -> None:
+        self.tree = tree
+        self.idx = _map_index(conn)
+        self.any_source: dict[str, list[tuple[str, int | None]]] = defaultdict(list)
+        for (_src, norm), rows in self.idx.items():
+            self.any_source[norm] += rows
+        self.cache: dict[tuple[str, str], Resolved] = {}
+
+    def resolve(self, source: str, raw: str) -> Resolved:
+        norm = normalize(raw)
+        key = (source, norm)
+        if key in self.cache:
+            return self.cache[key]
+        res = self._resolve(source, norm)
+        self.cache[key] = res
+        return res
+
+    def _from_rows(self, rows: list[tuple[str, int | None]], kind: str) -> Resolved:
+        ids = [t for k, t in rows if k == "genre" and t is not None and t in self.tree.names]
+        if ids:
+            return Resolved(list(dict.fromkeys(ids)), kind)
+        kinds = {k for k, _ in rows}
+        return Resolved([], "label" if "label" in kinds else "ignore")
+
+    def _resolve(self, source: str, norm: str) -> Resolved:
+        if not norm:
+            return Resolved([], "ignore")
+        if rows := self.idx.get((source, norm)):
+            return self._from_rows(rows, "map")
+        if (gid := self.tree.by_norm.get(norm)) is not None:
+            return Resolved([gid], "name")
+        if rows := self.any_source.get(norm):
+            return self._from_rows(rows, "other_source")
+        return Resolved([], "unmapped")
+
+
+def set_mapping(
+    conn: sqlite3.Connection,
+    source: str,
+    raw: str,
+    targets: Sequence[int],
+    kind: str = "genre",
+) -> int:
+    """Replace the mapping of one outside name (per source). kind 'genre' with targets,
+    'ignore' (junk) or 'label' (M17). Returns how many tracks' genres changed."""
+    norm = normalize(raw)
+    if not norm:
+        raise GenreError("Empty name.")
+    if kind not in ("genre", "ignore", "label"):
+        raise GenreError(f"Unknown mapping kind {kind!r}.")
+    if kind == "genre" and not targets:
+        raise GenreError("Pick at least one genre.")
+    now = utc_now()
+    with transaction(conn):
+        for g in targets:
+            _genre(conn, g)
+        conn.execute("DELETE FROM genre_map WHERE source = ? AND raw_norm = ?", (source, norm))
+        if kind == "genre":
+            conn.executemany(
+                "INSERT INTO genre_map (source, raw_norm, raw_example, target_kind, target_id,"
+                " created_at) VALUES (?, ?, ?, 'genre', ?, ?)",
+                [(source, norm, raw.strip(), g, now) for g in dict.fromkeys(targets)],
+            )
+        else:
+            conn.execute(
+                "INSERT INTO genre_map (source, raw_norm, raw_example, target_kind, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (source, norm, raw.strip(), kind, now),
+            )
+        return recompute(conn)
+
+
+def remove_mapping(conn: sqlite3.Connection, source: str, raw: str) -> int:
+    with transaction(conn):
+        conn.execute(
+            "DELETE FROM genre_map WHERE source = ? AND raw_norm = ?", (source, normalize(raw))
+        )
+        return recompute(conn)
+
+
+def mappings(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """SELECT m.id, m.source, m.raw_norm, m.raw_example, m.target_kind, m.target_id,
+                  g.name AS target_name, m.created_by
+           FROM genre_map m LEFT JOIN genres g ON g.id = m.target_id
+           ORDER BY m.source, m.raw_norm, g.name"""
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------- recompute
+
+
+def _evidence(conn: sqlite3.Connection, ids: Sequence[int] | None) -> list[sqlite3.Row]:
+    sql = "SELECT id, genre_tag, bpm FROM tracks"
+    if ids is None:
+        return conn.execute(sql).fetchall()
+    out: list[sqlite3.Row] = []
+    for i in range(0, len(ids), 500):
+        chunk = list(ids[i : i + 500])
+        out += conn.execute(f"{sql} WHERE id IN ({','.join('?' * len(chunk))})", chunk).fetchall()
+    return out
+
+
+def _tempo_suggestions(
+    tree: Tree, shown: set[int], blocked: set[int], bpm: float | None
+) -> set[int]:
+    """Genres with a tempo hint that fit the BPM and sit next to a genre the track has:
+    its child, sibling, or a sibling of its parent (PLAN_GENRES.md 5.5)."""
+    if bpm is None or not _BPM_RANGE[0] <= bpm <= _BPM_RANGE[1] or not shown:
+        return set()
+    out = set()
+    for g, (lo, hi) in tree.hints.items():
+        if not lo <= bpm <= hi or g in blocked:
+            continue
+        if any(tree.is_ancestor(g, s) or tree.is_ancestor(s, g) for s in shown):
+            continue  # already this genre, or something above / below it
+        gp = tree.parents.get(g, set())
+        grand = set().union(*(tree.parents.get(p, set()) for p in gp)) if gp else set()
+        for s in shown:
+            sp = tree.parents.get(s, set())
+            if s in gp or sp & gp or (sp & grand and s not in grand):
+                out.add(g)
+                break
+    return out
+
+
+def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) -> int:
+    """Recompute source rows and `genre_names` (all tracks if None). Idempotent; never
+    touches user rows. Returns how many tracks changed. Runs in the caller's
+    transaction when there is one."""
+    ids = None if track_ids is None else sorted(set(track_ids))
+    if ids is not None and not ids:
+        return 0
+    tree = load_tree(conn)
+    mapper = Mapper(conn, tree)
+    tracks = _evidence(conn, ids)
+    if not tracks:
+        return 0
+    existing: dict[int, dict[tuple[int, str], sqlite3.Row]] = defaultdict(dict)
+    names_now: dict[int, str | None] = {}
+    for i in range(0, len(tracks), 500):
+        chunk = [t["id"] for t in tracks[i : i + 500]]
+        marks = ",".join("?" * len(chunk))
+        for r in conn.execute(f"SELECT * FROM track_genres WHERE track_id IN ({marks})", chunk):
+            existing[r["track_id"]][(r["genre_id"], r["source"])] = r
+        for tid, names in conn.execute(
+            f"SELECT id, genre_names FROM tracks WHERE id IN ({marks})", chunk
+        ):
+            names_now[tid] = names
+    now = utc_now()
+    changed = 0
+    for t in tracks:
+        tid = t["id"]
+        old = existing.get(tid, {})
+        user_ok = {g for (g, s), r in old.items() if s == USER and r["status"] == "accepted"}
+        user_no = {g for (g, s), r in old.items() if s == USER and r["status"] == "rejected"}
+        # A "not this genre" also blocks everything below it (3.1.5).
+        blocked = (
+            {g for g in tree.names if any(tree.is_ancestor(n, g) for n in user_no)}
+            if user_no
+            else set()
+        )
+        found: dict[int, tuple[str, str, float]] = {}  # genre -> (source, raw, confidence)
+        for raw in split_values(t["genre_tag"]):
+            for g in mapper.resolve(TAG, raw).genres:
+                if g not in blocked and g not in found:
+                    found[g] = (TAG, raw, CONFIDENCE[TAG])
+        candidates = (set(found) | user_ok) & set(tree.names)
+        # Most specific only: drop genres that are an ancestor of another one (3.1.4).
+        shown = {
+            g for g in candidates if not any(h != g and tree.is_ancestor(g, h) for h in candidates)
+        }
+        hints = _tempo_suggestions(tree, shown, blocked | user_ok, t["bpm"])
+        want: dict[tuple[int, str], tuple[str | None, float, str, int]] = {}
+        for g, (src, raw, conf) in found.items():
+            if g in user_ok:
+                continue
+            want[(g, src)] = (raw, conf, "auto", int(g in shown))
+        for g in hints:
+            want[(g, TEMPO)] = (None, CONFIDENCE[TEMPO], "review", 0)
+        dirty = False
+        for key, r in old.items():
+            if key[1] == USER:
+                flag = int(key[0] in shown and r["status"] == "accepted")
+                if r["shown"] != flag:
+                    conn.execute(
+                        "UPDATE track_genres SET shown = ? WHERE track_id = ? AND genre_id = ?"
+                        " AND source = ?",
+                        (flag, tid, *key),
+                    )
+                    dirty = True
+            elif key not in want:
+                conn.execute(
+                    "DELETE FROM track_genres WHERE track_id = ? AND genre_id = ? AND source = ?",
+                    (tid, *key),
+                )
+                dirty = True
+        for key, (raw_name, conf, status, flag) in want.items():
+            r = old.get(key)
+            if r is not None and (r["raw_name"], r["confidence"], r["status"], r["shown"]) == (
+                raw_name, conf, status, flag,
+            ):  # fmt: skip
+                continue
+            conn.execute(
+                "INSERT OR REPLACE INTO track_genres (track_id, genre_id, source, raw_name,"
+                " confidence, status, shown, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (tid, key[0], key[1], raw_name, conf, status, flag,
+                 r["created_at"] if r is not None else now),
+            )  # fmt: skip
+            dirty = True
+        order = sorted(
+            shown,
+            key=lambda g: (g not in user_ok, -(found[g][2] if g in found else 1.0), tree.names[g]),
+        )
+        names = ", ".join(tree.names[g] for g in order) or None
+        if names != names_now.get(tid):
+            conn.execute("UPDATE tracks SET genre_names = ? WHERE id = ?", (names, tid))
+            dirty = True
+        changed += dirty
+    return changed
+
+
+# ---------------------------------------------------------------------- per track
+
+
+def set_track_genre(
+    conn: sqlite3.Connection, track_ids: Iterable[int], genre_id: int, verdict: str | None
+) -> int:
+    """The user says a track is (accepted) / isn't (rejected) this genre, or takes their
+    word back (None). Returns how many tracks changed."""
+    if verdict not in ("accepted", "rejected", None):
+        raise GenreError("verdict must be 'accepted', 'rejected' or empty")
+    ids = sorted(set(track_ids))
+    with transaction(conn):
+        _genre(conn, genre_id)
+        now = utc_now()
+        for tid in ids:
+            conn.execute(
+                "DELETE FROM track_genres WHERE track_id = ? AND genre_id = ? AND source = ?",
+                (tid, genre_id, USER),
+            )
+            if verdict == "accepted":
+                # Saying "Deep House" also takes back an earlier "not House".
+                conn.execute(
+                    "DELETE FROM track_genres WHERE track_id = ? AND source = ? AND status ="
+                    " 'rejected' AND genre_id IN (SELECT ancestor_id FROM genre_closure WHERE"
+                    " descendant_id = ?)",
+                    (tid, USER, genre_id),
+                )
+            if verdict == "rejected":
+                # ... and "not House" takes back an earlier "Deep House".
+                conn.execute(
+                    "DELETE FROM track_genres WHERE track_id = ? AND source = ? AND status ="
+                    " 'accepted' AND genre_id IN (SELECT descendant_id FROM genre_closure WHERE"
+                    " ancestor_id = ?)",
+                    (tid, USER, genre_id),
+                )
+            if verdict is not None:
+                conn.execute(
+                    "INSERT INTO track_genres (track_id, genre_id, source, confidence, status,"
+                    " created_at) SELECT id, ?, ?, 1.0, ?, ? FROM tracks WHERE id = ?",
+                    (genre_id, USER, verdict, now, tid),
+                )
+        return recompute(conn, ids)
+
+
+def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
+    rows = conn.execute(
+        """SELECT tg.genre_id, g.name, tg.source, tg.raw_name, tg.confidence, tg.status,
+                  tg.shown FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
+           WHERE tg.track_id = ? ORDER BY tg.shown DESC, tg.confidence DESC, g.name""",
+        (track_id,),
+    ).fetchall()
+    tree = load_tree(conn)
+    tag = conn.execute("SELECT genre_tag FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    shown: dict[int, dict[str, Any]] = {}
+    for r in rows:
+        if r["shown"]:
+            entry = shown.setdefault(
+                r["genre_id"],
+                {"id": r["genre_id"], "name": r["name"], "sources": [],
+                 "path": _first_path(tree, r["genre_id"])},
+            )  # fmt: skip
+            entry["sources"].append(
+                {k: r[k] for k in ("source", "raw_name", "confidence", "status")}
+            )
+    return {
+        "genres": list(shown.values()),
+        "suggestions": [
+            {
+                "id": r["genre_id"],
+                "name": r["name"],
+                "source": r["source"],
+                "confidence": r["confidence"],
+            }
+            for r in rows
+            if r["status"] == "review"
+        ],
+        "rejected": [
+            {"id": r["genre_id"], "name": r["name"]} for r in rows if r["status"] == "rejected"
+        ],
+        "tag": tag[0] if tag else None,
+    }
+
+
+def _first_path(tree: Tree, gid: int) -> list[str]:
+    """One path from a top-level genre down to this one (for breadcrumbs)."""
+    path = [gid]
+    while ps := tree.parents.get(path[-1]):
+        path.append(min(ps, key=lambda p: tree.names[p]))
+        if len(path) > 50:
+            break
+    return [tree.names[g] for g in reversed(path)]
+
+
+# ---------------------------------------------------------------------- reading
+
+
+def tree_payload(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Nodes with counts (in and below / directly), edges, aliases, mappings count."""
+    tree = load_tree(conn)
+    below = dict(
+        conn.execute(
+            """SELECT c.ancestor_id, COUNT(DISTINCT tg.track_id) FROM genre_closure c
+               JOIN track_genres tg ON tg.genre_id = c.descendant_id AND tg.shown = 1
+               JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+               GROUP BY c.ancestor_id"""
+        ).fetchall()
+    )
+    direct = dict(
+        conn.execute(
+            """SELECT tg.genre_id, COUNT(DISTINCT tg.track_id) FROM track_genres tg
+               JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+               WHERE tg.shown = 1 GROUP BY tg.genre_id"""
+        ).fetchall()
+    )
+    aliases: dict[int, list[str]] = defaultdict(list)
+    for gid, alias in conn.execute("SELECT genre_id, alias FROM genre_aliases ORDER BY alias"):
+        aliases[gid].append(alias)
+    nodes = []
+    for r in conn.execute("SELECT * FROM genres ORDER BY name COLLATE NOCASE"):
+        gid = r["id"]
+        parents = sorted(tree.parents.get(gid, ()), key=lambda p: tree.names[p])
+        # An edge is redundant when the parent is also reachable through another parent.
+        redundant = [
+            p for p in parents
+            if any(p in tree.ancestors[q] for q in parents if q != p)
+        ]  # fmt: skip
+        nodes.append({
+            "id": gid, "name": r["name"], "description": r["description"],
+            "parents": parents, "redundant_parents": redundant,
+            "children": sorted(tree.children.get(gid, ()), key=lambda c: tree.names[c]),
+            "aliases": aliases.get(gid, []),
+            "bpm_hint": [r["bpm_hint_min"], r["bpm_hint_max"]]
+            if r["bpm_hint_min"] is not None else None,
+            "tracks": below.get(gid, 0), "direct": direct.get(gid, 0),
+            "created_by": r["created_by"],
+        })  # fmt: skip
+    total, none = conn.execute(
+        """SELECT COUNT(*), SUM(NOT EXISTS (SELECT 1 FROM track_genres tg WHERE
+             tg.track_id = t.id AND tg.shown = 1)) FROM tracks t WHERE t.status = 'present'"""
+    ).fetchone()
+    return {"nodes": nodes, "total": total or 0, "no_genre": none or 0}
+
+
+def genre_detail(conn: sqlite3.Connection, gid: int) -> dict[str, Any]:
+    g = _genre(conn, gid)
+    tree = load_tree(conn)
+    sources = conn.execute(
+        """SELECT tg.source, COUNT(DISTINCT tg.track_id) FROM genre_closure c
+           JOIN track_genres tg ON tg.genre_id = c.descendant_id AND tg.shown = 1
+           JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+           WHERE c.ancestor_id = ? GROUP BY tg.source""",
+        (gid,),
+    ).fetchall()
+    paths = []
+    for p in sorted(tree.parents.get(gid, ())):
+        paths.append([*_first_path(tree, p), g["name"]])
+    return {
+        "id": gid, "name": g["name"], "description": g["description"],
+        "paths": paths or [[g["name"]]],
+        "aliases": [r[0] for r in conn.execute(
+            "SELECT alias FROM genre_aliases WHERE genre_id = ? ORDER BY alias", (gid,))],
+        "sources": {s: n for s, n in sources},
+        "mapped_from": [dict(r) for r in conn.execute(
+            "SELECT source, raw_example FROM genre_map WHERE target_id = ? ORDER BY raw_example",
+            (gid,))],
+    }  # fmt: skip
+
+
+# ---------------------------------------------------------------------- unmapped
+
+
+def unmapped(
+    conn: sqlite3.Connection, source: str = TAG, examples: int = 3
+) -> list[dict[str, Any]]:
+    """Outside names that map to nothing, most tracks first, with suggestions."""
+    tree = load_tree(conn)
+    mapper = Mapper(conn, tree)
+    groups: dict[str, dict[str, Any]] = {}
+    for tid, raw_field, artist, title in conn.execute(
+        "SELECT id, genre_tag, artist, title FROM tracks WHERE status = 'present'"
+        " AND genre_tag IS NOT NULL AND genre_tag != ''"
+    ):
+        for raw in split_values(raw_field):
+            if mapper.resolve(source, raw).kind != "unmapped":
+                continue
+            norm = normalize(raw)
+            grp = groups.setdefault(
+                norm, {"raw": raw, "source": source, "tracks": 0, "examples": []}
+            )
+            grp["tracks"] += 1
+            if len(grp["examples"]) < examples:
+                grp["examples"].append({"id": tid, "artist": artist, "title": title})
+    names = {norm: gid for norm, gid in tree.by_norm.items()}
+    out = []
+    for norm, grp in groups.items():
+        sugg: list[dict[str, Any]] = []
+        parts = [p for p in _SPLIT_COMPOUND.split(grp["raw"]) if p.strip()]
+        if len(parts) > 1:
+            ids = [mapper.resolve(source, p).genres for p in parts]
+            if all(ids):
+                flat = list(dict.fromkeys(g for gs in ids for g in gs))
+                sugg.append({"kind": "split", "ids": flat, "names": [tree.names[g] for g in flat]})
+        for close in difflib.get_close_matches(norm, list(names), n=3, cutoff=0.75):
+            gid = names[close]
+            if not any(s["ids"] == [gid] for s in sugg):
+                sugg.append({"kind": "similar", "ids": [gid], "names": [tree.names[gid]]})
+        out.append({**grp, "norm": norm, "suggestions": sugg})
+    out.sort(key=lambda g: (-g["tracks"], g["raw"].casefold()))
+    return out
+
+
+def preview_mapping(
+    conn: sqlite3.Connection, source: str, raw: str, targets: Sequence[int], kind: str = "genre"
+) -> int:
+    """How many tracks would change genre with this mapping (nothing is saved)."""
+    conn.execute("SAVEPOINT preview")
+    try:
+        norm = normalize(raw)
+        conn.execute("DELETE FROM genre_map WHERE source = ? AND raw_norm = ?", (source, norm))
+        if kind == "genre":
+            conn.executemany(
+                "INSERT INTO genre_map (source, raw_norm, raw_example, target_kind, target_id,"
+                " created_at) VALUES (?, ?, ?, 'genre', ?, '')",
+                [(source, norm, raw, g) for g in dict.fromkeys(targets)],
+            )
+        else:
+            conn.execute(
+                "INSERT INTO genre_map (source, raw_norm, raw_example, target_kind, created_at)"
+                " VALUES (?, ?, ?, ?, '')",
+                (source, norm, raw, kind),
+            )
+        ids = [
+            r[0]
+            for r in conn.execute("SELECT id, genre_tag FROM tracks WHERE genre_tag IS NOT NULL")
+            if norm in {normalize(v) for v in split_values(r[1])}
+        ]
+        return recompute(conn, ids)
+    finally:
+        conn.execute("ROLLBACK TO preview")
+        conn.execute("RELEASE preview")
+
+
+# ---------------------------------------------------------------------- filters
+
+
+def filter_sql(
+    include: Sequence[int], only: Sequence[int], exclude: Sequence[int], none: bool
+) -> tuple[list[str], list[Any]]:
+    """WHERE parts for the track list (t = tracks). PLAN_GENRES.md 6."""
+    where: list[str] = []
+    args: list[Any] = []
+    if include:
+        where.append(
+            "EXISTS (SELECT 1 FROM track_genres tg JOIN genre_closure c ON c.descendant_id ="
+            f" tg.genre_id WHERE tg.track_id = t.id AND tg.shown = 1 AND c.ancestor_id IN"
+            f" ({','.join('?' * len(include))}))"
+        )
+        args += list(include)
+    if only:
+        where.append(
+            "EXISTS (SELECT 1 FROM track_genres tg WHERE tg.track_id = t.id AND tg.shown = 1"
+            f" AND tg.genre_id IN ({','.join('?' * len(only))}))"
+        )
+        args += list(only)
+    if exclude:
+        where.append(
+            "NOT EXISTS (SELECT 1 FROM track_genres tg JOIN genre_closure c ON"
+            " c.descendant_id = tg.genre_id WHERE tg.track_id = t.id AND tg.shown = 1 AND"
+            f" c.ancestor_id IN ({','.join('?' * len(exclude))}))"
+        )
+        args += list(exclude)
+    if none:
+        where.append(
+            "NOT EXISTS (SELECT 1 FROM track_genres tg WHERE tg.track_id = t.id AND tg.shown = 1)"
+        )
+    return where, args
+
+
+def top_level_counts(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Top-level genres with tracks in or below (each track once), for the Overview."""
+    rows = conn.execute(
+        """SELECT g.id, g.name, COUNT(DISTINCT tg.track_id) AS n FROM genres g
+           JOIN genre_closure c ON c.ancestor_id = g.id
+           JOIN track_genres tg ON tg.genre_id = c.descendant_id AND tg.shown = 1
+           JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+           WHERE NOT EXISTS (SELECT 1 FROM genre_parents p WHERE p.child_id = g.id)
+           GROUP BY g.id ORDER BY n DESC, g.name"""
+    ).fetchall()
+    return [dict(r) for r in rows]

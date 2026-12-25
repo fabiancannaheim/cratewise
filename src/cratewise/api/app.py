@@ -12,7 +12,9 @@ from fastapi.staticfiles import StaticFiles
 
 from cratewise import __version__
 from cratewise.api.routes import cleanup, jobs, playlists, settings, tracks, values
+from cratewise.api.routes import genres as genre_routes
 from cratewise.config import AppPaths, load_config
+from cratewise.core import genres
 from cratewise.core.jobs import JobRunner
 from cratewise.db import open_database
 
@@ -52,7 +54,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        open_database(app_paths.db_file).close()  # create / migrate before serving
+        conn = open_database(app_paths.db_file)  # create / migrate before serving
+        try:
+            genres.ensure_seeded(conn)  # the first genre tree, once (M15)
+        finally:
+            conn.close()
         runner = JobRunner(app_paths.db_file, lambda: load_config(app_paths.config_file))
         app.state.runner = runner
         if start_jobs:
@@ -90,6 +96,7 @@ def create_app(
     app.include_router(cleanup.router)
     app.include_router(playlists.router)
     app.include_router(values.router)
+    app.include_router(genre_routes.router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():

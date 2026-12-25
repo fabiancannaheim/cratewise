@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from cratewise.core import genres
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
 from cratewise.db import open_database
@@ -34,6 +35,10 @@ WORDS = [
 ]
 EXTS = ["mp3", "mp3", "mp3", "wav", "flac", "aiff", "m4a"]
 VERDICTS = ["ok", "ok", "ok", "low_bitrate", "fake_lossless", "suspicious", None]
+# Genre tags like the test copy (M15): mostly the catch-all, some real ones, some none.
+GENRE_TAGS = ["Elektronische Musik"] * 6 + [None, None, "Deep House", "Tech House",
+    "Melodic House & Techno", "Organic House / Downtempo", "Afro House", "Indie Dance",
+    "Deep House, Organic House", "Mystery Genre"]  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -58,17 +63,21 @@ def big_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 int(ext in ("wav", "flac", "aiff")), rnd.choice(VERDICTS),
                 rnd.randint(1990, 2026), rnd.randint(5, 80) * 1_000_000,
                 rnd.uniform(150, 600), rnd.random(), 1_500_000_000_000_000_000 + i,
+                rnd.choice(GENRE_TAGS),
             )
         )  # fmt: skip
     conn.execute("BEGIN")
     conn.executemany(
         """INSERT INTO tracks (root_id, path, path_key, filename, ext, status, artist, title,
                mix, bpm, key_camelot, is_lossless, quality_verdict, year, size_bytes,
-               duration_s, energy, mtime_ns)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               duration_s, energy, mtime_ns, genre_tag)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         rows,
     )
     conn.execute("COMMIT")
+    start = time.perf_counter()
+    genres.ensure_seeded(conn)  # seeds the tree and resolves all 50k tracks' genres
+    print(f"genre recompute 50k: {time.perf_counter() - start:.1f} s")
     conn.execute("ANALYZE")
     conn.close()
     return db_file
@@ -121,3 +130,36 @@ def test_insights_speed_50k(big_db: Path) -> None:
     conn.close()
     assert ins["health"]["tracks"] == N_TRACKS
     assert elapsed < 0.5 * CI_FACTOR, f"insights: {elapsed * 1000:.0f} ms"
+
+
+def _gid(conn: object, name: str) -> int:
+    import sqlite3
+
+    assert isinstance(conn, sqlite3.Connection)
+    return int(conn.execute("SELECT id FROM genres WHERE name = ?", (name,)).fetchone()[0])
+
+
+def test_genre_filters_and_tree_speed_50k(big_db: Path) -> None:
+    conn = open_database(big_db)
+    house, deep, tech = (_gid(conn, n) for n in ("House", "Deep House", "Tech House"))
+    queries = {
+        "house and below": TrackQuery(genres=[house]),
+        "only deep house, by bpm": TrackQuery(genres_only=[deep], sort="bpm"),
+        "house but not tech house": TrackQuery(genres=[house], genres_not=[tech]),
+        "no genre": TrackQuery(genre_none=True),
+        "sort by genre": TrackQuery(sort="genre"),
+    }
+    for name, q in queries.items():
+        search_tracks(conn, q)
+        start = time.perf_counter()
+        items, total = search_tracks(conn, q)
+        elapsed = time.perf_counter() - start
+        assert total > 0 and items, name
+        assert elapsed < LIMIT_S * CI_FACTOR, f"{name}: {elapsed * 1000:.0f} ms"
+    genres.tree_payload(conn)
+    start = time.perf_counter()
+    tree = genres.tree_payload(conn)
+    elapsed = time.perf_counter() - start
+    conn.close()
+    assert tree["total"] == N_TRACKS
+    assert elapsed < LIMIT_S * CI_FACTOR, f"genre tree: {elapsed * 1000:.0f} ms"

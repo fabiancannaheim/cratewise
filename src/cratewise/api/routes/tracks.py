@@ -50,6 +50,16 @@ def _ids(values: list[str]) -> list[int]:
         raise HTTPException(400, "ids must be track numbers") from e
 
 
+def _genre_ids(values: list[str]) -> list[int]:
+    return [int(v) for v in _split(values) if v.isdigit()]
+
+
+def _old_genre(values: list[str]) -> str | None:
+    """Saved views from before M15 filter `genre=<tag text>`: keep them working."""
+    text = ",".join(values).strip()
+    return text if text and not all(v.isdigit() for v in _split(values)) else None
+
+
 @router.get("/tracks")
 def tracks_list(
     conn: Conn,
@@ -67,7 +77,11 @@ def tracks_list(
     year_min: int | None = None,
     year_max: int | None = None,
     label: str | None = None,
-    genre: str | None = None,
+    genre: CsvList = [],  # noqa: B006 - own genre ids, in or below
+    genre_only: CsvList = [],  # noqa: B006
+    genre_not: CsvList = [],  # noqa: B006
+    genre_none: bool = False,
+    genre_tag: str | None = None,
     root_id: int | None = None,
     ids: CsvList = [],  # noqa: B006
     status: CsvList = [],  # noqa: B006
@@ -91,7 +105,11 @@ def tracks_list(
         year_min=year_min,
         year_max=year_max,
         label=label or None,
-        genre=genre or None,
+        genre_tag=genre_tag or _old_genre(genre),
+        genres=_genre_ids(genre),
+        genres_only=_genre_ids(genre_only),
+        genres_not=_genre_ids(genre_not),
+        genre_none=genre_none,
         root_id=root_id,
         ids=_ids(ids),
         statuses=_split(status) or ["present"],

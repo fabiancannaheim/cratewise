@@ -1,0 +1,199 @@
+"""The own genre tree, the genre map and track genres (M15, docs/PLAN_GENRES.md 10)."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+
+from cratewise.api.deps import db
+from cratewise.core import genres
+
+router = APIRouter(prefix="/api", tags=["genres"])
+
+Conn = Annotated[sqlite3.Connection, Depends(db)]
+
+
+@contextmanager
+def _errors() -> Iterator[None]:
+    try:
+        yield
+    except genres.LoopError as e:
+        raise HTTPException(409, {"message": str(e), "path": e.path}) from e
+    except genres.GenreError as e:
+        raise HTTPException(400, str(e)) from e
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+class NewGenre(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    parents: list[int] = []
+    aliases: list[str] = []
+
+
+class GenreChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=1000)
+    bpm_hint: tuple[float, float] | None = None
+    clear_bpm_hint: bool = False
+
+
+class Move(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    old_parent: int | None = None
+    new_parent: int | None = None
+
+
+class Alias(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alias: str = Field(min_length=1, max_length=80)
+
+
+class Merge(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    into: int
+
+
+class Mapping(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = "tag"
+    raw: str = Field(min_length=1, max_length=200)
+    kind: Literal["genre", "ignore", "label"] = "genre"
+    targets: list[int] = []
+
+
+class TrackGenre(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(min_length=1, max_length=5000)
+    genre_id: int
+    verdict: Literal["accepted", "rejected"] | None
+
+
+def _run(fn: Callable[[], Any]) -> Any:
+    with _errors():
+        return fn()
+
+
+@router.get("/genres")
+def genre_tree(conn: Conn) -> dict[str, Any]:
+    return genres.tree_payload(conn)
+
+
+@router.post("/genres")
+def genre_create(body: Annotated[NewGenre, Body()], conn: Conn) -> dict[str, int]:
+    gid = _run(lambda: genres.create(conn, body.name, body.parents, body.aliases))
+    return {"id": gid}
+
+
+@router.get("/genres/unmapped")
+def genre_unmapped(conn: Conn, source: str = "tag") -> list[dict[str, Any]]:
+    return genres.unmapped(conn, source)
+
+
+@router.get("/genres/{gid}")
+def genre_get(gid: int, conn: Conn) -> dict[str, Any]:
+    return _run(lambda: genres.genre_detail(conn, gid))  # type: ignore[no-any-return]
+
+
+@router.patch("/genres/{gid}")
+def genre_patch(gid: int, body: Annotated[GenreChange, Body()], conn: Conn) -> dict[str, bool]:
+    hint: tuple[float, float] | bool | None = (
+        None if body.clear_bpm_hint else body.bpm_hint if body.bpm_hint else False
+    )
+    _run(
+        lambda: genres.update(
+            conn, gid, name=body.name, description=body.description, bpm_hint=hint
+        )
+    )
+    return {"ok": True}
+
+
+@router.delete("/genres/{gid}")
+def genre_delete(
+    gid: int, conn: Conn, tracks: Annotated[Literal["up", "drop"], Query()] = "up"
+) -> dict[str, bool]:
+    _run(lambda: genres.delete(conn, gid, tracks))
+    return {"ok": True}
+
+
+@router.post("/genres/{gid}/merge")
+def genre_merge(gid: int, body: Annotated[Merge, Body()], conn: Conn) -> dict[str, bool]:
+    _run(lambda: genres.merge(conn, gid, body.into))
+    return {"ok": True}
+
+
+@router.post("/genres/{gid}/parents/{parent}")
+def genre_add_parent(gid: int, parent: int, conn: Conn) -> dict[str, bool]:
+    _run(lambda: genres.add_parent(conn, gid, parent))
+    return {"ok": True}
+
+
+@router.delete("/genres/{gid}/parents/{parent}")
+def genre_remove_parent(gid: int, parent: int, conn: Conn) -> dict[str, bool]:
+    _run(lambda: genres.remove_parent(conn, gid, parent))
+    return {"ok": True}
+
+
+@router.post("/genres/{gid}/move")
+def genre_move(gid: int, body: Annotated[Move, Body()], conn: Conn) -> dict[str, bool]:
+    _run(lambda: genres.move(conn, gid, body.old_parent, body.new_parent))
+    return {"ok": True}
+
+
+@router.post("/genres/{gid}/aliases")
+def genre_add_alias(gid: int, body: Annotated[Alias, Body()], conn: Conn) -> dict[str, bool]:
+    _run(lambda: genres.add_alias(conn, gid, body.alias))
+    return {"ok": True}
+
+
+@router.delete("/genres/{gid}/aliases")
+def genre_remove_alias(gid: int, conn: Conn, alias: str) -> dict[str, bool]:
+    _run(lambda: genres.remove_alias(conn, gid, alias))
+    return {"ok": True}
+
+
+@router.get("/genre-map")
+def genre_map(conn: Conn) -> list[dict[str, Any]]:
+    return genres.mappings(conn)
+
+
+@router.post("/genre-map")
+def genre_map_set(body: Annotated[Mapping, Body()], conn: Conn) -> dict[str, int]:
+    n = _run(lambda: genres.set_mapping(conn, body.source, body.raw, body.targets, body.kind))
+    return {"changed": n}
+
+
+@router.post("/genre-map/preview")
+def genre_map_preview(body: Annotated[Mapping, Body()], conn: Conn) -> dict[str, int]:
+    n = _run(lambda: genres.preview_mapping(conn, body.source, body.raw, body.targets, body.kind))
+    return {"changed": n}
+
+
+@router.delete("/genre-map")
+def genre_map_delete(conn: Conn, raw: str, source: str = "tag") -> dict[str, int]:
+    return {"changed": _run(lambda: genres.remove_mapping(conn, source, raw))}
+
+
+@router.get("/tracks/{track_id}/genres")
+def track_genres(track_id: int, conn: Conn) -> dict[str, Any]:
+    if conn.execute("SELECT 1 FROM tracks WHERE id = ?", (track_id,)).fetchone() is None:
+        raise HTTPException(404, f"No track {track_id}.")
+    return genres.track_genres(conn, track_id)
+
+
+@router.put("/tracks/genres")
+def set_track_genres(body: Annotated[TrackGenre, Body()], conn: Conn) -> dict[str, int]:
+    n = _run(lambda: genres.set_track_genre(conn, body.track_ids, body.genre_id, body.verdict))
+    return {"changed": n}
+
+
+@router.get("/genres-overview")
+def genre_overview(conn: Conn) -> list[dict[str, Any]]:
+    return genres.top_level_counts(conn)

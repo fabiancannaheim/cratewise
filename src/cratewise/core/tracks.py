@@ -9,6 +9,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
 
+from cratewise.core.genres import filter_sql as genre_filter_sql
 from cratewise.core.keys import compatible
 
 # Columns shown in the Library table (the fingerprint blob and internal keys stay out).
@@ -16,7 +17,7 @@ LIST_COLUMNS = (
     "id", "root_id", "path", "rel_path", "filename", "ext", "size_bytes", "status",
     "first_seen_at", "mtime_ns", "codec", "is_lossless", "bitrate_kbps", "bitrate_mode",
     "sample_rate", "bit_depth", "duration_s", "artist", "title", "mix", "album",
-    "label", "year", "genre_tag", "tag_bpm", "tag_key", "has_artwork", "bpm",
+    "label", "year", "genre_tag", "genre_names", "tag_bpm", "tag_key", "has_artwork", "bpm",
     "key_camelot", "energy", "lufs", "quality_verdict", "cutoff_hz",
 )  # fmt: skip
 
@@ -27,7 +28,8 @@ SORTS: dict[str, str] = {
     "mix": "t.mix COLLATE NOCASE",
     "album": "t.album COLLATE NOCASE",
     "label": "t.label COLLATE NOCASE",
-    "genre": "t.genre_tag COLLATE NOCASE",
+    "genre": "t.genre_names COLLATE NOCASE",
+    "genre_tag": "t.genre_tag COLLATE NOCASE",
     "filename": "t.filename COLLATE NOCASE",
     "path": "t.path COLLATE NOCASE",
     "bpm": "t.bpm",
@@ -71,7 +73,12 @@ class TrackQuery:
     year_min: int | None = None
     year_max: int | None = None
     label: str | None = None
-    genre: str | None = None
+    genre_tag: str | None = None  # the raw tag text (before M15 this was `genre`)
+    # Own genres (M15): in or below any of these / exactly these / not in or below.
+    genres: list[int] = field(default_factory=list)
+    genres_only: list[int] = field(default_factory=list)
+    genres_not: list[int] = field(default_factory=list)
+    genre_none: bool = False
     root_id: int | None = None
     ids: list[int] = field(default_factory=list)  # only these tracks (e.g. a selection)
     statuses: list[str] = field(default_factory=lambda: ["present"])
@@ -157,9 +164,14 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     if query.label:
         where.append("t.label = ? COLLATE NOCASE")
         args.append(query.label)
-    if query.genre:
+    if query.genre_tag:
         where.append("t.genre_tag = ? COLLATE NOCASE")
-        args.append(query.genre)
+        args.append(query.genre_tag)
+    g_where, g_args = genre_filter_sql(
+        query.genres, query.genres_only, query.genres_not, query.genre_none
+    )
+    where += g_where
+    args += g_args
     if query.ids:
         in_list("t.id", query.ids)
     if query.root_id is not None:

@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from multiprocessing import get_context
 from typing import Any, Protocol
 
-from cratewise.core import values
+from cratewise.core import genres, values
 from cratewise.core.plugins import (
     AnalysisContext,
     Analyzer,
@@ -43,6 +43,7 @@ from cratewise.core.plugins import (
 from cratewise.db import transaction, utc_now
 
 _TAG_LAYER = {f"tag_{f}" for f in values.FIELDS}
+_GENRE_INPUT = {"genre_tag", "bpm"}
 
 ANALYZABLE_STATUSES = ("present", "unreadable")
 WRITE_BATCH = 50
@@ -250,12 +251,19 @@ class _ResultWriter:
         now = utc_now()
         with transaction(self.conn):
             tagged: list[int] = []
+            genre_input: list[int] = []
             for item, outcomes in self.pending:
                 self._write(item, outcomes, now)
                 if any(o.status == "ok" and _TAG_LAYER & set(o.analyzer.columns) for o in outcomes):
                     tagged.append(item.track.id)
+                if any(
+                    o.status == "ok" and _GENRE_INPUT & set(o.analyzer.columns) for o in outcomes
+                ):
+                    genre_input.append(item.track.id)
             # New tags -> recompute the shown values (user values stay on top, D-035).
             values.refresh_shown(self.conn, tagged)
+            # New genre tags or BPM -> the track's own genres (M15).
+            genres.recompute(self.conn, genre_input)
         self.pending = []
 
     def _write(self, item: _Work, outcomes: list[_Outcome], now: str) -> None:
