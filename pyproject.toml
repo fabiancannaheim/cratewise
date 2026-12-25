@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.168.3",
     "mutagen>=1.48.1",
     "numpy>=2.5.5",
+    "pillow>=13.0.0",
     "platformdirs>=4.16.0",
     "rich>=15.0.0",
     "scipy>=1.18.1",
@@ -27,7 +28,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 build = [
-    "pillow>=13.0.0",
     "pyinstaller>=6.22.3",
 ]
 dev = [
@@ -57,13 +57,8 @@ mypy_path = "src"
 
 [[tool.mypy.overrides]]
 # Tests write tags with mutagen, whose writer API has no type hints.
-module = "tests.test_analyzers"
+module = ["tests.test_analyzers", "tests.test_waveform_artwork"]
 disallow_untyped_calls = false
-
-[[tool.mypy.overrides]]
-# Pillow is only in the "build" group (scripts/make_icon.py); CI type-checks without it.
-module = ["PIL", "PIL.*"]
-ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

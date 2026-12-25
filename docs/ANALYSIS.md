@@ -143,6 +143,15 @@ mono on stdin, `-raw -json -length 120`), so the file isn't read twice. The resu
 same as letting fpcalc decode the file. Stored as a little-endian uint32 BLOB plus the
 duration. Matching happens in the duplicate finder (M6), not here.
 
+## waveform
+
+Overview waveform for the player and track detail (D-026): 1000 slices of the decoded
+audio; per slice the sample peak and three band levels (lows < 200 Hz, mids < 2 kHz,
+highs) from one Hann-windowed FFT. Bands scaled to their own 99th percentile with at most
+20 dB boost; 8-bit, ~4 KB per track in `track_blobs`. ~0.3 s per track. Very long files
+cover only the decoded first 600 s (flag `capped`, the UI draws the rest as a dotted
+line). Computed on demand by `/api/tracks/{id}/waveform` if the analysis hasn't run yet.
+
 ## Performance
 
 - cheap analyzers: ~400 files/s on the test copy (I/O bound)

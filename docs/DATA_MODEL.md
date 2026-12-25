@@ -226,6 +226,13 @@ ON DELETE CASCADE`, `verdict` (`same` / `not`), `decided_at`; PK `(item_key, tra
 Keyed by the song, so an answer applies in every playlist and survives re-imports.
 Match results themselves are not stored; they're computed on request (D-024).
 
+### track_blobs
+Larger per-track data that list queries never need (migration 0007): `track_id →
+tracks(id) ON DELETE CASCADE`, `name` (`waveform`), `data BLOB`; PK `(track_id, name)`,
+`WITHOUT ROWID`. Written by the analysis pipeline for analyzers that declare `blobs`
+(and by the waveform endpoint on demand). Waveform layout: see
+`analyzers/waveform.py` (b"CWF1", seconds, points, flags, then 4 × points bytes).
+
 The Spotify login itself is **not** in the database: it lives in `spotify-token.json`
 next to it (data folder), so a database backup or copy never carries account access.
 

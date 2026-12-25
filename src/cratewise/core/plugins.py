@@ -36,10 +36,12 @@ class AnalyzerResult:
 
     `fields`: values for the analyzer's declared `columns` (a missing column is stored
     as NULL, so a re-run never leaves stale values). `extra`: anything without a column,
-    stored as JSON in analysis_runs.extra.
+    stored as JSON in analysis_runs.extra. `blobs`: values for the analyzer's declared
+    `blobs` (stored in `track_blobs`; a missing one is deleted).
     """
 
     fields: dict[str, Any] = field(default_factory=dict)
+    blobs: dict[str, bytes] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
 
@@ -102,6 +104,7 @@ class Analyzer:
     requires_audio: ClassVar[bool] = False
     depends_on: ClassVar[tuple[str, ...]] = ()
     columns: ClassVar[tuple[str, ...]] = ()  # `tracks` columns this analyzer owns
+    blobs: ClassVar[tuple[str, ...]] = ()  # `track_blobs` names this analyzer owns
     # If this analyzer fails, the file counts as unreadable (status `unreadable`).
     marks_unreadable: ClassVar[bool] = False
     # Re-run whenever a dependency re-runs (only if this analyzer uses its output).

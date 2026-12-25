@@ -120,7 +120,15 @@ def test_builtin_plugins() -> None:
     assert [a.name for a in reg.analyzers({"cheap"})] == ["fileinfo", "tags"]
     names = [a.name for a in reg.analyzers()]
     assert names.index("fileinfo") < names.index("tempo_key")
-    assert set(names) == {"fileinfo", "tags", "loudness", "tempo_key", "quality", "fingerprint"}
+    assert set(names) == {
+        "fileinfo",
+        "tags",
+        "loudness",
+        "tempo_key",
+        "quality",
+        "fingerprint",
+        "waveform",
+    }
 
 
 def test_runs_everything_once(conn: sqlite3.Connection, library: Path) -> None:

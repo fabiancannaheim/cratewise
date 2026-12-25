@@ -136,6 +136,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "mutagen" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "platformdirs" },
     { name = "rich" },
     { name = "scipy" },
@@ -146,7 +147,6 @@ dependencies = [
 
 [package.dev-dependencies]
 build = [
-    { name = "pillow" },
     { name = "pyinstaller" },
 ]
 dev = [
@@ -162,6 +162,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.168.3" },
     { name = "mutagen", specifier = ">=1.48.1" },
     { name = "numpy", specifier = ">=2.5.5" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "platformdirs", specifier = ">=4.16.0" },
     { name = "rich", specifier = ">=15.0.0" },
     { name = "scipy", specifier = ">=1.18.1" },
@@ -171,10 +172,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-build = [
-    { name = "pillow", specifier = ">=13.0.0" },
-    { name = "pyinstaller", specifier = ">=6.22.3" },
-]
+build = [{ name = "pyinstaller", specifier = ">=6.22.3" }]
 dev = [
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "mypy", specifier = ">=2.5.0" },

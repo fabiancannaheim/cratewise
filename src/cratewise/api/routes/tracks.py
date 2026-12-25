@@ -1,19 +1,23 @@
-"""Tracks API: the Library list, one track's detail, audio preview, show in folder."""
+"""Tracks API: the Library list, one track's detail, audio preview, artwork, waveform,
+show in folder."""
 
 from __future__ import annotations
 
+import base64
 import sqlite3
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from cratewise.analyzers.quality import band_spectrum
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
+from cratewise.core.artwork import thumbnail
 from cratewise.core.audio import DecodeError, decode
 from cratewise.core.desktop import reveal
+from cratewise.core.plugins import AnalyzerError
 from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
 from cratewise.core.stats import library_stats
 from cratewise.core.tracks import (
@@ -23,6 +27,7 @@ from cratewise.core.tracks import (
     search_tracks,
     track_detail,
 )
+from cratewise.core.waveforms import ensure_waveform
 from cratewise.paths import long_path
 
 router = APIRouter(prefix="/api", tags=["tracks"])
@@ -162,6 +167,47 @@ def track_spectrum(track_id: int, conn: Conn) -> dict[str, Any]:
         "hz": [int(c) for c in centres],
         "db": [round(max(float(v) - ref, -100.0), 1) for v in level],
         "cutoff_hz": row["cutoff_hz"],
+    }
+
+
+ART_CACHE = "private, max-age=3600"
+
+
+@router.get("/tracks/{track_id}/artwork", response_model=None)
+def track_artwork(
+    track_id: int, conn: Conn, paths: Paths, size: Annotated[int, Query(ge=16, le=1024)] = 64
+) -> Response:
+    """Square JPEG of the cover (embedded, or cover.jpg / folder.jpg next to the file),
+    cached. 404 if the track has none (the UI then shows its placeholder)."""
+    row = conn.execute("SELECT path, mtime_ns FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"No track {track_id}.")
+    thumb = thumbnail(
+        paths.data_dir / "artwork-cache", track_id, Path(row["path"]),
+        int(row["mtime_ns"] or 0), size,
+    )  # fmt: skip
+    if thumb is None:
+        return Response(status_code=404, headers={"Cache-Control": ART_CACHE})
+    return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": ART_CACHE})
+
+
+@router.get("/tracks/{track_id}/waveform")
+def track_waveform(track_id: int, conn: Conn) -> dict[str, Any]:
+    """Overview waveform: `data` is base64 of `points` bytes each of peak, low, mid, high
+    (0-255), covering the first `seconds` of the file. Computed on the spot (a second or
+    two) if the analysis hasn't made it yet."""
+    try:
+        w = ensure_waveform(conn, track_id)
+    except (DecodeError, AnalyzerError) as e:
+        raise HTTPException(422, f"Can't read the audio: {e}") from e
+    if w is None:
+        raise HTTPException(404, f"No track {track_id}.")
+    raw = b"".join(a.tobytes() for a in (w.peak, w.low, w.mid, w.high))
+    return {
+        "seconds": w.seconds,
+        "capped": w.capped,
+        "points": w.points,
+        "data": base64.b64encode(raw).decode("ascii"),
     }
 
 

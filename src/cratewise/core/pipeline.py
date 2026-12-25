@@ -265,6 +265,19 @@ class _ResultWriter:
                     self.conn.execute(
                         f"UPDATE tracks SET {assignments} WHERE id = ?", [*values, t.id]
                     )
+                for name in o.analyzer.blobs:
+                    blob = o.result.blobs.get(name)
+                    if blob is None:
+                        self.conn.execute(
+                            "DELETE FROM track_blobs WHERE track_id = ? AND name = ?",
+                            (t.id, name),
+                        )
+                    else:
+                        self.conn.execute(
+                            "INSERT OR REPLACE INTO track_blobs (track_id, name, data) "
+                            "VALUES (?, ?, ?)",
+                            (t.id, name, blob),
+                        )
                 extra = dict(o.result.extra)
                 if o.result.warnings:
                     extra["warnings"] = o.result.warnings
