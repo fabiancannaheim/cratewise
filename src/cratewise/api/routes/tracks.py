@@ -17,6 +17,7 @@ from cratewise.config import AppPaths
 from cratewise.core.artwork import thumbnail
 from cratewise.core.audio import DecodeError, decode
 from cratewise.core.desktop import reveal
+from cratewise.core.playlist_match import playlists_with_track
 from cratewise.core.plugins import AnalyzerError
 from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
 from cratewise.core.stats import library_stats
@@ -123,7 +124,9 @@ def _track_or_404(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
 
 @router.get("/tracks/{track_id}")
 def track_get(track_id: int, conn: Conn) -> dict[str, Any]:
-    return _track_or_404(conn, track_id)
+    track = _track_or_404(conn, track_id)
+    track["playlists"] = playlists_with_track(conn, track_id)
+    return track
 
 
 @router.get("/tracks/{track_id}/audio", response_model=None)

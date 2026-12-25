@@ -414,6 +414,27 @@ def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:
     }
 
 
+def playlists_with_track(conn: sqlite3.Connection, track_id: int) -> list[dict[str, Any]]:
+    """The playlists in which this file stands for a song (owned, other edit or still to
+    check), with the song's positions (for the track detail: "in playlists")."""
+    idx = library_index(conn)
+    if track_id not in idx.tracks:
+        return []
+    decisions = load_decisions(conn)
+    out = []
+    for pl in conn.execute("SELECT id, name, source, image_url FROM playlists ORDER BY name"):
+        hits = []
+        for it in _items(conn, pl["id"]):
+            v = match_item(want_of(it), idx, decisions)
+            if v.track is not None and v.track.id == track_id and v.status != "missing":
+                hits.append((it["position"], v.status))
+        if hits:
+            out.append({
+                **dict(pl), "positions": [p for p, _ in hits], "status": hits[0][1],
+            })  # fmt: skip
+    return out
+
+
 def decide(conn: sqlite3.Connection, item: dict[str, Any], track_id: int, verdict: str) -> None:
     """Remember 'this file is / isn't that song' ('clear' forgets the answer)."""
     keys = item_keys(item)

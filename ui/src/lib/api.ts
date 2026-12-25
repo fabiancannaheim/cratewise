@@ -247,6 +247,15 @@ export type TrackDetail = Track & {
     status: string
     members: DuplicateMember[]
   }[]
+  /** Playlists in which this file stands for a song (owned / other edit / to check). */
+  playlists?: {
+    id: number
+    name: string
+    source: string
+    image_url: string | null
+    positions: number[]
+    status: MatchStatus
+  }[]
 }
 
 export type Job = {

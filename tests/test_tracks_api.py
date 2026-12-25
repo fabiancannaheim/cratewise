@@ -211,6 +211,7 @@ def test_track_detail(client: TestClient, library: list[int]) -> None:
     t = client.get(f"/api/tracks/{library[2]}").json()
     assert t["title"] == "Other"
     assert t["has_fingerprint"] is False and "fingerprint" not in t
+    assert t["playlists"] == []
     assert t["analysis_runs"][0]["status"] == "failed"
     assert t["issues"][0]["details"] == {"cutoff_hz": 16000}
     (group,) = t["duplicate_groups"]

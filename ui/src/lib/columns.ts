@@ -12,14 +12,17 @@ export type Column = {
   align?: 'right' | 'center'
   value: (t: Track) => string
   title?: (t: Track) => string
+  /** Drawn as a picture / chip / meter instead of plain text (TrackTable). */
+  kind?: 'art' | 'key' | 'energy' | 'quality' | 'format'
 }
 
 export const COLUMNS: Column[] = [
+  { id: 'art', label: 'Cover', width: 40, sort: null, align: 'center', kind: 'art', value: () => '' },
   { id: 'artist', label: 'Artist', width: 200, sort: 'artist', value: (t) => t.artist ?? '' },
   { id: 'title', label: 'Title', width: 240, sort: 'title', value: (t) => t.title ?? t.filename },
   { id: 'mix', label: 'Mix', width: 140, sort: 'mix', value: (t) => t.mix ?? '' },
   { id: 'bpm', label: 'BPM', width: 64, sort: 'bpm', align: 'right', value: (t) => f.bpm(t.bpm) },
-  { id: 'key', label: 'Key', width: 56, sort: 'key', align: 'center', value: (t) => showKey(t.key_camelot) },
+  { id: 'key', label: 'Key', width: 62, sort: 'key', align: 'center', kind: 'key', value: (t) => showKey(t.key_camelot) },
   {
     id: 'duration',
     label: 'Time',
@@ -28,13 +31,22 @@ export const COLUMNS: Column[] = [
     align: 'right',
     value: (t) => f.duration(t.duration_s),
   },
-  { id: 'format', label: 'Format', width: 64, sort: 'format', value: (t) => (t.ext ?? '').toUpperCase() },
+  {
+    id: 'format',
+    label: 'Format',
+    width: 64,
+    sort: 'format',
+    kind: 'format',
+    value: (t) => (t.ext ?? '').toUpperCase(),
+  },
   { id: 'bitrate', label: 'Bitrate', width: 80, sort: 'bitrate', align: 'right', value: (t) => f.bitrate(t) },
   {
     id: 'quality',
     label: 'Quality',
-    width: 110,
+    width: 66,
     sort: 'quality',
+    align: 'center',
+    kind: 'quality',
     value: (t) => (t.quality_verdict ? (f.VERDICTS[t.quality_verdict]?.label ?? t.quality_verdict) : ''),
   },
   { id: 'year', label: 'Year', width: 56, sort: 'year', align: 'right', value: (t) => (t.year ? String(t.year) : '') },
@@ -43,7 +55,15 @@ export const COLUMNS: Column[] = [
   { id: 'added', label: 'Added', width: 90, sort: 'added', value: (t) => f.fileDate(t.mtime_ns) },
   // Off by default:
   { id: 'album', label: 'Album', width: 160, sort: 'album', value: (t) => t.album ?? '' },
-  { id: 'energy', label: 'Energy', width: 64, sort: 'energy', align: 'right', value: (t) => f.energy(t.energy) },
+  {
+    id: 'energy',
+    label: 'Energy',
+    width: 64,
+    sort: 'energy',
+    align: 'center',
+    kind: 'energy',
+    value: (t) => f.energy(t.energy),
+  },
   { id: 'lufs', label: 'LUFS', width: 64, sort: 'lufs', align: 'right', value: (t) => f.num(t.lufs) },
   {
     id: 'cutoff',
@@ -68,11 +88,13 @@ export const COLUMNS: Column[] = [
 ]
 
 export const DEFAULT_VISIBLE = [
+  'art',
   'artist',
   'title',
   'mix',
   'bpm',
   'key',
+  'energy',
   'duration',
   'format',
   'bitrate',
@@ -83,6 +105,8 @@ export const DEFAULT_VISIBLE = [
   'added',
 ]
 
-export type ColumnLayout = { visible: string[]; widths: Record<string, number> }
+/** `v`: layout version. 2 = knows the cover column (added by default, U3). */
+export type ColumnLayout = { visible: string[]; widths: Record<string, number>; v?: number }
+export const LAYOUT_VERSION = 2
 
 export const COLUMN_BY_ID = new Map(COLUMNS.map((c) => [c.id, c]))

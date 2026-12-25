@@ -2,22 +2,26 @@
   import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
-  import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, type ColumnLayout } from '../lib/columns'
+  import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, LAYOUT_VERSION, type ColumnLayout } from '../lib/columns'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import FilterBar from '../components/FilterBar.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import TrackDetail from '../components/TrackDetail.svelte'
+  import Menu, { type MenuItem } from '../components/Menu.svelte'
+  import { play } from '../lib/player.svelte'
+  import { Archive, ClipboardCopy, Columns3, FolderOpen, PanelRight, Play, RotateCw, Bookmark } from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
 
-  let layout = $state<ColumnLayout>({ visible: DEFAULT_VISIBLE, widths: {} })
+  let layout = $state<ColumnLayout>({ visible: DEFAULT_VISIBLE, widths: {}, v: LAYOUT_VERSION })
   let saved = $state<SavedView[]>([])
   let selected = $state(new Set<number>())
   let total = $state(0)
   let reload = $state(0)
   let chooserOpen = $state(false)
+  let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
 
   const params = $derived(route.params)
   const sort = $derived(params.get('sort') ?? 'artist')
@@ -36,7 +40,14 @@
       .get<Record<string, unknown>>('/api/ui-settings')
       .then((s) => {
         const cols = s.library_columns as ColumnLayout | undefined
-        if (cols?.visible?.length) layout = { visible: cols.visible, widths: cols.widths ?? {} }
+        if (cols?.visible?.length) {
+          layout = { visible: cols.visible, widths: cols.widths ?? {}, v: LAYOUT_VERSION }
+          // Layouts saved before the cover column existed get it once (the user can remove it).
+          if ((cols.v ?? 1) < 2 && !layout.visible.includes('art')) {
+            layout.visible = ['art', ...layout.visible]
+            saveLayout()
+          }
+        }
         saved = (s.saved_filters as SavedView[] | undefined) ?? []
       })
       .catch(() => {})
@@ -89,7 +100,7 @@
   }
 
   function resetColumns() {
-    layout = { visible: DEFAULT_VISIBLE, widths: {} }
+    layout = { visible: DEFAULT_VISIBLE, widths: {}, v: LAYOUT_VERSION }
     saveLayout()
   }
 
@@ -161,6 +172,30 @@
     }
   }
 
+  function openMenu(e: MouseEvent, t: Track) {
+    const n = selected.size
+    const many = n > 1 ? ` (${n.toLocaleString()})` : ''
+    menu = {
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: 'Play', icon: Play, hint: 'Space', onclick: () => play(t) },
+        { label: 'Show details', icon: PanelRight, hint: 'Enter', onclick: () => openDetail(t) },
+        { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
+        'separator',
+        { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
+        { label: `Analyze again${many}`, icon: RotateCw, onclick: reanalyze },
+        'separator',
+        {
+          label: `Move to quarantine…${many}`,
+          icon: Archive,
+          danger: true,
+          onclick: () => quarantineTracks([...selected], () => reload++),
+        },
+      ],
+    }
+  }
+
   function keydown(e: KeyboardEvent) {
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
     if (e.key === 'Escape' && detailId !== null && !typing) openDetail(null)
@@ -183,11 +218,11 @@
     <span><strong>{total.toLocaleString()}</strong> tracks</span>
     {#if selected.size}
       <span class="muted">· {selected.size.toLocaleString()} selected</span>
-      <button class="small" onclick={reanalyze}>Re-analyze</button>
-      <button class="small" disabled={selected.size !== 1} onclick={revealFirst}>Show in folder</button>
-      <button class="small" onclick={copyPaths}>Copy paths</button>
+      <button class="small" onclick={reanalyze}><RotateCw size={13} /> Re-analyze</button>
+      <button class="small" disabled={selected.size !== 1} onclick={revealFirst}><FolderOpen size={13} /> Show in folder</button>
+      <button class="small" onclick={copyPaths}><ClipboardCopy size={13} /> Copy paths</button>
       <button class="small" onclick={() => quarantineTracks([...selected], () => reload++)} title="Move to the quarantine folder (can be undone)"
-        >Quarantine…</button
+        ><Archive size={13} /> Quarantine…</button
       >
       <button class="small link" onclick={() => (selected = new Set())}>Clear selection</button>
     {/if}
@@ -198,9 +233,9 @@
         {#each saved as v (v.name)}<option value={v.name}>{v.name}</option>{/each}
       </select>
     {/if}
-    <button class="small" onclick={saveView} disabled={!query}>Save view</button>
+    <button class="small" onclick={saveView} disabled={!query}><Bookmark size={13} /> Save view</button>
     <div class="chooser-wrap">
-      <button class="small" onclick={() => (chooserOpen = !chooserOpen)}>Columns ▾</button>
+      <button class="small" onclick={() => (chooserOpen = !chooserOpen)}><Columns3 size={13} /> Columns</button>
       {#if chooserOpen}
         <div class="chooser card">
           {#each layout.visible as id, i (id)}
@@ -254,15 +289,18 @@
       onopen={openDetail}
       {onresize}
       ontotal={(n) => (total = n)}
+      onmenu={openMenu}
     />
   </div>
 
   {#if detailId !== null}
     <div class="detail">
-      <TrackDetail trackId={detailId} onclose={() => openDetail(null)} />
+      <TrackDetail trackId={detailId} onclose={() => openDetail(null)} onopen={(id) => openDetail({ id } as Track)} />
     </div>
   {/if}
 </div>
+
+{#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 
 <style>
   .library {
@@ -273,8 +311,8 @@
     height: 100%;
   }
   .library.with-detail {
-    grid-template-columns: 1fr 380px;
-    grid-template-areas: 'filters filters' 'toolbar detail' 'table detail';
+    grid-template-columns: minmax(0, 1fr) 420px;
+    grid-template-areas: 'filters detail' 'toolbar detail' 'table detail';
   }
   .filters {
     grid-area: filters;
@@ -285,9 +323,11 @@
     grid-area: toolbar;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.5rem;
     padding: 0.4rem 1rem;
     min-height: 40px;
+    white-space: nowrap;
   }
   .spacer {
     flex: 1;
@@ -301,6 +341,15 @@
   .detail {
     grid-area: detail;
     min-height: 0;
+    min-width: 0;
+    box-shadow: -12px 0 32px -16px rgb(0 0 0 / 0.5);
+    animation: slide-in var(--slow) var(--ease);
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
   }
   .chooser-wrap {
     position: relative;

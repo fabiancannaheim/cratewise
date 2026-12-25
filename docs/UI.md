@@ -111,3 +111,12 @@ binary locations (ffmpeg/fpcalc, detected versions), DB/log locations, port.
 - During development: Vite dev server proxies `/api` to the Python server.
 - `npm run build` writes straight into `src/cratewise/static/` (git-ignored), which the
   Python server serves. Without a built UI, `/` shows a short "UI not built" page.
+
+## Library list and track drawer (U3, D-027)
+
+Columns: cover, artist, title, mix, BPM, key (coloured chip), energy (meter), time,
+format (badge), bitrate, quality (icon, word on hover), year, label, genre, added; more in
+"Columns". Right-click a row for play / details / show in folder / copy paths / analyze
+again / quarantine. Double-click or Enter opens the drawer on the right: cover, waveform,
+BPM / key / energy / loudness / quality / file tiles, other copies of the song, playlists
+the file is in, issues, and folded details.

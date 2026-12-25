@@ -218,3 +218,16 @@ def test_summaries(conn: Any) -> None:
     run(conn, [item(["deadmau5"], "Strobe", dur=637), item(["Nobody"], "Nothing", dur=1)])
     (counts,) = pm.summaries(conn).values()
     assert counts == {"owned": 1, "owned_edit": 0, "uncertain": 0, "missing": 1}
+
+
+def test_playlists_with_track(conn: Any) -> None:
+    pid = playlists.save_playlist(
+        conn, "spotify", PlaylistInfo("p", "Peak", None, 0),
+        [item(["Nobody"], "Nothing", dur=1), item(["deadmau5"], "Strobe - Radio Edit", dur=214)],
+    )  # fmt: skip
+    (hit,) = pm.playlists_with_track(conn, IDS["strobe"])
+    assert (hit["id"], hit["name"], hit["positions"], hit["status"]) == (
+        pid, "Peak", [1], "owned_edit",
+    )  # fmt: skip
+    assert pm.playlists_with_track(conn, IDS["cola"]) == []
+    assert pm.playlists_with_track(conn, 99999) == []

@@ -26,6 +26,11 @@
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--k) 30%, transparent);
     white-space: nowrap;
   }
+  /* light theme: darker text, so yellow and green keys stay readable */
+  :global([data-theme='light']) .key {
+    color: color-mix(in oklab, var(--k) 62%, black);
+    background: color-mix(in oklab, var(--k) 22%, transparent);
+  }
   .md {
     font-size: 0.8rem;
     line-height: 1.55;

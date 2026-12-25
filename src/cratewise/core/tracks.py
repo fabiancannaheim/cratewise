@@ -232,7 +232,8 @@ def track_detail(conn: sqlite3.Connection, track_id: int) -> dict[str, Any] | No
         (track_id,),
     ).fetchall():
         members = conn.execute(
-            "SELECT t.id, t.path, t.artist, t.title, t.mix, t.ext, t.bitrate_kbps,"
+            "SELECT t.id, t.path, t.artist, t.title, t.mix, t.ext, t.bitrate_kbps, t.bitrate_mode,"
+            " t.bit_depth, t.size_bytes, t.status,"
             " t.is_lossless, t.duration_s, t.quality_verdict, m.score, m.reasons"
             " FROM duplicate_members m JOIN tracks t ON t.id = m.track_id"
             " WHERE m.group_id = ? ORDER BY m.score DESC, t.id",

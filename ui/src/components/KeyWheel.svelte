@@ -1,6 +1,9 @@
 <script lang="ts">
   // Camelot wheel: outer ring major (B), inner ring minor (A), laid out like a clock.
-  // Used as a key picker (Library) and as a heatmap (Overview, with `counts`).
+  // Used as a key picker (Library) and as a heatmap (Overview, with `counts`). Each key
+  // has its colour (lib/keys.ts): neighbours on the wheel, which mix well, look alike.
+  import { keyColor } from '../lib/keys'
+
   let {
     selected = [],
     counts = null,
@@ -44,7 +47,7 @@
     (['B', 'A'] as const).map((ring) => {
       const code = `${n}${ring}`
       const [lx, ly] = polar((rings[ring][0] + rings[ring][1]) / 2, n * 30)
-      return { code, ring, path: sector(n, ring), lx, ly }
+      return { code, ring, path: sector(n, ring), lx, ly, color: keyColor(code) ?? 'var(--accent)' }
     }),
   )
   const withCounts = $derived(segments.map((s) => ({ ...s, n: counts?.[s.code] ?? 0 })))
@@ -56,6 +59,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <g
       class={['seg', { sel: selected.includes(s.code), clickable: !!onpick }]}
+      style:--k={s.color}
       role={onpick ? 'button' : 'img'}
       tabindex={onpick ? 0 : undefined}
       aria-label="{s.code} {NAMES[s.code]}{counts ? `: ${s.n} tracks` : ''}"
@@ -63,7 +67,7 @@
       onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onpick?.(s.code))}
     >
       <title>{s.code} · {NAMES[s.code]}{counts ? ` · ${s.n.toLocaleString()} tracks` : ''}</title>
-      <path class={{ heat: !!counts }} d={s.path} style={counts ? `fill-opacity: ${0.08 + (0.85 * s.n) / max}` : ''} />
+      <path class={{ heat: !!counts }} d={s.path} style={counts ? `fill-opacity: ${0.1 + (0.85 * s.n) / max}` : ''} />
       <text x={s.lx} y={s.ly - 2}>{s.code}</text>
       <text x={s.lx} y={s.ly + 7} class="name">{NAMES[s.code]}</text>
     </g>
@@ -72,25 +76,24 @@
 
 <style>
   path {
-    fill: var(--surface-2);
+    fill: var(--k);
+    fill-opacity: 0.16;
     stroke: var(--bg);
     stroke-width: 1;
-  }
-  path.heat {
-    fill: var(--accent);
+    transition: fill-opacity var(--fast) var(--ease);
   }
   .clickable {
     cursor: pointer;
   }
   .clickable:hover path {
-    fill: var(--border);
+    fill-opacity: 0.38;
   }
   .sel path,
   .sel:hover path {
-    fill: var(--accent);
+    fill-opacity: 1;
   }
   .sel text {
-    fill: var(--accent-text);
+    fill: #0b0e14;
   }
   text {
     fill: var(--text);

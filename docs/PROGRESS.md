@@ -5,8 +5,8 @@ Update at the end of every work session.
 ## Current milestone
 
 M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
-it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1 + U2 done, waiting
-for the user's look; next U3 (library: artwork, key colours, quality icons, drawer).
+it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U3 done, waiting
+for the user's look; next U4 (Overview dashboard).
 
 ## Status
 
@@ -25,6 +25,7 @@ for the user's look; next U3 (library: artwork, key colours, quality icons, draw
 | M10 Export + missing list | ☐ |
 | U1 Look (tokens, Inter, icons, sidebar, toasts) | ◐ built; waiting for the user's look |
 | U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
+| U3 Library list + track drawer | ◐ built; waiting for the user's look |
 
 ## Open questions for the user
 
@@ -183,3 +184,9 @@ for the user's look; next U3 (library: artwork, key colours, quality icons, draw
   the scratch DB copy of the test library; no browser errors. 533 tests.
   Next: the user looks at it (`uv run cratewise serve`, then Jobs → "Analyze new &
   outdated" to compute the waveforms of all tracks); then U3.
+- 2026-12-25 — U3 built (D-027): cover column (added once to saved layouts), key chips,
+  energy meter, format badges, quality icons, 32 px rows, right-click menu; track drawer
+  with blurred-cover hero, waveform, six tiles, other copies, "in playlists" (new
+  `playlists` field in the track detail API), folded details; coloured key wheel.
+  Checked in Edge (dark, light) on the scratch DB copy; no browser errors. 534 tests.
+  Next: the user looks at it; then U4 (Overview dashboard).

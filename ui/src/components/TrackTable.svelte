@@ -4,9 +4,13 @@
   // 50,000 tracks.
   import { api, type Track, type TrackPage } from '../lib/api'
   import type { Column } from '../lib/columns'
-  import { VERDICTS } from '../lib/format'
   import { play, player, type Neighbours } from '../lib/player.svelte'
+  import Artwork from './Artwork.svelte'
+  import EnergyMeter from './EnergyMeter.svelte'
+  import FormatBadge from './FormatBadge.svelte'
+  import KeyChip from './KeyChip.svelte'
   import PlayIcon from './PlayIcon.svelte'
+  import QualityIcon from './QualityIcon.svelte'
 
   let {
     query,
@@ -21,6 +25,7 @@
     onopen,
     onresize,
     ontotal,
+    onmenu,
   }: {
     query: string
     sort: string
@@ -34,9 +39,11 @@
     onopen: (t: Track) => void
     onresize: (id: string, width: number) => void
     ontotal?: (n: number) => void
+    /** Right-click on a row (after making sure it is selected). */
+    onmenu?: (e: MouseEvent, t: Track) => void
   } = $props()
 
-  const ROW = 28
+  const ROW = 32
   const PAGE = 200
   const OVERSCAN = 15
   const PLAY_W = 34
@@ -145,6 +152,17 @@
     selected = next
   }
 
+  function contextmenu(e: MouseEvent, i: number, t: Track) {
+    if (!onmenu) return
+    e.preventDefault()
+    if (!selected.has(t.id)) {
+      selected = new Set([t.id])
+      anchor = i
+    }
+    cursor = i
+    onmenu(e, t)
+  }
+
   function moveCursor(to: number) {
     if (total === 0) return
     cursor = Math.max(0, Math.min(total - 1, to))
@@ -228,7 +246,7 @@
             >{c.label}{#if sort === c.sort}<span class="arrow">{desc ? '▼' : '▲'}</span>{/if}</button
           >
         {:else}
-          <span>{c.label}</span>
+          <span>{c.kind === 'art' ? '' : c.label}</span>
         {/if}
         <span
           class="grip"
@@ -254,6 +272,7 @@
         aria-rowindex={i + 1}
         onclick={(e) => t && click(e, i, t)}
         ondblclick={() => t && onopen(t)}
+        oncontextmenu={(e) => t && contextmenu(e, i, t)}
       >
         {#if t}
           <div class="cell play" style="width: {PLAY_W}px">
@@ -268,10 +287,18 @@
             <div
               class={['cell', { right: c.align === 'right', center: c.align === 'center' }]}
               style="width: {w(c)}px"
-              title={c.value(t)}
+              title={c.kind ? undefined : c.value(t)}
             >
-              {#if c.id === 'quality' && t.quality_verdict}
-                <span class="badge tone-{VERDICTS[t.quality_verdict]?.tone ?? 'muted'}">{c.value(t)}</span>
+              {#if c.kind === 'art'}
+                <Artwork trackId={t.id} size={26} seed={t.artist} radius="4px" />
+              {:else if c.kind === 'key'}
+                <KeyChip code={t.key_camelot} size="sm" />
+              {:else if c.kind === 'energy'}
+                <EnergyMeter value={t.energy} />
+              {:else if c.kind === 'quality'}
+                <QualityIcon verdict={t.quality_verdict} />
+              {:else if c.kind === 'format'}
+                <FormatBadge ext={t.ext} lossless={t.is_lossless} />
               {:else}
                 {c.value(t)}
               {/if}
@@ -308,14 +335,17 @@
     top: 0;
     z-index: 2;
     display: flex;
-    height: 30px;
+    height: 32px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
   .th {
     position: relative;
-    color: var(--muted);
-    font-weight: 500;
+    color: var(--faint);
+    font-size: 0.72rem;
+    font-weight: 620;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
     user-select: none;
   }
   .sortbtn {
@@ -341,7 +371,7 @@
     cursor: col-resize;
   }
   .grip:hover {
-    background: var(--border);
+    background: var(--accent-soft);
   }
   .body {
     position: relative;
@@ -350,7 +380,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 28px;
+    height: 32px;
     display: flex;
     align-items: center;
     cursor: default;
@@ -363,7 +393,10 @@
     background: var(--surface-2);
   }
   .row.sel {
-    background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+    background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  }
+  .row.sel:hover {
+    background: color-mix(in srgb, var(--accent) 24%, var(--bg));
   }
   .row.active {
     box-shadow: inset 3px 0 0 var(--accent);

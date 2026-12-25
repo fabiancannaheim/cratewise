@@ -457,3 +457,21 @@ lane for network work.
   thumbnails (64 / 160 / 512 px) with **Pillow, now a runtime dependency** (was only in
   the build group). Cached in `<data>/artwork-cache/`, a `.none` marker for files
   without art. Library files are only read.
+
+## D-027 U3: library list and track drawer
+2026-12-25 · accepted
+- New default columns: cover (26 px thumbnail) first, energy as a 5-segment meter after
+  the key. Saved column layouts get a version (`v: 2`); older ones get the cover column
+  added once (the user's choice "artwork on by default"), everything else is kept.
+- Key as a coloured chip, format as a badge (lossless in the accent colour), quality as
+  an icon only (quiet grey tick when fine, amber / red when not; the word on hover):
+  half the test library is "low bitrate", and the pills were louder than the music.
+- Rows 32 px (room for the cover), still dense. Right-click menu on rows: play, details,
+  show in folder, copy paths, analyze again, quarantine (acts on the selection).
+- Track details became a full-height drawer (420 px): cover over a blurred copy of
+  itself, waveform, six tiles (BPM, key, energy, loudness, quality, file), other copies
+  of the song (from duplicate groups, click to open), playlists the file stands for a
+  song in (`GET /api/tracks/{id}` → `playlists`, computed with the playlist matcher),
+  open issues; the rest folded away (sound quality / spectrum, key details, file, tags,
+  analysis runs).
+- The key wheel (filter and Overview) uses the key colours too.
