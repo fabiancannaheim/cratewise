@@ -132,3 +132,25 @@ def thumbnail(
         tmp.write_bytes(thumb)
         tmp.replace(target)
         return target
+
+
+def thumbnail_of_file(cache_dir: Path, key: str, source: Path, size: int) -> Path | None:
+    """Thumbnail of a picture file Cratewise keeps itself (a cover found online)."""
+    size = nearest_size(size)
+    folder = cache_dir / str(size) / "online"
+    target = folder / f"{key}.jpg"
+    with _lock_for(target.name + str(size)):
+        if target.is_file():
+            return target
+        try:
+            data = source.read_bytes()
+        except OSError:
+            return None
+        thumb = make_thumbnail(data, size) if len(data) <= MAX_SOURCE_BYTES else None
+        if thumb is None:
+            return None
+        folder.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".tmp")
+        tmp.write_bytes(thumb)
+        tmp.replace(target)
+        return target

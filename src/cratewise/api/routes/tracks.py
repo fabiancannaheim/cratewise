@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 from cratewise.analyzers.quality import band_spectrum
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
-from cratewise.core.artwork import thumbnail
+from cratewise.core.artwork import thumbnail, thumbnail_of_file
 from cratewise.core.audio import DecodeError, decode
 from cratewise.core.desktop import reveal
 from cratewise.core.playlist_match import playlists_with_track
@@ -207,6 +207,14 @@ def track_artwork(
         paths.data_dir / "artwork-cache", track_id, Path(row["path"]),
         int(row["mtime_ns"] or 0), size,
     )  # fmt: skip
+    if thumb is None:  # no picture in or next to the file: a cover found online?
+        from cratewise.core.identify import cover_file
+
+        online_cover = cover_file(conn, paths.data_dir, track_id)
+        if online_cover is not None:
+            thumb = thumbnail_of_file(
+                paths.data_dir / "artwork-cache", online_cover.stem, online_cover, size
+            )
     if thumb is None:
         return Response(status_code=404, headers={"Cache-Control": ART_CACHE})
     return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": ART_CACHE})

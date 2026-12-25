@@ -1,0 +1,82 @@
+"""The user's keys for online services (R8): in the operating system's password store
+(Windows Credential Manager, macOS Keychain, Secret Service on Linux) via `keyring`,
+never in the database, config.toml, the repo or logs.
+
+Fallback: environment variables (`CRATEWISE_ACOUSTID_CLIENT`, …), e.g. for developers or
+a Linux machine without a password store. An environment variable wins over the store.
+"""
+
+from __future__ import annotations
+
+import os
+
+SERVICE = "cratewise"
+KEYS = {
+    "acoustid_client": "AcoustID application key",
+    "acoustid_user": "AcoustID user key",
+}
+
+
+class KeyStoreError(Exception):
+    """The password store can't be used; the message is meant for the user."""
+
+    user_facing = True
+
+
+def env_name(name: str) -> str:
+    return f"CRATEWISE_{name.upper()}"
+
+
+def _check(name: str) -> None:
+    if name not in KEYS:
+        raise KeyError(name)
+
+
+def get_key(name: str) -> str | None:
+    _check(name)
+    env = os.environ.get(env_name(name), "").strip()
+    if env:
+        return env
+    try:
+        import keyring
+
+        value = keyring.get_password(SERVICE, name)
+    except Exception:  # no usable backend: treat as "not set"
+        return None
+    return value.strip() or None if value else None
+
+
+def key_source(name: str) -> str | None:
+    """'env', 'store' or None (not set). Never the key itself."""
+    _check(name)
+    if os.environ.get(env_name(name), "").strip():
+        return "env"
+    return "store" if get_key(name) else None
+
+
+def set_key(name: str, value: str) -> None:
+    _check(name)
+    value = value.strip()
+    if not value:
+        raise KeyStoreError("The key is empty.")
+    if len(value) > 200 or any(c.isspace() for c in value):
+        raise KeyStoreError("That doesn't look like a key (no spaces, at most 200 characters).")
+    try:
+        import keyring
+
+        keyring.set_password(SERVICE, name, value)
+    except Exception as e:
+        raise KeyStoreError(
+            "This computer's password store can't be used "
+            f"({type(e).__name__}). Set the environment variable {env_name(name)} instead."
+        ) from None
+
+
+def delete_key(name: str) -> None:
+    _check(name)
+    try:
+        import keyring
+
+        keyring.delete_password(SERVICE, name)
+    except Exception:  # not stored, or no backend: nothing to delete
+        pass

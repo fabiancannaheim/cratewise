@@ -38,7 +38,7 @@ PROGRESS_INTERVAL_S = 0.3
 LIBRARY_LOCK = threading.Lock()
 FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 # Talking to online services: own lane, so an import never waits behind a long analysis.
-NET_KINDS = frozenset({"spotify_import"})
+NET_KINDS = frozenset({"spotify_import", "identify"})
 
 
 class JobCancelled(Exception):
@@ -331,6 +331,17 @@ def _spotify_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) ->
     return {"imported": imported, "unchanged": unchanged, "failed": failed}
 
 
+def _identify_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """Identify tracks online (M12): AcoustID + MusicBrainz + Cover Art Archive."""
+    from cratewise.core import identify, spotify
+
+    ctx.phase("Identifying tracks online")
+    return identify.run(
+        ctx.conn, cfg, spotify.data_dir_of(ctx.conn), params,
+        checkpoint=ctx.checkpoint, progress=ctx.progress, error=ctx.error,
+    )  # fmt: skip
+
+
 JOB_KINDS: dict[str, JobFn] = {
     "scan": _scan_job,
     "analyze": _analyze_job,
@@ -339,6 +350,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "apply_actions": _file_action_job,
     "undo_actions": _file_action_job,
     "spotify_import": _spotify_import_job,
+    "identify": _identify_job,
 }
 
 

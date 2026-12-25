@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from cratewise import __version__
-from cratewise.api.routes import cleanup, jobs, playlists, settings, tracks, values
+from cratewise.api.routes import cleanup, jobs, online, playlists, settings, tracks, values
 from cratewise.api.routes import genres as genre_routes
 from cratewise.config import AppPaths, load_config
 from cratewise.core import genres
@@ -97,6 +97,7 @@ def create_app(
     app.include_router(playlists.router)
     app.include_router(values.router)
     app.include_router(genre_routes.router)
+    app.include_router(online.router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():

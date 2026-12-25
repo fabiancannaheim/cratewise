@@ -84,6 +84,15 @@ class SpotifyConfig:
 
 
 @dataclass
+class OnlineConfig:
+    # Each online service is off until the user switches it on (R1, PLAN_ENRICH.md 11).
+    # The keys themselves live in the system's password store (core/keystore.py).
+    acoustid: bool = False
+    musicbrainz: bool = False
+    coverart: bool = False
+
+
+@dataclass
 class ServerConfig:
     port: int = 8765
     open_browser: bool = True
@@ -96,6 +105,7 @@ class Config:
     cleanup: CleanupConfig = field(default_factory=CleanupConfig)
     server: ServerConfig = field(default_factory=ServerConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
+    online: OnlineConfig = field(default_factory=OnlineConfig)
 
 
 _SECTIONS: dict[str, type[Any]] = {
@@ -104,6 +114,7 @@ _SECTIONS: dict[str, type[Any]] = {
     "cleanup": CleanupConfig,
     "server": ServerConfig,
     "spotify": SpotifyConfig,
+    "online": OnlineConfig,
 }
 
 

@@ -133,6 +133,8 @@ class LibTrack:
     key_camelot: str | None = None
     energy: float | None = None
     has_artwork: int | None = None
+    # ISRCs found online (MusicBrainz, M12): a recording can have several
+    isrcs: frozenset[str] = frozenset()
 
     def public(self) -> dict[str, Any]:
         return {
@@ -190,6 +192,19 @@ def build_index(conn: sqlite3.Connection) -> LibraryIndex:
             idx.by_title[t.title_n].append(t)
             for name in t.all:
                 idx.by_artist[name].append(t)
+    extra: dict[int, set[str]] = defaultdict(set)
+    for r in conn.execute(
+        "SELECT track_id, value FROM track_values WHERE field = 'isrc'"
+        " AND (source = 'user' OR status IN ('auto', 'accepted'))"
+    ):
+        extra[r[0]].add(str(r[1]).upper())
+    for tid, codes in extra.items():
+        lt = idx.tracks.get(tid)
+        if lt is None:
+            continue
+        lt.isrcs = frozenset(codes)
+        for code in codes - {lt.isrc}:
+            idx.by_isrc[code].append(lt)
     return idx
 
 
@@ -205,7 +220,9 @@ def library_index(conn: sqlite3.Connection) -> LibraryIndex:
             "SELECT count(*), max(id), max(last_seen_at), sum(status = 'present'),"
             " total(length(coalesce(artist, '')) + length(coalesce(title, ''))"
             " + length(coalesce(mix, '')) + length(coalesce(isrc, ''))),"
-            " total(bpm), total(energy), total(length(key_camelot)), total(has_artwork)"
+            " total(bpm), total(energy), total(length(key_camelot)), total(has_artwork),"
+            " (SELECT count(*) || ':' || coalesce(max(id), 0) FROM track_values"
+            "  WHERE field = 'isrc')"
             " FROM tracks"
         ).fetchone()
     )
@@ -290,7 +307,7 @@ class Verdict:
 
 def _classify(w: Want, t: LibTrack) -> tuple[str, str] | None:
     """(status, reason) of one library track for one playlist entry, or None."""
-    if w.isrc and t.isrc == w.isrc:
+    if w.isrc and (t.isrc == w.isrc or w.isrc in t.isrcs):
         return "owned", "same ISRC (the same recording)"
     rel = _artists(w, t)
     if not rel:

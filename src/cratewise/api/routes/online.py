@@ -1,0 +1,119 @@
+"""Online services API (M12): switches, keys, the request log, identification results
+and the user's yes / no. Starting an identification is a job (`identify`)."""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+
+from cratewise.api.deps import app_paths, db
+from cratewise.config import AppPaths, ConfigError, load_config
+from cratewise.core import identify, keystore, online
+
+router = APIRouter(prefix="/api", tags=["online"])
+
+Conn = Annotated[sqlite3.Connection, Depends(db)]
+Paths = Annotated[AppPaths, Depends(app_paths)]
+
+
+def _config(paths: AppPaths) -> Any:
+    try:
+        return load_config(paths.config_file)
+    except ConfigError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/online")
+def online_status(conn: Conn, paths: Paths) -> dict[str, Any]:
+    cfg = _config(paths)
+    return {
+        "services": [
+            {"name": s.name, "label": s.label, "enabled": online.enabled(cfg.online, s.name)}
+            for s in online.SERVICES.values()
+        ],
+        "keys": {
+            name: {"label": label, "set": keystore.key_source(name)}
+            for name, label in keystore.KEYS.items()
+        },
+        "identify": identify.status_counts(conn),
+        "requests": online.request_counts(conn),
+        "user_agent": online.USER_AGENT,
+    }
+
+
+class KeyBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    value: str = Field(max_length=500)
+
+
+@router.put("/online/keys/{name}")
+def key_set(name: str, body: KeyBody) -> dict[str, Any]:
+    if name not in keystore.KEYS:
+        raise HTTPException(404, f"Unknown key {name!r}.")
+    try:
+        keystore.set_key(name, body.value)
+    except keystore.KeyStoreError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"name": name, "set": keystore.key_source(name)}
+
+
+@router.delete("/online/keys/{name}")
+def key_delete(name: str) -> dict[str, Any]:
+    if name not in keystore.KEYS:
+        raise HTTPException(404, f"Unknown key {name!r}.")
+    keystore.delete_key(name)
+    return {"name": name, "set": keystore.key_source(name)}
+
+
+@router.get("/online/requests")
+def requests_log(
+    conn: Conn, limit: Annotated[int, Query(ge=1, le=1000)] = 200
+) -> list[dict[str, Any]]:
+    return online.recent_requests(conn, limit)
+
+
+# ---------------------------------------------------------------------- identification
+
+
+@router.get("/identify/review")
+def identify_review(conn: Conn, limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict[str, Any]:
+    return identify.review_items(conn, limit)
+
+
+class IdentifyDecide(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(min_length=1, max_length=5000)
+    recording_mbid: str | None = Field(default=None, max_length=64)  # None = "no"
+
+
+@router.post("/identify/decide")
+def identify_decide(
+    body: Annotated[IdentifyDecide, Body()], conn: Conn, paths: Paths
+) -> dict[str, int]:
+    if body.recording_mbid is None:
+        return {"decided": identify.reject(conn, body.track_ids)}
+    client = online.Client(conn, _config(paths).online)
+    try:
+        n = identify.accept(client, paths.data_dir, body.track_ids, body.recording_mbid)
+    except online.OnlineError as e:
+        raise HTTPException(502, str(e)) from e
+    return {"decided": n}
+
+
+class TrackIds(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(min_length=1, max_length=100_000)
+
+
+@router.post("/identify/forget")
+def identify_forget(body: Annotated[TrackIds, Body()], conn: Conn) -> dict[str, int]:
+    """Back to "not looked up" (the next identify run looks these files up again)."""
+    return {"forgotten": identify.forget(conn, body.track_ids)}
+
+
+@router.get("/tracks/{track_id}/identity")
+def track_identity(track_id: int, conn: Conn) -> dict[str, Any] | None:
+    return identify.track_identity(conn, track_id)

@@ -87,8 +87,23 @@ class SpotifyImportJobRequest(BaseModel):
     params: SpotifyImportParams
 
 
+class IdentifyParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] | None = Field(default=None, max_length=100_000)
+    again: bool = False  # also files already looked up (never the ones the user decided)
+
+
+class IdentifyJobRequest(BaseModel):
+    kind: Literal["identify"]
+    params: IdentifyParams = Field(default_factory=IdentifyParams)
+
+
 JobRequest = Annotated[
-    ScanJobRequest | AnalyzeJobRequest | FindJobRequest | SpotifyImportJobRequest,
+    ScanJobRequest
+    | AnalyzeJobRequest
+    | FindJobRequest
+    | SpotifyImportJobRequest
+    | IdentifyJobRequest,
     Field(discriminator="kind"),
 ]
 
