@@ -35,7 +35,7 @@ waiting for the user's look.
 
 - Approximate size of the library (tracks / GB)?
 - Enrich plan (docs/PLAN_ENRICH.md section 14): Q2–Q4, Q10–Q12 need the user.
-- Genre plan (docs/PLAN_GENRES.md section 13): Q-G1 (move the genre tree right after M11?), Q-G2 (first tree), Q-G3–Q-G7.
+- Genre plan (docs/PLAN_GENRES.md section 13): Q-G1–Q-G3 answered; Q-G4–Q-G7 settle while building.
 
 ## Known issues
 
@@ -222,3 +222,7 @@ waiting for the user's look.
   confidence, genre map with an Unmapped list, filters with descendants / only / exclude,
   separate mood / time-of-day / set-role labels (M17), sunburst genre map with drill-down,
   and a first tree of about 65 genres from the test copy's tags. Open questions Q-G1–Q-G7.
+- 2026-12-25 — Genre plan accepted (D-033): the tree comes right after M11, the first tree
+  stays with **Slow House** added (Berlin / Garbicz slow house, 90–110 BPM, aliases
+  Schneckno / Keta Pop), "downtempo" handled per source plus tempo-hint suggestions; one
+  match excludes in genre filters.

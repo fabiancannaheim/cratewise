@@ -69,7 +69,7 @@ R1–R12, the acceptance rules every milestone below must keep:
 | Milestone | What | Online? | Why here |
 |---|---|---|---|
 | M11 | **Value layers + review queue**: the data model of section 3, editing own values, the review UI, "forget source" | no | Everything else writes into it. Also gives the user value editing and "label locking" from the old v3 scope. |
-| M15 | **Own genre tree** (PLAN_GENRES.md): hierarchy with several parents and aliases, the genre map with the file-tag source, filters, genre map view and genre pages | no | Proposed to come right after M11 (Q-G1): works with file tags alone; each later milestone adds its mapper. |
+| M15 | **Own genre tree** (PLAN_GENRES.md): hierarchy with several parents and aliases, the genre map with the file-tag source, filters, genre map view and genre pages | no | Right after M11 (user, Q-G1): works with file tags alone; each later milestone adds its mapper. |
 | M12 | **Identify**: AcoustID + MusicBrainz + Cover Art Archive | yes, opt-in | Biggest win: facts and ISRCs for the whole library, which helps duplicates and Spotify matching. |
 | M13 | **Sound models**: onnxruntime, model download, embeddings, mood/style/instrument heads, arousal/valence, "sounds like" | no (one download) | Offline and needed for the old v3 mood/time-of-day labels. |
 | M14 | **Discogs**: label, catalogue number, genres/styles | yes, opt-in | Fills what MusicBrainz lacks for electronic music. |

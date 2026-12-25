@@ -502,7 +502,8 @@ lane for network work.
 - Order: finish the user's open checks (above all the M7 real-library run), U5–U7 and
   M10 first; then M11 value layers + review → M12 identify (AcoustID, MusicBrainz, Cover
   Art Archive) → M13 sound models → M14 Discogs → M15 own genres / mood / time-of-day →
-  M16 LLM gap filler.
+  M16 LLM gap filler. (Changed by D-033: the genre tree M15 now comes right after M11,
+  and mood / time-of-day / set-role labels become M17.)
 - Three value layers per field: tag (existing `tracks` columns, owned by analyzers), found
   (`track_values` with source, confidence, status, date, link + quote), own (same table,
   `source = user`, never touched by jobs). Shown value: own > tag (unless empty or junk)
@@ -579,7 +580,8 @@ lane for network work.
   skip-to-content link; dialogs keep focus and return it when closed.
 
 ## D-033 Own genre tree, genre map and separate labels
-2026-12-25 · **proposed**, waiting for the user's answers (PLAN_GENRES.md section 13)
+2026-12-25 · **accepted** (the user answered Q-G1–Q-G3; Q-G4–Q-G7 are settled while
+building)
 - Genres form an editable hierarchy with several parents and aliases. Loops are refused
   in the application (closure lookup inside the write transaction; SQLite triggers can't
   recurse), with a startup self-check and a property test.
@@ -594,5 +596,10 @@ lane for network work.
 - Mood, time of day and set role are separate flat label lists, never genres (M17).
 - Seen as a zoomable sunburst with drill-down to genre pages; the outline is the editor
   and the table view.
-- Order: M15 genre tree proposed right after M11 (works with file tags alone); the old
+- Order: M15 genre tree comes right after M11 (works with file tags alone); the old
   M15 label part becomes M17.
+- The seed tree adds **Slow House** under House (aliases Schneckno, Keta Pop, Slow-mo
+  House, Downtempo House), for the slow (90–110 BPM), percussive Berlin / Garbicz house
+  the user calls "downtempo". The word "downtempo" is handled by per-source mappings
+  (own tags → Slow House, Discogs / model → Downtempo) and by tempo hints on genres,
+  which only ever *suggest* a genre (PLAN_GENRES.md 5.5, 9.1).

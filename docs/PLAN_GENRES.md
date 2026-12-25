@@ -1,6 +1,8 @@
 # Plan: own genre tree, labels and the genre map
 
-Status: **proposed** (2026-12-25, D-033), waiting for the user's answers in section 13.
+Status: **accepted** (2026-12-25, D-033). The user answered Q-G1–Q-G3 and accepted the
+first tree with one addition (Slow House, section 9.1). Q-G4–Q-G7 are settled while
+building M15 / M13.
 Part of version 3 "Enrich" (PLAN_ENRICH.md). Docs only: no code, migrations or
 dependencies yet.
 
@@ -35,7 +37,7 @@ dependencies yet.
 
 | When | What | Why |
 |---|---|---|
-| **M15 Genre tree** (proposed to move **right after M11**, before M12) | Tree, aliases, loop checks, the genre map with the **file tag** source, manual genres, filters, the genre map view and genre pages, the Unmapped list | Needs no online source: the Beatport genres already in the file tags give a useful start, and every later source just plugs in a new mapper. The user gets it months earlier. |
+| **M15 Genre tree** (**right after M11**, before M12; decided 2026-12-25) | Tree, aliases, loop checks, the genre map with the **file tag** source, manual genres, filters, the genre map view and genre pages, the Unmapped list | Needs no online source: the Beatport genres already in the file tags give a useful start, and every later source just plugs in a new mapper. The user gets it months earlier. |
 | M12 Identify | adds the **MusicBrainz** mapper | genres come with the recording/release |
 | M13 Sound models | adds the **model style** mapper (the 400 Discogs styles of the EffNet model) | covers files with no or useless tags |
 | M14 Discogs | adds the **Discogs** mapper (genres + styles of the linked release) | the best source for electronic styles |
@@ -51,7 +53,7 @@ in "Electronic" and no deeper; Discogs and the model fill in the rest.
 
 | table | columns | notes |
 |---|---|---|
-| `genres` | id, name, name_norm (unique), description, color_hint, created_by (`seed`/`user`), created_at | `name_norm`: NFC, casefold, `&`→`and`, spaces and punctuation collapsed. |
+| `genres` | id, name, name_norm (unique), description, color_hint, bpm_hint_min, bpm_hint_max, created_by (`seed`/`user`), created_at | `name_norm`: NFC, casefold, `&`→`and`, spaces and punctuation collapsed. `bpm_hint_*`: optional typical tempo, used **only for suggestions** (5.5), never as a filter. |
 | `genre_parents` | child_id, parent_id, PK (child, parent) | Several parents allowed; roots have none. Loop check in section 4. |
 | `genre_aliases` | genre_id, alias, alias_norm (unique) | An alias can't equal another genre's name or alias. |
 | `genre_closure` | ancestor_id, descendant_id, depth | Every genre is its own ancestor (depth 0). **Derived**: rebuilt in the same transaction as any tree change (a few thousand rows at most). Makes "this genre and everything below" one indexed join. |
@@ -153,6 +155,28 @@ anything more specific is known, rule 3.1.4 hides it.
 - Sorted by track count, so the first 10 decisions cover most of the library.
 - A mapping change shows its effect before saving: "412 tracks change genre".
 
+### 5.5 Scene words and tempo hints
+Some genre words mean different things to different people. The clearest case is
+**"downtempo"** (section 9.1): in the Berlin / Garbicz house scene it means slow, groovy
+house around 90–112 BPM; in shop and database jargon it means chill-out in the style of
+Thievery Corporation. Two tools handle this:
+
+- **Mappings per source.** The same raw name can map differently by source: the user's
+  own file tag "Downtempo" → **Slow House**, while Discogs' and the model's "Downtempo"
+  → **Downtempo**. The Unmapped list shows the source next to each name, so this is one
+  decision per source.
+- **Tempo hints (suggestions only).** A genre can carry a typical BPM range. When a
+  track's measured BPM falls inside the range of a *more specific sibling or child*
+  of a genre it already has, Cratewise suggests that genre (status `review`, never
+  automatic):
+  - Deep House / Afro House / Organic House / Tribal House / Downtempo at 88–112 BPM →
+    "Slow House?";
+  - from M13 on, also a house-family model style with high danceability at 88–112 BPM.
+  The user answers Yes / No in the review list (or in bulk on a library selection), and
+  the answer is a user value (3.1.5). Half / double tempo errors (a 104 BPM track read as
+  208) are caught by the existing BPM checks; a hint never fires on BPM values outside
+  60–200.
+
 ## 6. Filtering
 
 - URL parameters, so views can be saved and bookmarked:
@@ -232,7 +256,7 @@ validated colours, hover on everything).
 - Filters work like genres without the descendant part (`label=…`, `label_not=…`).
 - The genre tree never contains these; the Unmapped list can send a name there.
 
-## 9. A first tree (proposal, built from the test copy's tags and the user's scene)
+## 9. The first tree (accepted 2026-12-25; built from the test copy's tags and the user's scene)
 
 Aliases in [brackets]; *also under* marks a second parent. "→" notes how today's tags
 map. The tree is a starting point; everything is editable.
@@ -259,6 +283,9 @@ map. The tree is a starting point; everything is editable.
     - **Soulful House**, **Disco House** [Funky House], **Jackin House**, **Acid House**,
       **Electro House**, **Bass House** *also under Bass*
     - **Amapiano**
+    - **Tribal House**
+    - **Slow House** [Schneckno, Keta Pop, Slow-mo House, Downtempo House] (tempo hint
+      88–112 BPM, section 9.1)
   - **Techno** → "Techno" (1)
     - **Peak Time / Driving Techno** [Techno (Peak Time / Driving)] → (3)
     - **Raw / Deep / Hypnotic Techno**
@@ -290,9 +317,34 @@ map. The tree is a starting point; everything is editable.
 - **World & Latin**: **Latin**, **Afrobeat**, **Brazilian**
 - **Classical & Soundtrack**
 
-About 65 genres, 8 of them with two parents. With today's tags, roughly 270 tracks land deeper
+About 67 genres, 8 of them with two parents. With today's tags, roughly 270 tracks land deeper
 than "Electronic". Beatport's current genre list will be offered as aliases when the
 first Beatport-tagged files arrive (the user re-downloads purchases there).
+
+### 9.1 Slow House (added by the user, 2026-12-25)
+The user collects music from the Berlin / Garbicz-adjacent house scene: slow (about
+90–110 BPM) yet energetic, punchy and very groovy house with many ethnic and percussion
+elements. In the scene it's called "downtempo", "slow house", "Schneckno" or "Keta Pop";
+in professional genre language "downtempo" means something else (chill-out, Thievery
+Corporation).
+
+- It becomes **Slow House**, a child of **House**: it's four-on-the-floor dance music,
+  just slower. The scene names are aliases, so a tag "Schneckno" or "Keta Pop" maps
+  by itself. If the user later hears a real difference (e.g. Keta Pop as the more vocal,
+  poppy side), an alias turns into a child genre in one step.
+- It is **not** under Downtempo, which stays the chill-out branch. The user's own
+  "Downtempo" tags map to Slow House through a per-source mapping (5.5).
+- Neighbours in the tree: Afro House, Organic House and Tribal House share the
+  percussion and ethnic elements but run faster; a track can be Slow House *and* Afro
+  House when both fit.
+- **Where the tracks will come from:** the test copy has 76 tracks between 88 and 112
+  BPM. Their tags say nothing like this: 40 have no genre, 14 "Elektronische Musik",
+  14 "Electronica", 5 "Deep House", 1 "Downtempo", 1 "Organic House / Downtempo". Discogs
+  and MusicBrainz probably have no such style either (to check in M12/M14). So Slow House
+  will mostly come from the user's own clicks, helped by:
+  - the tempo-hint suggestions (5.5);
+  - the library filter BPM 88–112 plus "set genre…" on a selection;
+  - from M13, "sounds like" on a few confirmed Slow House tracks, to find more.
 
 ## 10. API sketch (M15)
 
@@ -336,12 +388,11 @@ no new dependency is needed.
 
 ## 13. Open questions
 
-- **Q-G1** Move the genre tree up to **right after M11** (before MusicBrainz), as
-  proposed in section 2? It works with file tags alone.
-- **Q-G2** Is the first tree (section 9) close to how the user thinks? Anything to add,
-  merge or rename before it becomes the seed?
-- **Q-G3** Exclusion rule: should "House but not Tech House" drop a track that is
-  *both* Deep House and Tech House (proposed: yes, one match excludes)?
+- **Q-G1** ~~Move the genre tree up to right after M11?~~ **Yes** (user, 2026-12-25).
+- **Q-G2** ~~Is the first tree close?~~ **Yes**, plus Slow House for the slow Berlin /
+  Garbicz house scene (section 9.1).
+- **Q-G3** ~~Does one match exclude?~~ **Yes**: "House but not Tech House" drops a track
+  that is both Deep House and Tech House.
 - **Q-G4** Model styles: are uncertain model genres (activation 0.2–0.5) worth showing
   as suggestions, or only the confident ones? To calibrate on the test copy in M13.
 - **Q-G5** MusicBrainz: its genres have "subgenre of" links on the website, but the web
