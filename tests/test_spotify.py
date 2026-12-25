@@ -13,9 +13,9 @@ from fastapi.testclient import TestClient
 
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
-from cratewise.core import playlists, spotify
+from cratewise.core import playlist_export, playlists, spotify
 from cratewise.db import open_database
-from tests.fake_spotify import LIKED, FakeSpotify, running
+from tests.fake_spotify import LIKED, FakeSpotify, running, track
 
 BASE = "http://127.0.0.1:8765"
 WRITE = {"X-Cratewise": "1"}
@@ -333,3 +333,107 @@ def test_matching_api(client: TestClient, paths: AppPaths, tmp_path: Path) -> No
     assert resp.json()["match"]["status"] == "missing"
     bad = client.post(url, json={"track_id": 999, "verdict": "same"}, headers=WRITE)
     assert bad.status_code == 404
+
+
+# ---------------------------------------------------------------------- M10 refresh
+
+
+def test_refresh_fetches_only_changed_playlists(client: TestClient, fake: FakeSpotify) -> None:
+    connect(client, fake)
+    first = import_job(client, {"playlists": ["pl0"], "liked": True})
+    assert first["result"]["unchanged"] == [] and len(first["result"]["imported"]) == 2
+
+    fake.calls.clear()
+    job = import_job(client, {"playlists": ["pl0"], "liked": True, "only_changed": True})
+    assert job["status"] == "completed", job
+    assert sorted(job["result"]["unchanged"]) == ["Liked Songs", "Playlist 0"]
+    assert job["result"]["imported"] == []
+    assert not any(c.endswith("/pl0/items") for c in fake.calls)  # tracks not fetched
+
+    # On Spotify: one song swapped in Playlist 0, one song newly liked.
+    fake.playlists[0] = {**fake.playlists[0], "snapshot_id": "snap0-b"}
+    fake.pl0_tracks = [fake.pl0_tracks[0], fake.pl0_tracks[2], track("t4", "New One", ["X"], None)]
+    fake.liked.insert(
+        0, {"added_at": "2026-12-24T20:00:00Z", "track": track("l-new", "Fresh", ["Y"], None)}
+    )
+    job = import_job(client, {"playlists": ["pl0"], "liked": True, "only_changed": True})
+    got = {r["name"]: (r["tracks"], r["added"], r["removed"]) for r in job["result"]["imported"]}
+    assert got == {"Playlist 0": (3, 1, 1), "Liked Songs": (len(LIKED) + 1, 1, 0)}
+    assert job["result"]["unchanged"] == []
+
+
+# ---------------------------------------------------------------------- M10 export
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Sunset Selection", "Sunset Selection.m3u8"),
+        ('Peak: "Time" / 2026?', "Peak Time 2026.m3u8"),
+        ("CON", "_CON.m3u8"),
+        ("Über Ø 夜 🌙...", "Über Ø 夜 🌙.m3u8"),
+        ("  ", "playlist.m3u8"),
+    ],
+)
+def test_safe_filename(name: str, expected: str) -> None:
+    assert playlist_export.safe_filename(name, "m3u8") == expected
+
+
+def test_search_query_drops_plain_mixes() -> None:
+    q = playlist_export.search_query
+    assert q(["deadmau5"], None, "Strobe", "Radio Edit") == "deadmau5 Strobe"
+    assert q([], "Dennis Ferrer, Kerri", "Hey Hey", "Dennis Ferrer Remix") == (
+        "Dennis Ferrer Kerri Hey Hey Dennis Ferrer Remix"
+    )
+    assert playlist_export.beatport_search("Björk Jóga") == (
+        "https://www.beatport.com/search?q=Bj%C3%B6rk+J%C3%B3ga"
+    )
+
+
+def test_export_m3u8_and_shopping_list(client: TestClient, paths: AppPaths, tmp_path: Path) -> None:
+    from cratewise.core.library import add_root
+    from tests.cleanup_helpers import insert_track, write_file
+
+    music = tmp_path / "Mü sic"
+    music.mkdir()
+    conn = open_database(paths.db_file)
+    root = add_root(conn, music)
+    strobe_path = write_file(music / "Strobe ø.flac", b"x")
+    insert_track(
+        conn, root.id, strobe_path, root=music,
+        artist="deadmau5", title="Strobe", mix="Original Mix", duration_s=637.0,
+    )  # fmt: skip
+    conn.close()
+    pid = client.post(
+        "/api/playlists/import-csv", json={"name": "Peak: Time", "text": EXPORTIFY}, headers=WRITE
+    ).json()["id"]
+
+    resp = client.get(f"/api/playlists/{pid}/export.m3u8")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("audio/x-mpegurl")
+    assert "filename*=UTF-8''Peak%20Time.m3u8" in resp.headers["content-disposition"]
+    assert (resp.headers["x-cratewise-tracks"], resp.headers["x-cratewise-skipped"]) == ("1", "0")
+    assert resp.content.decode("utf-8").splitlines() == [
+        "#EXTM3U",
+        "#PLAYLIST:Peak: Time",
+        "#EXTINF:637,deadmau5 - Strobe (Original Mix)",  # Spotify's Radio Edit: other edit owned
+        str(strobe_path),
+    ]
+
+    missing = client.get(f"/api/playlists/{pid}/missing").json()
+    (cola,) = missing["items"]
+    assert (cola["position"], cola["label"]) == (1, "CamelPhat, Elderbrook \u2013 Cola")
+    assert cola["beatport"].startswith("https://www.beatport.com/search?q=CamelPhat")
+    assert cola["bandcamp"].endswith("&item_type=t")
+    assert missing["text"] == "CamelPhat, Elderbrook \u2013 Cola\n"
+
+    csv_resp = client.get(f"/api/playlists/{pid}/missing.csv")
+    text = csv_resp.content.decode("utf-8")
+    assert text.startswith("\ufeff#,Artist,Title,Mix,Album,Length,ISRC,Status")
+    assert '2,"CamelPhat, Elderbrook",Cola,,Cola,3:46,GBAAA1700001,missing' in text
+    assert "Peak%20Time%20-%20missing.csv" in csv_resp.headers["content-disposition"]
+
+    strobe_path.unlink()  # moved away since the last scan: skipped, and said so
+    resp = client.get(f"/api/playlists/{pid}/export.m3u8")
+    assert (resp.headers["x-cratewise-tracks"], resp.headers["x-cratewise-skipped"]) == ("0", "1")
+    assert client.get("/api/playlists/999/export.m3u8").status_code == 404

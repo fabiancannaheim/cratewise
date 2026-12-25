@@ -193,6 +193,8 @@ and can fix the rest with one click each.
 
 ## M10 — Export + refresh
 
+Status: built 2026-12-25 (D-034); waiting for the user's Rekordbox import test.
+
 Tasks:
 - M3U8 export of the owned tracks (in playlist order) that Rekordbox imports; file name
   from the playlist name; tested with Rekordbox by the user.

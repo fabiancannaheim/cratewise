@@ -22,7 +22,7 @@ waiting for the user's look.
 | M7 Packaging & release | ◐ built; Windows build + self-test pass locally; waiting for the first release run + the user's real-library test |
 | M8 Spotify connect + import | ◐ built; tests against a fake Spotify pass; waiting for the user's real Spotify login |
 | M9 Playlist matching | ◐ built; waiting for the user's check on a real playlist |
-| M10 Export + missing list | ☐ |
+| M10 Export + missing list | ◐ built; waiting for the user's Rekordbox import test |
 | U1 Look (tokens, Inter, icons, sidebar, toasts) | ◐ built; waiting for the user's look |
 | U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
 | U3 Library list + track drawer | ◐ built; waiting for the user's look |
@@ -226,3 +226,7 @@ waiting for the user's look.
   stays with **Slow House** added (Berlin / Garbicz slow house, 90–110 BPM, aliases
   Schneckno / Keta Pop), "downtempo" handled per source plus tempo-hint suggestions; one
   match excludes in genre filters.
+- 2026-12-25 — M10 built (D-034): M3U8 export for Rekordbox, shopping list (copy, CSV,
+  Beatport / Bandcamp search links), refresh of changed Spotify playlists only (Liked
+  Songs by count + newest date), added/removed report. Fixed two old accessibility issues
+  on the playlist page (tabs, coverage bar). Waiting for the user's Rekordbox test.

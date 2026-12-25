@@ -11,6 +11,7 @@ import io
 import json
 import re
 import sqlite3
+from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
@@ -128,8 +129,28 @@ def imported_spotify_ids(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
     return {r["source_id"]: dict(r) for r in rows}
 
 
-def liked_info(count: int) -> PlaylistInfo:
-    return PlaylistInfo(source_id=LIKED_ID, name="Liked Songs", owner=None, track_count=count)
+def liked_info(count: int, snapshot_id: str | None = None) -> PlaylistInfo:
+    return PlaylistInfo(
+        source_id=LIKED_ID, name="Liked Songs", owner=None, track_count=count,
+        snapshot_id=snapshot_id,
+    )  # fmt: skip
+
+
+def liked_snapshot(total: int, newest_added_at: str | None) -> str:
+    """Liked Songs have no snapshot id on Spotify: the count plus the newest "added at"
+    changes whenever a song is liked or unliked (almost always; a refresh fixes the rest)."""
+    return f"liked:{total}:{newest_added_at or ''}"
+
+
+def song_keys(conn: sqlite3.Connection, playlist_id: int) -> Counter[str]:
+    """The songs of a playlist as a multiset (to report what a refresh changed)."""
+    rows = conn.execute(
+        "SELECT external_id, artist, title, mix FROM playlist_items WHERE playlist_id = ?",
+        (playlist_id,),
+    )
+    return Counter(
+        r["external_id"] or f"{r['artist']}|{r['title']}|{r['mix'] or ''}".casefold() for r in rows
+    )
 
 
 # ---------------------------------------------------------------------- CSV

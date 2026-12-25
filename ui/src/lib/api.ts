@@ -55,6 +55,35 @@ export const api = {
   del: <T>(path: string) => request<T>('DELETE', path),
 }
 
+/** Fetch a file from the API and hand it to the browser as a download (saved in the
+ * Downloads folder). Returns the response headers (counts the server reports). */
+export async function download(path: string, params: Params = {}): Promise<Headers> {
+  const resp = await fetch(path + queryString(params))
+  if (!resp.ok) {
+    let msg = `${resp.status} ${resp.statusText}`
+    try {
+      const data = await resp.json()
+      if (typeof data.detail === 'string') msg = data.detail
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(resp.status, msg)
+  }
+  const cd = resp.headers.get('Content-Disposition') ?? ''
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)
+  const plain = /filename="([^"]+)"/i.exec(cd)
+  const name = star ? decodeURIComponent(star[1]) : (plain?.[1] ?? 'download')
+  const url = URL.createObjectURL(await resp.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  return resp.headers
+}
+
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
@@ -426,4 +455,15 @@ export type PlaylistMatch = {
 }
 
 export type MatchedItem = PlaylistItem & { match: PlaylistMatch }
+
+/** A song to buy (M10): search links and "you own another version". */
+export type MissingRow = {
+  position: number
+  status: MatchStatus
+  label: string
+  query: string
+  beatport: string
+  bandcamp: string
+  other_version: string | null
+}
 export type PlaylistDetail = Playlist & { items: MatchedItem[]; counts: MatchCounts }

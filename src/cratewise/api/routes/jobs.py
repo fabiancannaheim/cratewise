@@ -73,6 +73,7 @@ class SpotifyImportParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     playlists: list[str] = Field(default_factory=list, max_length=500)
     liked: bool = False
+    only_changed: bool = False  # refresh: skip playlists whose snapshot didn't change
 
     @model_validator(mode="after")
     def _something(self) -> SpotifyImportParams:

@@ -603,3 +603,22 @@ building)
   the user calls "downtempo". The word "downtempo" is handled by per-source mappings
   (own tags → Slow House, Discogs / model → Downtempo) and by tempo hints on genres,
   which only ever *suggest* a genre (PLAN_GENRES.md 5.5, 9.1).
+
+## D-034 M10: Rekordbox export, shopping list, refresh
+2026-12-25 · accepted
+- **M3U8** (`GET /api/playlists/{id}/export.m3u8`): `#EXTM3U`, `#PLAYLIST:<name>`, then
+  `#EXTINF:<seconds>,<artist> - <title> (<mix>)` and the file's full path as stored, in
+  playlist order, UTF-8, downloaded by the browser (Downloads folder; the server writes
+  nothing). Included: owned, other edit owned, confirmed; "please check" only when the
+  user ticks it. Files gone since the last scan are skipped and counted
+  (`X-Cratewise-Skipped`). File names: Windows-safe, Unicode kept, reserved names
+  prefixed. Rekordbox: File → Import → Import Playlist (to be confirmed by the user).
+- **Shopping list** (`/missing` JSON + text, `/missing.csv`): missing songs (optionally
+  the ones to check) in playlist order with Beatport and Bandcamp *search* links
+  (`beatport.com/search?q=`, `bandcamp.com/search?q=…&item_type=t`), up to two artists +
+  title, plus the mix unless it's a plain one (Original / Extended / Radio …). CSV is
+  UTF-8 with a byte order mark (Excel shows umlauts), comma-separated.
+- **Refresh** (`spotify_import` with `only_changed`): one metadata call per playlist;
+  unchanged snapshot ids are skipped without fetching tracks. Liked Songs has no snapshot
+  id, so Cratewise stores `liked:<count>:<newest added_at>`. The result says per playlist
+  how many songs were added / removed. Decisions survive because they're stored per song.

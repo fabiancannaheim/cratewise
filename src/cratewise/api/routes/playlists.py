@@ -12,12 +12,12 @@ import urllib.parse
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import playlist_match, playlists, spotify
+from cratewise.core import playlist_export, playlist_match, playlists, spotify
 
 router = APIRouter(prefix="/api", tags=["playlists"])
 
@@ -156,6 +156,55 @@ def playlist_get(playlist_id: int, conn: Conn) -> dict[str, Any]:
     p["items"] = playlist_match.match_playlist(conn, playlist_id)
     p["counts"] = playlist_match.summarize(p["items"])
     return p
+
+
+def _download(text: str, filename: str, media_type: str, **headers: str) -> Response:
+    ascii_name = filename.encode("ascii", "replace").decode().replace("?", "_").replace('"', "")
+    quoted = urllib.parse.quote(filename, safe="")
+    return Response(
+        text.encode("utf-8"),
+        media_type=media_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quoted}"
+            ),
+            **headers,
+        },
+    )
+
+
+@router.get("/playlists/{playlist_id}/export.m3u8")
+def playlist_export_m3u8(playlist_id: int, conn: Conn, uncertain: bool = False) -> Response:
+    """Owned files in playlist order as M3U8, for Rekordbox (File > Import > Import Playlist)."""
+    try:
+        out = playlist_export.m3u8(conn, playlist_id, include_uncertain=uncertain)
+    except playlist_export.ExportError as e:
+        raise HTTPException(404, str(e)) from e
+    return _download(
+        out.text, out.filename, "audio/x-mpegurl; charset=utf-8",
+        **{"X-Cratewise-Tracks": str(out.tracks), "X-Cratewise-Skipped": str(len(out.skipped))},
+    )  # fmt: skip
+
+
+@router.get("/playlists/{playlist_id}/missing")
+def playlist_missing(playlist_id: int, conn: Conn, uncertain: bool = False) -> JSONResponse:
+    """The shopping list: missing songs with Beatport / Bandcamp search links."""
+    try:
+        rows = playlist_export.missing(conn, playlist_id, include_uncertain=uncertain)
+    except playlist_export.ExportError as e:
+        raise HTTPException(404, str(e)) from e
+    return JSONResponse({"items": rows, "text": playlist_export.shopping_text(rows)})
+
+
+@router.get("/playlists/{playlist_id}/missing.csv")
+def playlist_missing_csv(playlist_id: int, conn: Conn, uncertain: bool = False) -> Response:
+    try:
+        rows = playlist_export.missing(conn, playlist_id, include_uncertain=uncertain)
+        name = (playlists.get_playlist(conn, playlist_id) or {}).get("name") or "playlist"
+    except playlist_export.ExportError as e:
+        raise HTTPException(404, str(e)) from e
+    filename = playlist_export.safe_filename(f"{name} - missing", "csv")
+    return _download(playlist_export.missing_csv(rows), filename, "text/csv; charset=utf-8")
 
 
 class Decision(BaseModel):

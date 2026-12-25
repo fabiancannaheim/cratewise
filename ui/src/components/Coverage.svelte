@@ -18,10 +18,17 @@
   const total = $derived(ORDER.reduce((n, s) => n + counts[s], 0))
 </script>
 
-<div class="bar" style:height="{height}px" role="img" aria-label={ORDER.map((s) => `${counts[s]} ${STATUS[s].short}`).join(', ')}>
+<!-- clickable parts: a group of buttons; display only: one image with a summary -->
+<div
+  class="bar"
+  style:height="{height}px"
+  role={onpick ? 'group' : 'img'}
+  aria-label={ORDER.map((s) => `${counts[s]} ${STATUS[s].short}`).join(', ')}
+>
   {#each ORDER as s (s)}
     {#if counts[s] > 0}
       <button
+        aria-hidden={onpick ? undefined : 'true'}
         class={['seg', { dim: active && active !== s }]}
         style:flex-grow={counts[s]}
         style:background={STATUS[s].color}

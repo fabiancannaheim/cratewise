@@ -144,3 +144,9 @@ each playlist; cover mosaics for playlists without an image.
 
 Ctrl+K command palette, `?` shortcut sheet, Undo in the message after quarantining,
 skip link and screen-reader names throughout; axe-core reports no violations.
+
+## Playlist export (M10, D-034)
+
+Playlist page: **Export for Rekordbox (n)** (M3U8 download), **Copy shopping list**,
+CSV download, refresh from Spotify, "include the ones to check"; each missing row has
+Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for all.

@@ -455,6 +455,13 @@ class SpotifyClient:
     def liked_count(self) -> int:
         return int(self.get("/me/tracks", {"limit": 1}).get("total") or 0)
 
+    def liked_state(self) -> tuple[int, str | None]:
+        """(number of liked songs, when the newest was liked): one cheap call."""
+        page = self.get("/me/tracks", {"limit": 1})
+        items = page.get("items") or []
+        newest = items[0].get("added_at") if items and isinstance(items[0], dict) else None
+        return int(page.get("total") or 0), newest
+
     def playlist(self, playlist_id: str) -> PlaylistInfo:
         quoted = urllib.parse.quote(playlist_id, safe="")
         return parse_playlist(self.get(f"/playlists/{quoted}"))

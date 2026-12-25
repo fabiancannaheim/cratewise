@@ -80,17 +80,47 @@
       if (job.kind !== 'spotify_import') return
       loadImported()
       if (status?.connected) loadRemote()
-      if (job.status === 'completed') {
-        const r = job.result as { imported?: { name: string; tracks: number }[]; failed?: number } | null
-        const n = r?.imported?.length ?? 0
-        say(
-          `Imported ${n} playlist${n === 1 ? '' : 's'}.` +
-            (r?.failed ? ` ${r.failed} couldn't be imported: see Jobs for the reason.` : ''),
-          !!r?.failed,
-        )
-      } else say(job.message ?? `Import ${job.status}.`, true)
+      if (job.status === 'completed') say(importSummary(job.result as ImportResult | null), !!(job.result as ImportResult)?.failed)
+      else say(job.message ?? `Import ${job.status}.`, true)
     })
   })
+
+  type ImportResult = {
+    imported?: { name: string; tracks: number; added?: number; removed?: number }[]
+    unchanged?: string[]
+    failed?: number
+  }
+
+  /** "Playlist 0: 3 new, 1 removed · 2 already up to date". */
+  function importSummary(r: ImportResult | null): string {
+    const parts: string[] = []
+    for (const p of r?.imported ?? []) {
+      if (p.added === undefined) parts.push(`Imported ${p.name} (${p.tracks} tracks)`)
+      else if (!p.added && !p.removed) parts.push(`${p.name}: same tracks, new order or details`)
+      else parts.push(`${p.name}: ${p.added} new, ${p.removed} removed`)
+    }
+    const same = r?.unchanged?.length ?? 0
+    if (same) parts.push(same === 1 && !parts.length ? `${r!.unchanged![0]} is up to date` : `${same} already up to date`)
+    if (r?.failed) parts.push(`${r.failed} couldn't be imported: see Jobs for the reason`)
+    return (parts.join(' · ') || 'Nothing to import') + '.'
+  }
+
+  async function refreshAll() {
+    const spot = imported.filter((p) => p.source !== 'csv' && p.source_id)
+    try {
+      await api.post('/api/jobs', {
+        kind: 'spotify_import',
+        params: {
+          playlists: spot.filter((p) => p.source === 'spotify').map((p) => p.source_id),
+          liked: spot.some((p) => p.source === 'spotify_liked'),
+          only_changed: true,
+        },
+      })
+      say('Checking Spotify for changes…')
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
 
   function toggle(id: string) {
     const next = new Set(picked)
@@ -172,7 +202,14 @@
 
     {#if imported.length}
       <section>
-        <h2>Imported</h2>
+        <div class="imported-head">
+          <h2>Imported</h2>
+          {#if imported.some((p) => p.source !== 'csv')}
+            <button class="small" onclick={refreshAll} title="Get changes from Spotify (only changed playlists are fetched)"
+              >Refresh from Spotify</button
+            >
+          {/if}
+        </div>
         <div class="cards">
           {#each imported as p (p.id)}
             <div class="card pl">
@@ -371,5 +408,10 @@
   }
   tr.sel td {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .imported-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 </style>

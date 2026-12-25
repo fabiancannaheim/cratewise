@@ -1,9 +1,15 @@
 <script lang="ts">
   // One imported playlist, matched against the library (M9, docs/PLAN_V2.md).
   // Left: the song as Spotify has it. Right: your file, with one-click fixes.
+  import { ClipboardList, Download, FileSpreadsheet, RefreshCw } from '@lucide/svelte'
+  import { onMount } from 'svelte'
+  import { toast } from '../lib/toast.svelte'
+  import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
   import {
     api,
+    download,
     errorText,
+    type MissingRow,
     type MatchedFile,
     type MatchedItem,
     type MatchStatus,
@@ -36,14 +42,96 @@
     load(id)
   })
 
+  let shop = $state<Map<number, MissingRow>>(new Map())
+  let withUncertain = $state(false)
+  let exporting = $state(false)
+
   async function load(pid: number) {
     error = null
     try {
       detail = await api.get<PlaylistDetail>(`/api/playlists/${pid}`)
+      const m = await api.get<{ items: MissingRow[] }>(`/api/playlists/${pid}/missing`)
+      shop = new Map(m.items.map((r) => [r.position, r]))
     } catch (e) {
       error = errorText(e)
     }
   }
+
+  // ---- M10: export for Rekordbox, shopping list, refresh
+
+  const exportCount = $derived(
+    detail ? detail.counts.owned + detail.counts.owned_edit + (withUncertain ? detail.counts.uncertain : 0) : 0,
+  )
+
+  async function exportM3u8() {
+    if (!detail) return
+    exporting = true
+    try {
+      const h = await download(`/api/playlists/${detail.id}/export.m3u8`, { uncertain: withUncertain })
+      const n = Number(h.get('X-Cratewise-Tracks') ?? 0)
+      const skipped = Number(h.get('X-Cratewise-Skipped') ?? 0)
+      toast(
+        `Saved ${n} track${n === 1 ? '' : 's'} to your Downloads folder. In Rekordbox: File → Import → Import Playlist.` +
+          (skipped ? ` ${skipped} file${skipped === 1 ? ' was' : 's were'} not found (moved?): scan again.` : ''),
+        { tone: skipped ? 'error' : 'ok', timeout: 12000 },
+      )
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      exporting = false
+    }
+  }
+
+  async function copyShopping() {
+    if (!detail) return
+    try {
+      const m = await api.get<{ text: string; items: MissingRow[] }>(`/api/playlists/${detail.id}/missing`, {
+        uncertain: withUncertain,
+      })
+      await navigator.clipboard.writeText(m.text)
+      toast(`Copied ${m.items.length} track${m.items.length === 1 ? '' : 's'} to buy.`)
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+
+  async function downloadCsv() {
+    if (!detail) return
+    try {
+      await download(`/api/playlists/${detail.id}/missing.csv`, { uncertain: withUncertain })
+      toast('Saved the shopping list (CSV) to your Downloads folder.')
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+
+  let refreshJob = $state<number | null>(null)
+  const refreshing = $derived(
+    refreshJob !== null && jobState.jobs.some((j) => j.id === refreshJob && ['queued', 'running'].includes(j.status)),
+  )
+
+  async function refresh() {
+    if (!detail || !detail.source_id) return
+    const liked = detail.source === 'spotify_liked'
+    try {
+      const job = await api.post<{ id: number }>('/api/jobs', {
+        kind: 'spotify_import',
+        params: { playlists: liked ? [] : [detail.source_id], liked, only_changed: true },
+      })
+      refreshJob = job.id
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+
+  onMount(() =>
+    whenJobFinishes((job) => {
+      if (job.id === refreshJob && detail) {
+        refreshJob = null
+        load(detail.id)
+      }
+    }),
+  )
 
   const items = $derived.by(() => {
     if (!detail) return []
@@ -169,6 +257,28 @@
           {#if detail.url}· <a href={detail.url} target="_blank" rel="noreferrer">open in Spotify ↗</a>{/if}
         </div>
       </div>
+      <div class="actions">
+        <button class="primary" onclick={exportM3u8} disabled={exporting || !exportCount}
+          title="An M3U8 playlist file with your files in playlist order"
+          ><Download size={15} /> Export for Rekordbox ({exportCount})</button
+        >
+        <button onclick={copyShopping} disabled={!(detail.counts.missing || (withUncertain && detail.counts.uncertain))}
+          title="Copy the tracks to buy as text"><ClipboardList size={15} /> Copy shopping list</button
+        >
+        <button class="icon" onclick={downloadCsv} title="Shopping list as CSV (with Beatport / Bandcamp links)"
+          aria-label="Download the shopping list as CSV"><FileSpreadsheet size={16} /></button
+        >
+        {#if detail.source !== 'csv'}
+          <button class="icon" onclick={refresh} disabled={refreshing} title="Get changes from Spotify"
+            aria-label="Refresh from Spotify"><RefreshCw size={16} class={refreshing ? 'spin' : ''} /></button
+          >
+        {/if}
+        {#if detail.counts.uncertain}
+          <label class="small muted check"
+            ><input type="checkbox" bind:checked={withUncertain} /> include the {detail.counts.uncertain} to check</label
+          >
+        {/if}
+      </div>
       <div class="score">
         <div class="pct">{Math.round(ownedShare(detail.counts) * 100)}<span>%</span></div>
         <div class="muted small">in your library</div>
@@ -177,7 +287,8 @@
 
     <div class="summary card">
       <Coverage counts={detail.counts} height={12} active={show === 'all' ? null : show} onpick={(s) => (show = show === s ? 'all' : s)} />
-      <div class="tabs" role="tablist">
+      <div class="tabs">
+        <div class="tablist" role="tablist" aria-label="Show">
         <button role="tab" aria-selected={show === 'all'} class={{ on: show === 'all' }} onclick={() => (show = 'all')}>
           All <span class="n">{total}</span>
         </button>
@@ -194,8 +305,9 @@
             <span class="n">{detail.counts[s]}</span>
           </button>
         {/each}
+        </div>
         <span class="spacer"></span>
-        <input class="find" placeholder="Filter…" bind:value={query} />
+        <input class="find" placeholder="Filter…" aria-label="Filter the tracks" bind:value={query} />
       </div>
     </div>
 
@@ -264,6 +376,9 @@
             {:else}
               <div class="file muted">Not found</div>
             {/if}
+            {#if it.match.status === 'missing' && shop.get(it.position)}
+              {@render buy(shop.get(it.position)!)}
+            {/if}
           </div>
 
           <div class="acts">
@@ -306,7 +421,48 @@
   {/if}
 </div>
 
+{#snippet buy(r: MissingRow)}
+  <span class="buy small">
+    <a href={r.beatport} target="_blank" rel="noopener noreferrer" title="Search on Beatport: {r.query}">Beatport ↗</a>
+    <a href={r.bandcamp} target="_blank" rel="noopener noreferrer" title="Search on Bandcamp: {r.query}">Bandcamp ↗</a>
+  </span>
+{/snippet}
+
 <style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    align-self: flex-end;
+    justify-content: flex-end;
+    max-width: 440px;
+  }
+  .actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .check {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+  }
+  .buy {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .actions :global(.spin) {
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
   .view {
     max-width: 1200px;
   }
@@ -381,6 +537,9 @@
     align-items: center;
     margin-top: 0.7rem;
     flex-wrap: wrap;
+  }
+  .tablist {
+    display: contents;
   }
   .tabs button {
     background: none;

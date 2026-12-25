@@ -271,7 +271,11 @@ def _file_action_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> di
 
 
 def _spotify_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
-    """Import Spotify playlists (and/or Liked Songs) into the database. Read-only on Spotify."""
+    """Import Spotify playlists (and/or Liked Songs) into the database. Read-only on Spotify.
+
+    `only_changed` (refresh, M10): playlists whose snapshot didn't change since the last
+    import are skipped without fetching their tracks.
+    """
     from cratewise.core import playlists, spotify
 
     client = spotify.SpotifyClient(spotify.data_dir_of(ctx.conn), cfg.spotify.client_id)
@@ -279,14 +283,28 @@ def _spotify_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) ->
         params.get("playlists") or []
     )
     imported: list[dict[str, Any]] = []
+    unchanged: list[str] = []
     failed = 0
+    known = playlists.imported_spotify_ids(ctx.conn)
     for n, pid in enumerate(targets, 1):
         ctx.checkpoint()
         try:
             if pid == spotify.LIKED_ID:
-                source, info = "spotify_liked", playlists.liked_info(client.liked_count())
+                total, newest = client.liked_state()
+                snap = playlists.liked_snapshot(total, newest)
+                source, info = "spotify_liked", playlists.liked_info(total, snap)
             else:
                 source, info = "spotify", client.playlist(pid)
+            before = known.get(info.source_id or "")
+            if (
+                params.get("only_changed")
+                and before
+                and info.snapshot_id
+                and before["snapshot_id"] == info.snapshot_id
+            ):
+                unchanged.append(info.name)
+                continue
+            old = playlists.song_keys(ctx.conn, before["id"]) if before else None
             ctx.phase(f"Importing {info.name} ({n} of {len(targets)})")
             ctx.progress(0, info.track_count or None)
             items = (
@@ -296,13 +314,18 @@ def _spotify_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) ->
             )
             ctx.checkpoint()
             new_id = playlists.save_playlist(ctx.conn, source, info, items)
-            imported.append({"id": new_id, "name": info.name, "tracks": len(items)})
+            row: dict[str, Any] = {"id": new_id, "name": info.name, "tracks": len(items)}
+            if old is not None:
+                new = playlists.song_keys(ctx.conn, new_id)
+                row["added"] = sum((new - old).values())
+                row["removed"] = sum((old - new).values())
+            imported.append(row)
         except spotify.NotConnected:
             raise
         except spotify.SpotifyError as e:
             failed += 1
             ctx.error(str(e), path=f"Spotify playlist {pid}")
-    return {"imported": imported, "failed": failed}
+    return {"imported": imported, "unchanged": unchanged, "failed": failed}
 
 
 JOB_KINDS: dict[str, JobFn] = {

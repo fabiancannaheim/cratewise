@@ -54,6 +54,10 @@ class FakeSpotify:
         self.forbid = False  # 403 for every API call (user not added to the app)
         self.calls: list[str] = []
         self.port = 0
+        # what's on "Spotify" right now; tests change these to test refreshing
+        self.playlists = [dict(p) for p in PLAYLISTS]
+        self.pl0_tracks = list(PL0_TRACKS)
+        self.liked = [{"added_at": "2026-01-01T00:00:00Z", "track": t} for t in LIKED]
 
     @property
     def accounts_url(self) -> str:
@@ -119,19 +123,18 @@ class FakeSpotify:
         if path == "/me":
             return 200, {"id": "dj123", "display_name": "DJ Test"}, {}
         if path == "/me/playlists":
-            return 200, self.page(path, PLAYLISTS, query), {}
-        if path == "/me/tracks":  # older item shape
-            items = [{"added_at": "2026-01-01T00:00:00Z", "track": t} for t in LIKED]
-            return 200, self.page(path, items, query), {}
+            return 200, self.page(path, self.playlists, query), {}
+        if path == "/me/tracks":  # older item shape, newest first
+            return 200, self.page(path, self.liked, query), {}
         if path == "/playlists/pl0":
-            return 200, PLAYLISTS[0], {}
+            return 200, self.playlists[0], {}
         if path == "/playlists/pl0/items":  # 2026 shape: "item" + a boolean "track"
-            items = [{"added_at": None, "item": t, "track": True} for t in PL0_TRACKS]
+            items = [{"added_at": None, "item": t, "track": True} for t in self.pl0_tracks]
             items.append({"item": {"type": "episode", "id": "e1", "name": "A podcast"}})
             items.append({"item": None, "track": None})
             return 200, self.page(path, items, query), {}
         if path == "/playlists/old":
-            return 200, {**PLAYLISTS[1], "id": "old"}, {}
+            return 200, {**self.playlists[1], "id": "old"}, {}
         if path == "/playlists/old/tracks":  # before the 2026 rename only /tracks exists
             items = [{"track": t} for t in PL0_TRACKS[:1]]
             return 200, self.page(path, items, query), {}
