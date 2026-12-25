@@ -5,7 +5,8 @@ Update at the end of every work session.
 ## Current milestone
 
 M15 — Own genre tree (docs/PLAN_GENRES.md, D-037): built, waiting for the user's try-out.
-Next: M18 USB export (docs/PLAN_USB.md) or M12, depending on Q-U4. Still open from
+Next: M12 Identify (AcoustID, MusicBrainz, Cover Art Archive; docs/PLAN_ENRICH.md), then
+M18 USB export (user, 2026-12-26). Still open from
 earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 ## Status
@@ -32,14 +33,13 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
 | U7 Palette, shortcuts, undo message, accessibility | ☑ user: Undo in the message works |
 | M11 Value layers + review | ☑ user: everything works (2026-12-25) |
 | M15 Own genre tree | ◐ built (2026-12-25); waiting for the user's try-out |
-| M18 USB export (XDJ-1000MK2) | ☐ planned (docs/PLAN_USB.md); Q-U1–Q-U5 open |
+| M18 USB export (XDJ-1000MK2) | ☐ planned (docs/PLAN_USB.md); Q-U1–Q-U5 answered; after M12 |
 
 ## Open questions for the user
 
 - Approximate size of the library (tracks / GB)?
 - Enrich plan (docs/PLAN_ENRICH.md section 14): Q2–Q4, Q10–Q12 need the user.
 - Genre plan (docs/PLAN_GENRES.md section 13): Q-G6/Q-G7 settled in M15 (D-037; user to confirm); Q-G4/Q-G5 in M13/M12.
-- USB export (docs/PLAN_USB.md): Q-U1–Q-U5, including when to build M18 (Q-U4).
 
 ## Known issues
 
@@ -257,3 +257,7 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
   palette entries. 598 tests pass; ruff, mypy (3 platforms), svelte-check clean; axe
   clean in both themes. Test copy: all tags map from the seed. Next: user try-out, then
   M18 or M12 (Q-U4).
+- 2026-12-26 — User answered the USB questions (PLAN_USB.md section 8, D-036): WAV + MP3,
+  dedicated empty sticks, Rekordbox 7 with grids for some files; `exportExt.pdb` not
+  needed for the XDJ-1000MK2 (researched; confirm in the spike). Order: M12 first, then
+  M18.

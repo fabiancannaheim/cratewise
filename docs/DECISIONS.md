@@ -679,7 +679,10 @@ building)
   crate-digger spec, with cdj-export and rekordcrate as references). Verified against a
   Rekordbox-made reference stick and on the user's XDJ-1000MK2.
 - Dedicated sticks only at first; a Rekordbox-made stick is refused, not modified.
-- **Order:** proposed right after M15 (Q-U4).
+- **Order:** after M12 (user, 2026-12-26, Q-U4).
+- **Answers (2026-12-26):** WAV and MP3 (Q-U1); write `export.pdb` + ANLZ only, no
+  `exportExt.pdb`, to be confirmed in the spike (Q-U2); dedicated empty sticks only
+  (Q-U3); Rekordbox 7, grids for some files only, so both grid sources are built (Q-U5).
 
 ## D-037 M15: own genre tree, genre map, track genres
 2026-12-25 · built

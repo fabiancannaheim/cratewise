@@ -168,23 +168,29 @@ Other ANLZ content:
 - **M18 USB export**, its own milestone; it needs no online service.
 - Prerequisites: M10 (playlists to export), M11 (shown values). M15 (genres) is nice to
   have for the Genre menu.
-- Proposed order: **right after M15**, because the user wants to play from it. It comes
-  before the online enrichment milestones; the user confirms the order (Q-U4).
+- Order (user, 2026-12-26, Q-U4): **after M12** (Identify).
 - Version: it belongs to "Play" (version 6, "backup/USB sync helper") but is pulled
   forward as M18.
 
 ## 8. Open questions
 
-- **Q-U1** Which formats does the user's XDJ-1000MK2 actually play from USB (FLAC needs
-  firmware ≥ ?; check the manual and the user's firmware version)? Should unsupported
-  files be transcoded (later) or swapped for a playable copy (M18)?
-- **Q-U2** Does the XDJ-1000MK2 need `exportExt.pdb` at all? (Check with the reference
-  stick.)
-- **Q-U3** Add to a stick Rekordbox made, or only use dedicated Cratewise sticks?
-  Proposed for M18: dedicated sticks; a Rekordbox stick is refused with an explanation.
-- **Q-U4** Order: M18 right after M15, before the online milestones?
-- **Q-U5** Does the user's Rekordbox already hold grids for most of their files (3.1)?
-  Which Rekordbox version (6 or 7) is installed?
+- **Q-U1** ✔ (user, 2026-12-26) The user plays **WAV and MP3**; both play on the
+  XDJ-1000MK2. Other formats (FLAC, ALAC) are listed with the "use a playable copy"
+  option; no transcoding in M18.
+- **Q-U2** ✔ (researched 2026-12-26; the user left it to us) The XDJ-1000MK2 (2017) is
+  older than `exportExt.pdb` (Rekordbox 6) and the OneLibrary `exportLibrary.db`
+  (Rekordbox 7.3). Rekordbox keeps writing `export.pdb` precisely so that older players
+  keep working ([OneLibrary FAQ](https://rekordbox.com/en/support/faq/onelibrary-7)).
+  So M18 writes `export.pdb` + ANLZ files only. Still to confirm in the spike: the stick
+  works on the player without `exportExt.pdb`, and Rekordbox on the computer accepts it
+  (if it insists on the file, write a minimal empty one).
+- **Q-U3** ✔ (user) Dedicated sticks only: a regular, empty USB stick. A stick that
+  Rekordbox already wrote to is refused with an explanation.
+- **Q-U4** ✔ (user) **Not next.** The online milestone M12 (Identify) comes first; M18
+  after it.
+- **Q-U5** ✔ (user) Some files have a Rekordbox grid, others not; **Rekordbox 7** is
+  installed. So both 3.1 (read Rekordbox 7's grids read-only, `master.db` via
+  pyrekordbox, which supports version 7) and 3.2 (own grid analyzer) are needed.
 
 ## Sources (read 2026-12-25)
 

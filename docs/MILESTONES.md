@@ -218,7 +218,7 @@ Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 ide
 (AcoustID, MusicBrainz, Cover Art Archive), M13 sound models, M14 Discogs, M15 own genre
 tree (docs/PLAN_GENRES.md, D-033; comes right after M11), M16 LLM gap filler,
 M17 mood / time-of-day / set-role labels, M18 USB export for the XDJ-1000MK2
-(docs/PLAN_USB.md, D-036; proposed right after M15). Full acceptance criteria are written
+(docs/PLAN_USB.md, D-036; after M12, user 2026-12-26). Full acceptance criteria are written
 here when each milestone starts, after the user has answered the open questions.
 
 ### M15 — Own genre tree (built 2026-12-25, D-037)
