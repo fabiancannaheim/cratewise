@@ -397,7 +397,11 @@ def test_api_edit_review_and_forget(client: tuple[TestClient, dict[str, int]]) -
             break
         time.sleep(0.05)
     review = c.get("/api/review").json()
-    assert c.get("/api/review/count").json() == {"tracks": review["total"], "genres": 0, "identify": 0}
+    assert c.get("/api/review/count").json() == {
+        "tracks": review["total"],
+        "genres": 0,
+        "identify": 0,
+    }
     sources = {s["source"] for s in c.get("/api/value-sources").json()}
     assert "user" in sources
     assert c.delete("/api/value-sources/user", headers=WRITE).json()["removed"] == 1
