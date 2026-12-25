@@ -61,9 +61,9 @@ Spotify. Not necessarily a programmer.
 |---|---|---|
 | 1 | Know & clean | Scan, analyze, explore, duplicates, issues, quarantine/undo |
 | 2 | Spotify match (in progress, docs/PLAN_V2.md) | Import Spotify playlists; match each track to own files (ISRC, else artist/title/mix + duration); show owned / missing / uncertain; export the rebuilt playlist (M3U, later Rekordbox); missing tracks as a shopping list |
-| 3 | Enrich | User genre list, mood & time-of-day labels (rules + local audio models), correction loop, label locking |
+| 3 | Enrich (planned, docs/PLAN_ENRICH.md, D-029) | Value layers (tag / found / own, own always wins) + review queue; identify via AcoustID + MusicBrainz + Cover Art Archive; local sound models (mood, style, instruments, arousal/valence, "sounds like"); Discogs label/catalogue/styles; user genre list, mood & time-of-day labels; LLM gap filler (opt-in, paid, verified). Milestones M11–M16 |
 | 4 | Flow | Inbox folder workflow (rename, tag, dedupe, file), tag writing, Rekordbox XML playlist export (smart playlists by genre/mood/BPM) |
-| 5 | Connect | Discogs/MusicBrainz tag repair, Beatport/Bandcamp shopping list |
+| 5 | Connect | Beatport/Bandcamp shopping list, further integrations (Discogs/MusicBrainz moved to version 3; writing the repaired tags is version 4) |
 | 6 | Play | Set builder (next-track suggestions by BPM, Camelot key, energy, mood), backup/USB sync helper |
 
 Each roadmap item must be addable as a plugin or new module **without changing the core

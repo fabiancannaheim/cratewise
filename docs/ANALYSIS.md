@@ -139,8 +139,10 @@ truncated = true` plus a warning (a cut-off download).
 ## fingerprint
 
 Chromaprint via the bundled `fpcalc`, fed with the already decoded audio (s16le 11,025 Hz
-mono on stdin, `-raw -json -length 120`), so the file isn't read twice. The result is the
-same as letting fpcalc decode the file. Stored as a little-endian uint32 BLOB plus the
+mono on stdin, `-raw -json -length 120`), so the file isn't read twice. The result is
+almost the same as letting fpcalc decode the file: same length, 1–3 % of bits differ
+(different decoder and resampler; checked 2026-12-25 on 8 test tracks), which doesn't
+matter for duplicate matching. For AcoustID lookups see PLAN_ENRICH.md section 4. Stored as a little-endian uint32 BLOB plus the
 duration. Matching happens in the duplicate finder (M6), not here.
 
 ## waveform

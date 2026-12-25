@@ -209,3 +209,10 @@ shopping list for the rest.
 Plan version 2 (Enrich) together with the user: collect their genre list and
 mood/time-of-day definitions, then design `labels`, rules, ONNX models and the
 correction loop. Write `docs/PLAN_V2.md` before coding.
+
+## M11–M16 — Enrich (version 3, proposed)
+
+Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 identify
+(AcoustID, MusicBrainz, Cover Art Archive), M13 sound models, M14 Discogs, M15 own genres
+and mood / time-of-day labels, M16 LLM gap filler. Full acceptance criteria are written
+here when each milestone starts, after the user has answered the open questions.

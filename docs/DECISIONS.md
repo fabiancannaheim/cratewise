@@ -496,3 +496,31 @@ lane for network work.
   `--serious`, bad).
 - New endpoint `GET /api/stats/insights` (health, genres, labels, added per month),
   separate from `/api/stats` so neither gets slow; both < 0.5 s at 50k tracks.
+
+## D-029 Enrich plan (version 3 + database part of version 5)
+2026-12-25 · **proposed**, waiting for the user's answers (PLAN_ENRICH.md section 14)
+- Order: finish the user's open checks (above all the M7 real-library run), U5–U7 and
+  M10 first; then M11 value layers + review → M12 identify (AcoustID, MusicBrainz, Cover
+  Art Archive) → M13 sound models → M14 Discogs → M15 own genres / mood / time-of-day →
+  M16 LLM gap filler.
+- Three value layers per field: tag (existing `tracks` columns, owned by analyzers), found
+  (`track_values` with source, confidence, status, date, link + quote), own (same table,
+  `source = user`, never touched by jobs). Shown value: own > tag (unless empty or junk)
+  > accepted found value by per-field source priority. Materialized in `track_display`;
+  search indexes shown + tag values.
+- Fingerprints: the stored raw 120 s values are compressed in Python to AcoustID's format
+  (checked identical to fpcalc's output); no re-decoding.
+- Identification: auto-accept only with score ≥ 0.90, length within 3 s, no version
+  conflict (D-024 rule) and agreeing or missing names; ask in between; reject on version
+  conflict or low score. Year = recording's first release date; release chosen by tag
+  match, then official single/EP, non-compilation, earliest.
+- Found values per file, shared through a per-entity cache; own values offered for all
+  copies; on resolve they move to the keeper (undoable).
+- Sound models: official Essentia ONNX files (EffNet + heads, MusiCNN + DEAM), downloaded
+  on request with license acceptance (CC BY-NC-ND/SA, non-commercial), never bundled.
+  Arousal is a new field; `energy` keeps its library-relative meaning.
+- LLM: provider-neutral, user-triggered only, structured answer with URL + quote per
+  value, "not found" valid, every source re-checked by Cratewise, never auto-accepted, no
+  audio values, cost estimate + monthly limit.
+- Online services off by default, each switched on separately; keys in the OS credential
+  store; a request log shows what was sent.

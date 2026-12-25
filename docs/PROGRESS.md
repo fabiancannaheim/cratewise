@@ -31,6 +31,7 @@ for the user's look; next U5.
 ## Open questions for the user
 
 - Approximate size of the library (tracks / GB)?
+- Enrich plan (docs/PLAN_ENRICH.md section 14): Q2–Q4, Q10–Q12 need the user.
 
 ## Known issues
 
@@ -196,3 +197,8 @@ for the user's look; next U5.
   bars, growth line, years, genres, labels), table view per chart; new
   `/api/stats/insights`. Checked in Edge (dark, light), no browser errors. 536 tests.
   Perf tests are borderline when the machine is busy (also without these changes).
+- 2026-12-25 — Planning only: docs/PLAN_ENRICH.md (version 3 Enrich, D-029 proposed,
+  milestones M11–M16), roadmap updated. Facts checked in the official docs (linked).
+  Scratch experiments (no app code): Python fingerprint compression = fpcalc output 5/5;
+  stored fingerprints differ 1–3 % bits from `fpcalc <file>` (ANALYSIS.md corrected);
+  Essentia EffNet ONNX runs at ~0.6 s per track (3 × 30 s) on this laptop.

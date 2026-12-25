@@ -246,3 +246,9 @@ next to it (data folder), so a database backup or copy never carries account acc
 
 Because a *file* is the unit in `tracks`, labels in v2 should attach to the duplicate
 group's keeper and be copied/propagated on resolution. Decide details in v2.
+
+## Planned (version 3, not migrated yet)
+
+`track_values` (found and own values with provenance), `track_display` (the shown value
+per field), `ext_cache` (raw answers from online services), an enrich queue and a request
+log. Design in PLAN_ENRICH.md section 3; migrations are written in M11/M12.
