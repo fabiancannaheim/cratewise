@@ -240,6 +240,16 @@ def test_stats(client: TestClient, library: list[int]) -> None:
     assert s["year_added"] == [{"value": 2020, "n": 4}]
 
 
+def test_stats_insights(client: TestClient, library: list[int]) -> None:
+    s = client.get("/api/stats/insights").json()
+    # Present: Jóga (mp3, low bitrate), Guru (ok, keeper), Other (fake lossless, extra
+    # copy), No Analysis (not analyzed). Only Guru is clean.
+    assert s["health"] == {"tracks": 4, "clean": 1, "extra_copies": 1, "not_analyzed": 1}
+    assert {g["value"]: g["n"] for g in s["genres"]} == {"Electronic": 1, "Melodic House": 1}
+    assert [x["value"] for x in s["labels"]] == ["Afterlife", "One Little Indian"]
+    assert s["added_by_month"] == [{"value": "2020-09", "n": 4}]
+
+
 def test_stats_on_empty_library(client: TestClient) -> None:
     s = client.get("/api/stats").json()
     assert s["totals"]["tracks"] == 0

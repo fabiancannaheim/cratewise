@@ -20,7 +20,7 @@ from cratewise.core.desktop import reveal
 from cratewise.core.playlist_match import playlists_with_track
 from cratewise.core.plugins import AnalyzerError
 from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
-from cratewise.core.stats import library_stats
+from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import (
     QueryError,
     TrackQuery,
@@ -230,3 +230,8 @@ def track_reveal(track_id: int, conn: Conn) -> dict[str, str]:
 @router.get("/stats")
 def stats(conn: Conn) -> dict[str, Any]:
     return library_stats(conn)
+
+
+@router.get("/stats/insights")
+def stats_insights(conn: Conn) -> dict[str, Any]:
+    return library_insights(conn)

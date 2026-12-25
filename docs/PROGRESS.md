@@ -5,8 +5,8 @@ Update at the end of every work session.
 ## Current milestone
 
 M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
-it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U3 done, waiting
-for the user's look; next U4 (Overview dashboard).
+it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U4 done, waiting
+for the user's look; next U5.
 
 ## Status
 
@@ -26,6 +26,7 @@ for the user's look; next U4 (Overview dashboard).
 | U1 Look (tokens, Inter, icons, sidebar, toasts) | ◐ built; waiting for the user's look |
 | U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
 | U3 Library list + track drawer | ◐ built; waiting for the user's look |
+| U4 Overview dashboard | ◐ built; waiting for the user's look |
 
 ## Open questions for the user
 
@@ -190,3 +191,8 @@ for the user's look; next U4 (Overview dashboard).
   `playlists` field in the track detail API), folded details; coloured key wheel.
   Checked in Edge (dark, light) on the scratch DB copy; no browser errors. 534 tests.
   Next: the user looks at it; then U4 (Overview dashboard).
+- 2026-12-25 — U4 built (D-028): health card with score and next steps, interactive
+  charts (tempo zones + drag to filter, key wheel readout, formats/quality segmented
+  bars, growth line, years, genres, labels), table view per chart; new
+  `/api/stats/insights`. Checked in Edge (dark, light), no browser errors. 536 tests.
+  Perf tests are borderline when the machine is busy (also without these changes).

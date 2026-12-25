@@ -30,6 +30,14 @@
   --wave-low: #3b82f6;
   --wave-mid: #f59e42;
   --wave-high: #f4f1ea;
+  /* chart series (formats), fixed order, CVD-checked on this surface (D-028) */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-other: #4a5366;
+  --serious: #f08a4b;
   /* key colours: lightness / chroma of the 12 Camelot hues (lib/keys.ts) */
   --key-l-a: 0.72;
   --key-l-b: 0.82;
@@ -86,6 +94,13 @@
   --wave-low: #2563eb;
   --wave-mid: #ea7c1c;
   --wave-high: #3b3f4a;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-other: #b4bccb;
+  --serious: #c2561a;
   --key-l-a: 0.6;
   --key-l-b: 0.7;
   --key-c: 0.14;

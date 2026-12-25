@@ -97,3 +97,56 @@ def library_stats(conn: sqlite3.Connection) -> dict[str, Any]:
             "open_issues": int(issues),
         },
     }
+
+
+# Tracks that would be moved away if every open duplicate group kept only its keeper.
+_EXTRA_COPIES = """
+    SELECT m.track_id FROM duplicate_members m JOIN duplicate_groups g ON g.id = m.group_id
+    WHERE g.status = 'open' AND m.track_id IS NOT g.keeper_track_id
+"""
+
+
+def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
+    """The Overview's second layer (U4): library health, top genres and labels, and how
+    the library grew. Separate from `library_stats` so the first numbers show at once."""
+    present = "status = 'present'"
+    h = conn.execute(
+        f"""WITH extra AS ({_EXTRA_COPIES})
+            SELECT COUNT(*),
+                   COALESCE(SUM(bpm IS NOT NULL
+                       AND COALESCE(quality_verdict, '') NOT IN
+                           ('fake_lossless', 'low_bitrate', 'suspicious')
+                       AND COALESCE(artist, '') != '' AND COALESCE(title, '') != ''
+                       AND id NOT IN (SELECT track_id FROM extra)), 0),
+                   COALESCE(SUM(id IN (SELECT track_id FROM extra)), 0),
+                   COALESCE(SUM(bpm IS NULL), 0)
+            FROM tracks NOT INDEXED WHERE {present}"""
+    ).fetchone()
+    return {
+        # "Clean": analyzed, no quality problem, has artist + title, not an extra copy.
+        "health": {
+            "tracks": int(h[0]),
+            "clean": int(h[1]),
+            "extra_copies": int(h[2]),
+            "not_analyzed": int(h[3]),
+        },
+        "genres": _pairs(
+            conn,
+            f"SELECT genre_tag, COUNT(*) FROM tracks NOT INDEXED WHERE {present}"
+            " AND COALESCE(genre_tag, '') != '' GROUP BY genre_tag COLLATE NOCASE"
+            " ORDER BY 2 DESC, 1 LIMIT 12",
+        ),
+        "labels": _pairs(
+            conn,
+            f"SELECT label, COUNT(*) FROM tracks NOT INDEXED WHERE {present}"
+            " AND COALESCE(label, '') != '' GROUP BY label COLLATE NOCASE"
+            " ORDER BY 2 DESC, 1 LIMIT 12",
+        ),
+        # Files per month of their date on disk (see year_added), for the growth chart.
+        "added_by_month": _pairs(
+            conn,
+            "SELECT strftime('%Y-%m', mtime_ns / 1000000000, 'unixepoch'), COUNT(*)"
+            f" FROM tracks NOT INDEXED WHERE {present} AND mtime_ns IS NOT NULL"
+            " GROUP BY 1 ORDER BY 1",
+        ),
+    }

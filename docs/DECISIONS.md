@@ -475,3 +475,24 @@ lane for network work.
   open issues; the rest folded away (sound quality / spectrum, key details, file, tags,
   analysis runs).
 - The key wheel (filter and Overview) uses the key colours too.
+
+## D-028 U4: Overview dashboard
+2026-12-25 · accepted
+- Top: a **health card**. Score = share of present tracks that are analyzed, have no
+  quality problem (fake lossless, low bitrate, suspicious), have artist + title, and
+  aren't an extra copy in an open duplicate group. Next to it the three most important
+  next steps (duplicates → fake lossless → not analyzed → suspicious → low bitrate →
+  missing tags, those with a count > 0), the rest as links, and four plain facts.
+- Charts follow the bundled dataviz method: thin columns with rounded tops, hairline
+  grid, hover/keyboard values on every chart, a "table" switch on every card, one
+  y-axis. Tempo: histogram with house / techno / DnB zones; drag (or click) opens the
+  library at that BPM range. Years released: same, drag opens years. Keys: the coloured
+  wheel, share as brightness, hover readout in the middle. Formats and quality: one
+  segmented bar each with share inside and a legend. Growth: running total per month of
+  file dates (line + wash, crosshair). Genres and labels: top 12 ranked bars.
+- Format colours are fixed per format (MP3, FLAC, WAV, AIFF, M4A, then "other" grey),
+  never by rank; the 5 hues were checked for colour-blind separation on both surfaces
+  (`--series-*` in app.css). Quality uses the state colours (ok, warn, a new
+  `--serious`, bad).
+- New endpoint `GET /api/stats/insights` (health, genres, labels, added per month),
+  separate from `/api/stats` so neither gets slow; both < 0.5 s at 50k tracks.

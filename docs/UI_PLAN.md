@@ -1,6 +1,6 @@
 # UI plan — making Cratewise beautiful and pleasant to use
 
-Status: choices made (2026-12-25, section 9); **U1, U2 and U3 done** (D-025, D-026, D-027), next U4. The
+Status: choices made (2026-12-25, section 9); **U1–U4 done** (D-025 … D-028), next U5. The
 functional page descriptions stay in `UI.md`; this file is about look, feel and
 visualizations. Work happens in small steps (U1–U7), each one shippable on its own.
 
@@ -138,7 +138,7 @@ Charts are hand-made SVG in Svelte (no chart library needed, small and fast).
 | U1 ☑ | Foundation: tokens, Inter, Lucide icons, sidebar with counts, PageHeader, toasts, skeletons, empty states | – |
 | U2 ☑ | Player + waveform | waveform analyzer step (+ migration), artwork endpoint with thumbnail cache |
 | U3 ☑ | Library: artwork, key colours, quality icons, detail drawer | (U2's artwork endpoint) |
-| U4 | Overview dashboard: health card, interactive charts | small stats additions |
+| U4 ☑ | Overview dashboard: health card, interactive charts | small stats additions |
 | U5 | Duplicates comparison cards, Issues groups + suggested fixes | filename-parse suggestion API |
 | U6 | Playlists: set flow chart, mosaics | – |
 | U7 | Command palette, shortcut help, motion, accessibility pass | – |

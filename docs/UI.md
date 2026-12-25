@@ -120,3 +120,10 @@ format (badge), bitrate, quality (icon, word on hover), year, label, genre, adde
 again / quarantine. Double-click or Enter opens the drawer on the right: cover, waveform,
 BPM / key / energy / loudness / quality / file tiles, other copies of the song, playlists
 the file is in, issues, and folded details.
+
+## Overview (U4, D-028)
+
+Health card (score, three next steps with buttons, facts), then charts: tempo (drag to
+open a BPM range), keys (click a key), formats and quality (click a part), how the
+library grew, year released (drag to open years), top genres and labels. Hover any
+chart for exact values; the table button on each card shows the numbers as rows.

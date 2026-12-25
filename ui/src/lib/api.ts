@@ -311,6 +311,13 @@ export type Stats = {
   }
 }
 
+export type Insights = {
+  health: { tracks: number; clean: number; extra_copies: number; not_analyzed: number }
+  genres: Counted[]
+  labels: Counted[]
+  added_by_month: Counted[]
+}
+
 export type Config = {
   library: { quarantine_dir: string; exclude_globs: string[] }
   analysis: { workers: number; analyze_seconds: number }

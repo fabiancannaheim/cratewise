@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from cratewise.core.stats import library_stats
+from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
 from cratewise.db import open_database
 
@@ -110,3 +110,14 @@ def test_stats_speed_50k(big_db: Path) -> None:
     conn.close()
     assert stats["totals"]["tracks"] == N_TRACKS
     assert elapsed < 0.5 * CI_FACTOR, f"stats: {elapsed * 1000:.0f} ms"
+
+
+def test_insights_speed_50k(big_db: Path) -> None:
+    conn = open_database(big_db)
+    library_insights(conn)
+    start = time.perf_counter()
+    ins = library_insights(conn)
+    elapsed = time.perf_counter() - start
+    conn.close()
+    assert ins["health"]["tracks"] == N_TRACKS
+    assert elapsed < 0.5 * CI_FACTOR, f"insights: {elapsed * 1000:.0f} ms"

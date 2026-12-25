@@ -50,6 +50,8 @@
       return { code, ring, path: sector(n, ring), lx, ly, color: keyColor(code) ?? 'var(--accent)' }
     }),
   )
+  let hover = $state<string | null>(null)
+  const keyed = $derived(counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0)
   const withCounts = $derived(segments.map((s) => ({ ...s, n: counts?.[s.code] ?? 0 })))
 </script>
 
@@ -64,6 +66,10 @@
       tabindex={onpick ? 0 : undefined}
       aria-label="{s.code} {NAMES[s.code]}{counts ? `: ${s.n} tracks` : ''}"
       onclick={() => onpick?.(s.code)}
+      onpointerenter={() => (hover = s.code)}
+      onpointerleave={() => (hover = null)}
+      onfocus={() => (hover = s.code)}
+      onblur={() => (hover = null)}
       onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onpick?.(s.code))}
     >
       <title>{s.code} · {NAMES[s.code]}{counts ? ` · ${s.n.toLocaleString()} tracks` : ''}</title>
@@ -72,6 +78,18 @@
       <text x={s.lx} y={s.ly + 7} class="name">{NAMES[s.code]}</text>
     </g>
   {/each}
+  {#if counts}
+    <g class="centre" aria-hidden="true">
+      {#if hover}
+        <text x={c} y={c - 9} class="c-code">{hover}</text>
+        <text x={c} y={c + 3} class="c-sub">{NAMES[hover]} · {(counts[hover] ?? 0).toLocaleString()}</text>
+        <text x={c} y={c + 13} class="c-sub">{keyed ? Math.round((100 * (counts[hover] ?? 0)) / keyed) : 0} %</text>
+      {:else}
+        <text x={c} y={c - 4} class="c-code">{keyed.toLocaleString()}</text>
+        <text x={c} y={c + 8} class="c-sub">with a key</text>
+      {/if}
+    </g>
+  {/if}
 </svg>
 
 <style>
@@ -107,6 +125,19 @@
     font-size: 6px;
     font-weight: 400;
     opacity: 0.8;
+  }
+  .centre text {
+    fill: var(--text);
+    text-anchor: middle;
+    dominant-baseline: middle;
+  }
+  .c-code {
+    font-size: 13px;
+    font-weight: 680;
+  }
+  .centre .c-sub {
+    font-size: 6.5px;
+    fill: var(--muted);
   }
   g:focus-visible {
     outline: none;
