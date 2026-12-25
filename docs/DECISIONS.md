@@ -421,3 +421,39 @@ lane for network work.
   not as uncertain: on the test library this is almost always an unlabeled radio edit.
 - Checked on the test library (scratch DB copy): every tagged track (1954) finds itself
   from a Spotify-style entry; a made-up remix of each is never counted as owned.
+
+## D-025 U1/U2: look and player (UI_PLAN choices)
+2026-12-25 · accepted
+- The user's choices (UI_PLAN.md section 9): "Studio at night"; key colours everywhere,
+  always with the key as text too; artwork in the library list on by default; waveform
+  "as beautiful as possible, as complex as necessary" → three frequency bands in their
+  own colours; order: U1 + U2 first.
+- Inter (variable, SIL OFL) via `@fontsource-variable/inter` and Lucide icons
+  (`@lucide/svelte`, ISC, tree-shaken per icon) are bundled into the UI build, so the app
+  looks the same offline. Licences in `packaging/licenses/`.
+- Key colours: the 12 Camelot numbers go once around the OKLCH hue circle (neighbours
+  on the wheel look alike), A darker than B; theme-aware via CSS variables.
+- The bottom bar is now only the player; the running job moved to the sidebar, together
+  with live counts (duplicates to review, open issues, playlist songs to check).
+- Status messages became toasts (`lib/toast.svelte.ts`) instead of text lines in pages.
+
+## D-026 Waveforms and cover art
+2026-12-25 · accepted
+- New audio analyzer `waveform` (v1): 1000 slices of the decoded audio (≤ 600 s), per
+  slice the sample peak and three band levels (< 200 Hz, 200 Hz–2 kHz, > 2 kHz) from a
+  Hann-windowed FFT padded to a fast length. Each band scaled to its own 99th percentile
+  but at most 20 dB boost (a track without highs mustn't show noise as highs). 8-bit,
+  ~4 KB per track. ~0.3 s per track on top of ~2 s decoding.
+- Stored in a new table `track_blobs` (migration 0007), not in `tracks`, so list queries
+  and `SELECT *` stay small. Analyzers declare `blobs = (...)` like `columns`.
+- The player asks `/api/tracks/{id}/waveform`; if the analysis hasn't reached the track
+  yet, the server decodes it on the spot (1–3 s) and stores the result with an analysis
+  run, so the next analysis job skips it.
+- Drawing (UI): bands layered low → mid → high at 100 / 60 / 32 % of the height with a
+  1.6 gamma, peak outline behind; compared on real tracks against the raw values, this
+  shows kicks, breaks and drops much more clearly.
+- Cover art: embedded picture (ID3 APIC, FLAC, Vorbis/Opus, MP4 `covr`; front cover
+  preferred) or `cover/folder/front.jpg` next to the file, made into square JPEG
+  thumbnails (64 / 160 / 512 px) with **Pillow, now a runtime dependency** (was only in
+  the build group). Cached in `<data>/artwork-cache/`, a `.none` marker for files
+  without art. Library files are only read.

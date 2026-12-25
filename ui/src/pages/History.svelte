@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageHeader from '../components/PageHeader.svelte'
+  import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type Batch, type BatchFile, type Job } from '../lib/api'
   import * as f from '../lib/format'
@@ -8,11 +10,10 @@
   let folder = $state<{ folder: string | null; exists: boolean } | null>(null)
   let open = $state<string | null>(null)
   let files = $state<BatchFile[]>([])
-  let message = $state<{ text: string; error: boolean } | null>(null)
   let loaded = $state(false)
 
   function say(text: string, error = false) {
-    message = { text, error }
+    toast(text, { tone: error ? 'error' : 'ok' })
   }
 
   async function load() {
@@ -107,7 +108,7 @@
 </script>
 
 <div class="page">
-  <h1>History</h1>
+  <PageHeader title="History" subtitle="Everything Cratewise moved, and the way back: every action can be undone." />
 
   <section class="card qfolder">
     <div>
@@ -120,8 +121,6 @@
     </div>
     <button disabled={!folder?.exists} onclick={openFolder}>Open quarantine folder</button>
   </section>
-
-  {#if message}<p class={{ error: message.error, 'tone-ok': !message.error }}>{message.text}</p>{/if}
 
   <table class="plain">
     <thead>

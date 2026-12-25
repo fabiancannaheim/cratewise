@@ -5,7 +5,8 @@ Update at the end of every work session.
 ## Current milestone
 
 M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
-it on a real playlist (≥ 90 % agreement). UI plan proposed: docs/UI_PLAN.md
+it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1 + U2 done, waiting
+for the user's look; next U3 (library: artwork, key colours, quality icons, drawer).
 
 ## Status
 
@@ -22,6 +23,8 @@ it on a real playlist (≥ 90 % agreement). UI plan proposed: docs/UI_PLAN.md
 | M8 Spotify connect + import | ◐ built; tests against a fake Spotify pass; waiting for the user's real Spotify login |
 | M9 Playlist matching | ◐ built; waiting for the user's check on a real playlist |
 | M10 Export + missing list | ☐ |
+| U1 Look (tokens, Inter, icons, sidebar, toasts) | ◐ built; waiting for the user's look |
+| U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
 
 ## Open questions for the user
 
@@ -31,6 +34,8 @@ it on a real playlist (≥ 90 % agreement). UI plan proposed: docs/UI_PLAN.md
 
 - Run `uv run mypy --platform linux|darwin|win32 src tests scripts` before committing
   platform-specific code; CI only type-checks each OS on its own runner.
+- `test_stats_speed_50k` is borderline on this laptop when it's busy (503 ms vs 500 ms,
+  also without the U1/U2 changes); passes when idle.
 
 ## Session log
 
@@ -167,3 +172,14 @@ it on a real playlist (≥ 90 % agreement). UI plan proposed: docs/UI_PLAN.md
   made-up remix counted as owned; a 22-track test CSV came out as expected. 523 tests.
   UI review of every page → docs/UI_PLAN.md (U1–U7) with 5 open choices for the user.
   Next: user tries M9 on a real playlist; answers the UI choices; then M10 or U1.
+- 2026-12-25 — U1 + U2 built (user's choices: studio at night, key colours, artwork on,
+  three-band waveform). Backend: `waveform` analyzer + `track_blobs` (migration 0007),
+  on-demand `/api/tracks/{id}/waveform`, cover thumbnails `/api/tracks/{id}/artwork`
+  (Pillow now a runtime dependency), D-025/D-026. UI: new design tokens, Inter + Lucide
+  bundled, sidebar with icons / counts / job progress / collapse, toasts, PageHeader,
+  skeletons, empty state, real player (cover with colour glow, BPM + key chips,
+  previous / next in the list, waveform seek with hover time, volume, Space / ← / →),
+  track detail with big cover + waveform. Checked in Edge (dark, light, collapsed) on
+  the scratch DB copy of the test library; no browser errors. 533 tests.
+  Next: the user looks at it (`uv run cratewise serve`, then Jobs → "Analyze new &
+  outdated" to compute the waveforms of all tracks); then U3.

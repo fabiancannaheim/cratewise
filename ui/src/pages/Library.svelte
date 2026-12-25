@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
   import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, type ColumnLayout } from '../lib/columns'
@@ -16,7 +17,6 @@
   let selected = $state(new Set<number>())
   let total = $state(0)
   let reload = $state(0)
-  let message = $state<string | null>(null)
   let chooserOpen = $state(false)
 
   const params = $derived(route.params)
@@ -136,9 +136,9 @@
   async function reanalyze() {
     try {
       await api.post('/api/jobs', { kind: 'analyze', params: { track_ids: [...selected], force: true } })
-      message = `Re-analysis of ${selected.size} track${selected.size === 1 ? '' : 's'} queued.`
+      toast(`Re-analysis of ${selected.size} track${selected.size === 1 ? '' : 's'} queued.`)
     } catch (e) {
-      message = errorText(e)
+      toast(errorText(e), { tone: 'error' })
     }
   }
 
@@ -146,9 +146,9 @@
     try {
       const tracks = await selectedTracks()
       await navigator.clipboard.writeText(tracks.map((t) => t.path).join('\n'))
-      message = `Copied ${tracks.length} path${tracks.length === 1 ? '' : 's'}.`
+      toast(`Copied ${tracks.length} path${tracks.length === 1 ? '' : 's'}.`)
     } catch (e) {
-      message = errorText(e)
+      toast(errorText(e), { tone: 'error' })
     }
   }
 
@@ -157,7 +157,7 @@
     try {
       await api.post(`/api/tracks/${id}/reveal`)
     } catch (e) {
-      message = errorText(e)
+      toast(errorText(e), { tone: 'error' })
     }
   }
 
@@ -170,13 +170,6 @@
     }
   }
 
-  $effect(() => {
-    if (message) {
-      const m = message
-      const timer = setTimeout(() => message === m && (message = null), 5000)
-      return () => clearTimeout(timer)
-    }
-  })
 </script>
 
 <svelte:window onkeydown={keydown} />
@@ -198,7 +191,6 @@
       >
       <button class="small link" onclick={() => (selected = new Set())}>Clear selection</button>
     {/if}
-    {#if message}<span class="muted msg">{message}</span>{/if}
     <span class="spacer"></span>
     {#if saved.length}
       <select onchange={openView} aria-label="Saved views">
@@ -299,9 +291,6 @@
   }
   .spacer {
     flex: 1;
-  }
-  .msg {
-    margin-left: 0.5rem;
   }
   .table {
     grid-area: table;

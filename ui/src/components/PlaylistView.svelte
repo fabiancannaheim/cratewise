@@ -13,7 +13,8 @@
   } from '../lib/api'
   import * as f from '../lib/format'
   import { fileFormat, ORDER, ownedShare, STATUS } from '../lib/match'
-  import { play, player } from '../lib/player.svelte'
+  import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
+  import PlayIcon from './PlayIcon.svelte'
   import Coverage from './Coverage.svelte'
 
   let { id, onback }: { id: number; onback: () => void } = $props()
@@ -88,8 +89,19 @@
     }, 200)
   }
 
+  const asPlaying = (f: MatchedFile): Playing => ({
+    id: f.id, artist: f.artist, title: f.title, mix: f.mix, duration_s: f.duration_s,
+  }) // prettier-ignore
+
+  /** Previous / next: your files in playlist order. */
+  const neighbours: Neighbours = (id, step) => {
+    const files = items.flatMap((it) => (it.match.track ? [it.match.track] : []))
+    const k = files.findIndex((f) => f.id === id)
+    return k < 0 || !files[k + step] ? undefined : asPlaying(files[k + step])
+  }
+
   function playFile(file: MatchedFile) {
-    play({ id: file.id, artist: file.artist, title: file.title, mix: file.mix, duration_s: file.duration_s })
+    play(asPlaying(file), { list: neighbours })
   }
 
   const isPlaying = (fileId: number) => player.track?.id === fileId && player.playing
@@ -170,7 +182,7 @@
             <span class="pill" title={STATUS[it.match.status].help}>{it.match.source === 'user' ? 'Confirmed' : STATUS[it.match.status].short}</span>
             {#if it.match.track}
               <button class={['play', { playing: isPlaying(it.match.track.id) }]} title="Play your file" aria-label="Play" onclick={() => playFile(it.match.track!)}
-                >{isPlaying(it.match.track.id) ? '❚❚' : '▶'}</button
+                ><PlayIcon playing={isPlaying(it.match.track.id)} size={13} /></button
               >
               <div class="file" title={it.match.track.path}>
                 <div class="t">
@@ -187,7 +199,7 @@
                 <div class="a muted">You own another version:</div>
                 {#each it.match.others.slice(0, 2) as o (o.id)}
                   <div class="other">
-                    <button class="play small" aria-label="Play" onclick={() => playFile(o)}>▶</button>
+                    <button class="play small" aria-label="Play" onclick={() => playFile(o)}><PlayIcon playing={isPlaying(o.id)} size={11} /></button>
                     <span>{o.title} <span class="mix">{o.mix ?? 'Original'}</span></span>
                     <button class="small" disabled={busy === it.position} onclick={() => decide(it, o.id, 'same')}
                       title="Count this file for the playlist">Use it</button
@@ -220,7 +232,7 @@
               <input placeholder="Search your library" bind:value={pickQuery} oninput={search} />
               {#each pickResults as t (t.id)}
                 <div class="pick">
-                  <button class="play small" aria-label="Play" onclick={() => play(t)}>▶</button>
+                  <button class="play small" aria-label="Play" onclick={() => play(t)}><PlayIcon playing={isPlaying(t.id)} size={11} /></button>
                   <span class="grow">{t.artist} – {t.title}{#if t.mix}<span class="mix"> {t.mix}</span>{/if}</span>
                   <span class="muted small">{f.duration(t.duration_s)}</span>
                   <button class="small primary" onclick={() => decide(it, t.id, 'same')}>This one</button>

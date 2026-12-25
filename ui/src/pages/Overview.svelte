@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageHeader from '../components/PageHeader.svelte'
+  import Skeleton from '../components/Skeleton.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type Stats } from '../lib/api'
   import { bytes, longDuration, VERDICTS } from '../lib/format'
@@ -27,11 +29,13 @@
 </script>
 
 <div class="page">
-  <h1>Overview</h1>
+  <PageHeader title="Overview" subtitle="Your library at a glance." />
   {#if error}
     <p class="error">{error}</p>
   {:else if !s}
-    <p class="muted">Loading…</p>
+    <div class="tiles">
+      {#each [1, 2, 3, 4] as i (i)}<div class="tile card"><Skeleton height="28px" width="50%" /><div style="height: 8px"></div><Skeleton width="70%" /></div>{/each}
+    </div>
   {:else}
     <div class="tiles">
       <a class="tile card" href="#/library">

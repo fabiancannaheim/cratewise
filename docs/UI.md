@@ -14,8 +14,12 @@ Left sidebar:
 5. **Jobs**
 6. **Settings**
 
-A global status bar at the bottom shows the running job with progress and ETA, and the
-count of open problems.
+The sidebar shows icons and live counts (duplicates to review, open issues, playlist songs
+to check), the running job with progress and ETA, the theme switch, and can collapse to
+icons only. The bottom bar is the player: cover, track, BPM and key, previous / play /
+next (in the list the track was started from), a waveform to see and seek the position,
+volume. Keys: Space play / pause, ← / → 10 s (Shift: 30 s). Look and visualizations:
+docs/UI_PLAN.md.
 
 ## First run
 

@@ -3,7 +3,13 @@
   import * as f from '../lib/format'
   import { showKey } from '../lib/keys'
   import { prefs } from '../lib/prefs.svelte'
-  import { play, player } from '../lib/player.svelte'
+  import { currentTime, play, player, seek } from '../lib/player.svelte'
+  import { X } from '@lucide/svelte'
+  import Artwork from './Artwork.svelte'
+  import KeyChip from './KeyChip.svelte'
+  import Skeleton from './Skeleton.svelte'
+  import Waveform from './Waveform.svelte'
+  import PlayIcon from './PlayIcon.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { href } from '../lib/router.svelte'
   import Spectrum from './Spectrum.svelte'
@@ -60,27 +66,50 @@
       candidates: (e.key_candidates as [string, number][] | undefined) ?? [],
     }
   })
+  const isCurrent = $derived(!!t && player.track?.id === t.id)
   const verdict = $derived(t?.quality_verdict ? f.VERDICTS[t.quality_verdict] : null)
 </script>
 
 <aside>
   <div class="top">
-    <button class="small close" onclick={onclose} title="Close (Esc)">✕</button>
+    <button class="icon close" onclick={onclose} title="Close (Esc)" aria-label="Close"><X size={17} /></button>
   </div>
   {#if error}
     <p class="error">{error}</p>
   {:else if !t}
-    <p class="muted">Loading…</p>
+    <div class="loading"><Skeleton width="96px" height="96px" radius="var(--radius-lg)" /><Skeleton lines={3} /></div>
   {:else}
     <header>
-      <button class="playbig" onclick={() => t && play(t)} title="Preview">
-        {player.track?.id === t.id && player.playing ? '❚❚' : '▶'}
-      </button>
-      <div>
-        <div class="title">{t.title ?? t.filename}{t.mix ? ` (${t.mix})` : ''}</div>
+      <div class="cover">
+        <Artwork trackId={t.id} size={96} seed={t.artist} radius="var(--radius-lg)" />
+        <button class="playbig" onclick={() => t && play(t)} title="Preview" aria-label="Play">
+          <PlayIcon playing={isCurrent && player.playing} size={18} />
+        </button>
+      </div>
+      <div class="names">
+        <div class="title">{t.title ?? t.filename}</div>
+        {#if t.mix}<div class="mixname">{t.mix}</div>{/if}
         <div class="artist">{t.artist ?? 'Unknown artist'}</div>
+        <div class="chips">
+          {#if t.bpm}<span class="chip num">{f.bpm(t.bpm)} BPM</span>{/if}
+          <KeyChip code={t.key_camelot} />
+          {#if t.duration_s}<span class="chip num">{f.duration(t.duration_s)}</span>{/if}
+        </div>
       </div>
     </header>
+    {#if t.status === 'present'}
+      <div class="wave">
+        <Waveform
+          trackId={t.id}
+          duration={t.duration_s ?? 0}
+          position={isCurrent ? player.time : null}
+          getPosition={currentTime}
+          animate={isCurrent && player.playing}
+          onseek={(s) => (isCurrent ? seek(s) : t && play(t, { startAt: s }))}
+          height={56}
+        />
+      </div>
+    {/if}
     <div class="actions">
       <button class="small" onclick={reveal}>Show in folder</button>
       <button class="small" onclick={reanalyze}>Re-analyze</button>
@@ -235,24 +264,72 @@
   }
   header {
     display: flex;
-    gap: 0.75rem;
-    align-items: center;
+    gap: 0.9rem;
+    align-items: flex-start;
+  }
+  .loading {
+    display: flex;
+    gap: 0.9rem;
+  }
+  .cover {
+    position: relative;
+    flex: none;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
   }
   .playbig {
-    width: 44px;
-    height: 44px;
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     border-radius: 50%;
-    flex: none;
     background: var(--accent);
     color: var(--accent-text);
     border: none;
+    box-shadow: var(--shadow-sm);
+    opacity: 0.92;
+  }
+  .playbig:hover:not(:disabled) {
+    background: var(--accent-hover);
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  .names {
+    min-width: 0;
+    padding-top: 0.15rem;
   }
   .title {
-    font-weight: 600;
-    font-size: 1.05rem;
+    font-weight: 650;
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+  .mixname {
+    color: var(--muted);
+    font-size: 0.9rem;
   }
   .artist {
     color: var(--muted);
+    margin-top: 0.15rem;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.5rem;
+  }
+  .chip {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0 0.45rem;
+    line-height: 1.55;
+    border-radius: 999px;
+    background: var(--surface-3);
+  }
+  .wave {
+    margin: 1rem 0 0.25rem;
   }
   .actions {
     display: flex;

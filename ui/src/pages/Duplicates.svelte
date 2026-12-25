@@ -1,9 +1,14 @@
 <script lang="ts">
+  import PageHeader from '../components/PageHeader.svelte'
+  import { RefreshCw, Sparkles } from '@lucide/svelte'
+  import EmptyState from '../components/EmptyState.svelte'
+  import { toast } from '../lib/toast.svelte'
   import { onMount, tick } from 'svelte'
   import { api, errorText, type DuplicateGroup, type DuplicateMember, type DuplicateSummary } from '../lib/api'
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
-  import { play, player } from '../lib/player.svelte'
+  import { fromList, play, player } from '../lib/player.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
   import { quarantine, resolveGroups } from '../lib/quarantine.svelte'
 
   const PAGE = 50
@@ -25,12 +30,11 @@
   let summary = $state<DuplicateSummary | null>(null)
   let highConfidence = $state(0)
   let loading = $state(false)
-  let message = $state<{ text: string; error: boolean } | null>(null)
   let cur = $state(0)
   let listEl: HTMLDivElement | undefined = $state()
 
   function say(text: string, error = false) {
-    message = { text, error }
+    toast(text, { tone: error ? 'error' : 'ok' })
   }
 
   async function load(append = false) {
@@ -146,7 +150,7 @@
     else if (e.key === 'n' && g.status === 'open') setStatus(g, 'ignored')
     else if (e.key === ' ') {
       const keeper = g.members.find((m) => m.id === g.keeper_track_id) ?? g.members[0]
-      play(keeper)
+      play(keeper, { list: fromList(g.members) })
     } else return
     e.preventDefault()
   }
@@ -160,23 +164,14 @@
     return [m.artist, m.title, m.mix, m.label, m.year].filter((v) => v !== null && v !== '').length
   }
 
-  $effect(() => {
-    if (message && !message.error) {
-      const m = message
-      const timer = setTimeout(() => message === m && (message = null), 6000)
-      return () => clearTimeout(timer)
-    }
-  })
 </script>
 
 <svelte:window onkeydown={keydown} />
 
 <div class="page dupes">
-  <div class="head">
-    <h1>Duplicates</h1>
-    <span class="spacer"></span>
-    <button onclick={findAgain}>Search again</button>
-  </div>
+  <PageHeader title="Duplicates" subtitle="The same song more than once: keep the best copy, quarantine the rest.">
+    <button onclick={findAgain}><RefreshCw size={15} /> Search again</button>
+  </PageHeader>
 
   {#if summary}
     <p class="lead">
@@ -223,7 +218,6 @@
       quarantine (never deletes) after you confirm.
     </p>
   {/if}
-  {#if message}<p class={{ error: message.error, 'tone-ok': !message.error }}>{message.text}</p>{/if}
 
   <div class="list" bind:this={listEl}>
     {#each groups as g, i (g.id)}
@@ -265,8 +259,8 @@
                 <td>
                   <button
                     class={['playbtn', { playing: player.track?.id === m.id && player.playing }]}
-                    onclick={(e) => (e.stopPropagation(), play(m))}
-                    title="Listen">{player.track?.id === m.id && player.playing ? '❚❚' : '▶'}</button
+                    onclick={(e) => (e.stopPropagation(), play(m, { list: fromList(g.members) }))}
+                    title="Listen"><PlayIcon playing={player.track?.id === m.id && player.playing} size={12} /></button
                   >
                 </td>
                 <td class="name">
@@ -296,9 +290,15 @@
       </section>
     {:else}
       {#if !loading}
-        <p class="muted">
-          {#if status === 'open'}Nothing to review. Duplicates are searched after each analysis, or with "Search again".{:else}Nothing here.{/if}
-        </p>
+        {#if status === 'open'}
+          <EmptyState
+            icon={Sparkles}
+            title="No duplicates to review"
+            text={'Duplicates are searched after each analysis. New downloads? Run "Search again".'}
+          />
+        {:else}
+          <EmptyState title="Nothing here" />
+        {/if}
       {/if}
     {/each}
     {#if groups.length < total}
@@ -313,14 +313,10 @@
     flex-direction: column;
     height: 100%;
   }
-  .head,
   .bar {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-  }
-  .head h1 {
-    margin: 0;
   }
   .spacer {
     flex: 1;

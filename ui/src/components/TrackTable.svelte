@@ -5,7 +5,8 @@
   import { api, type Track, type TrackPage } from '../lib/api'
   import type { Column } from '../lib/columns'
   import { VERDICTS } from '../lib/format'
-  import { play, player } from '../lib/player.svelte'
+  import { play, player, type Neighbours } from '../lib/player.svelte'
+  import PlayIcon from './PlayIcon.svelte'
 
   let {
     query,
@@ -106,6 +107,15 @@
     return pages.get(Math.floor(i / PAGE))?.[i % PAGE]
   }
 
+  /** Previous / next in this list, for the player. */
+  const neighbours: Neighbours = (id, step) => {
+    for (const [p, rows] of pages) {
+      const k = rows.findIndex((r) => r.id === id)
+      if (k >= 0) return rowAt(p * PAGE + k + step)
+    }
+    return undefined
+  }
+
   const rows = $derived.by(() => {
     void version
     const out: { i: number; t: Track | undefined }[] = []
@@ -169,7 +179,7 @@
       onopen(t)
     } else if (e.key === ' ') {
       e.preventDefault()
-      play(t)
+      play(t, { list: neighbours })
     }
   }
 
@@ -250,8 +260,8 @@
             <button
               class={['playbtn', { playing: player.track?.id === t.id && player.playing }]}
               title="Preview"
-              onclick={(e) => (e.stopPropagation(), play(t))}
-              ondblclick={(e) => e.stopPropagation()}>{player.track?.id === t.id && player.playing ? '❚❚' : '▶'}</button
+              onclick={(e) => (e.stopPropagation(), play(t, { list: neighbours }))}
+              ondblclick={(e) => e.stopPropagation()}><PlayIcon playing={player.track?.id === t.id && player.playing} size={12} /></button
             >
           </div>
           {#each columns as c (c.id)}

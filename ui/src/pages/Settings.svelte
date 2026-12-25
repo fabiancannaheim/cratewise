@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageHeader from '../components/PageHeader.svelte'
+  import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type Root, type Settings } from '../lib/api'
   import { date } from '../lib/format'
@@ -12,7 +14,6 @@
   let roots = $state<Root[]>([])
   let s = $state<Settings | null>(null)
   let newRoot = $state('')
-  let message = $state<{ text: string; error: boolean } | null>(null)
 
   // Editable copies of config values.
   let workers = $state(0)
@@ -25,7 +26,7 @@
   let newPreferred = $state('')
 
   function say(text: string, error = false) {
-    message = { text, error }
+    toast(text, { tone: error ? 'error' : 'ok' })
   }
 
   async function load() {
@@ -116,8 +117,7 @@
 </script>
 
 <div class="page">
-  <h1>Settings</h1>
-  {#if message}<p class={{ error: message.error, 'tone-ok': !message.error }}>{message.text}</p>{/if}
+  <PageHeader title="Settings" />
 
   <section class="card">
     <h2>Music folders</h2>

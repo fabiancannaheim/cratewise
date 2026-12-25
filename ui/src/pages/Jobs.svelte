@@ -1,20 +1,20 @@
 <script lang="ts">
+  import PageHeader from '../components/PageHeader.svelte'
+  import { toast } from '../lib/toast.svelte'
   import { api, errorText, type Job, type JobError } from '../lib/api'
   import { date } from '../lib/format'
   import { ACTIVE, eta, jobState, JOB_LABELS } from '../lib/jobs.svelte'
 
-  let message = $state<string | null>(null)
   let open = $state<number | null>(null)
   let errors = $state<{ items: JobError[]; total: number } | null>(null)
 
   const busy = $derived(jobState.jobs.some((j) => ACTIVE.includes(j.status)))
 
   async function start(kind: string, params: Record<string, unknown> = {}) {
-    message = null
     try {
       await api.post('/api/jobs', { kind, params })
     } catch (e) {
-      message = errorText(e)
+      toast(errorText(e), { tone: 'error' })
     }
   }
 
@@ -22,7 +22,7 @@
     try {
       await api.post(`/api/jobs/${job.id}/${action}`)
     } catch (e) {
-      message = errorText(e)
+      toast(errorText(e), { tone: 'error' })
     }
   }
 
@@ -36,7 +36,7 @@
     try {
       errors = await api.get(`/api/jobs/${job.id}/errors`, { limit: 500 })
     } catch (e) {
-      message = errorText(e)
+      toast(errorText(e), { tone: 'error' })
     }
   }
 
@@ -92,7 +92,7 @@
 </script>
 
 <div class="page">
-  <h1>Jobs</h1>
+  <PageHeader title="Jobs" subtitle="Scans and analyses run here in the background; you can keep working meanwhile." />
   <div class="buttons">
     <button onclick={() => start('scan')}>Scan now</button>
     <button onclick={() => start('analyze')} title="New tracks, changed files and analyzers that got better"
@@ -102,7 +102,6 @@
     <button onclick={() => start('find_duplicates')}>Find duplicates</button>
     {#if busy}<span class="muted">Jobs run one after another; new ones wait in the queue (moving files doesn't wait for an analysis).</span>{/if}
   </div>
-  {#if message}<p class="error">{message}</p>{/if}
 
   <table class="plain">
     <thead>

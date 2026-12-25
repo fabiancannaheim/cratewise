@@ -1,6 +1,6 @@
 # UI plan — making Cratewise beautiful and pleasant to use
 
-Status: **proposal** (2026-12-24), waiting for the user's choices (section 9). The
+Status: choices made (2026-12-25, section 9); **U1 and U2 done** (D-025, D-026), next U3. The
 functional page descriptions stay in `UI.md`; this file is about look, feel and
 visualizations. Work happens in small steps (U1–U7), each one shippable on its own.
 
@@ -135,8 +135,8 @@ Charts are hand-made SVG in Svelte (no chart library needed, small and fast).
 
 | Step | Content | Needs backend |
 |---|---|---|
-| U1 | Foundation: tokens, Inter, Lucide icons, sidebar with counts, PageHeader, toasts, skeletons, empty states | – |
-| U2 | Player + waveform | waveform analyzer step (+ migration), artwork endpoint with thumbnail cache |
+| U1 ☑ | Foundation: tokens, Inter, Lucide icons, sidebar with counts, PageHeader, toasts, skeletons, empty states | – |
+| U2 ☑ | Player + waveform | waveform analyzer step (+ migration), artwork endpoint with thumbnail cache |
 | U3 | Library: artwork, key colours, quality icons, detail drawer | (U2's artwork endpoint) |
 | U4 | Overview dashboard: health card, interactive charts | small stats additions |
 | U5 | Duplicates comparison cards, Issues groups + suggested fixes | filename-parse suggestion API |
@@ -159,3 +159,7 @@ Custom window chrome, animated backgrounds, 3D, sound effects, a separate mobile
 3. **Artwork in the library list** on by default, or only in the player / detail?
 4. **Waveform colours:** Rekordbox-style (frequency colours) or a single colour?
 5. Order: start with U1 + U2 (look + player/waveform), or another step first?
+
+**Answers (2026-12-25):** 1. Studio at night. 2. Key colours, always with text.
+3. Artwork in the list on by default. 4. "As beautiful as possible, as complex as
+necessary" → three-band colours. 5. U1 + U2 first.

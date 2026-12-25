@@ -31,3 +31,21 @@ export function showKey(code: string | null | undefined, notation: KeyNotation =
   if (notation === 'openkey') return openKey(code)
   return code
 }
+
+/** Hue of a Camelot number: the 12 positions go once around the colour wheel, so keys
+ * that mix well (neighbours on the wheel) also look alike (docs/UI_PLAN.md 4.2). */
+export function keyHue(code: string): number | null {
+  const n = parseInt(code, 10)
+  if (!(n >= 1 && n <= 12)) return null
+  return (180 + (n - 1) * 30) % 360
+}
+
+/** CSS colour of a key: minor (A) a little darker than major (B). Theme-aware through
+ * the --key-* variables in app.css. */
+export function keyColor(code: string | null | undefined): string | null {
+  if (!code) return null
+  const h = keyHue(code)
+  if (h === null) return null
+  const l = code.toUpperCase().endsWith('A') ? 'var(--key-l-a)' : 'var(--key-l-b)'
+  return `oklch(${l} var(--key-c) ${h})`
+}

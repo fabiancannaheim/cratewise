@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PageHeader from '../components/PageHeader.svelte'
+  import { toast } from '../lib/toast.svelte'
   // Playlists (version 2, docs/PLAN_V2.md): connect Spotify, import playlists / Liked
   // Songs / CSV files, and look at an imported playlist. Matching with the library: M9.
   import { onMount } from 'svelte'
@@ -24,7 +26,6 @@
   let remoteError = $state<string | null>(null)
   let loadingRemote = $state(false)
   let picked = $state(new Set<string>())
-  let message = $state<{ text: string; error: boolean } | null>(null)
   let csvName = $state('')
   let csvInput: HTMLInputElement | undefined = $state()
   let filter = $state('')
@@ -32,7 +33,7 @@
   const openId = $derived(Number(route.params.get('id')) || null)
 
   function say(text: string, error = false) {
-    message = { text, error }
+    toast(text, { tone: error ? 'error' : 'ok' })
   }
 
   async function loadImported() {
@@ -163,11 +164,10 @@
   {#if openId}
     <PlaylistView id={openId} onback={close} />
   {:else}
-    <h1>Playlists</h1>
-    <p class="muted">
-      Import playlists to see which tracks you already have and which are missing. Cratewise only reads them.
-    </p>
-    {#if message}<p class={{ error: message.error, 'tone-ok': !message.error }}>{message.text}</p>{/if}
+    <PageHeader
+      title="Playlists"
+      subtitle="Import playlists to see which tracks you already have and which are missing. Cratewise only reads them."
+    />
 
     {#if imported.length}
       <section>

@@ -1,9 +1,13 @@
 <script lang="ts">
+  import PageHeader from '../components/PageHeader.svelte'
+  import { RefreshCw } from '@lucide/svelte'
+  import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type IssueItem, type IssueKind } from '../lib/api'
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
-  import { play, player } from '../lib/player.svelte'
+  import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { href, replaceParams, route } from '../lib/router.svelte'
 
@@ -11,17 +15,25 @@
 
   let kinds = $state<IssueKind[]>([])
   let items = $state<IssueItem[]>([])
+
+  const asPlaying = (i: IssueItem): Playing => ({
+    id: i.track_id, artist: i.artist, title: i.title, mix: i.mix, duration_s: i.duration_s,
+  }) // prettier-ignore
+  const neighbours: Neighbours = (id, step) => {
+    const playable = items.filter((x) => x.kind !== 'missing_file')
+    const k = playable.findIndex((x) => x.track_id === id)
+    return k < 0 || !playable[k + step] ? undefined : asPlaying(playable[k + step])
+  }
   let total = $state(0)
   let selected = $state(new Set<number>())
   let loading = $state(false)
-  let message = $state<{ text: string; error: boolean } | null>(null)
 
   const kind = $derived(route.params.get('kind') ?? '')
   const status = $derived(route.params.get('status') === 'ignored' ? 'ignored' : 'open')
   const current = $derived(kinds.find((k) => k.kind === kind))
 
   function say(text: string, error = false) {
-    message = { text, error }
+    toast(text, { tone: error ? 'error' : 'ok' })
   }
 
   async function loadKinds() {
@@ -118,11 +130,9 @@
 </script>
 
 <div class="page issues">
-  <div class="head">
-    <h1>Issues</h1>
-    <span class="spacer"></span>
-    <button onclick={recheck}>Check again</button>
-  </div>
+  <PageHeader title="Issues" subtitle="Files that need attention: missing tags, low quality, unreadable files.">
+    <button onclick={recheck}><RefreshCw size={15} /> Check again</button>
+  </PageHeader>
 
   <div class="tabs">
     <button class={{ active: !kind }} onclick={() => go({ kind: '' })}
@@ -142,8 +152,6 @@
       Show ignored
     </label>
   </div>
-
-  {#if message}<p class={{ error: message.error, 'tone-ok': !message.error }}>{message.text}</p>{/if}
 
   <div class="toolbar">
     <span><strong>{f.count(total)}</strong> {status === 'ignored' ? 'ignored ' : ''}issue{total === 1 ? '' : 's'}{current ? `: ${current.label}` : ''}</span>
@@ -177,9 +185,9 @@
             <td>
               <button
                 class="playbtn"
-                onclick={() => play({ id: i.track_id, artist: i.artist, title: i.title, mix: i.mix, duration_s: i.duration_s })}
+                onclick={() => play(asPlaying(i), { list: neighbours })}
                 disabled={i.kind === 'missing_file'}
-                title="Listen">{player.track?.id === i.track_id && player.playing ? '❚❚' : '▶'}</button
+                title="Listen"><PlayIcon playing={player.track?.id === i.track_id && player.playing} size={12} /></button
               >
             </td>
             <td class="track">
@@ -219,15 +227,11 @@
     flex-direction: column;
     height: 100%;
   }
-  .head,
   .tabs,
   .toolbar {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-  }
-  .head h1 {
-    margin: 0;
   }
   .spacer {
     flex: 1;
