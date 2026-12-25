@@ -30,6 +30,7 @@ waiting for the user's look.
 | U5 Duplicates cards + Issues groups | ☑ user liked it; Beatport link confirmed |
 | U6 Playlist set flow + mosaics | ☑ user liked it |
 | U7 Palette, shortcuts, undo message, accessibility | ☑ user: Undo in the message works |
+| M11 Value layers + review | ◐ built; waiting for the user's try-out |
 
 ## Open questions for the user
 
@@ -233,3 +234,13 @@ waiting for the user's look.
 - 2026-12-25 — User confirmed: the M3U8 imports into Rekordbox, Spotify refresh works
   (so the M8 login works too), and Undo in the quarantine message puts files back.
   Version 2 (Spotify match) is complete. Next: M11 value layers.
+- 2026-12-25 — M11 built (D-035):
+  - Tags go to `tag_*` columns; the familiar columns hold the shown value (yours >
+    accepted > tag > found).
+  - Editing in the drawer and for many tracks (E).
+  - Review page with suggestions from tagged copies; Settings: values per source with
+    Forget.
+  - Own values move to the keeper on resolve and back on undo.
+  - Also: key chips readable on selected rows; darker light-theme blue (contrast).
+  - 570 tests pass.
+  - Next: the user tries M11, then M15 (genre tree).

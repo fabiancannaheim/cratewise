@@ -8,6 +8,7 @@
   import { prefs, setKeyNotation } from '../lib/prefs.svelte'
   import FolderPicker from '../components/FolderPicker.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
+  import ValueSources from '../components/ValueSources.svelte'
 
   let { onrootschanged }: { onrootschanged: () => void } = $props()
 
@@ -235,6 +236,12 @@
       <h2>Spotify</h2>
       <p class="muted small">To compare Spotify playlists with your library (Playlists page).</p>
       <SpotifyConnect />
+    </section>
+
+    <section class="card">
+      <h2>Your edits and found details</h2>
+      <p class="muted small">Details you changed, and suggestions you accepted, per source. Stored in Cratewise only.</p>
+      <ValueSources />
     </section>
 
     <section class="card">

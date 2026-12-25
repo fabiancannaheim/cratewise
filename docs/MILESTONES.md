@@ -219,3 +219,18 @@ Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 ide
 tree (docs/PLAN_GENRES.md, D-033; comes right after M11), M16 LLM gap filler,
 M17 mood / time-of-day / set-role labels. Full acceptance criteria are written
 here when each milestone starts, after the user has answered the open questions.
+
+### M11 — Value layers + review (built 2026-12-25, D-035)
+
+Acceptance:
+- [x] Tag layer in `tag_*` columns, own/found values in `track_values`, shown values
+      recomputed; search finds the shown and the old tag text.
+- [x] Own values survive rescans, re-analysis, resolve and undo (R2); every stored value
+      has a source, confidence and date (R3); "forget source" (R11). Tests:
+      `tests/test_values.py`.
+- [x] Editing in the track drawer (with "back to the tag") and for many tracks (Library →
+      Edit…, key E), "also for the other copies" on by default.
+- [x] Review page with suggestions from other copies; accept / reject / accept all.
+- [x] Settings: values per source with Forget.
+- [x] Library speed unchanged (it reads the same columns).
+- [ ] The user tries it on the test copy.

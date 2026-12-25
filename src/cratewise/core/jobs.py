@@ -225,10 +225,13 @@ def _duplicates(ctx: JobContext, cfg: Config) -> dict[str, Any]:
         ctx.progress(done, total)
         ctx.checkpoint()
 
+    from cratewise.core.values import suggest_from_copies
+
     res = find_duplicates(
         ctx.conn, cfg.cleanup.preferred_formats, cfg.cleanup.preferred_folders, progress
     )
-    return res.to_dict()
+    # Untagged copies get the tagged copy's details as suggestions (review list, M11).
+    return {**res.to_dict(), "suggestions": suggest_from_copies(ctx.conn)}
 
 
 def _issues(conn: sqlite3.Connection) -> dict[str, Any]:

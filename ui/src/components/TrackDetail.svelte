@@ -28,6 +28,7 @@
   import QualityIcon from './QualityIcon.svelte'
   import Skeleton from './Skeleton.svelte'
   import Spectrum from './Spectrum.svelte'
+  import TrackFields from './TrackFields.svelte'
   import Waveform from './Waveform.svelte'
 
   let {
@@ -275,6 +276,11 @@
         </ul>
       {/if}
 
+      <details open>
+        <summary>Details</summary>
+        <TrackFields trackId={t.id} onchange={() => load(trackId)} />
+      </details>
+
       <details>
         <summary>Sound quality</summary>
         <dl class="facts">
@@ -328,9 +334,9 @@
       </details>
 
       <details>
-        <summary>Tags</summary>
+        <summary>More tags</summary>
         <dl class="facts">
-          {#each [['Album', t.album], ['Album artist', t.album_artist], ['Label', t.label], ['Catalog no.', t.catalog_no], ['Year', t.year], ['Genre', t.genre_tag], ['ISRC', t.isrc], ['Comment', t.comment]] as [name, value] (name)}
+          {#each [['Album artist', t.album_artist], ['Genre', t.genre_tag], ['Comment', t.comment]] as [name, value] (name)}
             {#if value}
               <dt>{name}</dt>
               <dd>{value}</dd>

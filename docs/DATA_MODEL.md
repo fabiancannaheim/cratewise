@@ -236,6 +236,22 @@ tracks(id) ON DELETE CASCADE`, `name` (`waveform`), `data BLOB`; PK `(track_id, 
 The Spotify login itself is **not** in the database: it lives in `spotify-token.json`
 next to it (data folder), so a database backup or copy never carries account access.
 
+## Value layers (migration 0008, M11, D-035)
+
+- `tracks.tag_artist`, `tag_title`, `tag_mix`, `tag_album`, `tag_label`,
+  `tag_catalog_no`, `tag_year`, `tag_isrc`: what the file's tags say (owned by the tags
+  analyzer).
+- `tracks.artist`, `title`, … and `match_key`: the **shown** values, written only by
+  `core/values.refresh_shown` (own > accepted > tag > automatic found value).
+- `tracks.value_sources`: JSON `{field: source}` for shown values not from the tag.
+- `track_values(id, track_id → tracks ON DELETE CASCADE, field, value, source, source_ref,
+  confidence, status auto|review|accepted|rejected, url, quote, fetched_at, decided_at,
+  inherited_from)`.
+  - At most one `source = 'user'` row per (track, field).
+  - `value = ''` means "explicitly empty".
+  - `inherited_from` marks rows copied to a keeper on a resolve; undo deletes them.
+- `tracks_fts` also indexes `tag_artist`, `tag_title`, `tag_mix`.
+
 ## Reserved for version 2+ (don't create yet; keep names free)
 
 - `labels(track_id, namespace, value, source, confidence, locked, created_at)`
@@ -249,9 +265,8 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
 
 ## Planned (version 3, not migrated yet)
 
-`track_values` (found and own values with provenance), `track_display` (the shown value
-per field), `ext_cache` (raw answers from online services), an enrich queue and a request
-log. Design in PLAN_ENRICH.md section 3; migrations are written in M11/M12.
+`ext_cache` (raw answers from online services), an enrich queue and a request log
+(M12). `track_values` was created in M11 (above); `track_display` isn't needed (D-035).
 
 Genres (M15, PLAN_GENRES.md section 3): `genres`, `genre_parents` (several parents, no
 loops), `genre_aliases`, `genre_closure` (derived: every ancestor/descendant pair),

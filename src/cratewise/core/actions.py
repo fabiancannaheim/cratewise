@@ -29,6 +29,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from cratewise.core import values
 from cratewise.db import transaction, utc_now
 from cratewise.paths import is_under, long_path, path_key
 
@@ -472,6 +473,9 @@ def _resolve_groups(conn: sqlite3.Connection, batch_id: str) -> int:
                     (utc_now(), gid),
                 )
                 resolved += cur.rowcount
+                if cur.rowcount:
+                    # The user's edits on the removed copies move to the keeper (D-035).
+                    values.inherit_to_keeper(conn, gid)
     return resolved
 
 
@@ -552,7 +556,8 @@ def _finish_restore(conn: sqlite3.Connection, r: sqlite3.Row, target: Path) -> N
                 " rel_path=NULL WHERE id=?",
                 (str(target), path_key(target), target.name, tid),
             )
-        # Its duplicate group isn't resolved any more.
+        # What its resolve copied to the keeper goes again; the group is open again.
+        values.drop_inherited(conn, tid)
         conn.execute(
             """UPDATE duplicate_groups SET status='open', updated_at=? WHERE status='resolved'
                AND id IN (SELECT group_id FROM duplicate_members WHERE track_id=?)""",

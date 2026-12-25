@@ -11,8 +11,10 @@
   import TrackTable from '../components/TrackTable.svelte'
   import TrackDetail from '../components/TrackDetail.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
+  import EditDialog from '../components/EditDialog.svelte'
+  import { EDITED } from '../lib/values'
   import { play } from '../lib/player.svelte'
-  import { Archive, ClipboardCopy, Columns3, FolderOpen, PanelRight, Play, RotateCw, Bookmark } from '@lucide/svelte'
+  import { Archive, ClipboardCopy, Columns3, FolderOpen, PanelRight, Pencil, Play, RotateCw, Bookmark } from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
 
@@ -23,6 +25,7 @@
   let reload = $state(0)
   let chooserOpen = $state(false)
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
+  let editIds = $state<number[] | null>(null)
 
   const params = $derived(route.params)
   const sort = $derived(params.get('sort') ?? 'artist')
@@ -52,7 +55,13 @@
         saved = (s.saved_filters as SavedView[] | undefined) ?? []
       })
       .catch(() => {})
-    return whenJobFinishes(() => reload++)
+    const edited = () => reload++
+    window.addEventListener(EDITED, edited)
+    const stop = whenJobFinishes(() => reload++)
+    return () => {
+      window.removeEventListener(EDITED, edited)
+      stop()
+    }
   })
 
   function setParams(next: URLSearchParams) {
@@ -184,6 +193,7 @@
         { label: 'Show details', icon: PanelRight, hint: 'Enter', onclick: () => openDetail(t) },
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',
+        { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
         { label: `Analyze again${many}`, icon: RotateCw, onclick: reanalyze },
         'separator',
@@ -198,9 +208,13 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (overlayOpen()) return
+    if (overlayOpen() || editIds) return
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
     if (e.key === 'Escape' && detailId !== null && !typing) openDetail(null)
+    if ((e.key === 'e' || e.key === 'E') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      editIds = [...selected]
+    }
     if (e.key === '/' && !typing) {
       e.preventDefault()
       document.getElementById('search')?.focus()
@@ -221,6 +235,9 @@
     <span><strong>{total.toLocaleString()}</strong> tracks</span>
     {#if selected.size}
       <span class="muted">· {selected.size.toLocaleString()} selected</span>
+      <button class="small" onclick={() => (editIds = [...selected])} title="Set artist, label, year … for the selected tracks (E)"
+        ><Pencil size={13} /> Edit…</button
+      >
       <button class="small" onclick={reanalyze}><RotateCw size={13} /> Re-analyze</button>
       <button class="small" disabled={selected.size !== 1} onclick={revealFirst}><FolderOpen size={13} /> Show in folder</button>
       <button class="small" onclick={copyPaths}><ClipboardCopy size={13} /> Copy paths</button>
@@ -304,6 +321,7 @@
 </div>
 
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
+{#if editIds}<EditDialog ids={editIds} onclose={() => (editIds = null)} />{/if}
 
 <style>
   .library {

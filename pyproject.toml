@@ -57,7 +57,7 @@ mypy_path = "src"
 
 [[tool.mypy.overrides]]
 # Tests write tags with mutagen, whose writer API has no type hints.
-module = ["tests.test_analyzers", "tests.test_waveform_artwork"]
+module = ["tests.test_analyzers", "tests.test_values", "tests.test_waveform_artwork"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]

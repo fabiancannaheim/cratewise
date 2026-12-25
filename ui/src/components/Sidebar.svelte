@@ -3,6 +3,7 @@
     Activity,
     Copy,
     History,
+    ListChecks,
     LayoutDashboard,
     Library,
     ListMusic,
@@ -45,6 +46,7 @@
       items: [
         { page: 'duplicates', label: 'Duplicates', icon: Copy, count: () => counts.duplicates || null, tone: 'warn' },
         { page: 'issues', label: 'Issues', icon: TriangleAlert, count: () => counts.issues || null, tone: 'warn' },
+        { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review || null, tone: 'info' },
         { page: 'history', label: 'History', icon: History },
       ],
     },

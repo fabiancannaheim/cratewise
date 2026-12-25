@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from multiprocessing import get_context
 from typing import Any, Protocol
 
+from cratewise.core import values
 from cratewise.core.plugins import (
     AnalysisContext,
     Analyzer,
@@ -40,6 +41,8 @@ from cratewise.core.plugins import (
     TrackInfo,
 )
 from cratewise.db import transaction, utc_now
+
+_TAG_LAYER = {f"tag_{f}" for f in values.FIELDS}
 
 ANALYZABLE_STATUSES = ("present", "unreadable")
 WRITE_BATCH = 50
@@ -246,8 +249,13 @@ class _ResultWriter:
             return
         now = utc_now()
         with transaction(self.conn):
+            tagged: list[int] = []
             for item, outcomes in self.pending:
                 self._write(item, outcomes, now)
+                if any(o.status == "ok" and _TAG_LAYER & set(o.analyzer.columns) for o in outcomes):
+                    tagged.append(item.track.id)
+            # New tags -> recompute the shown values (user values stay on top, D-035).
+            values.refresh_shown(self.conn, tagged)
         self.pending = []
 
     def _write(self, item: _Work, outcomes: list[_Outcome], now: str) -> None:

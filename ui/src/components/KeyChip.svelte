@@ -21,7 +21,8 @@
     border-radius: 999px;
     font-weight: 640;
     font-variant-numeric: tabular-nums;
-    color: var(--k);
+    /* a touch lighter than the key colour: readable on selected (tinted) rows too */
+    color: color-mix(in oklab, var(--k) 82%, white);
     background: color-mix(in oklab, var(--k) 16%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--k) 30%, transparent);
     white-space: nowrap;

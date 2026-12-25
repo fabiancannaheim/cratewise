@@ -150,3 +150,14 @@ skip link and screen-reader names throughout; axe-core reports no violations.
 Playlist page: **Export for Rekordbox (n)** (M3U8 download), **Copy shopping list**,
 CSV download, refresh from Spotify, "include the ones to check"; each missing row has
 Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for all.
+
+## Value editing and review (M11, D-035)
+
+- **Track drawer → Details:** each field shows its source ("You", "Other copy",
+  "File name"). Hover for the pencil (edit; Enter saves, Esc cancels) and the undo arrow
+  (back to the tag). "Also for the N other copies" is on by default.
+- **Library:** select tracks → **Edit…** (or E): set one detail, leave it empty, or use
+  the tag again.
+- **Review page** (sidebar, blue count): one card per track with the suggestions (now →
+  suggested, from where), Accept / reject, Accept all.
+- **Settings → Your edits and found details:** values per source, Forget / Remove all.

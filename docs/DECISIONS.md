@@ -622,3 +622,44 @@ building)
   unchanged snapshot ids are skipped without fetching tracks. Liked Songs has no snapshot
   id, so Cratewise stores `liked:<count>:<newest added_at>`. The result says per playlist
   how many songs were added / removed. Decisions survive because they're stored per song.
+
+## D-035 M11: value layers stored in place (tag columns + shown columns)
+2026-12-25 · accepted
+- **Tag layer:** the tags analyzer now writes `tag_artist`, `tag_title`, `tag_mix`,
+  `tag_album`, `tag_label`, `tag_catalog_no`, `tag_year`, `tag_isrc` (migration 0008
+  copies the old values there).
+- **Shown values stay in the familiar columns** (`artist`, `title`, …, plus `match_key`),
+  recomputed by `core/values.py` whenever a layer changes. This replaces the planned
+  `track_display` table (PLAN_ENRICH 3.3). Why: every list, filter, sort, search,
+  duplicate and playlist matcher already reads these columns, so they all follow the
+  user's edits with no join and no speed cost. `value_sources` (JSON) says which shown
+  values don't come from the tag.
+- **Found and own values:** `track_values` (source, confidence, status, dates, url/quote,
+  `inherited_from`). One own value per file and field.
+- **Order:**
+  1. own value;
+  2. a suggestion the user accepted;
+  3. the tag, unless empty, junk ("Unknown Artist", "Track 01", web addresses) or only
+     guessed from the file name;
+  4. a value accepted automatically, best source first;
+  5. the guess / junk tag.
+
+  An accepted suggestion beats the tag because accepting is the user's decision.
+- **Editable fields:** text details only (artist, title, mix, album, label, catalogue
+  no., year, ISRC). BPM/key stay measured-only (user, 2026-12-25).
+- **Editing:**
+  - "Also for the other copies" is on by default; it writes one own row per file of the
+    song's duplicate groups.
+  - An empty own value hides a wrong tag.
+  - A resolve copies the removed copies' own values and accepted decisions to the
+    keeper (fields where it has none); undo removes them again.
+- **First source:** `copy`. After "Find duplicates", an untagged or junk-tagged file gets
+  the details of a tagged copy of the same song as suggestions. Suggestions equal to what
+  is already shown are skipped, and rejected ones are never offered again.
+- **Not yet (M12):**
+  - `ext_cache`;
+  - conflicts between a real tag and a found value;
+  - playlist matching against old tag text too;
+  - a per-cell source marker in the library (the drawer shows it).
+- **Speed (50,000 tracks):** first full recompute about 11 s (once, during the first
+  tag read); bulk edit of 5,000 tracks 1.4 s; the library list is unchanged.

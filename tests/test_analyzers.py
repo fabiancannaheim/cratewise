@@ -29,6 +29,7 @@ from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm
 from cratewise.analyzers.fileinfo import FileInfo
 from cratewise.analyzers.riff import read_riff_info
 from cratewise.analyzers.tags import Tags, parse_bpm, parse_year
+from cratewise.core.matching import match_key
 from cratewise.core.plugins import (
     AnalysisContext,
     Analyzer,
@@ -49,6 +50,10 @@ def run(analyzer: Analyzer, path: Path) -> AnalyzerResult:
         filename=path.name,
     )
     return analyzer.analyze(AnalysisContext(track))
+
+
+def key(f: dict[str, Any]) -> str | None:
+    return match_key(f["tag_artist"], f["tag_title"], f["tag_mix"])
 
 
 def copy(src: Path, dst: Path) -> Path:
@@ -129,18 +134,18 @@ def test_id3_tags_beatport_style(fixtures_dir: Path, tmp_path: Path) -> None:
 
     res = run(Tags(), p)
     f = res.fields
-    assert f["artist"] == "Thomas Gandey, KatrinKa"
-    assert (f["title"], f["mix"]) == ("Longitude", "Original Mix")
-    assert f["label"] == "Luna Records"
-    assert f["catalog_no"] == "LUNA042"
-    assert f["year"] == 2019
+    assert f["tag_artist"] == "Thomas Gandey, KatrinKa"
+    assert (f["tag_title"], f["tag_mix"]) == ("Longitude", "Original Mix")
+    assert f["tag_label"] == "Luna Records"
+    assert f["tag_catalog_no"] == "LUNA042"
+    assert f["tag_year"] == 2019
     assert f["genre_tag"] == "Melodic House & Techno"
     assert f["comment"] == "Purchased at Beatport"
-    assert f["isrc"] == "GBAAA1912345"
+    assert f["tag_isrc"] == "GBAAA1912345"
     assert f["tag_bpm"] == 124.0
     assert f["tag_key"] == "8A"
     assert f["has_artwork"] == 1
-    assert f["match_key"] == "katrinka thomas gandey|longitude|original"
+    assert key(f) == "katrinka thomas gandey|longitude|original"
     assert res.extra["store"] == "beatport"
     assert res.extra["raw_title"] == "Longitude (Original Mix) *Beatport*"
     assert res.extra["remixer"] == "Remixer Person"
@@ -157,7 +162,7 @@ def test_id3_txxx_fallbacks(fixtures_dir: Path, tmp_path: Path) -> None:
         tags.add(TXXX(encoding=3, desc=desc, text=[value]))
     tags.save(p)
     f = run(Tags(), p).fields
-    assert (f["label"], f["tag_key"], f["isrc"], f["tag_bpm"], f["year"]) == (
+    assert (f["tag_label"], f["tag_key"], f["tag_isrc"], f["tag_bpm"], f["tag_year"]) == (
         "Kompakt",
         "Am",
         "DEKO11900001",
@@ -174,10 +179,14 @@ def test_no_tags_uses_filename(fixtures_dir: Path, tmp_path: Path) -> None:
     ID3(p).delete(p)
     res = run(Tags(), p)
     f = res.fields
-    assert (f["artist"], f["title"], f["mix"]) == ("Some Artist", "Some Title", "Extended Mix")
+    assert (f["tag_artist"], f["tag_title"], f["tag_mix"]) == (
+        "Some Artist",
+        "Some Title",
+        "Extended Mix",
+    )
     assert res.extra["missing_tags"] == ["artist", "title"]
     assert res.extra["from_filename"] == ["artist", "title", "mix"]
-    assert f["match_key"] == "some artist|some title|extended"
+    assert key(f) == "some artist|some title|extended"
     assert f["has_artwork"] == 0
 
 
@@ -203,10 +212,10 @@ def test_vorbis_tags(fixtures_dir: Path, tmp_path: Path) -> None:
     f.save()
     res = run(Tags(), p)
     v = res.fields
-    assert v["artist"] == "Artist One, Artist Two"
-    assert (v["title"], v["mix"]) == ("Song", "Extended Mix")
-    assert (v["label"], v["catalog_no"], v["year"]) == ("Label X", "LX001", 2021)
-    assert (v["isrc"], v["tag_bpm"], v["tag_key"], v["has_artwork"]) == (
+    assert v["tag_artist"] == "Artist One, Artist Two"
+    assert (v["tag_title"], v["tag_mix"]) == ("Song", "Extended Mix")
+    assert (v["tag_label"], v["tag_catalog_no"], v["tag_year"]) == ("Label X", "LX001", 2021)
+    assert (v["tag_isrc"], v["tag_bpm"], v["tag_key"], v["has_artwork"]) == (
         "USAAA2100001",
         128.0,
         "F#m",
@@ -227,14 +236,14 @@ def test_mp4_tags(fixtures_dir: Path, tmp_path: Path) -> None:
     m.save()
     res = run(Tags(), p)
     v = res.fields
-    assert (v["artist"], v["title"], v["mix"]) == ("MP4 Artist", "Groove", "Dub Mix")
-    assert (v["tag_bpm"], v["label"], v["tag_key"], v["has_artwork"]) == (
+    assert (v["tag_artist"], v["tag_title"], v["tag_mix"]) == ("MP4 Artist", "Groove", "Dub Mix")
+    assert (v["tag_bpm"], v["tag_label"], v["tag_key"], v["has_artwork"]) == (
         126.0,
         "Freeform Label",
         "11A",
         1,
     )
-    assert v["year"] == 2020  # from the fixture's ©day
+    assert v["tag_year"] == 2020  # from the fixture's ©day
 
 
 # ---------------------------------------------------------------------- tags: WAV
@@ -265,12 +274,12 @@ def test_wav_riff_info(tmp_path: Path) -> None:
     )
     assert read_riff_info(p) == {"artist": "Ünïcode Artist", "title": "Deep (Dub)", "date": "2018"}
     res = run(Tags(), p)
-    assert (res.fields["artist"], res.fields["title"], res.fields["mix"]) == (
+    assert (res.fields["tag_artist"], res.fields["tag_title"], res.fields["tag_mix"]) == (
         "Ünïcode Artist",
         "Deep",
         "Dub",
     )
-    assert res.fields["year"] == 2018
+    assert res.fields["tag_year"] == 2018
     assert res.extra["tag_format"] == "riff_info"
     fi = run(FileInfo(), p).fields
     assert (fi["codec"], fi["is_lossless"], fi["bit_depth"]) == ("pcm_s16le", 1, 16)
@@ -279,14 +288,13 @@ def test_wav_riff_info(tmp_path: Path) -> None:
 def test_beatport_wav_without_tags(tmp_path: Path) -> None:
     p = make_wav(tmp_path / "13671803_Overtone Earth_(KlangDruide Remix).wav")
     res = run(Tags(), p)
-    assert (res.fields["artist"], res.fields["title"], res.fields["mix"]) == (
+    assert (res.fields["tag_artist"], res.fields["tag_title"], res.fields["tag_mix"]) == (
         None,
         "Overtone Earth",
         "KlangDruide Remix",
     )
     assert res.extra["beatport_id"] == "13671803"
     assert res.extra["store"] == "beatport"
-    assert res.fields["match_key"] is None  # no artist: too risky to match on
 
 
 def test_riff_info_ignores_non_wav(tmp_path: Path) -> None:

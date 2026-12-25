@@ -1,0 +1,245 @@
+<script lang="ts">
+  // The review list (M11, D-035): suggestions Cratewise isn't sure enough about to use on
+  // its own. Accept one and it's shown from then on; reject it and it isn't offered again.
+  // In M11 they come from other copies of the same song; later from MusicBrainz, Discogs …
+  import { Check, CheckCheck, ExternalLink, PanelRightOpen, Sparkles, X } from '@lucide/svelte'
+  import { onMount } from 'svelte'
+  import Artwork from '../components/Artwork.svelte'
+  import EmptyState from '../components/EmptyState.svelte'
+  import PageHeader from '../components/PageHeader.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
+  import { api, errorText } from '../lib/api'
+  import { refreshCounts } from '../lib/counts.svelte'
+  import { duration } from '../lib/format'
+  import { whenJobFinishes } from '../lib/jobs.svelte'
+  import { fromList, play, player, type Playing } from '../lib/player.svelte'
+  import { href } from '../lib/router.svelte'
+  import { toast } from '../lib/toast.svelte'
+  import { announceEdit, sourceName, type ReviewItem, type Suggestion } from '../lib/values'
+
+  const PAGE = 50
+
+  let items = $state<ReviewItem[]>([])
+  let total = $state(0)
+  let loaded = $state(false)
+  let error = $state<string | null>(null)
+  let busy = $state(new Set<number>())
+
+  async function load() {
+    try {
+      const r = await api.get<{ items: ReviewItem[]; total: number }>('/api/review', { limit: PAGE })
+      items = r.items
+      total = r.total
+      error = null
+    } catch (e) {
+      error = errorText(e)
+    } finally {
+      loaded = true
+    }
+  }
+
+  onMount(() => {
+    load()
+    return whenJobFinishes(load)
+  })
+
+  const asPlaying = (i: ReviewItem): Playing => ({
+    id: i.track_id,
+    artist: i.artist,
+    title: i.title,
+    mix: i.mix,
+    duration_s: i.duration_s,
+    has_artwork: i.has_artwork,
+  })
+  const list = $derived(fromList(items.map(asPlaying)))
+
+  async function decide(suggestions: Suggestion[], accept: boolean) {
+    const ids = suggestions.map((s) => s.id)
+    busy = new Set([...busy, ...ids])
+    try {
+      await api.post('/api/review/decide', { ids, accept })
+      // Accepting one value of a field rejects the other suggestions for it.
+      const fields = new Map(suggestions.map((s) => [s.id, s.field]))
+      items = items
+        .map((it) => {
+          const decidedFields = new Set(it.suggestions.filter((s) => fields.has(s.id)).map((s) => s.field))
+          const left = it.suggestions.filter((s) => !fields.has(s.id) && !(accept && decidedFields.has(s.field)))
+          return { ...it, suggestions: left }
+        })
+        .filter((it) => it.suggestions.length)
+      await load() // the true numbers (and the next page, if any)
+      announceEdit()
+      refreshCounts()
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      busy = new Set([...busy].filter((id) => !ids.includes(id)))
+    }
+  }
+
+  async function acceptPage() {
+    const all = items.flatMap((i) => i.suggestions)
+    await decide(all, true)
+    toast(`Accepted ${all.length} suggestion${all.length === 1 ? '' : 's'}.`)
+  }
+
+  function now(s: Suggestion): string {
+    return s.current === null || s.current === '' ? '' : String(s.current)
+  }
+</script>
+
+<div class="page">
+  <PageHeader
+    title="Review"
+    subtitle="Suggestions for missing or wrong details. Accept the right ones; rejected ones aren't offered again. Your music files stay as they are."
+  >
+    {#if items.length > 1}
+      <button onclick={acceptPage} title="Accept every suggestion shown on this page"
+        ><CheckCheck size={15} /> Accept all {items.flatMap((i) => i.suggestions).length}</button
+      >
+    {/if}
+  </PageHeader>
+
+  {#if error}
+    <p class="error">{error}</p>
+  {:else if loaded && !items.length}
+    <EmptyState
+      icon={Sparkles}
+      title="Nothing to review"
+      text="When a file has no tags but another copy of the same song does, Cratewise suggests the details here. Run “Find duplicates” to look for them."
+    />
+  {:else}
+    {#if total > items.length}
+      <p class="muted small">Showing {items.length} of {total.toLocaleString()} tracks; the next ones appear as you go.</p>
+    {/if}
+    <ul class="cards">
+      {#each items as it (it.track_id)}
+        <li class="card">
+          <div class="head">
+            <Artwork trackId={it.track_id} size={44} seed={it.filename} />
+            <button
+              class="icon play"
+              onclick={() => play(asPlaying(it), { list })}
+              title="Listen"
+              aria-label={`Listen to ${it.filename}`}><PlayIcon playing={player.track?.id === it.track_id && player.playing} size={13} /></button
+            >
+            <div class="who">
+              <div class="name">
+                {#if it.artist || it.title}<strong>{it.title ?? '?'}</strong>{#if it.mix}{' '}<span class="muted">{it.mix}</span>{/if}
+                  <div class="muted">{it.artist ?? 'Unknown artist'}</div>
+                {:else}<strong>No details yet</strong>{/if}
+              </div>
+              <div class="faint small mono file" title={it.rel_path ?? it.filename}>{it.filename} · {duration(it.duration_s)}</div>
+            </div>
+            <span class="spacer"></span>
+            <a class="icon" href={href('library', { track: it.track_id })} title="Open in the library" aria-label="Open in the library"
+              ><PanelRightOpen size={15} /></a
+            >
+            {#if it.suggestions.length > 1}
+              <button class="small" disabled={it.suggestions.some((s) => busy.has(s.id))} onclick={() => decide(it.suggestions, true)}
+                ><Check size={13} /> Accept all</button
+              >
+            {/if}
+          </div>
+          <table class="plain sugg">
+            <thead class="sr-only"><tr><th>Detail</th><th>Now</th><th>Suggested</th><th>From</th><th>Decide</th></tr></thead>
+            <tbody>
+              {#each it.suggestions as s (s.id)}
+                <tr>
+                  <td class="field muted">{s.label}</td>
+                  <td class="now">
+                    {#if now(s)}<span class="old">{now(s)}</span>{:else}<span class="faint">empty</span>{/if}
+                  </td>
+                  <td class="new"><strong>{s.value}</strong></td>
+                  <td class="from small muted">
+                    {#if s.source === 'copy'}
+                      <a href={href('library', { track: s.source_ref ?? '' })} title={s.ref_filename ?? ''}
+                        >{sourceName(s.source)}{#if s.ref_filename}: <span class="mono">{s.ref_filename}</span>{/if}</a
+                      >
+                    {:else if s.url}
+                      <a href={s.url} target="_blank" rel="noreferrer">{sourceName(s.source)} <ExternalLink size={11} /></a>
+                    {:else}{sourceName(s.source)}{/if}
+                  </td>
+                  <td class="act">
+                    <button class="small ok" disabled={busy.has(s.id)} onclick={() => decide([s], true)} aria-label={`Accept ${s.label}: ${s.value}`}
+                      ><Check size={13} /> Accept</button
+                    >
+                    <button class="icon" disabled={busy.has(s.id)} onclick={() => decide([s], false)} title="Reject" aria-label={`Reject ${s.label}: ${s.value}`}
+                      ><X size={14} /></button
+                    >
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</div>
+
+<style>
+  .cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .card {
+    padding: 0.85rem 1rem;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-bottom: 0.5rem;
+  }
+  .who {
+    min-width: 0;
+  }
+  .name {
+    line-height: 1.3;
+  }
+  .file {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 40rem;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .sugg {
+    width: 100%;
+  }
+  .sugg td {
+    padding: 0.35rem 0.5rem;
+    vertical-align: middle;
+  }
+  .field {
+    width: 7.5rem;
+  }
+  .now {
+    width: 28%;
+  }
+  .old {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--faint);
+  }
+  .from {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .act {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .small {
+    font-size: 0.8rem;
+  }
+</style>

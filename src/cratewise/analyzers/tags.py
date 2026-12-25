@@ -21,7 +21,6 @@ from cratewise.analyzers.titles import (
     strip_site_junk,
     strip_store_marker,
 )
-from cratewise.core.matching import match_key
 from cratewise.core.plugins import AnalysisContext, Analyzer, AnalyzerResult, registry
 
 
@@ -230,22 +229,24 @@ class Tags(Analyzer):
     version = 2  # 2: nested brackets, repeated mix, download-site junk in names
     cost = "cheap"
     depends_on = ("fileinfo",)
+    # The `tag_*` columns are the tag layer (M11, D-035); core/values.py derives the shown
+    # `artist`, `title`, … and `match_key` from them, so a rescan never overwrites the
+    # user's own values.
     columns = (
-        "artist",
-        "title",
-        "mix",
-        "album",
+        "tag_artist",
+        "tag_title",
+        "tag_mix",
+        "tag_album",
         "album_artist",
-        "label",
-        "catalog_no",
-        "year",
+        "tag_label",
+        "tag_catalog_no",
+        "tag_year",
         "genre_tag",
         "comment",
-        "isrc",
+        "tag_isrc",
         "tag_bpm",
         "tag_key",
         "has_artwork",
-        "match_key",
     )
 
     def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
@@ -292,21 +293,20 @@ class Tags(Analyzer):
 
         return AnalyzerResult(
             fields={
-                "artist": artist,
-                "title": title,
-                "mix": mix,
-                "album": raw.album,
+                "tag_artist": artist,
+                "tag_title": title,
+                "tag_mix": mix,
+                "tag_album": raw.album,
                 "album_artist": raw.album_artist,
-                "label": raw.label,
-                "catalog_no": raw.catalog_no,
-                "year": parse_year(raw.date),
+                "tag_label": raw.label,
+                "tag_catalog_no": raw.catalog_no,
+                "tag_year": parse_year(raw.date),
                 "genre_tag": raw.genre,
                 "comment": raw.comment,
-                "isrc": normalize_isrc(raw.isrc),
+                "tag_isrc": normalize_isrc(raw.isrc),
                 "tag_bpm": parse_bpm(raw.bpm),
                 "tag_key": raw.key,
                 "has_artwork": int(raw.has_artwork),
-                "match_key": match_key(artist, title, mix),
             },
             extra=extra,
         )

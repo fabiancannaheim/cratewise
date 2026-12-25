@@ -131,6 +131,10 @@ Per field, the first that exists wins:
 display. They become a review item: "Tag says *Original Mix*, MusicBrainz says *Extended
 Mix*". The user's pick becomes a user value.
 
+**Built differently in M11 (D-035):** the tag layer moved to `tag_*` columns and the
+shown values stay in the familiar `tracks` columns, so no `track_display` join is needed.
+Accepted suggestions rank above the tag. The original idea, for reference:
+
 **Speed:** the result is materialized in a table `track_display` (one row per track; the
 shown value plus its source for every display field). It is recomputed for a track
 whenever its tags, found values or user values change. The library table, filters and

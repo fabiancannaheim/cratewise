@@ -59,7 +59,7 @@
     },
     missing_tags: {
       what: 'No artist or title tag: hard to find on the CDJs and in Rekordbox.',
-      fix: 'Cratewise suggests what it can below. Writing tags comes in a later version; until then fix them in your tagger or in Rekordbox.',
+      fix: 'Open a track and fill in the details (pencil under Details), or select several in the library and press E. Suggestions from other copies wait on the Review page. Cratewise keeps your values; writing them into the files comes in a later version.',
     },
     clipping: {
       what: 'Many samples hit the ceiling, which can sound harsh. Loud club masters clip a little anyway.',
