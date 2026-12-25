@@ -20,16 +20,16 @@ waiting for the user's look.
 | M5 Explore UI | ◐ CI green; waiting for the user's try-out |
 | M6 Cleanup | ◐ CI green (macOS runner capacity aside); waiting for the user resolving/undoing on the test copy |
 | M7 Packaging & release | ◐ built; Windows build + self-test pass locally; waiting for the first release run + the user's real-library test |
-| M8 Spotify connect + import | ◐ built; tests against a fake Spotify pass; waiting for the user's real Spotify login |
+| M8 Spotify connect + import | ☑ user: real login, import and refresh work |
 | M9 Playlist matching | ◐ built; waiting for the user's check on a real playlist |
-| M10 Export + missing list | ◐ built; waiting for the user's Rekordbox import test |
+| M10 Export + missing list | ☑ user: Rekordbox import and refresh work (2026-12-25) |
 | U1 Look (tokens, Inter, icons, sidebar, toasts) | ◐ built; waiting for the user's look |
 | U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
 | U3 Library list + track drawer | ◐ built; waiting for the user's look |
 | U4 Overview dashboard | ◐ built; waiting for the user's look |
 | U5 Duplicates cards + Issues groups | ☑ user liked it; Beatport link confirmed |
 | U6 Playlist set flow + mosaics | ☑ user liked it |
-| U7 Palette, shortcuts, undo message, accessibility | ◐ built; waiting for the user's look (Undo message untested live: needs a real quarantine on the test copy) |
+| U7 Palette, shortcuts, undo message, accessibility | ☑ user: Undo in the message works |
 
 ## Open questions for the user
 
@@ -230,3 +230,6 @@ waiting for the user's look.
   Beatport / Bandcamp search links), refresh of changed Spotify playlists only (Liked
   Songs by count + newest date), added/removed report. Fixed two old accessibility issues
   on the playlist page (tabs, coverage bar). Waiting for the user's Rekordbox test.
+- 2026-12-25 — User confirmed: the M3U8 imports into Rekordbox, Spotify refresh works
+  (so the M8 login works too), and Undo in the quarantine message puts files back.
+  Version 2 (Spotify match) is complete. Next: M11 value layers.
