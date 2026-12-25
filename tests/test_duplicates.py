@@ -296,6 +296,7 @@ def test_resolved_groups_stay_as_a_record(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE tracks SET status='quarantined' WHERE id=?", (b,))
     d.find_duplicates(conn)
     assert conn.execute("SELECT status FROM duplicate_groups").fetchall()[0][0] == "resolved"
+    assert d.group_summary(conn)["freed_bytes"] == 10
     assert a
 
 
@@ -310,6 +311,8 @@ def test_review_helpers(conn: sqlite3.Connection) -> None:
     summary = d.group_summary(conn)
     assert summary["counts"]["open"]["exact"] == 1
     assert summary["reclaimable_bytes"] == 10
+    assert summary["freed_bytes"] == 0
+    assert items[0]["members"][0]["rel_path"] == "a.mp3"
     groups, tracks = d.files_to_resolve(conn, kind="exact")
     assert (groups, tracks) == ([items[0]["id"]], [b])
     with pytest.raises(d.ReviewError):

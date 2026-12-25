@@ -511,7 +511,7 @@ MEMBER_COLUMNS = (
     "id", "path", "filename", "ext", "codec", "status", "size_bytes", "is_lossless",
     "bitrate_kbps", "bitrate_mode", "sample_rate", "bit_depth", "duration_s", "artist",
     "title", "mix", "label", "year", "has_artwork", "cutoff_hz", "quality_verdict", "bpm",
-    "key_camelot",
+    "key_camelot", "rel_path",
 )  # fmt: skip
 GROUP_STATUSES = ("open", "resolved", "ignored")
 
@@ -604,7 +604,20 @@ def group_summary(conn: sqlite3.Connection) -> dict[str, Any]:
            WHERE g.status = 'open' AND t.status = 'present'
              AND m.track_id IS NOT g.keeper_track_id"""
     ).fetchone()
-    return {"counts": counts, "reclaimable_bytes": reclaimable[0], "extra_files": reclaimable[1]}
+    # Space already freed: the other copies of resolved groups that went to quarantine.
+    (freed,) = conn.execute(
+        """SELECT COALESCE(SUM(t.size_bytes), 0) FROM duplicate_members m
+           JOIN duplicate_groups g ON g.id = m.group_id
+           JOIN tracks t ON t.id = m.track_id
+           WHERE g.status = 'resolved' AND t.status = 'quarantined'
+             AND m.track_id IS NOT g.keeper_track_id"""
+    ).fetchone()
+    return {
+        "counts": counts,
+        "reclaimable_bytes": reclaimable[0],
+        "extra_files": reclaimable[1],
+        "freed_bytes": int(freed),
+    }
 
 
 def set_keeper(conn: sqlite3.Connection, group_id: int, track_id: int) -> None:

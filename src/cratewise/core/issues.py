@@ -10,6 +10,7 @@ Only reads tracks/analysis_runs and writes the issues table. Never touches files
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
@@ -280,4 +281,42 @@ def list_issues(
         d = dict(r)
         d["details"] = json.loads(d["details"] or "{}")
         out.append(d)
+    _add_suggestions(conn, out)
     return out, int(total)
+
+
+# Beatport downloads are named "<track id>_<Title>_(<Mix>).wav"; WAVs carry no tags.
+_BEATPORT_NAME = re.compile(r"^(\d{5,10})_.+")
+
+
+def _add_suggestions(conn: sqlite3.Connection, items: list[dict[str, Any]]) -> None:
+    """A suggested fix for "missing tags" (UI_PLAN 4.7): the tags of another copy of the
+    same song (duplicate group), and the Beatport page for Beatport downloads. Shown
+    only; writing tags comes later."""
+    todo = [i for i in items if i["kind"] == "missing_tags"]
+    if not todo:
+        return
+    ids = [i["track_id"] for i in todo]
+    marks = ",".join("?" * len(ids))
+    copies: dict[int, dict[str, Any]] = {}
+    for tid, oid, artist, title, mix in conn.execute(
+        f"""SELECT m.track_id, t.id, t.artist, t.title, t.mix
+            FROM duplicate_members m
+            JOIN duplicate_groups g ON g.id = m.group_id AND g.status != 'ignored'
+            JOIN duplicate_members o ON o.group_id = m.group_id AND o.track_id != m.track_id
+            JOIN tracks t ON t.id = o.track_id
+            WHERE m.track_id IN ({marks})
+              AND COALESCE(t.artist, '') != '' AND COALESCE(t.title, '') != ''
+            ORDER BY t.id""",
+        ids,
+    ):
+        copies.setdefault(tid, {"track_id": oid, "artist": artist, "title": title, "mix": mix})
+    for i in todo:
+        s: dict[str, Any] = {}
+        if i["track_id"] in copies:
+            s["from_copy"] = copies[i["track_id"]]
+        m = _BEATPORT_NAME.match(i["filename"] or "")
+        if m:
+            s["beatport_id"] = m.group(1)
+        if s:
+            i["suggestion"] = s

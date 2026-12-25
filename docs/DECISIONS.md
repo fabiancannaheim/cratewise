@@ -524,3 +524,22 @@ lane for network work.
   audio values, cost estimate + monthly limit.
 - Online services off by default, each switched on separately; keys in the OS credential
   store; a request log shows what was sent.
+
+## D-030 U5: duplicate comparison cards, issues by problem
+2026-12-25 · accepted
+- Duplicates: one card per group with the copies side by side (cover, keep button,
+  play, mini waveform scaled to the copy's length, the keeper's reasons) and rows for
+  track, format, sound, length, size, tags, cover, BPM/key, folder (relative to the music
+  folder), file name. Rows where all copies agree are greyed out; only differences stand
+  out. Waveforms load for the selected card only (they may need a decode). A progress
+  ring shows reviewed groups and space freed so far (`freed_bytes` in the summary:
+  non-keepers of resolved groups now in quarantine).
+- Issues: grouped by problem in a side list, each with a plain explanation and a
+  suggested fix, plus the actions that fit (copy as shopping list for quality problems,
+  quarantine for broken / fake / tiny files, ignore). With nothing selected the actions
+  apply to the whole group; ignoring more than one that way asks first.
+- Suggested fix for missing tags (`suggestion` on issue items): the tags of another copy
+  of the same song (duplicate group), and for Beatport downloads named
+  `<id>_<Title>_(<Mix>)` a link to `beatport.com/track/-/<id>`. On the test copy 68 of
+  74 untagged files get the link. Shown only; tag writing stays later. The link format
+  couldn't be checked automatically (Beatport blocks scripts).

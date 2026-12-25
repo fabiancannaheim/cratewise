@@ -5,8 +5,8 @@ Update at the end of every work session.
 ## Current milestone
 
 M9 — Playlist matching (version 2, docs/PLAN_V2.md): built, waiting for the user to try
-it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U4 done, waiting
-for the user's look; next U5.
+it on a real playlist (≥ 90 % agreement). UI (docs/UI_PLAN.md): U1–U5 done, waiting
+for the user's look; next U6.
 
 ## Status
 
@@ -27,6 +27,7 @@ for the user's look; next U5.
 | U2 Player + waveform + cover art | ◐ built; waiting for the user's look |
 | U3 Library list + track drawer | ◐ built; waiting for the user's look |
 | U4 Overview dashboard | ◐ built; waiting for the user's look |
+| U5 Duplicates cards + Issues groups | ◐ built; waiting for the user's look (and one click on a Beatport link) |
 
 ## Open questions for the user
 
@@ -202,3 +203,7 @@ for the user's look; next U5.
   Scratch experiments (no app code): Python fingerprint compression = fpcalc output 5/5;
   stored fingerprints differ 1–3 % bits from `fpcalc <file>` (ANALYSIS.md corrected);
   Essentia EffNet ONNX runs at ~0.6 s per track (3 × 30 s) on this laptop.
+- 2026-12-25 — U5 built (D-030): duplicate comparison cards with mini waveforms and a
+  progress ring (`freed_bytes`), issues grouped by problem with explanations, suggested
+  fixes (other copy's tags, Beatport link) and bulk actions (shopping list, quarantine,
+  ignore with confirmation). Edge check dark/light, no errors. 537 tests.

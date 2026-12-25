@@ -122,3 +122,44 @@ def test_bpm_mismatch_from_analysis_runs(conn: sqlite3.Connection) -> None:
     assert total == 1
     assert items[0]["details"]["text"] == "Tag says 150 BPM, detected 120.0 BPM."
     assert items[0]["artist"] == "A"
+
+
+def test_missing_tags_suggestions(conn: sqlite3.Connection) -> None:
+    def tags_read(t: int) -> None:
+        conn.execute(
+            "INSERT INTO analysis_runs (track_id, analyzer, version, status)"
+            " VALUES (?, 'tags', 1, 'ok')",
+            (t,),
+        )
+
+    bp = insert_track(
+        conn, 1, Path("/m/10612098_Marmara_(Original Mix).wav"), artist="", title="Marmara"
+    )
+    tags_read(bp)
+    copy = insert_track(
+        conn, 1, Path("/m/Ry X - Marmara.mp3"), artist="Ry X", title="Marmara", mix="Original Mix"
+    )
+    plain = insert_track(conn, 1, Path("/m/untitled.mp3"), artist="", title="untitled")
+    tags_read(plain)
+    other = insert_track(conn, 1, Path("/m/x.mp3"), artist="", title="X")
+    tags_read(other)
+    g = conn.execute(
+        "INSERT INTO duplicate_groups (kind, status, confidence, created_at, updated_at)"
+        " VALUES ('same_audio', 'open', 0.99, 'now', 'now')"
+    ).lastrowid
+    conn.executemany(
+        "INSERT INTO duplicate_members (group_id, track_id) VALUES (?, ?)", [(g, bp), (g, copy)]
+    )
+    issues.find_issues(conn)
+    items, _ = issues.list_issues(conn, kind="missing_tags")
+    by_track = {i["track_id"]: i.get("suggestion") for i in items}
+    assert by_track[bp] == {
+        "from_copy": {
+            "track_id": copy,
+            "artist": "Ry X",
+            "title": "Marmara",
+            "mix": "Original Mix",
+        },
+        "beatport_id": "10612098",
+    }
+    assert by_track[plain] is None and by_track[other] is None

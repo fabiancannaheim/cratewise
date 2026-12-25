@@ -135,6 +135,7 @@ export type DuplicateMember = {
   quality_verdict: string | null
   bpm: number | null
   key_camelot: string | null
+  rel_path: string | null
   score: number | null
   reasons: Reason[]
 }
@@ -155,6 +156,7 @@ export type DuplicateSummary = {
   counts: Record<'open' | 'resolved' | 'ignored', Record<string, number>>
   reclaimable_bytes: number
   extra_files: number
+  freed_bytes: number
 }
 
 export type IssueItem = {
@@ -174,6 +176,11 @@ export type IssueItem = {
   duration_s: number | null
   quality_verdict: string | null
   size_bytes: number | null
+  /** Suggested fix for missing tags: another copy's tags, the Beatport page. */
+  suggestion?: {
+    from_copy?: { track_id: number; artist: string; title: string; mix: string | null }
+    beatport_id?: string
+  }
 }
 
 export type IssueKind = { kind: string; label: string; severity: string; open: number; ignored: number }

@@ -127,3 +127,10 @@ Health card (score, three next steps with buttons, facts), then charts: tempo (d
 open a BPM range), keys (click a key), formats and quality (click a part), how the
 library grew, year released (drag to open years), top genres and labels. Hover any
 chart for exact values; the table button on each card shows the numbers as rows.
+
+## Duplicates and Issues (U5, D-030)
+
+Duplicates: comparison cards (copies side by side, differences highlighted, mini
+waveforms, keep / resolve / not duplicates) and a progress ring. Issues: problem groups
+with an explanation, a suggested fix and fitting bulk actions (shopping list, quarantine,
+ignore); missing tags get suggestions from another copy or a Beatport link.

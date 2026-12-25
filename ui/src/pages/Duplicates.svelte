@@ -1,6 +1,11 @@
 <script lang="ts">
   import PageHeader from '../components/PageHeader.svelte'
-  import { RefreshCw, Sparkles } from '@lucide/svelte'
+  import { AudioWaveform, Files, Folder, RefreshCw, Sparkles, Star, Tags } from '@lucide/svelte'
+  import Artwork from '../components/Artwork.svelte'
+  import FormatBadge from '../components/FormatBadge.svelte'
+  import KeyChip from '../components/KeyChip.svelte'
+  import QualityIcon from '../components/QualityIcon.svelte'
+  import Waveform from '../components/Waveform.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import { toast } from '../lib/toast.svelte'
   import { onMount, tick } from 'svelte'
@@ -155,15 +160,35 @@
     e.preventDefault()
   }
 
-  function quality(m: DuplicateMember): string {
-    const cutoff = m.cutoff_hz ? `${(m.cutoff_hz / 1000).toFixed(1)} kHz` : m.is_lossless ? 'full range' : ''
-    return cutoff
-  }
+  // ---- comparison card (UI_PLAN 4.6): copies side by side, only differences stand out
 
-  function tagCount(m: DuplicateMember): number {
-    return [m.artist, m.title, m.mix, m.label, m.year].filter((v) => v !== null && v !== '').length
+  const dirOf = (m: DuplicateMember) => {
+    const rel = (m.rel_path ?? m.filename).replaceAll('\\', '/')
+    const i = rel.lastIndexOf('/')
+    return i < 0 ? '(music folder)' : rel.slice(0, i)
   }
+  const tagCount = (m: DuplicateMember) =>
+    [m.artist, m.title, m.mix, m.label, m.year].filter((v) => v !== null && v !== '').length
 
+  type Row = { label: string; key: (m: DuplicateMember) => string | number | null; help?: string }
+  const ROWS: Row[] = [
+    { label: 'Track', key: (m) => `${m.artist ?? ''}|${m.title ?? ''}|${m.mix ?? ''}` },
+    { label: 'Format', key: (m) => `${m.ext}|${m.bitrate_kbps}|${m.bitrate_mode}|${m.bit_depth}` },
+    { label: 'Sound', key: (m) => `${m.quality_verdict}|${Math.round((m.cutoff_hz ?? 0) / 500)}`, help: 'Where the sound stops (cut-off): a hint of the source quality.' },
+    { label: 'Length', key: (m) => Math.round(m.duration_s ?? 0) },
+    { label: 'Size', key: (m) => m.size_bytes },
+    { label: 'Tags', key: (m) => `${tagCount(m)}|${m.label ?? ''}|${m.year ?? ''}`, help: 'Tags filled in: artist, title, mix, label, year.' },
+    { label: 'Cover', key: (m) => m.has_artwork ?? 0 },
+    { label: 'BPM · key', key: (m) => `${Math.round(m.bpm ?? 0)}|${m.key_camelot ?? ''}` },
+    { label: 'Folder', key: dirOf },
+    { label: 'File name', key: (m) => m.filename },
+  ]
+  const same = (g: DuplicateGroup, r: Row) => new Set(g.members.map(r.key)).size <= 1
+  const longest = (g: DuplicateGroup) => Math.max(1, ...g.members.map((m) => m.duration_s ?? 0))
+
+  const reviewed = $derived(countOf('resolved') + countOf('ignored'))
+  const allGroups = $derived(reviewed + openCount)
+  const progress = $derived(allGroups ? reviewed / allGroups : 0)
 </script>
 
 <svelte:window onkeydown={keydown} />
@@ -174,15 +199,37 @@
   </PageHeader>
 
   {#if summary}
-    <p class="lead">
-      {#if openCount}
-        <strong>{f.count(openCount)}</strong> group{openCount === 1 ? '' : 's'} to review ·
-        <strong>{f.count(summary.extra_files)}</strong> extra file{summary.extra_files === 1 ? '' : 's'} ·
-        <strong>{f.bytes(summary.reclaimable_bytes)}</strong> can be freed
-      {:else}
-        No open duplicate groups.
+    <section class="card progress-card">
+      <svg viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="{Math.round(progress * 100)} % reviewed">
+        <circle class="ring-bg" cx="32" cy="32" r="26" />
+        <circle class="ring" cx="32" cy="32" r="26" stroke-dasharray="{163.36 * progress} 163.36" transform="rotate(-90 32 32)" />
+        <text x="32" y="36">{Math.round(progress * 100)}%</text>
+      </svg>
+      <div class="progress-text">
+        <div class="big">
+          <strong>{f.count(reviewed)}</strong> of {f.count(allGroups)} reviewed
+          {#if summary.freed_bytes}<span class="muted"> · {f.bytes(summary.freed_bytes)} freed so far</span>{/if}
+        </div>
+        <div class="muted">
+          {#if openCount}
+            {f.count(openCount)} group{openCount === 1 ? '' : 's'} to go · {f.count(summary.extra_files)} extra
+            file{summary.extra_files === 1 ? '' : 's'} · {f.bytes(summary.reclaimable_bytes)} can still be freed
+          {:else}
+            Nothing left to review.
+          {/if}
+        </div>
+      </div>
+      {#if status === 'open'}
+        <div class="bulk">
+          <button disabled={!summary?.counts.open.exact} onclick={() => resolveBulk({ kind: 'exact' })}
+            >Resolve all exact copies ({f.count(summary?.counts.open.exact ?? 0)})</button
+          >
+          <button disabled={!highConfidence} onclick={() => resolveBulk({ min_confidence: 0.95 })}
+            >Resolve all ≥ 95 % ({f.count(highConfidence)})</button
+          >
+        </div>
       {/if}
-    </p>
+    </section>
   {/if}
 
   <div class="bar">
@@ -201,93 +248,17 @@
       {#each Object.entries(KIND_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
     </select>
     <span class="spacer"></span>
-    {#if status === 'open'}
-      <button disabled={!summary?.counts.open.exact} onclick={() => resolveBulk({ kind: 'exact' })}
-        >Resolve all exact copies ({f.count(summary?.counts.open.exact ?? 0)})</button
-      >
-      <button disabled={!highConfidence} onclick={() => resolveBulk({ min_confidence: 0.95 })}
-        >Resolve all ≥ 95 % ({f.count(highConfidence)})</button
-      >
+    {#if status === 'open' && groups.length}
+      <span class="muted small keys">
+        <kbd>J</kbd>/<kbd>K</kbd> move · <kbd>1</kbd>–<kbd>9</kbd> keep · <kbd>Enter</kbd> resolve · <kbd>N</kbd> not
+        duplicates · <kbd>Space</kbd> play
+      </span>
     {/if}
   </div>
 
-  {#if status === 'open' && groups.length}
-    <p class="muted small keys">
-      Keys: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>1</kbd>–<kbd>9</kbd> choose the file to keep ·
-      <kbd>Enter</kbd> resolve · <kbd>N</kbd> not duplicates · <kbd>Space</kbd> play. Resolving moves the other files to
-      quarantine (never deletes) after you confirm.
-    </p>
-  {/if}
-
   <div class="list" bind:this={listEl}>
     {#each groups as g, i (g.id)}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <section class={['card group', { current: i === cur }]} data-index={i} onclick={() => (cur = i)}>
-        <header>
-          <span class="badge" title={KIND_HELP[g.kind]}>{KIND_LABELS[g.kind] ?? g.kind}</span>
-          <span class="muted">{g.confidence !== null ? `${Math.round(g.confidence * 100)} % sure` : ''}</span>
-          {#if g.status === 'open' && g.reclaimable_bytes}<span class="muted">· frees {f.bytes(g.reclaimable_bytes)}</span>{/if}
-          <span class="spacer"></span>
-          {#if g.status === 'open'}
-            <button class="small primary" onclick={() => resolve(g)} title="Move the other files to quarantine (Enter)"
-              >Resolve</button
-            >
-            <button class="small" onclick={() => setStatus(g, 'ignored')} title="These are different tracks (N)"
-              >Not duplicates</button
-            >
-            <button class="small link" onclick={() => focusGroup(i + 1)} title="Decide later (J)">Skip</button>
-          {:else if g.status === 'ignored'}
-            <button class="small" onclick={() => setStatus(g, 'open')}>They are duplicates after all</button>
-          {:else}
-            <a class="small" href="#/history">See History to undo</a>
-          {/if}
-        </header>
-        <table class="members">
-          <tbody>
-            {#each g.members as m, k (m.id)}
-              <tr class={{ keeper: m.id === g.keeper_track_id, gone: m.status !== 'present' }}>
-                <td class="key muted">{k < 9 ? k + 1 : ''}</td>
-                <td>
-                  <button
-                    class={['star', { on: m.id === g.keeper_track_id }]}
-                    disabled={g.status !== 'open'}
-                    onclick={(e) => (e.stopPropagation(), setKeeper(g, m))}
-                    title={m.id === g.keeper_track_id ? (g.keeper_source === 'user' ? 'Your choice to keep' : 'Suggested to keep') : 'Keep this one instead'}
-                    aria-label="Keep this file">{m.id === g.keeper_track_id ? '★' : '☆'}</button
-                  >
-                </td>
-                <td>
-                  <button
-                    class={['playbtn', { playing: player.track?.id === m.id && player.playing }]}
-                    onclick={(e) => (e.stopPropagation(), play(m, { list: fromList(g.members) }))}
-                    title="Listen"><PlayIcon playing={player.track?.id === m.id && player.playing} size={12} /></button
-                  >
-                </td>
-                <td class="name">
-                  <div>{m.artist ?? '?'} – {m.title ?? m.filename}{m.mix ? ` (${m.mix})` : ''}</div>
-                  <div class="mono path" title={m.path}>{m.path}</div>
-                  {#if m.id === g.keeper_track_id && m.reasons.length}
-                    <div class="reasons">{m.reasons.filter((r) => r.points > 0).map((r) => r.text).join(' · ')}</div>
-                  {/if}
-                </td>
-                <td class="fmt">{(m.ext ?? '').toUpperCase()} {f.bitrate(m)}</td>
-                <td class="nowrap">
-                  {quality(m)}
-                  {#if m.quality_verdict && m.quality_verdict !== 'ok' && f.VERDICTS[m.quality_verdict]}
-                    <span class="badge tone-{f.VERDICTS[m.quality_verdict].tone}">{f.VERDICTS[m.quality_verdict].label}</span>
-                  {/if}
-                </td>
-                <td class="num">{f.duration(m.duration_s)}</td>
-                <td class="num" title="Tags filled in: artist, title, mix, label, year">{tagCount(m)}/5 tags</td>
-                <td class="num">{f.bytes(m.size_bytes)}</td>
-                <td class="num score" title={m.reasons.map((r) => `${r.text}: ${r.points > 0 ? '+' : ''}${r.points}`).join('\n')}
-                  >{m.score !== null ? Math.round(m.score) : ''}</td
-                >
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </section>
+      {@render card(g, i)}
     {:else}
       {#if !loading}
         {#if status === 'open'}
@@ -307,26 +278,172 @@
   </div>
 </div>
 
+{#snippet card(g: DuplicateGroup, i: number)}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <section class={['card group', { current: i === cur }]} data-index={i} onclick={() => (cur = i)}>
+    <header>
+      <span class="badge kind" title={KIND_HELP[g.kind]}>
+        {#if g.kind === 'exact'}<Files size={13} />{:else if g.kind === 'same_audio'}<AudioWaveform size={13} />{:else}<Tags
+            size={13}
+          />{/if}
+        {KIND_LABELS[g.kind] ?? g.kind}
+      </span>
+      {#if g.confidence !== null}<span class="muted small">{Math.round(g.confidence * 100)} % sure</span>{/if}
+      {#if g.status === 'open' && g.reclaimable_bytes}<span class="muted small">· frees {f.bytes(g.reclaimable_bytes)}</span>{/if}
+      <span class="spacer"></span>
+      {#if g.status === 'open'}
+        <button class="small link" onclick={() => focusGroup(i + 1)} title="Decide later (J)">Skip</button>
+        <button class="small" onclick={() => setStatus(g, 'ignored')} title="These are different tracks (N)">Not duplicates</button>
+        <button class="small primary" onclick={() => resolve(g)} title="Keep the starred file, move the others to quarantine (Enter)"
+          >Resolve</button
+        >
+      {:else if g.status === 'ignored'}
+        <button class="small" onclick={() => setStatus(g, 'open')}>They are duplicates after all</button>
+      {:else}
+        <a class="small" href="#/history">See History to undo</a>
+      {/if}
+    </header>
+
+    <div class="compare" style:--n={g.members.length}>
+      <div class="rowlabel head"></div>
+      {#each g.members as m, k (m.id)}
+        {@render copyHead(g, m, k, i, m.id === g.keeper_track_id)}
+      {/each}
+
+      {#each ROWS as r (r.label)}
+        {@render row(g, r, same(g, r))}
+      {/each}
+    </div>
+  </section>
+{/snippet}
+
+{#snippet copyHead(g: DuplicateGroup, m: DuplicateMember, k: number, i: number, keeper: boolean)}
+        <div class={['copy head', { keeper, gone: m.status !== 'present' }]}>
+          <div class="copy-top">
+            <Artwork trackId={m.id} size={44} seed={m.artist ?? m.filename} radius="6px" />
+            <div class="copy-actions">
+              <button
+                class={['keep', { on: keeper }]}
+                disabled={g.status !== 'open'}
+                onclick={(e) => (e.stopPropagation(), setKeeper(g, m))}
+                title={keeper ? (g.keeper_source === 'user' ? 'Your choice to keep' : 'Suggested to keep') : `Keep this one instead (${k + 1})`}
+              >
+                <Star size={14} fill={keeper ? 'currentColor' : 'none'} />
+                {keeper ? 'Keep' : `Keep ${k < 9 ? k + 1 : ''}`}
+              </button>
+              <button
+                class={['icon', 'play', { playing: player.track?.id === m.id && player.playing }]}
+                onclick={(e) => (e.stopPropagation(), play(m, { list: fromList(g.members) }))}
+                title="Listen"
+                aria-label="Listen"><PlayIcon playing={player.track?.id === m.id && player.playing} size={14} /></button
+              >
+            </div>
+          </div>
+          <div class="wave" style:width="{(100 * (m.duration_s ?? 0)) / longest(g)}%">
+            {#if i === cur && m.status === 'present'}
+              <Waveform trackId={m.id} duration={m.duration_s ?? 0} height={26} />
+            {:else}
+              <div class="wave-placeholder"></div>
+            {/if}
+          </div>
+          {#if keeper && m.reasons.some((r) => r.points > 0)}
+            <div class="why">{m.reasons.filter((r) => r.points > 0).map((r) => r.text).join(' · ')}</div>
+          {/if}
+        </div>
+{/snippet}
+
+{#snippet row(g: DuplicateGroup, r: Row, eq: boolean)}
+  <div class={['rowlabel', { eq }]} title={r.help}>{r.label}</div>
+  {#each g.members as m (m.id)}
+    <div class={['cell', { eq, keeper: m.id === g.keeper_track_id, gone: m.status !== 'present' }]}>
+      {@render value(r.label, m)}
+    </div>
+  {/each}
+{/snippet}
+
+{#snippet value(label: string, m: DuplicateMember)}
+  {#if label === 'Track'}
+    <span class="ellipsis" title="{m.artist ?? '?'} – {m.title ?? m.filename}{m.mix ? ` (${m.mix})` : ''}"
+      >{m.artist ?? '?'} – {m.title ?? m.filename}{#if m.mix}{' '}<span class="muted">({m.mix})</span>{/if}</span
+    >
+  {:else if label === 'Format'}
+    <FormatBadge ext={m.ext} lossless={m.is_lossless} />
+    <span class="num">{f.bitrate(m)}</span>
+  {:else if label === 'Sound'}
+    <QualityIcon verdict={m.quality_verdict} label />
+    {#if m.cutoff_hz}<span class="muted num"> · {(m.cutoff_hz / 1000).toFixed(1)} kHz</span>{/if}
+  {:else if label === 'Length'}
+    <span class="num">{f.duration(m.duration_s)}</span>
+  {:else if label === 'Size'}
+    <span class="num">{f.bytes(m.size_bytes)}</span>
+  {:else if label === 'Tags'}
+    <span class="num">{tagCount(m)}/5</span>
+    {#if m.label || m.year}<span class="muted"> · {[m.label, m.year].filter(Boolean).join(' · ')}</span>{/if}
+  {:else if label === 'Cover'}
+    {m.has_artwork ? 'Yes' : 'No'}
+  {:else if label === 'BPM · key'}
+    <span class="num">{f.bpm(m.bpm)}</span>
+    <KeyChip code={m.key_camelot} size="sm" />
+  {:else if label === 'Folder'}
+    <span class="ellipsis folder" title={m.path}><Folder size={13} /> {dirOf(m)}</span>
+  {:else}
+    <span class="ellipsis mono" title={m.path}>{m.filename}</span>
+  {/if}
+{/snippet}
+
 <style>
   .dupes {
     display: flex;
     flex-direction: column;
     height: 100%;
   }
+  .progress-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.8rem 1.1rem;
+    margin-bottom: 0.9rem;
+    flex-wrap: wrap;
+  }
+  .ring-bg {
+    fill: none;
+    stroke: var(--surface-3);
+    stroke-width: 7;
+  }
+  .ring {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 7;
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.6s var(--ease);
+  }
+  .progress-card text {
+    fill: var(--text);
+    font-size: 14px;
+    font-weight: 680;
+    text-anchor: middle;
+  }
+  .progress-text {
+    flex: 1;
+    min-width: 260px;
+  }
+  .progress-text .big {
+    font-size: 1.05rem;
+  }
+  .bulk {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
   .bar {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    margin-bottom: 0.6rem;
+    flex-wrap: wrap;
   }
   .spacer {
     flex: 1;
-  }
-  .lead {
-    margin: 0.6rem 0;
-  }
-  .bar {
-    margin-bottom: 0.5rem;
-    flex-wrap: wrap;
   }
   .tabs {
     display: flex;
@@ -339,15 +456,6 @@
   .small {
     font-size: 0.85rem;
   }
-  .keys {
-    margin: 0.2rem 0 0.6rem;
-  }
-  kbd {
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    padding: 0 0.25rem;
-    font-size: 0.8rem;
-  }
   .list {
     overflow: auto;
     flex: 1;
@@ -355,83 +463,126 @@
     padding-bottom: 2rem;
   }
   .group {
-    margin-bottom: 0.6rem;
-    padding: 0.6rem 0.8rem;
-    border-left: 3px solid transparent;
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 0.9rem 0.6rem;
+    transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
   }
   .group.current {
-    border-left-color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    box-shadow: var(--shadow);
   }
   header {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    margin-bottom: 0.4rem;
+    margin-bottom: 0.6rem;
   }
-  .members {
-    width: 100%;
-    border-collapse: collapse;
+  .kind {
+    color: var(--text);
   }
-  .members td {
-    padding: 0.25rem 0.4rem;
-    vertical-align: top;
+  .compare {
+    display: grid;
+    grid-template-columns: 7rem repeat(var(--n), minmax(190px, 1fr));
+    overflow-x: auto;
+    font-size: 0.88rem;
+  }
+  .compare > div {
+    padding: 0.28rem 0.6rem;
     border-top: 1px solid var(--border);
-  }
-  .members tr.keeper td {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-  .members tr.gone td {
-    opacity: 0.5;
-  }
-  .key {
-    width: 1.2rem;
-    font-size: 0.8rem;
-  }
-  .name {
-    width: 100%;
-    max-width: 0;
-  }
-  .name > div {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .path {
-    font-size: 0.78rem;
-    color: var(--muted);
+  .compare > .head {
+    border-top: none;
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 0.5rem;
   }
-  .reasons {
+  .rowlabel {
+    color: var(--muted);
     font-size: 0.8rem;
-    color: var(--accent);
   }
-  .fmt,
-  .num,
-  .nowrap {
-    white-space: nowrap;
+  /* equal for every copy: nothing to decide here */
+  .rowlabel.eq,
+  .cell.eq {
+    color: var(--faint);
   }
-  .num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
+  .cell.eq :global(*) {
+    opacity: 0.85;
   }
-  .score {
+  .cell:not(.eq) {
+    font-weight: 560;
+  }
+  .copy.keeper,
+  .cell.keeper {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .copy.keeper {
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  .gone {
+    opacity: 0.5;
+  }
+  .copy-top {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .copy-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .keep {
+    padding: 0.15rem 0.55rem;
+    font-size: 0.82rem;
     color: var(--muted);
   }
-  .star,
-  .playbtn {
-    border: none;
-    background: none;
-    padding: 0 0.2rem;
-    color: var(--muted);
-  }
-  .star.on {
+  .keep.on {
     color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+    background: var(--accent-soft);
   }
-  .star:disabled {
-    cursor: default;
+  .keep:disabled {
     opacity: 1;
   }
-  .playbtn.playing,
-  .playbtn:hover {
+  .play.playing {
     color: var(--accent);
+  }
+  .wave {
+    margin-top: 0.4rem;
+    min-width: 30px;
+  }
+  .wave-placeholder {
+    height: 26px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--surface-3), var(--surface-2));
+    opacity: 0.6;
+  }
+  .why {
+    font-size: 0.76rem;
+    color: var(--accent);
+    margin-top: 0.3rem;
+    line-height: 1.3;
+  }
+  .ellipsis {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    display: block;
+  }
+  .compare > .head {
+    display: flex;
+    white-space: normal;
+  }
+  .folder :global(svg) {
+    vertical-align: -2px;
+  }
+  .mono {
+    font-size: 0.8rem;
   }
 </style>
