@@ -38,7 +38,7 @@ PROGRESS_INTERVAL_S = 0.3
 LIBRARY_LOCK = threading.Lock()
 FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 # Talking to online services: own lane, so an import never waits behind a long analysis.
-NET_KINDS = frozenset({"spotify_import", "identify", "sound_models"})
+NET_KINDS = frozenset({"spotify_import", "identify", "sound_models", "discogs"})
 # Copying to a slow stick takes a while: own lane too. It only reads the library.
 USB_KINDS = frozenset({"usb_export"})
 
@@ -241,6 +241,16 @@ def _sound_models_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> d
     return sound_models.download(_data_dir(ctx.conn), progress)
 
 
+def _discogs_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core import discogs
+
+    ctx.phase("Reading Discogs' monthly data")
+    out = discogs.run(ctx.conn, ctx.progress, ctx.checkpoint)
+    ctx.phase("Checking for issues")
+    out["issues"] = _issues(ctx.conn)
+    return out
+
+
 def _wait_for_library(ctx: JobContext, message: str) -> None:
     """Take LIBRARY_LOCK; while someone else has it, say so and stay cancellable."""
     if LIBRARY_LOCK.acquire(blocking=False):
@@ -397,6 +407,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "identify": _identify_job,
     "usb_export": _usb_export_job,
     "sound_models": _sound_models_job,
+    "discogs": _discogs_job,
 }
 
 

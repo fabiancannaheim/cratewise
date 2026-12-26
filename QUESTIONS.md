@@ -74,3 +74,16 @@ is waiting. Tell me the number and what you prefer if you want one changed.
 
 - **a) No, they only suggest; you answer on Review (chosen).** They are often right, not always.
 - b) Yes, for tracks without any genre. c) No suggestions at all.
+
+## 13. Discogs: how do its facts get into your library?
+
+- **a) Cratewise reads Discogs' free monthly data once, about 11 GB, and keeps what fits your
+  tracks (chosen).** No account, allowed to be kept for good, nothing about your music is sent.
+- b) Ask Discogs about each track. Quick for a few tracks, but the answers may only be shown for 6
+  hours.
+
+## 14. Discogs: may its styles set genres?
+
+- **a) Yes, for tracks without a genre, or a finer one below a broad file tag such as
+  "Electronic" (chosen, as in the plan).** Never where you chose the genre yourself.
+- b) Only suggest them on Review.

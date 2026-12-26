@@ -232,6 +232,19 @@ criteria are written here when each milestone starts.
 - Styles only suggest genres. The user's tags and answers always win.
 - A report on arousal compared with our energy.
 
+## M14 — Discogs (docs/PLAN_ENRICH.md sections 11 and 14, D-048)
+
+- Starts only when the user presses the button. No account, no key; nothing about the library is
+  sent.
+- Artist, title and version must agree: a remix is never taken for the original.
+- Fills missing label, catalogue number, year and album. A tag, the user's own value and the
+  user's yes or no always win, also when it runs again.
+- Styles give a genre to tracks without one, or a finer one below a broad file tag. A genre the
+  user chose is never changed.
+- A broken download goes on where it stopped; damaged or cut-off data changes nothing.
+- The data is never stored on the disk. The whole pass takes under an hour on a normal line.
+- "Remove what was found" takes everything back.
+
 ## M11–M16 — Enrich (version 3, proposed)
 
 Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 identify

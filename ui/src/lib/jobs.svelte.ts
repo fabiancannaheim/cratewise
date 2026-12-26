@@ -71,4 +71,5 @@ export const JOB_LABELS: Record<string, string> = {
   identify: 'Identify online',
   usb_export: 'Export to USB',
   sound_models: 'Download sound models',
+  discogs: 'Look up in Discogs',
 }

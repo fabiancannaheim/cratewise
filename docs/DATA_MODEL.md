@@ -304,3 +304,12 @@ Labels (M17): `label_sets`, `labels`, `track_labels`.
   themes (56). `analysis_runs.extra` keeps the top 5 styles and themes with their names.
 - `track_genres.source = 'model'`: a style as a suggestion, always status `review`.
 - `settings.sound_models_accepted`: when the user accepted the models' licence.
+
+## Discogs (migration 0012, M14, D-048)
+
+- `discogs_matches`: per track the chosen release (`release_id`), the month of the data (`dump`)
+  and what it says (`data`, JSON: title, artist, label, catalog_no, year, styles, country, format,
+  track).
+- `track_values.source = 'discogs'`: label, catalog_no, year, album, status `auto`.
+- `track_genres.source = 'discogs'`: from the styles, status `auto`.
+- `settings.discogs_dump`: the month read last.

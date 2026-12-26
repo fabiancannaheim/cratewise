@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import identify, keystore, online, sound_models
+from cratewise.core import discogs, identify, keystore, online, sound_models
 
 router = APIRouter(prefix="/api", tags=["online"])
 
@@ -64,6 +64,22 @@ def sound_models_remove(conn: Conn, paths: Paths) -> dict[str, Any]:
     except OSError as e:
         raise HTTPException(409, f"The models are in use: {e.strerror}") from e
     return sound_models.status(conn, paths.data_dir)
+
+
+@router.get("/discogs")
+def discogs_status(conn: Conn) -> dict[str, Any]:
+    """Which month of Discogs' free data was read, and how many tracks it knew (M14)."""
+    return discogs.status(conn)
+
+
+@router.delete("/discogs")
+def discogs_forget(conn: Conn) -> dict[str, Any]:
+    if conn.execute(
+        "SELECT 1 FROM jobs WHERE kind = 'discogs' AND status IN ('queued', 'running', 'paused')"
+    ).fetchone():
+        raise HTTPException(409, "Cratewise is still reading Discogs. Cancel that in Jobs first.")
+    discogs.forget(conn)
+    return discogs.status(conn)
 
 
 class KeyBody(BaseModel):
