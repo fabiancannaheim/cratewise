@@ -7,7 +7,7 @@ width. Keyboard friendly.
 ## Navigation
 
 A rail on the left: Library, Overview, Playlists, USB, Genres · Duplicates, Issues, Review,
-History · Jobs, Settings, command palette, theme. Counts show what waits; a running job shows
+Folders (tidy), History · Jobs, Settings, command palette, theme. Counts show what waits; a running job shows
 its progress there. Look, tokens and rules: `ui/src/app.css` and D-044.
 
 The player bar at the bottom appears while something is loaded and steps aside when the

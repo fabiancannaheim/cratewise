@@ -12,6 +12,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **Your own playlists:** make them from the Library (select, then P), drag tracks into order, or copy
   the songs you own out of a Spotify playlist. After a duplicate cleanup they use the copy you kept.
 - **Select everything a filter shows** with Ctrl+A.
+- **Tidy folders:** gather your music in one main folder, sorted by the year you got it. You see every
+  move first, nothing is overwritten, and one click undoes it.
 - **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them
   straight onto a stick for Pioneer players, without Rekordbox. Uses Rekordbox's own beat grids where
   it has them. Exporting again copies only what's new.

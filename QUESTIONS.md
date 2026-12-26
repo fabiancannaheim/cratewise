@@ -121,3 +121,15 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
 - **a) When you open it (chosen).** A few seconds of waiting, but nothing to analyze again.
 - b) For every track. Then the list could be filtered by "how sure", at the price of decoding the
   whole library once more.
+
+## 20. Can a track be in one of your playlists twice?
+
+- **a) No (chosen).** Adding it again tells you it is already in.
+- b) Yes, for example to play a tool twice in a set.
+
+## 21. Tidy folders: how are the folders inside the main one named?
+
+- **a) By the year you got the file (chosen).** Never changes, needs no tags. Genre, mood and
+  playlists are found in Cratewise, not in folders.
+- b) By artist or genre. Nicer to browse in Explorer, but files would have to move again whenever a
+  genre is corrected.

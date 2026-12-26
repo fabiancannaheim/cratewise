@@ -135,7 +135,7 @@
     <section class="card">
       <h2>Main folder</h2>
       <FolderPicker bind:value={target} />
-      <p class="muted">A new folder is created for you and becomes a music folder.</p>
+      <p class="muted">If it doesn't exist yet, it is created and becomes one of your music folders.</p>
 
       <h2>Inside it</h2>
       <div class="choices" role="radiogroup" aria-label="Inside it">

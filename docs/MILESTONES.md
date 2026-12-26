@@ -231,6 +231,12 @@ criteria are written here when each milestone starts.
 
 Later: playlists that fill themselves from a filter, folders of playlists.
 
+## M23 — Tidy folders (D-053; asked for by the user on 2026-12-26)
+
+- [x] Every move is shown before anything happens; nothing is overwritten; other files stay.
+- [x] Undo, crash recovery and other drives, tested on generated files.
+- [ ] The user has tried it on the test copy, then on the library.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;
