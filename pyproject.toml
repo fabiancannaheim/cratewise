@@ -11,6 +11,7 @@ dependencies = [
     "keyring>=25.7.0",
     "mutagen>=1.48.1",
     "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "pillow>=13.0.0",
     "platformdirs>=4.16.0",
     "rich>=15.0.0",
@@ -55,6 +56,10 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "PTH", "RUF"]
 python_version = "3.12"
 strict = true
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime"]
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # These write tags with mutagen, whose writer API has no type hints.

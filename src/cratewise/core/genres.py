@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import difflib
+import json
 import re
 import sqlite3
 import unicodedata
@@ -25,11 +26,14 @@ from cratewise.db import transaction, utc_now
 USER = "user"
 TAG = "tag"
 TEMPO = "tempo"
+MODEL = "model"  # styles heard by the sound models (M13)
 SEED_KEY = "genres_seeded"
 SHOWN_NAMES = 2  # the library column shows at most this many names (Q-G6)
 
 # Confidence per source (PLAN_GENRES.md 5.3; later sources add theirs).
 CONFIDENCE = {USER: 1.0, TAG: 0.9, TEMPO: 0.5}
+# A style the models are at least this sure of may be suggested.
+MIN_MODEL = 0.3
 # Tempo hints only fire on plausible tempos (5.5).
 _BPM_RANGE = (60.0, 200.0)
 
@@ -607,7 +611,11 @@ def mappings(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def _evidence(conn: sqlite3.Connection, ids: Sequence[int] | None) -> list[sqlite3.Row]:
-    sql = "SELECT id, genre_tag, bpm FROM tracks"
+    sql = (
+        "SELECT id, genre_tag, bpm, (SELECT json_extract(r.extra, '$.styles') FROM analysis_runs r"
+        " WHERE r.track_id = tracks.id AND r.analyzer = 'sound' AND r.status = 'ok') AS styles"
+        " FROM tracks"
+    )
     if ids is None:
         return conn.execute(sql).fetchall()
     out: list[sqlite3.Row] = []
@@ -638,6 +646,23 @@ def _tempo_suggestions(
                 out.add(g)
                 break
     return out
+
+
+def _model_suggestions(
+    tree: Tree, mapper: Mapper, shown: set[int], blocked: set[int], styles: str | None
+) -> dict[int, tuple[str, float]]:
+    """genre -> (style, how sure): the strongest style the sound models heard, when the
+    track has no genre yet or the style is a finer one below a genre it has. One question
+    per track, never an answer: the models are often right, not always."""
+    for style, sure in json.loads(styles or "[]"):
+        if sure < MIN_MODEL:
+            break
+        for g in mapper.resolve(MODEL, style).genres:
+            if g in shown or g in blocked:
+                return {}
+            if not shown or any(tree.is_ancestor(s, g) for s in shown):
+                return {g: (style, float(sure))}
+    return {}
 
 
 def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) -> int:
@@ -692,7 +717,10 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
             if g in user_ok:
                 continue
             want[(g, src)] = (raw, conf, "auto", int(g in shown))
-        for g in hints:
+        heard = _model_suggestions(tree, mapper, shown, blocked | user_ok, t["styles"])
+        for g, (style, sure) in heard.items():
+            want[(g, MODEL)] = (style, sure, "review", 0)
+        for g in hints - set(heard):
             want[(g, TEMPO)] = (None, CONFIDENCE[TEMPO], "review", 0)
         dirty = False
         for key, r in old.items():

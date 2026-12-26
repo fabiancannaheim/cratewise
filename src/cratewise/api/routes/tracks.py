@@ -22,6 +22,7 @@ from cratewise.core.explore import facets, song_map
 from cratewise.core.playlist_match import playlists_with_track
 from cratewise.core.plugins import AnalyzerError
 from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
+from cratewise.core.sound_map import similar, track_sound
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import (
     QueryError,
@@ -38,6 +39,7 @@ router = APIRouter(prefix="/api", tags=["tracks"])
 Conn = Annotated[sqlite3.Connection, Depends(db)]
 Paths = Annotated[AppPaths, Depends(app_paths)]
 CsvList = Annotated[list[str], Query()]
+LIKE_LIMIT = 100  # "sounds like" in the Library: the closest tracks
 
 
 def _split(values: list[str]) -> list[str]:
@@ -62,7 +64,18 @@ def _old_genre(values: list[str]) -> str | None:
     return text if text and not all(v.isdigit() for v in _split(values)) else None
 
 
+def _box(text: str | None) -> tuple[float, float, float, float] | None:
+    if not text:
+        return None
+    try:
+        x0, y0, x1, y1 = (float(v) for v in text.split(","))
+    except ValueError as e:
+        raise HTTPException(400, "sound_box must be four numbers") from e
+    return x0, y0, x1, y1
+
+
 def track_filters(
+    conn: Conn,
     q: str = "",
     bpm_min: float | None = None,
     bpm_max: float | None = None,
@@ -84,6 +97,8 @@ def track_filters(
     genre_not: CsvList = [],  # noqa: B006
     genre_none: bool = False,
     genre_tag: str | None = None,
+    like: int | None = None,
+    sound_box: str | None = None,
     root_id: int | None = None,
     ids: CsvList = [],  # noqa: B006
     status: CsvList = [],  # noqa: B006
@@ -112,6 +127,8 @@ def track_filters(
         genres_not=_genre_ids(genre_not),
         genre_none=genre_none,
         root_id=root_id,
+        like=None if like is None else [i for i, _ in similar(conn, like, LIKE_LIMIT)],
+        sound_box=_box(sound_box),
         ids=_ids(ids),
         statuses=_split(status) or ["present"],
     )
@@ -182,6 +199,19 @@ def track_get(track_id: int, conn: Conn) -> dict[str, Any]:
     track = _track_or_404(conn, track_id)
     track["playlists"] = playlists_with_track(conn, track_id)
     return track
+
+
+@router.get("/tracks/{track_id}/sound")
+def track_sound_get(track_id: int, conn: Conn) -> dict[str, Any]:
+    """What the sound models heard (`sound`: null when they haven't listened yet) and the
+    tracks that sound most like this one."""
+    sound = track_sound(conn, track_id)
+    close = dict(similar(conn, track_id, 6)) if sound else {}
+    items: list[dict[str, Any]] = []
+    if close:
+        rows, _ = search_tracks(conn, TrackQuery(like=list(close), sort="like"))
+        items = [{**r, "likeness": close[r["id"]]} for r in rows]
+    return {"sound": sound, "similar": items}
 
 
 @router.get("/tracks/{track_id}/audio", response_model=None)

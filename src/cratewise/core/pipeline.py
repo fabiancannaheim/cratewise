@@ -44,7 +44,7 @@ from cratewise.core.plugins import (
 from cratewise.db import transaction, utc_now
 
 _TAG_LAYER = {f"tag_{f}" for f in values.FIELDS}
-_GENRE_INPUT = {"genre_tag", "bpm"}
+_GENRE_INPUT = {"genre_tag", "bpm", "arousal"}  # arousal: the sound models' styles are new
 
 ANALYZABLE_STATUSES = ("present", "unreadable")
 WRITE_BATCH = 50

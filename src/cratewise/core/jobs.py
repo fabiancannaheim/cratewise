@@ -38,7 +38,7 @@ PROGRESS_INTERVAL_S = 0.3
 LIBRARY_LOCK = threading.Lock()
 FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 # Talking to online services: own lane, so an import never waits behind a long analysis.
-NET_KINDS = frozenset({"spotify_import", "identify"})
+NET_KINDS = frozenset({"spotify_import", "identify", "sound_models"})
 # Copying to a slow stick takes a while: own lane too. It only reads the library.
 USB_KINDS = frozenset({"usb_export"})
 
@@ -183,12 +183,20 @@ def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str,
 
 
 def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.analyzers.sound import OPTION as SOUND_OPTION
+    from cratewise.analyzers.sound import SoundAnalyzer
+    from cratewise.core import sound_map, sound_models
     from cratewise.core.energy import update_energy
     from cratewise.core.pipeline import run_analysis
     from cratewise.core.plugins import load_builtin_plugins
 
     registry = load_builtin_plugins()
     analyzers = registry.analyzers({"cheap"} if params.get("cheap_only") else None)
+    options: dict[str, Any] = {"analyze_seconds": cfg.analysis.analyze_seconds}
+    data_dir = _data_dir(ctx.conn)
+    if not params.get("cheap_only") and sound_models.installed(data_dir):
+        analyzers.append(SoundAnalyzer())
+        options[SOUND_OPTION] = str(sound_models.folder(data_dir))
     res = run_analysis(
         ctx.conn,
         analyzers,
@@ -197,18 +205,36 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         track_ids=params.get("track_ids"),
         force=bool(params.get("force")),
         workers=cfg.analysis.workers,
-        options={"analyze_seconds": cfg.analysis.analyze_seconds},
+        options=options,
     )
     out = res.to_dict()
     if any(a.name == "tempo_key" for a in analyzers):
         ctx.phase("Rating energy across the library")
         out["energy_updated"] = update_energy(ctx.conn)
+    if any(a.name == "sound" for a in analyzers):
+        ctx.phase("Drawing the sound map")
+        out["sound_map"] = sound_map.update(ctx.conn)
     if not params.get("track_ids") and not params.get("cheap_only"):
         ctx.phase("Finding duplicates")
         out["duplicates"] = _duplicates(ctx, cfg)
     ctx.phase("Checking for issues")
     out["issues"] = _issues(ctx.conn)
     return out
+
+
+def _data_dir(conn: sqlite3.Connection) -> Path:
+    return Path(conn.execute("PRAGMA database_list").fetchone()[2]).parent
+
+
+def _sound_models_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core import sound_models
+
+    def progress(done: int, total: int) -> None:
+        ctx.progress(done, total)
+        ctx.checkpoint()
+
+    ctx.phase("Downloading the sound models")
+    return sound_models.download(_data_dir(ctx.conn), progress)
 
 
 def _wait_for_library(ctx: JobContext, message: str) -> None:
@@ -366,6 +392,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "spotify_import": _spotify_import_job,
     "identify": _identify_job,
     "usb_export": _usb_export_job,
+    "sound_models": _sound_models_job,
 }
 
 
