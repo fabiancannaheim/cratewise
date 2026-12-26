@@ -219,6 +219,18 @@ M21 upgrade loop; plus a quick win (`truncated` and `quiet` issue types from dat
 already exists). Scheduled after the whole Enrich plan and M18 (Q-B1). Acceptance
 criteria are written here when each milestone starts.
 
+## M22 — Own playlists and the USB page (D-052; asked for by the user on 2026-12-26)
+
+- [x] Create, rename, delete, add (also everything a filter shows), reorder, take out with Undo.
+- [x] An own copy of an imported playlist, with the songs owned. Imported ones can't be edited.
+- [x] A duplicate cleanup switches entries to the kept copy, undo switches them back, also when the
+      duplicate group itself is gone. A file that's gone stays listed, and never another edit plays
+      in its place.
+- [x] USB export has its own page. What the stick holds starts ticked.
+- [ ] The user has made one and exported it.
+
+Later: playlists that fill themselves from a filter, folders of playlists.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

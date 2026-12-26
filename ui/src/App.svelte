@@ -19,7 +19,7 @@
   import Review from './pages/Review.svelte'
   import Genres from './pages/Genres.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
-  import UsbExportDialog from './components/UsbExportDialog.svelte'
+  import Usb from './pages/Usb.svelte'
   import AskDialog from './components/AskDialog.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
@@ -101,6 +101,8 @@
       <History />
     {:else if route.page === 'playlists'}
       <Playlists />
+    {:else if route.page === 'usb'}
+      <Usb />
     {:else}
       <div class="page">
         <h1>Page not found</h1>
@@ -115,7 +117,6 @@
 <QuarantineDialog />
 <AskDialog />
 <UpdateDialog />
-<UsbExportDialog />
 <CommandPalette />
 <ShortcutHelp />
 <Toaster />

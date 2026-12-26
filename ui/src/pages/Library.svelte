@@ -15,13 +15,14 @@
   import TrackDetail from '../components/TrackDetail.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
   import Popover from '../components/Popover.svelte'
+  import AddToPlaylist from '../components/AddToPlaylist.svelte'
   import AskAiDialog from '../components/AskAiDialog.svelte'
   import EditDialog from '../components/EditDialog.svelte'
   import GenreDialog from '../components/GenreDialog.svelte'
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, FolderOpen, Network, PanelBottom,
+    Archive, ArrowDown, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, FolderOpen, ListChecks, ListPlus, Network, PanelBottom,
     PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2, X,
   } from '@lucide/svelte'
 
@@ -35,6 +36,7 @@
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let editIds = $state<number[] | null>(null)
   let genreIds = $state<number[] | null>(null)
+  let listIds = $state<number[] | null>(null)
   let aiIds = $state<number[] | null>(null)
 
   const params = $derived(route.params)
@@ -245,6 +247,17 @@
     }
   }
 
+  /** Every track under the current filters, also those not scrolled to yet. */
+  async function selectAll() {
+    try {
+      const asked = `${query}|${sort}|${desc}`
+      const ids = await api.get<number[]>(`/api/tracks/ids?${query}${query ? '&' : ''}sort=${sort}&desc=${desc}`)
+      if (asked === `${query}|${sort}|${desc}`) selected = new Set(ids)
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+
   function openMenu(e: MouseEvent, t: Track) {
     const n = selected.size
     const many = n > 1 ? ` (${n.toLocaleString()})` : ''
@@ -254,8 +267,10 @@
       items: [
         { label: 'Play', icon: Play, hint: 'Space', onclick: () => play(t) },
         { label: 'Show details', icon: PanelBottom, hint: 'Enter', onclick: () => openDetail(t) },
+        { label: `Select all ${total.toLocaleString()}`, icon: ListChecks, hint: 'Ctrl A', disabled: n >= total, onclick: selectAll },
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',
+        { label: `Add to playlist…${many}`, icon: ListPlus, hint: 'P', onclick: () => (listIds = [...selected]) },
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
         { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
@@ -274,7 +289,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (overlayOpen() || editIds || genreIds || aiIds) return
+    if (overlayOpen() || editIds || genreIds || aiIds || listIds) return
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
     if (e.key === 'Escape' && detailId !== null && !typing) openDetail(null)
     if ((e.key === 'e' || e.key === 'E') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -284,6 +299,14 @@
     if ((e.key === 'g' || e.key === 'G') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       genreIds = [...selected]
+    }
+    if ((e.key === 'p' || e.key === 'P') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      listIds = [...selected]
+    }
+    if ((e.key === 'a' || e.key === 'A') && (e.ctrlKey || e.metaKey) && !typing && view !== 'explore') {
+      e.preventDefault()
+      selectAll()
     }
     if ((e.key === 'v' || e.key === 'V') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       setView(VIEWS[(VIEWS.findIndex((v) => v.id === view) + 1) % VIEWS.length].id)
@@ -369,6 +392,8 @@
       {#if selected.size > 1}
         <div class="actions float" role="toolbar" aria-label="Selected tracks">
           <strong class="num">{selected.size.toLocaleString()} selected</strong>
+          {#if selected.size < total}<button class="ghost" onclick={selectAll} title="Every track in the list (Ctrl A)">All {total.toLocaleString()}</button>{/if}
+          <button class="ghost" onclick={() => (listIds = [...selected])} title="Add to a playlist of your own (P)"><ListPlus size={14} /> Playlist…</button>
           <button class="ghost" onclick={() => (editIds = [...selected])} title="Set artist, label, year … (E)"><Pencil size={14} /> Edit…</button>
           <button class="ghost" onclick={() => (genreIds = [...selected])} title="Add or rule out a genre (G)"><Network size={14} /> Genre…</button>
           <button class="ghost" onclick={reanalyze}><RotateCw size={14} /> Analyze again</button>
@@ -387,6 +412,7 @@
 
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 {#if editIds}<EditDialog ids={editIds} onclose={() => (editIds = null)} />{/if}
+{#if listIds}<AddToPlaylist ids={listIds} onclose={() => (listIds = null)} />{/if}
 {#if aiIds}<AskAiDialog ids={aiIds} onclose={() => (aiIds = null)} />{/if}
 {#if genreIds}<GenreDialog ids={genreIds} onclose={() => (genreIds = null)} />{/if}
 

@@ -52,7 +52,9 @@ M17 — moods, time of day, set role (D-049): built.
 M16 — AI fact search (D-050): built, tested with recorded answers only. 
 Quick win — issues `truncated` and `quiet`: built. Of 200 test tracks none is cut off and none is
 6 LU below the middle (the quietest: 5.4). 
-M19 — Proof: built (D-051). Next: M20 (PLAN_UPGRADE.md 4).
+M19 — Proof: built (D-051).
+Order agreed with the user on 2026-12-26: quarantine waits for busy files (done), M22 own playlists
+and USB page (built, D-052), then "Tidy folders". After that M20 (PLAN_UPGRADE.md 4), M21.
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).
@@ -112,6 +114,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 - Run `uv run mypy --platform linux|darwin|win32 src tests scripts` before committing
   platform-specific code; CI only type-checks each OS on its own runner.
+- Fixed 2026-12-26: Windows refused to move a file that was being read for a moment.
 - Startup takes 3.6 s until the server answers; look at it in Phase 2.
 
 ## Session log

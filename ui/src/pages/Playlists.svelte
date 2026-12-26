@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { FileSpreadsheet, Heart, ListMusic, Usb, X } from '@lucide/svelte'
+  import { FileSpreadsheet, Heart, ListMusic, Plus, X } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
-  // Playlists (version 2, docs/PLAN_V2.md): connect Spotify, import playlists / Liked
+  // Playlists: your own (M22), then the imported ones (version 2, docs/PLAN_V2.md): connect Spotify, import playlists / Liked
   // Songs / CSV files, and look at an imported playlist. Matching with the library: M9.
   import { onMount } from 'svelte'
   import {
@@ -18,13 +18,16 @@
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import { ownedShare } from '../lib/match'
-  import { exportToUsb } from '../lib/usb.svelte'
+  import { askNewPlaylist, tracks } from '../lib/playlists'
   import Coverage from '../components/Coverage.svelte'
+  import EmptyState from '../components/EmptyState.svelte'
   import Mosaic from '../components/Mosaic.svelte'
   import PlaylistView from '../components/PlaylistView.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
 
-  let imported = $state<Playlist[]>([])
+  let all = $state<Playlist[] | null>(null)
+  const own = $derived((all ?? []).filter((p) => p.source === 'own'))
+  const imported = $derived((all ?? []).filter((p) => p.source !== 'own'))
   let status = $state<SpotifyStatus | null>(null)
   let remote = $state<SpotifyPlaylist[] | null>(null)
   let remoteError = $state<string | null>(null)
@@ -43,7 +46,7 @@
 
   async function loadImported() {
     try {
-      imported = await api.get<Playlist[]>('/api/playlists')
+      all = await api.get<Playlist[]>('/api/playlists')
     } catch (e) {
       say(errorText(e), true)
     }
@@ -165,7 +168,7 @@
   }
 
   async function forget(p: Playlist) {
-    if (!(await ask({ title: `Forget “${p.name}”?`, text: 'Only Cratewise forgets it. Nothing changes on Spotify or in your music folder.', action: 'Forget playlist', danger: true }))) return
+    if (!(await ask(p.source === 'own' ? { title: `Delete “${p.name}”?`, text: 'Only the list is deleted. Your music files stay where they are.', action: 'Delete playlist', danger: true } : { title: `Forget “${p.name}”?`, text: 'Only Cratewise forgets it. Nothing changes on Spotify or in your music folder.', action: 'Forget playlist', danger: true }))) return
     try {
       await api.del(`/api/playlists/${p.id}`)
       if (openId === p.id) close()
@@ -189,11 +192,41 @@
     loadImported() // decisions may have changed the counts
   }
 
-  const sourceLabel: Record<string, string> = { spotify: 'Spotify', spotify_liked: 'Spotify', csv: 'CSV file' }
+  const sourceLabel: Record<string, string> = { own: 'Yours', spotify: 'Spotify', spotify_liked: 'Spotify', csv: 'CSV file' }
   const shown = $derived(
     (remote ?? []).filter((p) => !filter.trim() || p.name.toLowerCase().includes(filter.trim().toLowerCase())),
   )
 </script>
+
+{#snippet card(p: Playlist)}
+  <div class="card pl">
+    <button class="open" onclick={() => open(p.id)}>
+      {#if p.image_url}
+        <img src={p.image_url} alt="" />
+      {:else if p.covers?.length}
+        <Mosaic ids={p.covers} size={64} />
+      {:else}
+        <div class="art">{#if p.source === 'spotify_liked'}<Heart size={22} />{:else}<ListMusic size={22} />{/if}</div>
+      {/if}
+      <div class="body">
+        <div class="name">{p.name}</div>
+        <div class="muted small">{p.source === 'own' ? '' : `${sourceLabel[p.source]} · `}{tracks(p.track_count)}</div>
+        {#if p.counts && p.source !== 'own'}
+          <div class="cov">
+            <Coverage counts={p.counts} height={6} />
+            <span class="share">{Math.round(ownedShare(p.counts) * 100)} %</span>
+          </div>
+          <div class="muted tiny">
+            {p.counts.missing ? `${p.counts.missing} missing` : 'complete'}{p.counts.uncertain
+              ? ` · ${p.counts.uncertain} to check`
+              : ''}
+          </div>
+        {/if}
+      </div>
+    </button>
+    <button class="icon forget" onclick={() => forget(p)} title={p.source === 'own' ? 'Delete this playlist' : 'Forget this playlist'} aria-label="{p.source === 'own' ? 'Delete' : 'Forget'} {p.name}"><X size={14} /></button>
+  </div>
+{/snippet}
 
 <div class="page playlists">
   {#if openId}
@@ -201,8 +234,21 @@
   {:else}
     <PageHeader
       title="Playlists"
-      subtitle="Import playlists to see which tracks you already have and which are missing. Cratewise only reads them."
-    />
+      subtitle="Your own on top. Imported ones show which songs you already have and which are missing."
+    >
+      <button class="primary" onclick={askNewPlaylist}><Plus size={14} /> New playlist</button>
+    </PageHeader>
+
+    {#if all}
+      <section>
+        <h2>Your playlists</h2>
+        {#if own.length}
+          <div class="cards">{#each own as p (p.id)}{@render card(p)}{/each}</div>
+        {:else}
+          <EmptyState icon={ListMusic} title="No playlists of your own yet" text="Make one here, or select tracks in the Library and press P. An imported playlist can be copied into your own, too." />
+        {/if}
+      </section>
+    {/if}
 
     {#if imported.length}
       <section>
@@ -214,39 +260,10 @@
                 >Refresh from Spotify</button
               >
             {/if}
-            <button class="small" onclick={() => exportToUsb()}><Usb size={14} /> Export to USB…</button>
           </div>
         </div>
         <div class="cards">
-          {#each imported as p (p.id)}
-            <div class="card pl">
-              <button class="open" onclick={() => open(p.id)}>
-                {#if p.image_url}
-                  <img src={p.image_url} alt="" />
-                {:else if p.covers?.length}
-                  <Mosaic ids={p.covers} size={64} />
-                {:else}
-                  <div class="art">{#if p.source === 'spotify_liked'}<Heart size={22} />{:else}<ListMusic size={22} />{/if}</div>
-                {/if}
-                <div class="body">
-                  <div class="name">{p.name}</div>
-                  <div class="muted small">{sourceLabel[p.source]} · {f.count(p.track_count)} tracks</div>
-                  {#if p.counts}
-                    <div class="cov">
-                      <Coverage counts={p.counts} height={6} />
-                      <span class="share">{Math.round(ownedShare(p.counts) * 100)} %</span>
-                    </div>
-                    <div class="muted tiny">
-                      {p.counts.missing ? `${p.counts.missing} missing` : 'complete'}{p.counts.uncertain
-                        ? ` · ${p.counts.uncertain} to check`
-                        : ''}
-                    </div>
-                  {/if}
-                </div>
-              </button>
-              <button class="icon forget" onclick={() => forget(p)} title="Forget this playlist" aria-label="Forget {p.name}"><X size={14} /></button>
-            </div>
-          {/each}
+          {#each imported as p (p.id)}{@render card(p)}{/each}
         </div>
       </section>
     {/if}

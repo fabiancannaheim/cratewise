@@ -6,7 +6,7 @@ width. Keyboard friendly.
 
 ## Navigation
 
-A rail on the left: Library, Overview, Playlists, Genres · Duplicates, Issues, Review,
+A rail on the left: Library, Overview, Playlists, USB, Genres · Duplicates, Issues, Review,
 History · Jobs, Settings, command palette, theme. Counts show what waits; a running job shows
 its progress there. Look, tokens and rules: `ui/src/app.css` and D-044.
 
@@ -120,6 +120,17 @@ ignore); missing tags get suggestions from another copy or a Beatport link.
 
 Set flow chart (BPM with key-coloured dots, energy, key clashes between neighbours) on
 each playlist; cover mosaics for playlists without an image.
+
+## Own playlists and the USB page (M22, D-052)
+
+- **Playlists:** your own on top (**New playlist**), imported ones below with what's missing.
+- **Library:** select tracks → **Add to playlist…** (P), into an own playlist or a new one. Ctrl+A
+  selects every track under the filters, also those not scrolled to.
+- **Own playlist:** play, drag the grip to reorder (or arrow keys on it), take out with Undo, rename,
+  delete, set flow, both exports.
+- **Imported playlist → Make my own…:** a copy to edit, with the songs you own.
+- **USB:** playlists to tick on the left; stick, room, export and report on the right. What the
+  stick already holds starts ticked.
 
 ## Keyboard and accessibility (U7, D-032)
 

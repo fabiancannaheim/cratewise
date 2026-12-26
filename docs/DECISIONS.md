@@ -1042,3 +1042,21 @@ Decision:
   so an excerpt can't be mistaken for the track.
 - `GET /api/tracks/{id}/spectrum` became `/proof`; new `/spectrogram.png` and `/proof.wav`.
 Consequences: a few seconds of waiting the first time per track.
+
+## D-052 Own playlists name files; imported ones name songs
+2026-12-26 · accepted (user: own playlists beside the Spotify ones, export page like Rekordbox)
+Context: only imported playlists existed, and those hold many songs the user doesn't own.
+Decision:
+- **Same tables, `source = 'own'`,** so matching, set flow, M3U8 and USB export work unchanged. An
+  entry has a `track_id`; that file is "owned" without any guessing.
+- **The switch to the kept copy is stored** when a duplicate group is resolved, with `swapped_from`
+  for undo. Working it out from the group each time would break when a later search deletes it.
+- **A file that is gone** may only be replaced by the same recording, never by another edit: here the
+  user chose one exact file.
+- **A track is in an own playlist once.** Adding it again is reported, not done.
+- **Reordering sends the whole order plus how many entries the page showed,** so an old page can't
+  throw out tracks added elsewhere.
+- **Pointer events, not HTML drag and drop:** a desktop window can keep the latter for files.
+- **The USB dialog became a page.** What the stick holds starts ticked, since the export removes the
+  rest.
+Consequences: Spotify playlists stay read-only copies of Spotify.

@@ -197,13 +197,13 @@ One row per user action (migration 0004): `batch_id TEXT PK, action TEXT, label 
 ## Tables (version 2: playlists)
 
 ### playlists
-Imported playlists (migration 0005, docs/PLAN_V2.md). They describe songs only; they
-never point at or change files.
+Imported playlists (migration 0005, docs/PLAN_V2.md) describe songs only; they never point at
+files. Own playlists (migration 0015, D-052) name one file per entry. Neither changes files.
 
 | Column | Type | Notes |
 |---|---|---|
 | id | INTEGER PK | kept when the same playlist is imported again |
-| source | TEXT | `spotify`, `spotify_liked` (Liked Songs) or `csv` |
+| source | TEXT | `own`, `spotify`, `spotify_liked` (Liked Songs) or `csv` |
 | source_id | TEXT NULL | Spotify playlist id; `liked` for Liked Songs; NULL for CSV |
 | name, owner, description, url, image_url | TEXT | as Spotify reports them |
 | snapshot_id | TEXT NULL | Spotify's version marker; differs → "changed since import" |
@@ -218,6 +218,9 @@ never point at or change files.
 `artist` (display, ", "-joined), `artists TEXT JSON`, `title`, `mix` (split off the
 title: "Strobe - Radio Edit" → "Strobe" + "Radio Edit"), `album`, `isrc` (upper case;
 indexed), `duration_s REAL`, `url`, `added_at`.
+Own playlists only: `track_id → tracks(id) ON DELETE SET NULL`, the file; `swapped_from`, the
+removed duplicate it named before the kept copy took over (undo goes back to it). Artist, title …
+are the ones from when it was added, used once the file is gone.
 
 ### playlist_decisions
 The user's answers "this file is / isn't that song" (migration 0006): `item_key TEXT`

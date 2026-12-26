@@ -2,7 +2,7 @@
   // The rail: every page with its name, what waits there, and the running job.
   import {
     Activity, Command, Copy, Download, History, Library, LayoutDashboard, ListChecks, ListMusic, Moon, Network, Settings, Sun,
-    TriangleAlert,
+    TriangleAlert, Usb,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
@@ -24,6 +24,7 @@
     { page: 'library', label: 'Library', icon: Library },
     { page: 'overview', label: 'Overview', icon: LayoutDashboard },
     { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck, what: 'songs to check' },
+    { page: 'usb', label: 'USB', icon: Usb },
     { page: 'genres', label: 'Genres', icon: Network },
   ]
   const CLEANUP: Item[] = [

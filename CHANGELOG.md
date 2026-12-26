@@ -9,9 +9,12 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **A new look**, dark and light, made for exploring: every chart in the Library is a filter,
   the song map shows tempo, energy and key of every track, and Explore puts it all on one page.
 - **The deck:** the loaded track sits below the list, with its waveform and tracks that mix well.
-- **Export to USB** (experimental): write playlists straight onto a stick for Pioneer players,
-  without Rekordbox. Uses Rekordbox's own beat grids where it has them. Exporting again copies
-  only what's new.
+- **Your own playlists:** make them from the Library (select, then P), drag tracks into order, or copy
+  the songs you own out of a Spotify playlist. After a duplicate cleanup they use the copy you kept.
+- **Select everything a filter shows** with Ctrl+A.
+- **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them
+  straight onto a stick for Pioneer players, without Rekordbox. Uses Rekordbox's own beat grids where
+  it has them. Exporting again copies only what's new.
 - **Cratewise can listen** (optional): download the sound models in Settings, and it hears whether a
   track is calm or intense, dark or bright, with or without voice. "Sounds like this" finds the
   closest tracks you own, and the song map can place everything by sound. All on your computer.

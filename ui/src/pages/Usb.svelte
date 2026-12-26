@@ -1,13 +1,15 @@
 <script lang="ts">
-  // Playlists → USB stick for Pioneer players (M18, docs/PLAN_USB.md 5): choose playlists
-  // and a stick, see what would happen on the stick, export, read the report.
+  // USB stick for Pioneer players (M18, docs/PLAN_USB.md 5; a page since M22): tick playlists on
+  // the left; on the right the stick, what would happen on it, the export and its report.
   import { CircleCheck, TriangleAlert, Usb } from '@lucide/svelte'
-  import { untrack } from 'svelte'
+  import { onMount } from 'svelte'
   import { api, errorText, type Job, type Playlist } from '../lib/api'
   import { bytes, count } from '../lib/format'
   import { ACTIVE, eta, jobState } from '../lib/jobs.svelte'
   import { usb, usbSummary, type Stick, type UsbPreview, type UsbResult } from '../lib/usb.svelte'
-  import Dialog from './Dialog.svelte'
+  import EmptyState from '../components/EmptyState.svelte'
+  import PageHeader from '../components/PageHeader.svelte'
+  import { href } from '../lib/router.svelte'
 
   let lists = $state<Playlist[] | null>(null)
   let sticks = $state<Stick[] | null>(null)
@@ -23,23 +25,30 @@
   const result = $derived(job?.status === 'completed' ? (job.result as unknown as UsbResult) : null)
   const plural = (n: number, one: string) => `${count(n)} ${one}${n === 1 ? '' : 's'}`
 
-  // An export that already runs is shown again when the dialog is opened again.
-  $effect(() => {
-    if (!usb.open) return
-    untrack(opened) // once per opening, not on every job update
-    const timer = setInterval(findSticks, 2500) // a stick plugged in now just appears
-    return () => clearInterval(timer)
-  })
-
-  function opened() {
-    error = null
+  onMount(() => {
+    // An export that already runs is shown again.
     jobId = jobState.jobs.find((j) => j.kind === 'usb_export' && ACTIVE.includes(j.status))?.id ?? null
     api.get<Playlist[]>('/api/playlists').then(
       (l) => (lists = l),
       (e) => (error = errorText(e)),
     )
     findSticks()
-  }
+    const timer = setInterval(findSticks, 2500) // a stick plugged in now just appears
+    return () => clearInterval(timer)
+  })
+
+  // The stick will hold exactly what is ticked, so what it already holds starts ticked:
+  // nothing disappears from it by surprise.
+  let seen = ''
+  $effect(() => {
+    if (!stick || !lists || seen === stick.id) return
+    seen = stick.id
+    const there = stick.playlists.flatMap((name) => {
+      const same = lists!.filter((p) => p.name === name)
+      return same.length === 1 ? [same[0].id] : []
+    })
+    usb.picked = [...new Set([...usb.picked, ...there])]
+  })
 
   async function findSticks() {
     if (running) return
@@ -56,7 +65,7 @@
   let asked = 0
   $effect(() => {
     const body = { playlists: [...usb.picked], stick: stick?.path ?? null }
-    if (!usb.open || running) return
+    if (running) return
     const mine = ++asked
     if (!body.playlists.length) {
       preview = null
@@ -106,7 +115,6 @@
     ['Beat grids by Cratewise', r.grids_own],
   ]
 
-  const close = () => (usb.open = false)
   const again = () => ((jobId = null), findSticks())
 
   const share = (n: number) => (stick ? `${Math.min(100, (100 * n) / stick.total_bytes)}%` : '0')
@@ -126,18 +134,52 @@
   {/if}
 {/snippet}
 
-{#if usb.open}
-  <Dialog title={result ? 'Ready to play' : running ? 'Exporting…' : 'Export to USB'} width="40rem" onclose={close}>
-    {#if running}
+{#snippet choice(p: Playlist)}
+  {@const owned = p.counts ? p.counts.owned + p.counts.owned_edit : 0}
+  <label>
+    <input type="checkbox" disabled={running} checked={usb.picked.includes(p.id)} onchange={() => toggle(p.id)} />
+    <span class="name">{p.name}</span>
+    <span class="muted num">{p.source === 'own' && owned === p.track_count ? plural(owned, 'track') : `${count(owned)} of ${plural(p.track_count, 'track')}`}</span>
+  </label>
+{/snippet}
+
+<div class="page usb">
+  <PageHeader title="USB stick" subtitle="Tick the playlists the stick should hold. For Pioneer players such as the XDJ-1000MK2, without Rekordbox." />
+
+  {#if lists && !lists.length}
+    <EmptyState icon={Usb} title="No playlists yet" text="Make a playlist of your own or import one, then put it on a stick here.">
+      <a class="button primary" href={href('playlists')}>Go to Playlists</a>
+    </EmptyState>
+  {:else}
+    <div class="sides">
+      <section class="card" aria-label="Playlists">
+        <h2>Your playlists</h2>
+        {#if lists?.some((p) => p.source === 'own')}
+          <div class="lists">{#each lists.filter((p) => p.source === 'own') as p (p.id)}{@render choice(p)}{/each}</div>
+        {:else if lists}
+          <p class="muted">None yet. <a href={href('playlists')}>Make one on Playlists.</a></p>
+        {/if}
+        {#if lists?.some((p) => p.source !== 'own')}
+          <h2>Imported</h2>
+          <p class="muted">Only the songs you own go on the stick.</p>
+          <div class="lists">{#each lists.filter((p) => p.source !== 'own') as p (p.id)}{@render choice(p)}{/each}</div>
+        {/if}
+      </section>
+
+      <section class="card" aria-label="Stick">
+        {#if running}
+          <h2>Exporting…</h2>
       <p class="now">{job?.message ?? 'Preparing…'}</p>
       <div class="progress" role="progressbar" aria-label="Export" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}>
         <div style:width="{pct}%"></div>
       </div>
       <p class="muted">
         {#if job?.total}{count(job.done)} of {plural(job.total, 'track')} {eta(job)}. {/if}Keep the stick plugged in. You
-        can close this window and keep working.
+        can leave this page and keep working.
       </p>
-    {:else if result}
+          <div class="go"><button onclick={cancel}>Stop</button></div>
+        {:else if result}
+          <h2>Ready to play</h2>
       <p class="done"><CircleCheck size={20} /> <span><strong>{result.stick}</strong>: {usbSummary(result)}</span></p>
       <dl class="facts">
         {#each facts(result) as [name, n] (name)}
@@ -148,13 +190,13 @@
       {@render names(`${plural(result.unplayable.length, 'track')} left out: the player can't play the format`, result.unplayable)}
       {@render names(`${plural(result.too_big.length, 'track')} left out: larger than 4 GB`, result.too_big)}
       {#if result.failed}
-        <p class="tone-warn">{plural(result.failed, 'track')} couldn't be read. <a href="#/jobs" onclick={close}>Jobs</a> has the reasons.</p>
+        <p class="tone-warn">{plural(result.failed, 'track')} couldn't be read. <a href="#/jobs">Jobs</a> has the reasons.</p>
       {/if}
       <p class="muted">Eject the stick on this computer before you pull it out.</p>
-    {:else}
-      <p class="muted">For Pioneer players such as the XDJ-1000MK2. New and not yet proven on a real player: try the stick before a gig.</p>
-      {#if job}<p class="error" role="alert">{job.message ?? 'The export stopped.'}</p>{/if}
-      <h3>Stick</h3>
+          <div class="go"><button onclick={again}>Export again</button></div>
+        {:else}
+          <h2>Stick</h2>
+          {#if job}<p class="error" role="alert">{job.message ?? 'The export stopped.'}</p>{/if}
       {#if sticks === null}
         <p class="muted">Looking for USB sticks…</p>
       {:else if !sticks.length}
@@ -171,22 +213,6 @@
                 {:else}<span class="muted where" title={s.path}>{s.name === s.path ? '' : `${s.path} · `}{s.made_by === 'cratewise' ? `has ${s.playlists.join(', ') || 'an unfinished export'}` : 'no playlists yet'}</span>{/if}
               </span>
               {#if !s.problem}<span class="free">{bytes(s.free_bytes)} free</span>{/if}
-            </label>
-          {/each}
-        </div>
-      {/if}
-
-      <h3>Playlists</h3>
-      {#if lists && !lists.length}
-        <p class="muted">Import a playlist first.</p>
-      {:else}
-        <div class="lists">
-          {#each lists ?? [] as p (p.id)}
-            {@const owned = p.counts ? p.counts.owned + p.counts.owned_edit : 0}
-            <label>
-              <input type="checkbox" checked={usb.picked.includes(p.id)} onchange={() => toggle(p.id)} />
-              <span class="name">{p.name}</span>
-              <span class="muted">{count(owned)} of {plural(p.track_count, 'track')}</span>
             </label>
           {/each}
         </div>
@@ -214,30 +240,41 @@
         {@render names(`${plural(preview.without_bpm.length, 'track')} not analyzed yet: no beat grid`, preview.without_bpm)}
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-    {/if}
-
-    {#snippet buttons()}
-      {#if running}
-        <button onclick={cancel}>Stop</button>
-        <button class="primary" onclick={close}>Keep working</button>
-      {:else if result}
-        <button onclick={again}>Export more</button>
-        <button class="primary" onclick={close}>Done</button>
-      {:else}
-        <button onclick={close}>Cancel</button>
-        <button class="primary" disabled={!ready} onclick={start}>{preview?.tracks ? `Export ${plural(preview.tracks, 'track')}` : 'Export'}</button>
-      {/if}
-    {/snippet}
-  </Dialog>
-{/if}
+          <div class="go">
+            <button class="primary" disabled={!ready} onclick={start}>{preview?.tracks ? `Export ${plural(preview.tracks, 'track')}` : 'Export'}</button>
+            {#if stick && !usb.picked.length}<span class="muted">Tick a playlist first.</span>{/if}
+          </div>
+          <p class="muted small">New and not yet proven on a real player: try the stick before a gig.</p>
+        {/if}
+      </section>
+    </div>
+  {/if}
+</div>
 
 <style>
+  .sides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: start;
+  }
+  h2 {
+    margin: 0 0 var(--s-4);
+    font-size: var(--t-5);
+  }
+  .lists + h2,
+  p + h2 {
+    margin-top: var(--s-7);
+  }
   h3 {
     margin: var(--s-6) 0 var(--s-4);
     font-size: var(--t-4);
   }
-  h3:first-of-type {
-    margin-top: 0;
+  .go {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+    margin-top: var(--s-6);
   }
   p {
     margin: var(--s-4) 0;
@@ -311,9 +348,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .name .muted {
-    font-weight: 400;
-  }
   .why {
     color: var(--warn);
     font-size: var(--t-3);
@@ -323,8 +357,6 @@
     white-space: nowrap;
   }
   .lists {
-    max-height: 30vh;
-    overflow: auto;
     border-radius: var(--radius);
     background: var(--well);
   }
