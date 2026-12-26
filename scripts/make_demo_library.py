@@ -12,7 +12,8 @@ Layout of the output folder (default `.demo/`, git-ignored):
     run/        what the app works on, made fresh by every --reset:
                   music/       a copy of the music
                   home/        Cratewise's data for it (tests that change things)
-                  home-view/   the same again, for looking only (screenshots, axe)
+                  home-view/   the same again, for looking only (screenshots, axe), with its
+                  view/music/  own copy of the music: "Tidy folders" moves files in the other
                   first/, home-first/   a few files and no data yet: the first run
 
 Start the app on it (PowerShell):
@@ -34,6 +35,7 @@ import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -407,6 +409,23 @@ def fresh_music(out: Path) -> Path:
     return music
 
 
+def own_music(run: Path, home: Path) -> None:
+    """Point this data at a second copy of the music, so nobody moves its files."""
+    from cratewise.paths import path_key
+
+    old, new = run / "music", run / "view" / "music"
+    shutil.copytree(old, new)
+    db = home / "data" / "cratewise.sqlite3"
+    with closing(sqlite3.connect(db)) as conn, conn:
+        for table in ("library_roots", "tracks"):
+            rows = conn.execute(f"SELECT id, path FROM {table}").fetchall()
+            moved = [(new / Path(path).relative_to(old), i) for i, path in rows]
+            conn.executemany(
+                f"UPDATE {table} SET path = ?, path_key = ? WHERE id = ?",
+                [(str(p), path_key(p), i) for p, i in moved],
+            )
+
+
 def make_template(out: Path) -> None:
     template = out / "template"
     wipe(template)
@@ -534,6 +553,7 @@ def main(argv: list[str] | None = None) -> int:
         run = out / "run"
         for home in ("home", "home-view"):
             shutil.copytree(out / "template", run / home)
+        own_music(run, run / "home-view")
         (run / "first").mkdir()
         for stick in ("STICK", "STICK-view"):  # folders that play the USB stick (M18)
             (run / stick).mkdir()
