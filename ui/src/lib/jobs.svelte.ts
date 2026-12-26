@@ -69,4 +69,5 @@ export const JOB_LABELS: Record<string, string> = {
   apply_actions: 'Move to quarantine',
   undo_actions: 'Undo (put files back)',
   identify: 'Identify online',
+  usb_export: 'Export to USB',
 }

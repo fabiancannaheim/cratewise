@@ -20,6 +20,7 @@ export const PAGES = {
   numbers: { hash: 'overview', ready: (page) => page.getByRole('button', { name: 'Show numbers' }).click() },
   playlists: { hash: 'playlists' },
   playlist: { hash: 'playlists?id=1' },
+  usb: { hash: 'playlists?id=1', ready: (page) => openUsb(page) },
   genres: { hash: 'genres' },
   genretree: { hash: 'genres?tab=tree' },
   genre: { hash: 'genres?g=2' },
@@ -31,6 +32,12 @@ export const PAGES = {
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
   advanced: { hash: 'settings', ready: (page) => page.getByRole('button', { name: /^Advanced/ }).click() },
+}
+
+/** @param {Page} page */
+async function openUsb(page) {
+  await page.getByRole('button', { name: 'Export to USB' }).click()
+  await page.getByText(/to copy \(/).waitFor()
 }
 
 /** @param {Page} page @param {boolean} [playing] @param {string} [tab] */

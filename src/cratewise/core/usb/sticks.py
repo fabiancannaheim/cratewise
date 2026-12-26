@@ -32,6 +32,7 @@ class Stick:
     total_bytes: int
     made_by: str | None = None  # "cratewise", "rekordbox" or None (a plain stick)
     playlists: list[str] = field(default_factory=list)  # what Cratewise put there before
+    id: str = ""  # tells sticks apart that get the same drive letter
     problem: str | None = None  # why it can't be used, in plain words
 
 
@@ -60,12 +61,15 @@ def _file_system_problem(fs: str) -> str | None:
     )
 
 
-def _describe(root: Path, name: str, fs: str, protected: Sequence[Path]) -> Stick | None:
+def _describe(
+    root: Path, name: str, fs: str, volume_id: str, protected: Sequence[Path]
+) -> Stick | None:
     try:
         usage = shutil.disk_usage(root)
     except OSError:
         return None  # an empty card reader, or pulled out just now
     s = Stick(str(root), name or str(root), fs, usage.free, usage.total)
+    s.id = f"{volume_id}-{usage.total}"
     pioneer = root / "PIONEER"
     if (pioneer / MARKER).is_file():
         s.made_by = "cratewise"
@@ -85,7 +89,7 @@ def _describe(root: Path, name: str, fs: str, protected: Sequence[Path]) -> Stic
 
 # ---------------------------------------------------------------------- per system
 
-Volume = tuple[Path, str, str]  # root, name, file system
+Volume = tuple[Path, str, str, str]  # root, name, file system, serial number
 
 
 def _windows() -> list[Volume]:
@@ -107,11 +111,14 @@ def _windows() -> list[Volume]:
             if kind not in (removable, fixed):
                 continue
             name, fs = ctypes.create_unicode_buffer(261), ctypes.create_unicode_buffer(261)
-            if not k.GetVolumeInformationW(root, name, 261, None, None, None, fs, 261):
+            serial = ctypes.c_ulong()
+            if not k.GetVolumeInformationW(
+                root, name, 261, ctypes.byref(serial), None, None, fs, 261
+            ):
                 continue
             # USB hard disks count as "fixed"; FAT32 tells them from the computer's own.
             if kind == removable or fs.value == "FAT32":
-                out.append((Path(root), name.value, fs.value))
+                out.append((Path(root), name.value, fs.value, f"{serial.value:08X}"))
     finally:
         k.SetErrorMode(old_mode)
     return out
@@ -120,8 +127,8 @@ def _windows() -> list[Volume]:
 _MAC_FS = {"msdos": "FAT32", "exfat": "exFAT", "hfs": "HFS+", "apfs": "APFS", "ntfs": "NTFS"}
 
 
-def parse_diskutil(data: bytes) -> tuple[str, str] | None:
-    """(name, file system) of an external volume, None for the Mac's own disks."""
+def parse_diskutil(data: bytes) -> tuple[str, str, str] | None:
+    """(name, file system, id) of an external volume, None for the Mac's own disks."""
     try:
         d = plistlib.loads(data)
     except Exception:  # not a plist
@@ -131,7 +138,7 @@ def parse_diskutil(data: bytes) -> tuple[str, str] | None:
     if d.get("BusProtocol") == "Disk Image":
         return None
     kind = str(d.get("FilesystemType", ""))
-    return str(d.get("VolumeName", "")), _MAC_FS.get(kind, kind)
+    return str(d.get("VolumeName", "")), _MAC_FS.get(kind, kind), str(d.get("VolumeUUID", ""))
 
 
 def _mac() -> list[Volume]:
@@ -166,6 +173,16 @@ def parse_mounts(text: str) -> list[tuple[str, Path, str]]:
     return out
 
 
+def _linux_id(device: str) -> str:
+    try:
+        for link in Path("/dev/disk/by-uuid").iterdir():
+            if link.resolve() == Path(device):
+                return link.name
+    except OSError:
+        pass
+    return ""
+
+
 def _linux() -> list[Volume]:
     try:
         text = Path("/proc/mounts").read_text(encoding="utf-8", errors="replace")
@@ -181,12 +198,12 @@ def _linux() -> list[Volume]:
         except OSError:
             continue
         if removable or "/usb" in str(real):
-            out.append((folder, folder.name, fs))
+            out.append((folder, folder.name, fs, _linux_id(device)))
     return out
 
 
 def list_sticks(protected: Sequence[Path] = ()) -> list[Stick]:
     volumes = {"win32": _windows, "darwin": _mac}.get(sys.platform, _linux)()
     extra = [Path(p) for p in os.environ.get(STICKS_ENV, "").split(os.pathsep) if p]
-    volumes += [(p, p.name, "FAT32") for p in extra if p.is_dir()]
+    volumes += [(p, p.name, "FAT32", str(p)) for p in extra if p.is_dir()]
     return [s for v in volumes if (s := _describe(*v, protected)) is not None]

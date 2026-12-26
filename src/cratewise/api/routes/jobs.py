@@ -103,6 +103,7 @@ class IdentifyJobRequest(BaseModel):
 class UsbExportParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stick: str = Field(min_length=1, max_length=1000)
+    stick_id: str = Field(max_length=1000)  # as listed by /api/usb/sticks
     playlists: list[int] = Field(min_length=1, max_length=1000)
     uncertain: bool = False
 
@@ -145,7 +146,7 @@ def start_job(
             raise HTTPException(400, str(e)) from e
     if body.kind == "usb_export":
         try:
-            usb.find_stick(conn, paths.data_dir, body.params.stick)
+            usb.find_stick(conn, paths.data_dir, body.params.stick, body.params.stick_id)
         except usb.ExportError as e:
             raise HTTPException(400, str(e)) from e
     params = body.params.model_dump(exclude_none=True)

@@ -12,7 +12,10 @@ Safety:
 - A stick that Rekordbox already wrote to is refused (Q-U3: plain sticks only), so
   the user's Rekordbox exports are never overwritten.
 - Files on the stick that Cratewise didn't put there are never overwritten or deleted.
-  The list in `cratewise-export.json` is written before the first file is copied.
+  The list in `cratewise-export.json` is written before the first file is copied; it
+  also says what is in each file, because the user may have put another one there since.
+- What the database on the stick points at stays as it is until the new one is there:
+  a changed file gets a new name.
 - Everything is written under a temporary name and renamed when complete; the database
   comes last, so a pulled stick never has a database pointing at half-copied files.
 - Tracks no longer in a playlist are removed from the stick only after the new database
@@ -29,7 +32,7 @@ import re
 import shutil
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -39,11 +42,14 @@ from numpy.typing import NDArray
 
 from cratewise.core.usb import anlz, pdb
 from cratewise.core.usb.sticks import MARKER, library_problem, same_or_inside
+from cratewise.paths import long_path
 
 MAX_FAT32_BYTES = 4 * 1024**3 - 1
 PLAYABLE = {".mp3", ".m4a", ".aac", ".wav", ".aif", ".aiff"}  # XDJ-1000MK2: no FLAC/ALAC
 OWN_FOLDERS = ("/Contents/", "/PIONEER/USBANLZ/", "/PIONEER/Artwork/")
 COPY_CHUNK = 4 * 1024 * 1024
+PART = ".cratewise-part"
+PROBE = 64 * 1024  # bytes looked at from both ends of a file
 EXTRA_PER_TRACK = 512 * 1024  # analysis and cover, generously
 EXTRA_FIXED = 16 * 1024 * 1024
 _BAD_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -107,18 +113,44 @@ class Report:
 
 
 def check_stick(root: Path, protected: Iterable[Path] = ()) -> None:
-    """Refuse a stick Rekordbox wrote to (unless Cratewise made it), and any drive with
-    the music library on it."""
-    pioneer = root / "PIONEER"
+    """Refuse a stick Rekordbox wrote to, also after Cratewise did, and any drive with the
+    music library on it."""
     if not root.is_dir():
         raise ExportError(f"{root} isn't there any more. Is the stick plugged in?")
     if problem := library_problem(root, protected):
         raise ExportError(problem)
-    if (pioneer / "rekordbox").exists() and not (pioneer / MARKER).exists():
+    for name in ("Contents", "PIONEER", "PIONEER/USBANLZ", "PIONEER/Artwork", "PIONEER/rekordbox"):
+        if not same_or_inside(root.joinpath(*name.split("/")), root):
+            raise ExportError(f"The folder {name} on this stick is a link to another place.")
+    database = root / "PIONEER" / "rekordbox"
+    if not database.exists():
+        return
+    # Players add their history to the database, so it may differ from what was written.
+    # But tracks that Cratewise didn't put there, or the files only Rekordbox writes,
+    # mean that Rekordbox exported to it.
+    theirs = not (root / "PIONEER" / MARKER).exists() or any(
+        (database / n).exists() for n in ("exportExt.pdb", "exportLibrary.db")
+    )
+    if not theirs and (database / "export.pdb").exists():
+        ours = {f.casefold() for f in _read_marker(root).files}
+        try:
+            theirs = any(p.casefold() not in ours for p in _database_paths(root))
+        except Exception:  # damaged, or written by something else
+            theirs = True
+    if theirs:
         raise ExportError(
             "Rekordbox already exported to this stick. Cratewise only writes to plain "
             "sticks, so your Rekordbox export stays untouched. Use another stick."
         )
+
+
+def _database_paths(root: Path) -> list[str]:
+    """The audio files the database on the stick points at."""
+    file = root / "PIONEER" / "rekordbox" / "export.pdb"
+    if not file.exists():
+        return []
+    rows = pdb.read_rows(file.read_bytes())[pdb.TRACKS]
+    return [str(pdb.read_track(r)["file_path"]) for _offset, r in rows]
 
 
 def safe_name(name: str, fallback: str = "Unknown", limit: int = 100) -> str:
@@ -155,7 +187,33 @@ class _Entry:
 @dataclass
 class _Marker:
     entries: dict[str, _Entry] = field(default_factory=dict)  # source id -> entry
-    files: set[str] = field(default_factory=set)  # everything Cratewise put on the stick
+    # Everything Cratewise put on the stick or was about to: path -> what may be in it
+    # (`_content_id`; two of them while a file is being replaced). Empty for analysis
+    # files and covers: they have names only Cratewise gives.
+    files: dict[str, list[str]] = field(default_factory=dict)
+
+
+def _content_id(file: Path) -> str:
+    """Tells files apart by size, start and end: reading them whole would take too long."""
+    with file.open("rb") as f:
+        size = f.seek(0, os.SEEK_END)
+        f.seek(0)
+        h = hashlib.sha256(f.read(PROBE))
+        f.seek(max(0, size - PROBE))
+        h.update(f.read(PROBE))
+    return f"{size}-{h.hexdigest()[:24]}"
+
+
+def _is_ours(root: Path, path: str, marker: _Marker) -> bool:
+    """Is the file at this path still the one Cratewise put there?"""
+    if path not in marker.files:
+        return False
+    if not path.startswith("/Contents/"):
+        return True
+    try:
+        return _content_id(_on_stick(root, path)) in marker.files[path]
+    except OSError:
+        return False
 
 
 def _source_id(source: Path) -> str:
@@ -182,10 +240,13 @@ def _read_marker(root: Path) -> _Marker:
                     t["on_stick"], int(t.get("size", -1)), int(t.get("mtime_ns", -1)),
                     str(t.get("analysis_key", "")), float(t.get("bpm", 0)), str(t.get("grid", "")),
                 )  # fmt: skip
-        m.files = {f for f in data.get("files", []) if _is_own_path(f)}
+        m.files = {
+            f: [str(c) for c in content]
+            for f, content in data.get("files", {}).items() if _is_own_path(f)
+        }  # fmt: skip
     except FileNotFoundError:
         pass
-    except (ValueError, AttributeError, TypeError) as e:
+    except (ValueError, AttributeError, TypeError, ArithmeticError, RecursionError) as e:
         raise ExportError(
             "The list of what Cratewise put on this stick (PIONEER/cratewise-export.json) "
             "can't be read. Format the stick, or use another one."
@@ -200,7 +261,7 @@ def _read_marker(root: Path) -> _Marker:
 def _part(path: Path) -> Iterator[Path]:
     """A temporary name that becomes `path` when all went well, else disappears."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".part")
+    tmp = path.with_name(path.name + PART)
     try:
         yield tmp
         tmp.replace(path)
@@ -221,7 +282,7 @@ def _copy(src: Path, dest: Path, checkpoint: Callable[[], None]) -> int:
     """Copy one file; `checkpoint` may raise in between. Returns the bytes copied."""
     done = 0
     try:
-        source = src.open("rb")
+        source = long_path(src).open("rb")
     except OSError as e:
         raise _SourceError(str(e.strerror or e)) from e
     with source, _part(dest) as tmp, tmp.open("wb") as out:
@@ -244,9 +305,9 @@ class _SourceError(Exception):
     """The file in the library can't be read: skip this track, go on with the others."""
 
 
-def _remove(root: Path, path: str) -> bool:
+def _remove(root: Path, path: str, marker: _Marker) -> bool:
     """Delete one of our own files from the stick, and folders left empty by it."""
-    if not _is_own_path(path):
+    if not _is_own_path(path) or not _is_ours(root, path, marker):
         return False
     file = _on_stick(root, path)
     top = _on_stick(root, "/" + path.split("/")[1])
@@ -292,6 +353,7 @@ class _Planned:
     size: int
     mtime_ns: int
     same: bool  # already on the stick, unchanged
+    content: str  # `_content_id`, "" for the unchanged
 
 
 def _plan(
@@ -299,16 +361,20 @@ def _plan(
 ) -> list[_Planned]:
     """Which files go where. Nothing is written yet."""
     out: list[_Planned] = []
-    kept = {e.on_stick.casefold(): i for i, e in old.entries.items()}
-    ours = {f.casefold() for f in old.files}
+    by_path = {e.on_stick.casefold(): i for i, e in old.entries.items()}
+    by_content = {c: f for f, content in old.files.items() for c in content}
+    try:
+        in_use = {p.casefold() for p in _database_paths(root)}
+    except Exception:  # check_stick says more about it
+        in_use = set()
     taken: set[str] = set()
 
-    def free(path: str, source_id: str) -> bool:
+    def free(path: str, sid: str) -> bool:
         k = path.casefold()
-        if k in taken or kept.get(k, source_id) != source_id:
+        if k in taken or k in in_use or by_path.get(k, sid) != sid:
             return False
         # A file that isn't from us stays where it is.
-        return k in ours or not _on_stick(root, path).exists()
+        return _is_ours(root, path, old) or not _on_stick(root, path).exists()
 
     for i, t in enumerate(tracks):
         if t.source.suffix.lower() not in PLAYABLE:
@@ -317,7 +383,7 @@ def _plan(
         sid = _source_id(t.source)
         before = old.entries.get(sid)
         try:
-            st = t.source.stat()
+            st = long_path(t.source).stat()
             size, mtime_ns = st.st_size, st.st_mtime_ns
         except OSError:
             # The music drive may just not be connected: a good copy on the stick stays.
@@ -328,20 +394,42 @@ def _plan(
         if size > MAX_FAT32_BYTES:
             report.too_big.append(t.name)
             continue
-        if before and before.on_stick.casefold() not in taken:
+        content = ""
+        if before is None or (before.size, before.mtime_ns) != (size, mtime_ns):
+            try:
+                content = _content_id(long_path(t.source))
+            except OSError as e:
+                report.failed.append(f"{t.name}: {e.strerror or e}")
+                continue
+            # The same file from another place (the library moved, another drive letter),
+            # or with only its date changed.
+            found = by_content.get(content, "")
+            sid_there = by_path.get(found.casefold())
+            before = old.entries.get(sid_there) if sid_there else None
+            if before is not None and before.size not in (size, -1):  # -1: pulled out just then
+                before = None
+        same = (
+            before is not None
+            and before.on_stick.casefold() not in taken
+            and _is_ours(root, before.on_stick, old)
+        )
+        if before is not None and same:
             path = before.on_stick  # stays put, also when the artist's name was corrected
+            old.entries[sid] = before
         else:
             stem, ext = safe_name(t.source.stem, "Track", 120), t.source.suffix.lower()
             folder = f"/Contents/{safe_name(t.artist)}/{safe_name(t.album, 'UnknownAlbum')}"
             path, n = f"{folder}/{stem}{ext}", 2
             while not free(path, sid):
                 path, n = f"{folder}/{stem} ({n}){ext}", n + 1
+            if not content:  # unchanged in the library, but gone from the stick
+                try:
+                    content = _content_id(long_path(t.source))
+                except OSError:
+                    report.failed.append(f"{t.name}: the file isn't there any more")
+                    continue
         taken.add(path.casefold())
-        same = False
-        if before and (before.size, before.mtime_ns) == (size, mtime_ns):
-            with contextlib.suppress(OSError):
-                same = _on_stick(root, path).stat().st_size == size
-        out.append(_Planned(i, t, sid, path, size, mtime_ns, same))
+        out.append(_Planned(i, t, sid, path, size, mtime_ns, same, content))
     return out
 
 
@@ -429,25 +517,38 @@ def _export(
     entries = {p.id: _Entry(p.path) for p in plan}
     for p in plan:
         if p.same:
-            entries[p.id] = old.entries[p.id]
-    files = {f for p in plan for f in (p.path, *_analysis_files(p.path))}
+            entries[p.id] = replace(old.entries[p.id], size=p.size, mtime_ns=p.mtime_ns)
+    files: dict[str, list[str]] = {}
+    for p in plan:
+        files[p.path] = [p.content] if p.content else old.files.get(p.path, [])
+        files |= {f: [] for f in _analysis_files(p.path)}
 
-    def save_list(names: Sequence[str], extra: Iterable[str] = ()) -> None:
-        # While files are changing, the earlier list stays part of it (`extra`).
-        listed: dict[str, Any] = {
+    def save_list(names: Sequence[str], finished: bool = False) -> None:
+        listed, content = entries, files
+        if not finished:  # while files are changing, the earlier list stays part of it
+            listed = {**old.entries, **entries}
+            content = {
+                f: sorted({*old.files.get(f, []), *files.get(f, [])})
+                for f in {**old.files, **files}
+            }
+        data: dict[str, Any] = {
             "app": "Cratewise", "version": 2, "date": day.isoformat(),
-            "playlists": list(names), "files": sorted(files | set(extra)),
+            "playlists": list(names), "files": dict(sorted(content.items())),
             "tracks": [
                 {"id": i, "on_stick": e.on_stick, "size": e.size, "mtime_ns": e.mtime_ns,
                  "analysis_key": e.analysis_key, "bpm": e.bpm, "grid": e.grid}
-                for i, e in entries.items()
+                for i, e in listed.items()
             ],
         }  # fmt: skip
-        data = json.dumps(listed, ensure_ascii=False, indent=1).encode("utf-8")
-        _write_atomic(pioneer / MARKER, data)
+        text = json.dumps(data, ensure_ascii=False, indent=1)
+        _write_atomic(pioneer / MARKER, text.encode("utf-8"))
 
     checkpoint()
-    save_list([], old.files)
+    save_list([])
+    for name in old.files:  # half-copied when the stick was pulled out
+        half = _on_stick(root, name)
+        with contextlib.suppress(OSError):
+            half.with_name(half.name + PART).unlink(missing_ok=True)
 
     db = pdb.Database(day=day)
     artists, albums, genres, labels, keys = _Ids(), _Ids(), _Ids(), _Ids(), _Ids()
@@ -520,7 +621,7 @@ def _export(
     except BaseException:
         # Remember what is complete, so the next export goes on from here.
         with contextlib.suppress(OSError):
-            save_list([], old.files)
+            save_list([])
         raise
 
     def rows(ids: _Ids, originals: Sequence[str]) -> list[tuple[int, str]]:
@@ -545,23 +646,27 @@ def _export(
         db.entries.extend(pdb.entry_row(n, tid, p_id) for n, tid in enumerate(listed, start=1))
 
     names = [name for name, _ in playlists]
-    save_list(names, old.files)
+    save_list(names)
     _write_atomic(pioneer / "rekordbox" / "export.pdb", db.build())
 
     # The new database is in place: now what it no longer mentions can go.
     # Files of tracks that couldn't be read this time stay: maybe they can next time.
     keep = {f.casefold() for f in files}
-    for f in sorted(old.files - files):
-        if f.casefold() not in keep and _remove(root, f) and f.startswith("/Contents/"):
-            report.removed += 1
-    save_list(names)
+    for name in sorted(set(old.files) - set(files)):
+        gone = name.casefold() not in keep and _remove(root, name, old)
+        report.removed += gone and name.startswith("/Contents/")
+    save_list(names, finished=True)
     if progress:
         progress(len(plan), len(plan), "")
     return report
 
 
 def _cover(
-    root: Path, t: ExportTrack, covers: dict[str, int], files: set[str], db: pdb.Database
+    root: Path,
+    t: ExportTrack,
+    covers: dict[str, int],
+    files: dict[str, list[str]],
+    db: pdb.Database,
 ) -> int:
     """Put the track's cover on the stick; its artwork id, 0 without one."""
     if t.cover is None:
@@ -580,7 +685,7 @@ def _cover(
     # database points at never changes under it.
     base = f"/PIONEER/Artwork/{digest[:5].upper()}/{digest[5:13]}"
     for path, data in ((f"{base}.jpg", small), (f"{base}_m.jpg", big or small)):
-        files.add(path)
+        files[path] = []
         target = _on_stick(root, path)
         if not (target.is_file() and target.stat().st_size == len(data)):
             _write_atomic(target, data)

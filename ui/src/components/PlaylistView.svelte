@@ -1,7 +1,7 @@
 <script lang="ts">
   // One imported playlist, matched against the library (M9, docs/PLAN_V2.md).
   // Left: the song as Spotify has it. Right: your file, with one-click fixes.
-  import { ArrowLeft, Heart, ListMusic, ClipboardList, Download, FileSpreadsheet, RefreshCw } from '@lucide/svelte'
+  import { ArrowLeft, Heart, ListMusic, ClipboardList, Download, FileSpreadsheet, RefreshCw, Usb } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { toast } from '../lib/toast.svelte'
   import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
@@ -26,6 +26,7 @@
   import ChartCard from './charts/ChartCard.svelte'
   import SetFlow, { type FlowPoint } from './charts/SetFlow.svelte'
   import { showKey } from '../lib/keys'
+  import { exportToUsb } from '../lib/usb.svelte'
 
   let { id, onback }: { id: number; onback: () => void } = $props()
 
@@ -258,7 +259,11 @@
         </div>
       </div>
       <div class="actions">
-        <button class="primary" onclick={exportM3u8} disabled={exporting || !exportCount}
+        <button class="primary" onclick={() => exportToUsb([detail!.id])} disabled={!exportCount}
+          title="Write this playlist to a USB stick for Pioneer players, without Rekordbox"
+          ><Usb size={15} /> Export to USB…</button
+        >
+        <button onclick={exportM3u8} disabled={exporting || !exportCount}
           title="An M3U8 playlist file with your files in playlist order"
           ><Download size={15} /> Export for Rekordbox ({exportCount})</button
         >

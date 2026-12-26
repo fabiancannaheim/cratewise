@@ -100,8 +100,8 @@ def test_sticks_are_described(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     )
     library = tmp_path / "music" / "House"
     library.mkdir()
-    volumes = [(tmp_path / n, n, "FAT32") for n in names]
-    volumes.append((tmp_path / "plain", "big", "exFAT"))
+    volumes = [(tmp_path / n, n, "FAT32", n) for n in names]
+    volumes.append((tmp_path / "plain", "big", "exFAT", "x"))
     system = {"win32": "_windows", "darwin": "_mac"}.get(sys.platform, "_linux")
     monkeypatch.setattr(sticks, system, lambda: volumes)
     monkeypatch.delenv(sticks.STICKS_ENV, raising=False)
@@ -116,7 +116,7 @@ def test_sticks_are_described(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 
 def test_reading_the_system_lists() -> None:
     stick = {"VolumeName": "DJ", "FilesystemType": "msdos", "Internal": False}
-    assert sticks.parse_diskutil(plistlib.dumps(stick)) == ("DJ", "FAT32")
+    assert sticks.parse_diskutil(plistlib.dumps(stick)) == ("DJ", "FAT32", "")
     assert sticks.parse_diskutil(plistlib.dumps({**stick, "Internal": True})) is None
     assert sticks.parse_diskutil(b"") is None
     text = (
@@ -196,6 +196,10 @@ def test_export_through_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
             r = client.post("/api/playlists/import-csv", json=body, headers=WRITE)
             return int(r.json()["id"])
 
+        def start(params: dict[str, Any]) -> Any:
+            body = {"kind": "usb_export", "params": params}
+            return client.post("/api/jobs", json=body, headers=WRITE)
+
         warm = playlist("Warm up", "Ann,One (Dub Mix)\nBob,Two\nNobody,Nothing\n")
         late = playlist("Late ☾", "Ann,One (Dub Mix)\n")
         (found,) = [s for s in client.get("/api/usb/sticks").json() if s["path"] == str(stick)]
@@ -207,7 +211,11 @@ def test_export_through_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         assert p["changes"]["copy_tracks"] == 2 and p["changes"]["fits"]
         assert list(stick.iterdir()) == []  # looking changes nothing
 
-        r = client.post("/api/jobs", json={"kind": "usb_export", "params": body}, headers=WRITE)
+        r = client.post(
+            "/api/jobs",
+            json={"kind": "usb_export", "params": {**body, "stick_id": found["id"]}},
+            headers=WRITE,
+        )
         job = _wait(client, r.json()["id"])
         assert job["status"] == "completed", job
         result = job["result"]
@@ -229,14 +237,25 @@ def test_export_through_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         assert p["changes"] == {
             "copy_bytes": 0, "copy_tracks": 0, "remove_tracks": 1, "fits": True,
         }  # fmt: skip
-        r = client.post("/api/jobs", json={"kind": "usb_export", "params": body}, headers=WRITE)
+        r = client.post(
+            "/api/jobs",
+            json={"kind": "usb_export", "params": {**body, "stick_id": found["id"]}},
+            headers=WRITE,
+        )
         result = _wait(client, r.json()["id"])["result"]
         assert isinstance(result, dict) and (result["removed"], result["already_there"]) == (1, 1)
         assert not (stick / "Contents" / "Bob").exists()
 
-        # Any other folder is refused, also with the right shape of request.
+        # Another stick in the same port, and any other folder, are refused.
+        other = {**body, "stick_id": "another"}
+        r = start(other)
+        assert r.status_code == 400 and "another stick" in r.text
         body = {"playlists": [late], "stick": str(music)}
-        r = client.post("/api/jobs", json={"kind": "usb_export", "params": body}, headers=WRITE)
+        r = client.post(
+            "/api/jobs",
+            json={"kind": "usb_export", "params": {**body, "stick_id": found["id"]}},
+            headers=WRITE,
+        )
         assert r.status_code == 400
     assert {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in music.iterdir()} == before
 

@@ -9,6 +9,7 @@ import os
 import shutil
 import struct
 import wave
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -17,6 +18,7 @@ import pytest
 
 from cratewise.core.usb import anlz, pdb
 from cratewise.core.usb.export import Analysis, ExportError, ExportTrack, export, safe_name
+from cratewise.paths import long_path
 
 R = 44100
 
@@ -168,7 +170,7 @@ def test_files_of_the_user_are_never_touched(tmp_path: Path, stick: Path) -> Non
     a = _wav(tmp_path / "a.wav")
     export(stick, [_track(a, "One", "A")], [("p", [0])])
     assert _paths(stick) == ["/Contents/A/Album/a (2).wav"]
-    export(stick, [_track(_wav(tmp_path / "c.wav"), "C", "C")], [("p", [0])])
+    export(stick, [_track(_wav(tmp_path / "c.wav", freq=330), "C", "C")], [("p", [0])])
     assert (mine / "a.wav").read_bytes() == b"my own file"
     assert (mine / "notes.txt").exists() and not (mine / "a (2).wav").exists()
 
@@ -186,7 +188,7 @@ def test_a_tampered_list_cant_delete_other_files(tmp_path: Path, stick: Path, ba
     export(stick, [_track(a, "One", "A")], [("p", [0])])
     marker = stick / "PIONEER" / "cratewise-export.json"
     data = json.loads(marker.read_text(encoding="utf-8"))
-    data["files"].append(bad)
+    data["files"][bad] = ["4-x"]
     data["tracks"].append({"id": "x", "on_stick": bad, "size": 4})
     marker.write_text(json.dumps(data), encoding="utf-8")
     export(stick, [_track(a, "One", "A")], [("p", [0])])
@@ -241,8 +243,11 @@ def test_a_changed_file_is_copied_again(tmp_path: Path, stick: Path) -> None:
     os.utime(a, ns=(1, 1))
     report = export(stick, [_track(a, "One", "Renamed")], [("p", [0])])
     assert report.copied == 1
-    copy = stick / "Contents" / "A" / "Album" / "a.wav"  # stays in its folder
-    assert _digest(copy) == _digest(a) and _paths(stick) == ["/Contents/A/Album/a.wav"]
+    # A new name, so the earlier database never pointed at the new music.
+    (path,) = _paths(stick)
+    assert path == "/Contents/Renamed/Album/a.wav"
+    assert _digest(stick.joinpath(*Path(str(path)).parts[1:])) == _digest(a)
+    assert not (stick / "Contents" / "A").exists()
 
 
 def test_unchanged_tracks_arent_analysed_again(tmp_path: Path, stick: Path) -> None:
@@ -307,3 +312,138 @@ def test_covers_are_written_once(tmp_path: Path, stick: Path) -> None:
     assert stick.joinpath(*Path(path).parts[1:]).read_bytes() == b"jpeg" * 80
     export(stick, [_track(a, "One", "A")], [("p", [0])])
     assert not list((stick / "PIONEER").rglob("*.jpg"))
+
+
+# ---------------------------------------------------------------------- found by the safety review
+
+
+def _cancel_at(n: int) -> Callable[[], None]:
+    calls = 0
+
+    def checkpoint() -> None:
+        nonlocal calls
+        calls += 1
+        if calls == n:
+            raise _Stop
+
+    return checkpoint
+
+
+@pytest.mark.parametrize("again", ["same track", "other track"])
+def test_a_file_added_after_a_stopped_export_is_safe(
+    tmp_path: Path, stick: Path, again: str
+) -> None:
+    a, b = _wav(tmp_path / "a.wav"), _wav(tmp_path / "b.wav", freq=330)
+    with pytest.raises(_Stop):  # stopped before the first file was copied
+        export(stick, [_track(a, "One", "A")], [("p", [0])], checkpoint=_cancel_at(2))
+    mine = stick / "Contents" / "A" / "Album" / "a.wav"
+    mine.parent.mkdir(parents=True, exist_ok=True)
+    mine.write_bytes(b"my own file")
+    t = _track(a, "One", "A") if again == "same track" else _track(b, "Two", "B")
+    export(stick, [t], [("p", [0])])
+    export(stick, [_track(b, "Two", "B")], [("p", [0])])
+    assert mine.read_bytes() == b"my own file"
+
+
+def test_a_file_the_user_replaced_is_safe(tmp_path: Path, stick: Path) -> None:
+    a, b = _wav(tmp_path / "a.wav"), _wav(tmp_path / "b.wav", freq=330)
+    export(stick, [_track(a, "One", "A")], [("p", [0])])
+    mine = stick / "Contents" / "A" / "Album" / "a.wav"
+    data = mine.read_bytes()
+    mine.write_bytes(data[:-4] + b"mine")  # same size
+    export(stick, [_track(a, "One", "A")], [("p", [0])])
+    export(stick, [_track(b, "Two", "B")], [("p", [0])])
+    assert mine.read_bytes()[-4:] == b"mine"
+
+
+def test_a_later_rekordbox_export_is_refused(tmp_path: Path, stick: Path) -> None:
+    a = _wav(tmp_path / "a.wav")
+    export(stick, [_track(a, "One", "A")], [("p", [0])])
+    other = tmp_path / "other"
+    other.mkdir()
+    export(other, [_track(_wav(tmp_path / "r.wav"), "Theirs", "R")], [("r", [0])])
+    database = stick / "PIONEER" / "rekordbox" / "export.pdb"
+    ours = database.read_bytes()
+    database.write_bytes((other / "PIONEER" / "rekordbox" / "export.pdb").read_bytes())
+    before = _files(stick)
+    with pytest.raises(ExportError, match="Rekordbox"):
+        export(stick, [_track(a, "One", "A")], [("p", [0])])
+    assert _files(stick) == before
+    database.write_bytes(ours)
+    (database.parent / "exportExt.pdb").write_bytes(b"only Rekordbox writes this")
+    with pytest.raises(ExportError, match="Rekordbox"):
+        export(stick, [_track(a, "One", "A")], [("p", [0])])
+
+
+def test_the_earlier_database_never_points_at_other_music(tmp_path: Path, stick: Path) -> None:
+    a = _wav(tmp_path / "a.wav")
+    export(stick, [_track(a, "One", "A")], [("p", [0])])
+    copy = stick / "Contents" / "A" / "Album" / "a.wav"
+    before = _digest(copy)
+    _wav(a, freq=500)
+    os.utime(a, ns=(1, 1))
+    b = _wav(tmp_path / "x" / "a.wav", freq=700)  # would get the same name on the stick
+    with pytest.raises(_Stop):
+        export(stick, [_track(b, "B", "B")], [("p", [0])], checkpoint=_cancel_at(3))
+    for t in (_track(b, "Other", "A"), _track(a, "One", "A")):
+        n = _checkpoints(tmp_path, t)
+        with pytest.raises(_Stop):  # stopped just before the new database
+            export(stick, [t], [("p", [0])], checkpoint=_cancel_at(n))
+        assert _digest(copy) == before
+
+
+def _checkpoints(tmp_path: Path, t: ExportTrack) -> int:
+    """How many checkpoints an export of this one track has."""
+    calls = 0
+
+    def count() -> None:
+        nonlocal calls
+        calls += 1
+
+    root = tmp_path / f"count{len(list(tmp_path.iterdir()))}"
+    root.mkdir()
+    export(root, [t], [("p", [0])], checkpoint=count)
+    return calls
+
+
+@pytest.mark.parametrize("size", ["1e999", "[" * 5000 + "]" * 5000])
+def test_a_damaged_list_is_explained(tmp_path: Path, stick: Path, size: str) -> None:
+    (stick / "PIONEER").mkdir()
+    (stick / "PIONEER" / "cratewise-export.json").write_text(
+        '{"tracks": [{"id": "a", "on_stick": "/Contents/a.mp3", "size": ' + size + "}]}",
+        encoding="utf-8",
+    )
+    with pytest.raises(ExportError, match="can't be read"):
+        export(stick, [_track(_wav(tmp_path / "a.wav"), "One", "A")], [("p", [0])])
+
+
+def test_moved_library_doesnt_copy_again(tmp_path: Path, stick: Path) -> None:
+    a = _wav(tmp_path / "D" / "a.wav")
+    export(stick, [_track(a, "One", "A")], [("p", [0])])
+    moved = tmp_path / "E" / "a.wav"
+    moved.parent.mkdir()
+    a.rename(moved)
+    report = export(stick, [_track(moved, "One", "A")], [("p", [0])])
+    assert report.copied == 0 and _paths(stick) == ["/Contents/A/Album/a.wav"]
+
+
+def test_very_long_paths(tmp_path: Path, stick: Path) -> None:
+    folder = tmp_path / ("x" * 100) / ("y" * 100) / ("z" * 60)
+    long_path(folder).mkdir(parents=True)
+    a = _wav(tmp_path / "a.wav")
+    shutil.copyfile(a, long_path(folder / "a.wav"))
+    t = _track(a, "One", "A")
+    t.source = folder / "a.wav"
+    assert export(stick, [t], [("p", [0])]).copied == 1
+
+
+def test_a_linked_folder_never_leads_off_the_stick(tmp_path: Path, stick: Path) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    try:
+        (stick / "Contents").symlink_to(elsewhere, target_is_directory=True)
+    except OSError:
+        pytest.skip("no permission to make links")
+    with pytest.raises(ExportError, match="link"):
+        export(stick, [_track(_wav(tmp_path / "a.wav"), "One", "A")], [("p", [0])])
+    assert list(elsewhere.iterdir()) == []

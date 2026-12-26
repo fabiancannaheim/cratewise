@@ -19,6 +19,7 @@
     Settings,
     Sun,
     TriangleAlert,
+    Usb,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'
@@ -28,6 +29,7 @@
   import { play, player, toggle } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
+  import { exportToUsb } from '../lib/usb.svelte'
   import { toggleTheme, ui } from '../lib/ui.svelte'
 
   type Cmd = {
@@ -80,6 +82,7 @@
     { id: 'a-analyze', group: 'Actions', label: 'Analyze new tracks', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },
     { id: 'a-dupes', group: 'Actions', label: 'Search for duplicates again', icon: ScanSearch, words: 'find copies', run: () => startJob('find_duplicates', 'Duplicate search') },
     { id: 'a-identify', group: 'Actions', label: 'Identify new tracks online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
+    { id: 'a-usb', group: 'Actions', label: 'Export playlists to USB', icon: Usb, words: 'stick cdj xdj pioneer rekordbox player', run: () => exportToUsb() },
     { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings') },
     { id: 'a-issues', group: 'Actions', label: 'Check for issues again', icon: ScanSearch, words: 'problems', run: () => startJob('find_issues', 'Issue check') },
     ...(player.track

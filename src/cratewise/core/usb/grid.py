@@ -31,6 +31,7 @@ from numpy.typing import NDArray
 from cratewise.analyzers.tempo_key import magnitude, onset_envelope, spectral_flux
 from cratewise.core.audio import Signal, resample
 from cratewise.core.usb.anlz import Beat
+from cratewise.paths import long_path
 
 RATE = 11025
 HOP = 64  # ~172 onset frames per second (5.8 ms)
@@ -219,7 +220,7 @@ def mp3_offset_s(path: Path) -> float:
     """
     if path.suffix.lower() != ".mp3":
         return 0.0
-    with path.open("rb") as f:
+    with long_path(path).open("rb") as f:
         head = f.read(10)
         start = 0
         if head[:3] == b"ID3" and len(head) == 10:
@@ -237,6 +238,8 @@ def mp3_offset_s(path: Path) -> float:
     if rate_bits == 3 or version == 1:
         return 0.0
     rate = (44100, 48000, 32000)[rate_bits] // {3: 1, 2: 2, 0: 4}[version]
+    if len(frame) < mark.start() + 160:
+        return 0.0
     flags = frame[mark.start() + 7]
     at = mark.start() + 8 + 4 * (flags & 1) + 4 * (flags >> 1 & 1)
     at += 100 * (flags >> 2 & 1) + 4 * (flags >> 3 & 1)

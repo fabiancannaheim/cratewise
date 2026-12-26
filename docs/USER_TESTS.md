@@ -9,15 +9,31 @@ is built and tested. Tick them off or just tell Claude what happened.
 | 2 | M18 USB stick on the XDJ-1000MK2 | empty FAT32 stick, the player | open |
 | 3 | M4 BPM and key against Rekordbox | Rekordbox, about 20 tracks | partly done: 11 tracks on 2026-12-24, BPM 11 of 11 |
 | 4 | M9 Playlist matching | one real Spotify playlist | open |
+| 5 | The desktop app on your PC (Checkpoint 2) | 10 minutes | open |
 
 1. **Identify online.** Settings → Online services: enter both AcoustID keys, press "Check
    key", switch the three services on. Run "Identify new tracks" on the **test copy**. Report
    how many were accepted, asked and not found, and whether a few accepted ones are right.
    From 1 January 2027 AcoustID refuses lookups without the personal ("user") key. It is free
    for non-commercial use: sign in at https://acoustid.org/api-key and copy it.
-2. **USB stick.** In PowerShell, in the repo folder:
-   `uv run scripts/usb_spike.py --out E:\ "<track1>" "<track2>" "<track3>"` (E: = the stick).
-   On the player: is the stick recognised, does the "Cratewise test" playlist show, do the
-   tracks play, are BPM and waveform there, does quantize land on the beat?
+2. **USB stick.** Format an empty stick as FAT32. In the app: Playlists → open one with about 20
+   tracks → "Export to USB…". Eject it, put it in the XDJ-1000MK2. Is it recognised? Do the
+   playlist, covers, waveform, BPM and key show? Does quantize land on the beat, also on a track
+   Rekordbox never analysed? Then export another playlist to the same stick and look again.
 3. **Rekordbox check.** Compare BPM and key of about 20 tracks.
 4. **Real playlist.** Import one, go through the matches. Goal: you agree with 9 of 10.
+5. **The desktop app.** Installer: `dist\Cratewise_0.1.0_x64-setup.exe` in the repo folder. It uses
+   your real library data (only reading music), so close `cratewise serve` first.
+   1. Run the installer. Windows says "unknown publisher" (no certificate yet): More info → Run
+      anyway. It must not ask for an administrator.
+   2. Start Cratewise from the start menu. Its own window, your library in it, no browser, no
+      black window. Was it quick?
+   3. Play a track, scrub in the waveform, open the genre map.
+   4. Settings → add folder: does the normal Windows folder window open? Cancel it.
+   5. Playlists → a link to Spotify opens in your browser. If you like, disconnect and connect
+      Spotify again: the app should notice the login by itself.
+   6. Start "Find duplicates" and close the window at once: it should ask before it quits.
+   7. Move and resize the window, close, start again: same place and size?
+   8. Start it a second time while it runs: the first window comes to the front.
+   9. Task manager after quitting: nothing named Cratewise is left.
+   10. Settings → Apps → uninstall. Install again: is your library still there?

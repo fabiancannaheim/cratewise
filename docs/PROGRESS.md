@@ -6,7 +6,8 @@ Update at the end of every work session.
 
 **Phase 1 is merged:** the "Deck" design (D-044) on every page. Two
 rounds with the design critic; no blockers open. Choices made while the user was away are in
-`QUESTIONS.md`. Phase 2 is in work.
+`QUESTIONS.md`. Phase 2 is merged too; its
+checkpoint waits for the user (docs/USER_TESTS.md, 5). Phase 3 is in work.
 Pull requests into `next` may be merged when only macOS jobs are missing for lack of GitHub
 machines (user, 2026-12-26); a real macOS failure is still fixed.
 
@@ -14,8 +15,8 @@ machines (user, 2026-12-26); a real macOS failure is still fixed.
 |---|---|
 | 0 Questions and safety net | ☑ merged into `next` (2026-12-26) |
 | 1 Design | ◐ merged into `next` (2026-12-26); waiting for the user's look |
-| 2 Desktop app, 0.2.0 beta | ◐ in work on `phase2/desktop` (D-045) |
-| 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ☐ |
+| 2 Desktop app, 0.2.0 beta | ◐ merged into `next` (2026-12-26, D-045); waiting for Checkpoint 2 |
+| 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ◐ M18 built (D-046) |
 | 4 Hardening, 1.0.0 | ☐ |
 
 **Checkpoint 0 answers** (user, 2026-12-26):
@@ -34,6 +35,9 @@ machines (user, 2026-12-26); a real macOS failure is still fixed.
 9. Rust and the Microsoft C++ build tools (Phase 2): **may be installed**.
 10. docs/USER_TESTS.md: **none now**, the user does them later. Don't wait for them.
 
+**Testing an update of the desktop app:** `ui/desktop-test/update.mjs` says at its top what to
+build first; it needs a throwaway key, never the real one (docs/SIGNING.md).
+
 **Working with the safety net:** `cd ui`, then `npm run e2e` (fresh demo library, then browser
 and axe tests), `npm run shots -- --pages library,drawer --themes dark --sizes 1440x900`. After
 an analyzer change: `uv run scripts/make_demo_library.py --rescan`. Run the UI build first; both
@@ -41,9 +45,8 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 
 ## Current milestone
 
-M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-036, D-039): spike stage.
-Database writer, analysis files, own beat grid and the export itself are built and
-tested; next is the user's hardware test with `scripts/usb_spike.py` (see Reminders).
+M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with dialog and job.
+Experimental until the user tried a stick on the player. Next: M13 (sound models).
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).
@@ -360,3 +363,10 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   agents, CI job for the browser tests on three systems, baseline. Overview numbers read the
   table once instead of eight times (388 → about 250 ms at 50,000 tracks). Found by axe and
   fixed: "owned" labels too pale in the light theme. Q12 answered from AcoustID's own page.
+- 2026-12-26 — Phase 2 merged (PR #3): desktop app, installers for three systems, signed updates
+  (tested with a throwaway key: 0.1.0 → 0.1.1, a tampered file is refused). Then M18: export job,
+  dialog, Rekordbox grids (40 of 40 found on the test copy), own grid much closer to
+  Rekordbox's (within 10 ms: 86 %, before about 40 %), covers, safe re-export. The safety review
+  found that files the user adds to a stick later could be overwritten or deleted; fixed with
+  tests. Also fixed: a broken settings file left jobs "waiting" for ever; Escape did nothing
+  in a dialog after its button was gone. 710 tests pass, 69 browser tests.

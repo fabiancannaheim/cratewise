@@ -1,7 +1,7 @@
 # Plan: USB export for CDJs / XDJs (M18)
 
-Status: **spike built** (2026-12-26, D-036, D-039): own writer for `export.pdb` and ANLZ,
-own beat grid, export to a stick folder, `scripts/usb_spike.py`. Waiting for the hardware test.
+Status: **built, experimental** (2026-12-26, D-036, D-039, D-046). Waiting for the hardware
+test. Where this plan and D-046 differ (3.1: no `master.db`), D-046 is right.
 
 ## 1. What the user wants
 

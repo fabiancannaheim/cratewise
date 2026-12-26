@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usbSummary, type UsbResult } from '../lib/usb.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
   import { api, errorText, type Job, type JobError } from '../lib/api'
@@ -67,6 +68,7 @@
       const failed = (r.failed as number | undefined) ?? 0
       return `${done.toLocaleString()} moved${failed ? `, ${failed.toLocaleString()} failed` : ''}`
     }
+    if (job.kind === 'usb_export') return usbSummary(r as unknown as UsbResult)
     if (job.kind === 'spotify_import') {
       const lists = (r.imported as { name: string; tracks: number }[] | undefined) ?? []
       const failed = (r.failed as number | undefined) ?? 0

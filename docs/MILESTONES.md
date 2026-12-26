@@ -245,6 +245,24 @@ Acceptance (PLAN_ENRICH.md section 13):
       accepted, asked and rejected; spot checks by the user; calibrate the thresholds.
 - [ ] Q1: our fingerprints vs. `fpcalc <file>` on 50 tracks (same AcoustID answers?).
 
+### M18 — USB export for Pioneer players (built 2026-12-26, D-046; experimental)
+
+Acceptance (PLAN_USB.md):
+- [x] Playlist page, Playlists page and Ctrl+K → "Export to USB…": several playlists at once,
+      sticks appear when plugged in, preview (tracks, size, what is removed, what the player
+      can't play), job with progress and Stop, report.
+- [x] Grids: Rekordbox's own where it has one (40 of 40 tracks of the test copy, no wrong
+      one accepted), else Cratewise's own. MP3 timing corrected.
+- [ ] Own grid within ±10 ms and on the same "1" for ≥ 95 % of tracks. **Not reached**:
+      86 % within 10 ms, 88 % the same "1", 78 % both (196 tracks). It only matters for
+      files Rekordbox never analysed.
+- [x] FLAC / ALAC: a playable copy from the duplicate search is used, else left out and named.
+- [x] Re-export copies only what's new and removes what's gone; stopping at any point keeps
+      the earlier export; the user's own files on the stick are never touched; a stick
+      Rekordbox wrote to, exFAT / NTFS sticks and drives with the library are refused.
+- [x] Reviewed by `safety-reviewer`; every confirmed problem has a test.
+- [ ] The user: works on the XDJ-1000MK2 (docs/USER_TESTS.md, 2).
+
 ### M15 — Own genre tree (built 2026-12-25, D-037)
 
 Acceptance (PLAN_GENRES.md section 11):

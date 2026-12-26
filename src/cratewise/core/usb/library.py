@@ -19,6 +19,7 @@ from cratewise.core import artwork, keys, playlist_match, playlists
 from cratewise.core.usb import export as usb
 from cratewise.core.usb import grid, rekordbox, sticks
 from cratewise.core.usb.export import Analysis, ExportError, ExportTrack
+from cratewise.paths import long_path
 
 # Part of every track's analysis key: raise it when grids or waveforms change, so the
 # next export makes them again.
@@ -40,10 +41,17 @@ def protected_folders(conn: sqlite3.Connection, data_dir: Path) -> list[Path]:
     return [data_dir, *(Path(r[0]) for r in conn.execute("SELECT path FROM library_roots"))]
 
 
-def find_stick(conn: sqlite3.Connection, data_dir: Path, path: str) -> sticks.Stick:
-    """The plugged-in stick with this path, if it can be used. Never any other folder."""
+def find_stick(
+    conn: sqlite3.Connection, data_dir: Path, path: str, stick_id: str | None = None
+) -> sticks.Stick:
+    """The plugged-in stick with this path, if it can be used. Never any other folder.
+    With `stick_id`: only the one the user chose, not another in the same USB port."""
     for s in sticks.list_sticks(protected_folders(conn, data_dir)):
         if s.path == path:
+            if stick_id is not None and s.id != stick_id:
+                raise ExportError(
+                    "That's another stick than the one you chose. Choose it again to use it."
+                )
             if s.problem:
                 raise ExportError(s.problem)
             return s
@@ -174,7 +182,7 @@ def _make_analyser(
             from cratewise.core.audio import decode
 
             path = Path(t["path"])
-            audio = decode(path)
+            audio = decode(long_path(path))
             x, rate = audio.samples, audio.sample_rate
             offset = grid.mp3_offset_s(path)
             late = np.concatenate([np.zeros(round(offset * rate), np.float32), x])
@@ -228,7 +236,7 @@ def run(
     phase: Callable[[str], None],
     error: Callable[..., None],
 ) -> dict[str, Any]:
-    stick = find_stick(conn, data_dir, params["stick"])
+    stick = find_stick(conn, data_dir, params["stick"], params["stick_id"])
     folder = None
     if cfg.usb.rekordbox_grids:
         own = cfg.usb.rekordbox_folder
