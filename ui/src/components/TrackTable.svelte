@@ -350,6 +350,7 @@
   .viewport {
     position: relative;
     overflow: auto;
+    scrollbar-gutter: stable; /* the free width is known before the list has rows */
     height: 100%;
     outline: none;
     background: var(--bg);

@@ -46,6 +46,18 @@ def test_port_free_sees_a_listening_socket() -> None:
         assert not launcher.running_cratewise(port, timeout=0.3)
 
 
+def test_port_is_free_again_right_after_quitting() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.bind((launcher.HOST, 0))
+        server.listen()
+        port = server.getsockname()[1]
+        client = socket.create_connection((launcher.HOST, port))
+        conn, _ = server.accept()
+        conn.close()  # the server's side closes first: its port stays "waiting"
+        client.close()
+    assert launcher.port_free(port)
+
+
 def test_running_cratewise_false_when_nothing_listens() -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind((launcher.HOST, 0))

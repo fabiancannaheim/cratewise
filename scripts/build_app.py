@@ -271,6 +271,10 @@ def build_installers(version: str, os_name: str) -> list[Path]:
     if os.environ.get("TAURI_SIGNING_PRIVATE_KEY"):
         # Signed update files for installed copies (docs/SIGNING.md).
         settings["bundle"] = {"createUpdaterArtifacts": True}
+        key = os.environ.get("CRATEWISE_UPDATE_KEY", "").strip()
+        if not key:
+            raise SystemExit("CRATEWISE_UPDATE_KEY is missing, see docs/SIGNING.md")
+        settings["plugins"] = {"updater": {"pubkey": key}}
         if os_name == "macos":
             bundles.append("app")
     path = os.pathsep.join([str(Path(cargo()).parent), os.environ.get("PATH", "")])

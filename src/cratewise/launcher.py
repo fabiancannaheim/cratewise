@@ -91,6 +91,10 @@ def port_free(port: int) -> bool:
         if sys.platform == "win32":
             # Windows otherwise lets a second program bind a port that is in use.
             s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            # Right after quitting, the port counts as used for a minute; the server itself
+            # doesn't mind. Another port would break the Spotify login address.
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind((HOST, port))
         except OSError:
