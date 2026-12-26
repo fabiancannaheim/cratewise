@@ -962,3 +962,22 @@ Decision:
 Consequences: `sound` isn't in the analyzer registry; the analyze job adds it when the models are
 there. Danceability and "electronic" say almost nothing in a DJ's library (nearly all 1.0), so the
 app doesn't show them.
+
+## D-048 Discogs: the free monthly data, read once while it downloads
+2026-12-26 · accepted
+Context: M14, Q2. Answers from Discogs' API may not be shown when older than 6 hours, so they
+can't be kept in a library. The monthly data is CC0 and has everything we need: label, catalogue
+number, year and styles.
+Decision:
+- **One pass over `discogs_<month>_releases.xml.gz`** (11.4 GB in December 2026), unpacked and
+  searched in memory while it downloads. No account, no speed limit, no search quality to worry
+  about, and Discogs learns nothing about the library. Price: a long download, once in a while.
+- **Fast search first:** a plain text search for the user's titles, then artists, and only those
+  releases are parsed. 42 MB (61,000 releases) take 5.7 s.
+- **Best release per track:** same catalogue number, then same label, then same album, official
+  before unofficial, single or EP before compilation, length that fits, earliest year.
+- **Values are `auto`** (shown only where the tag is empty). Styles stay in `discogs_matches` and
+  go through the user's genre tree; releases with more than 3 styles are left out, because they
+  say little about one track.
+- **The User-Agent has no contact address**: a file download needs none.
+Consequences: new releases are found after the next monthly data and another pass.

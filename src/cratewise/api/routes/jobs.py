@@ -67,7 +67,7 @@ class EmptyParams(BaseModel):
 
 
 class FindJobRequest(BaseModel):
-    kind: Literal["find_duplicates", "find_issues"]
+    kind: Literal["find_duplicates", "find_issues", "discogs"]
     params: EmptyParams = Field(default_factory=EmptyParams)
 
 

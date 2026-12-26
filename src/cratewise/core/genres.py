@@ -26,12 +26,15 @@ from cratewise.db import transaction, utc_now
 USER = "user"
 TAG = "tag"
 TEMPO = "tempo"
+DISCOGS = "discogs"  # styles of the release (M14)
 MODEL = "model"  # styles heard by the sound models (M13)
 SEED_KEY = "genres_seeded"
 SHOWN_NAMES = 2  # the library column shows at most this many names (Q-G6)
 
 # Confidence per source (PLAN_GENRES.md 5.3; later sources add theirs).
-CONFIDENCE = {USER: 1.0, TAG: 0.9, TEMPO: 0.5}
+CONFIDENCE = {USER: 1.0, TAG: 0.9, DISCOGS: 0.8, TEMPO: 0.5}
+# A release with more styles than this says little about one of its tracks.
+MAX_STYLES = 3
 # A style the models are at least this sure of may be suggested.
 MIN_MODEL = 0.3
 # Tempo hints only fire on plausible tempos (5.5).
@@ -613,8 +616,9 @@ def mappings(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 def _evidence(conn: sqlite3.Connection, ids: Sequence[int] | None) -> list[sqlite3.Row]:
     sql = (
         "SELECT id, genre_tag, bpm, (SELECT json_extract(r.extra, '$.styles') FROM analysis_runs r"
-        " WHERE r.track_id = tracks.id AND r.analyzer = 'sound' AND r.status = 'ok') AS styles"
-        " FROM tracks"
+        " WHERE r.track_id = tracks.id AND r.analyzer = 'sound' AND r.status = 'ok') AS styles,"
+        " (SELECT json_extract(d.data, '$.styles') FROM discogs_matches d"
+        " WHERE d.track_id = tracks.id) AS discogs FROM tracks"
     )
     if ids is None:
         return conn.execute(sql).fetchall()
@@ -706,6 +710,16 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
             for g in mapper.resolve(TAG, raw).genres:
                 if g not in blocked and g not in found:
                     found[g] = (TAG, raw, CONFIDENCE[TAG])
+        # Discogs fills gaps: a genre for a track without one, or a finer one than its tag.
+        # A genre the user chose is an answer, not a gap.
+        styles = json.loads(t["discogs"] or "[]")
+        had = set(found)
+        for raw in styles if len(styles) <= MAX_STYLES and not user_ok else []:
+            for g in mapper.resolve(DISCOGS, raw).genres:
+                if g in blocked or g in had:
+                    continue
+                if not had or any(tree.is_ancestor(h, g) for h in had):
+                    found.setdefault(g, (DISCOGS, raw, CONFIDENCE[DISCOGS]))
         candidates = (set(found) | user_ok) & set(tree.names)
         # Most specific only: drop genres that are an ancestor of another one (3.1.4).
         shown = {

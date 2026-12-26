@@ -108,6 +108,14 @@ test('change a setting and keep it', async ({ page }) => {
   await expect(seconds).toHaveValue(next)
 })
 
+test('a link into Settings scrolls the page, never the frame', async ({ page }) => {
+  await page.goto('/#/settings?to=discogs')
+  await expect(page.getByRole('button', { name: 'Look up my tracks' })).toBeInViewport()
+  const top = () => page.getByRole('navigation').first().evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  await page.waitForTimeout(300)
+  expect(await top()).toBe(0)
+})
+
 test('explore: charts filter each other and the list', async ({ page }) => {
   await openLibrary(page)
   const all = await total(page)

@@ -10,6 +10,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 | 3 | M4 BPM and key against Rekordbox | Rekordbox, about 20 tracks | partly done: 11 tracks on 2026-12-24, BPM 11 of 11 |
 | 4 | M9 Playlist matching | one real Spotify playlist | open |
 | 5 | The desktop app on your PC (Checkpoint 2) | 10 minutes | open |
+| 6 | M13 Sound models | 5 minutes, plus a long analysis | open |
 
 1. **Identify online.** Settings → Online services: enter both AcoustID keys, press "Check
    key", switch the three services on. Run "Identify new tracks" on the **test copy**. Report
@@ -37,3 +38,10 @@ is built and tested. Tick them off or just tell Claude what happened.
    8. Start it a second time while it runs: the first window comes to the front.
    9. Task manager after quitting: nothing named Cratewise is left.
    10. Settings → Apps → uninstall. Install again: is your library still there?
+6. **Sound models.**
+   1. Settings → Sound models: read the licence, tick the box, Download (29 MB).
+   2. "Listen to … tracks". It takes about as long as the first analysis did; pausing is fine.
+   3. Library → Explore → "Sound" above the song map. Do neighbours really sound alike? Click a few.
+   4. Load a track you know well. Do the tracks under "Sounds like this" fit?
+   5. Review: are the genre suggestions with "sounds like it" mostly right? If more than one in
+      four is wrong, tell me: then I raise the limit.

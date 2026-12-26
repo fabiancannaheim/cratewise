@@ -131,7 +131,8 @@
   main {
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
+    position: relative; /* hidden labels inside belong to this frame, not to the page */
+    overflow: clip; /* not 'hidden': jumping to a section must not scroll the frame */
   }
   main:focus {
     outline: none;

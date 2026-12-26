@@ -566,7 +566,7 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
   - numpy preprocessing checked against Essentia (Q5); embeddings plus heads; arousal and
     valence; "sounds like" in the drawer and the library.
   - Arousal vs. energy report. Speed within 2× of section 8.
-- **M14 Discogs:** token setup, search plus release linking, label, catalogue number,
+- **M14 Discogs:** (built from the monthly data instead, D-048) token setup, search plus release linking, label, catalogue number,
   genres and styles; Q2 answered first.
 - **M15 Genre tree** (moved up, after M11): see PLAN_GENRES.md sections 3–7 and 11.
   M12, M13 and M14 each add their mapper (MusicBrainz genres, model styles, Discogs).
@@ -581,7 +581,7 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
 - **Q1** Do fingerprints from our own decode (1–3 % bits differ) get the same AcoustID
   results as `fpcalc <file>`? Test 50 tracks in M12; fall back to re-running fpcalc
   (~0.2 s per track).
-- **Q2** ✔ read, one choice open. The user pasted both pages on 2026-12-26 (API terms
+- **Q2** ✔ (D-048) The user pasted both pages on 2026-12-26 (API terms
   last updated 2025-05-27, developer page):
   - **Licence:** release titles, dates, formats, track lists, "barcodes and other
     identifiers", credits, artist and label names are CC0. Images, user and marketplace
@@ -599,7 +599,7 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
     headers `X-Discogs-Ratelimit`, `-Used`, `-Remaining`. Our 50 a minute stays.
   - **Money:** charging for the part of an app that uses Discogs data needs their permission.
     Cratewise is free.
-  - **Open choice for M14:** (a) take the facts from the monthly dump and keep them, or (b) ask
+  - **Decided (D-048): the monthly dump.** The choice was: (a) take the facts from the monthly dump and keep them, or (b) ask
     Discogs whether a personal library may keep API facts. Proposed: check the dump first (size,
     whether it has catalogue numbers and styles, how long filtering takes).
 - **Q3** ✔ (user, 2026-12-26) The user enters both AcoustID keys (their registered

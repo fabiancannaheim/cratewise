@@ -211,6 +211,7 @@ body {
 }
 #app {
   height: 100%;
+  overflow-y: clip;
 }
 ::selection {
   background: color-mix(in srgb, var(--accent) 35%, transparent);

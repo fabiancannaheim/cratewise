@@ -16,15 +16,14 @@ machines (user, 2026-12-26); a real macOS failure is still fixed.
 | 0 Questions and safety net | ☑ merged into `next` (2026-12-26) |
 | 1 Design | ◐ merged into `next` (2026-12-26); waiting for the user's look |
 | 2 Desktop app, 0.2.0 beta | ◐ merged into `next` (2026-12-26, D-045); waiting for Checkpoint 2 |
-| 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ◐ M18 built (D-046), M13 built (D-047) |
+| 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ◐ M18 built (D-046), M13 merged (D-047), M14 built (D-048) |
 | 4 Hardening, 1.0.0 | ☐ |
 
 **Checkpoint 0 answers** (user, 2026-12-26):
 
 1. Essentia sound models (Q4; M13, M17): **yes**, as an opt-in download with the licence shown.
 2. Discogs terms (Q2; M14): **read** (the user pasted them; PLAN_ENRICH.md section 14). API
-   answers may not be shown when older than 6 hours, so M14 starts by checking the CC0 monthly
-   dump instead. No code before that choice is made.
+   answers may not be shown when older than 6 hours, so M14 uses the CC0 monthly data (D-048).
 3. AI provider (M16): **Anthropic** first. Recorded answers only, no paid calls without a yes.
 4. Test copy: **yes, read-only**. Its path is in Claude's memory, not in the repo.
 5. Rekordbox data (M18): **copied by the user**, complete. Work only on that copy (path in
@@ -47,7 +46,8 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with dialog and job.
 Experimental until the user tried a stick on the player.
-M13 — sound models (D-047): built; tried on 450 tracks of the test copy. Next: M14 (Discogs).
+M13 — sound models (D-047): built; tried on 450 tracks of the test copy. Merged.
+M14 — Discogs (D-048): built from the CC0 monthly data. Next: M17 (labels).
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).

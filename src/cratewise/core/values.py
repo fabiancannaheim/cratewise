@@ -467,6 +467,13 @@ def forget_source(conn: sqlite3.Connection, source: str) -> int:
         ]
         cur = conn.execute("DELETE FROM track_values WHERE source = ?", (source,))
         refresh_shown(conn, ids)
+        if source == "discogs":  # its genres come from the matched releases
+            from cratewise.core import genres
+
+            matched = [int(r[0]) for r in conn.execute("SELECT track_id FROM discogs_matches")]
+            conn.execute("DELETE FROM discogs_matches")
+            conn.execute("DELETE FROM settings WHERE key = 'discogs_dump'")
+            genres.recompute(conn, matched)
     return cur.rowcount
 
 

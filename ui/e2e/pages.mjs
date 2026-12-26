@@ -13,6 +13,7 @@ export const PAGES = {
   },
   alike: { hash: 'library?like=3&sort=like' },
   soundmodels: { hash: 'settings?to=sound' },
+  discogs: { hash: 'settings?to=discogs' },
   drawer: { hash: 'library', ready: (page) => openDeck(page) },
   deck: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true) },
   details: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true, 'Details') },

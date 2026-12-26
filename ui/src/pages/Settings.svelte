@@ -7,6 +7,7 @@
   import OnlineServices from '../components/OnlineServices.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import Select from '../components/Select.svelte'
+  import DiscogsData from '../components/DiscogsData.svelte'
   import SoundModels from '../components/SoundModels.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
   import ValueSources from '../components/ValueSources.svelte'
@@ -284,6 +285,11 @@
       <section id="sound">
         <h2>Sound models</h2>
         <SoundModels />
+      </section>
+
+      <section id="discogs">
+        <h2>Discogs</h2>
+        <DiscogsData />
       </section>
 
       <section id="online">
