@@ -350,19 +350,25 @@ def decide(conn: sqlite3.Connection, value_ids: Iterable[int], accept: bool) -> 
     return n
 
 
-def review_items(conn: sqlite3.Connection, limit: int = 200, offset: int = 0) -> dict[str, Any]:
-    """Suggestions waiting for the user, grouped per track (oldest first)."""
-    total = conn.execute(
-        "SELECT COUNT(DISTINCT v.track_id) FROM track_values v JOIN tracks t ON t.id = v.track_id"
-        " WHERE v.status = 'review' AND t.status = 'present'"
-    ).fetchone()[0]
+def review_items(
+    conn: sqlite3.Connection, limit: int = 200, offset: int = 0, field: str | None = None
+) -> dict[str, Any]:
+    """Suggestions waiting for the user, grouped per track (oldest first); `field`: only
+    this detail. `fields` counts the tracks per detail, for the filter."""
+    total = review_count(conn, field)
+    counts = conn.execute(
+        "SELECT v.field, COUNT(DISTINCT v.track_id) FROM track_values v"
+        " JOIN tracks t ON t.id = v.track_id WHERE v.status = 'review' AND t.status = 'present'"
+        " GROUP BY v.field"
+    ).fetchall()
+    n = {r[0]: r[1] for r in counts}
     tracks = conn.execute(
         """SELECT t.id, t.artist, t.title, t.mix, t.filename, t.rel_path, t.duration_s,
                   t.has_artwork, t.value_sources, MIN(v.id) AS first
            FROM track_values v JOIN tracks t ON t.id = v.track_id
-           WHERE v.status = 'review' AND t.status = 'present'
+           WHERE v.status = 'review' AND t.status = 'present' AND (? IS NULL OR v.field = ?)
            GROUP BY t.id ORDER BY first LIMIT ? OFFSET ?""",
-        (limit, offset),
+        (field, field, limit, offset),
     ).fetchall()
     items = []
     for t in tracks:
@@ -371,8 +377,9 @@ def review_items(conn: sqlite3.Connection, limit: int = 200, offset: int = 0) ->
                       v.quote, v.fetched_at, s.filename AS ref_filename
                FROM track_values v
                LEFT JOIN tracks s ON v.source = 'copy' AND s.id = CAST(v.source_ref AS INTEGER)
-               WHERE v.track_id = ? AND v.status = 'review' ORDER BY v.id""",
-            (t["id"],),
+               WHERE v.track_id = ? AND v.status = 'review' AND (? IS NULL OR v.field = ?)
+               ORDER BY v.id""",
+            (t["id"], field, field),
         ).fetchall()
         current = conn.execute(
             f"SELECT {', '.join(FIELDS)}, {', '.join(f'tag_{f}' for f in FIELDS)}"
@@ -391,14 +398,24 @@ def review_items(conn: sqlite3.Connection, limit: int = 200, offset: int = 0) ->
                 for s in sugg if s["field"] in FIELDS
             ],
         })  # fmt: skip
-    return {"items": items, "total": total}
+    return {
+        "items": items,
+        "total": total,
+        "fields": [
+            {"field": f.name, "label": f.label, "tracks": n[f.name]}
+            for f in FIELDS.values()
+            if f.name in n
+        ],
+    }
 
 
-def review_count(conn: sqlite3.Connection) -> int:
+def review_count(conn: sqlite3.Connection, field: str | None = None) -> int:
     return int(
         conn.execute(
             "SELECT COUNT(DISTINCT v.track_id) FROM track_values v JOIN tracks t"
             " ON t.id = v.track_id WHERE v.status = 'review' AND t.status = 'present'"
+            " AND (? IS NULL OR v.field = ?)",
+            (field, field),
         ).fetchone()[0]
     )
 

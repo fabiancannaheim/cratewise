@@ -237,6 +237,36 @@ def test_overviews_covers_and_flow_fields(conn: Any) -> None:
     )  # fmt: skip
 
 
+def test_overviews_are_kept_until_something_changes(
+    conn: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run(conn, [item(["Moderat"], "A New Error"), item(["Nobody"], "Nothing")])
+    worked: list[int] = []
+    real = pm._overview
+
+    def counted(c: Any, pid: int, idx: Any, decisions: Any) -> dict[str, Any]:
+        worked.append(pid)
+        return real(c, pid, idx, decisions)
+
+    monkeypatch.setattr(pm, "_overview", counted)
+    (first,) = pm.overviews(conn).values()
+    assert pm.overviews(conn) == pm.overviews(conn) and len(worked) == 1
+    pid = conn.execute("SELECT id FROM playlists").fetchone()[0]
+    missing = pm.get_item(conn, pid, 1)
+    assert missing is not None
+    track = conn.execute("SELECT id FROM tracks WHERE status = 'present' LIMIT 1").fetchone()[0]
+    pm.decide(conn, missing, track, "same")  # an answer
+    (second,) = pm.overviews(conn).values()
+    assert second["counts"]["missing"] == first["counts"]["missing"] - 1
+    conn.execute("DELETE FROM playlist_items WHERE position = 1")  # the playlist
+    (third,) = pm.overviews(conn).values()
+    assert sum(third["counts"].values()) == 1
+    conn.execute("UPDATE tracks SET status = 'quarantined'")  # the library
+    (fourth,) = pm.overviews(conn).values()
+    assert fourth["counts"]["missing"] == 1
+    assert len(worked) == 4
+
+
 def test_playlists_with_track(conn: Any) -> None:
     pid = playlists.save_playlist(
         conn, "spotify", PlaylistInfo("p", "Peak", None, 0),

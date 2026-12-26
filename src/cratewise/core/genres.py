@@ -1149,17 +1149,44 @@ def genre_stats(conn: sqlite3.Connection, gid: int, only: bool = False) -> dict[
     }
 
 
-def suggestion_items(conn: sqlite3.Connection, limit: int = 100) -> dict[str, Any]:
-    """Genre suggestions waiting for the user (tempo hints, later model guesses)."""
+def suggestion_groups(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Genres with open suggestions and their number of tracks, most first."""
     rows = conn.execute(
-        """SELECT tg.track_id, tg.genre_id, g.name, tg.source, tg.raw_name, tg.confidence, t.artist,
-                  t.title, t.mix, t.bpm, t.genre_names, t.duration_s, t.has_artwork, t.filename
+        """SELECT g.id AS genre_id, g.name, COUNT(DISTINCT tg.track_id) AS tracks
            FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
            JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
-           WHERE tg.status = 'review' ORDER BY g.name, tg.confidence DESC, t.bpm LIMIT ?""",
-        (limit,),
+           WHERE tg.status = 'review' GROUP BY g.id ORDER BY tracks DESC, g.name"""
+    )
+    return [dict(r) for r in rows]
+
+
+def suggestion_items(
+    conn: sqlite3.Connection, genre_id: int | None = None, limit: int = 100, offset: int = 0
+) -> dict[str, Any]:
+    """Genre suggestions waiting for the user, the surest first. `total` counts tracks: all
+    of them, or those of one genre (then `ids` names them all, to answer in one go)."""
+    # One row per track and genre: MAX() also picks the row the other columns come from.
+    rows = conn.execute(
+        """SELECT tg.track_id, tg.genre_id, g.name, tg.source, tg.raw_name,
+                  MAX(tg.confidence) AS confidence, t.artist, t.title, t.mix, t.bpm,
+                  t.genre_names, t.duration_s, t.has_artwork, t.filename
+           FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
+           JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+           WHERE tg.status = 'review' AND (:genre IS NULL OR tg.genre_id = :genre)
+           GROUP BY tg.track_id, tg.genre_id
+           ORDER BY g.name, confidence DESC, t.bpm, tg.track_id LIMIT :limit OFFSET :offset""",
+        {"genre": genre_id, "limit": limit, "offset": offset},
     ).fetchall()
-    return {"items": [dict(r) for r in rows], "total": suggestion_count(conn)}
+    out: dict[str, Any] = {"items": [dict(r) for r in rows]}
+    if genre_id is None:
+        return {**out, "total": suggestion_count(conn)}
+    ids = conn.execute(
+        """SELECT DISTINCT tg.track_id FROM track_genres tg
+           JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+           WHERE tg.status = 'review' AND tg.genre_id = ?""",
+        (genre_id,),
+    ).fetchall()
+    return {**out, "total": len(ids), "ids": [r[0] for r in ids]}
 
 
 def suggestion_count(conn: sqlite3.Connection) -> int:

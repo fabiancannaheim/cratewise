@@ -397,6 +397,12 @@ def test_api_edit_review_and_forget(client: tuple[TestClient, dict[str, int]]) -
             break
         time.sleep(0.05)
     review = c.get("/api/review").json()
+    for f in review["fields"]:
+        only = c.get("/api/review", params={"field": f["field"]}).json()
+        assert only["total"] == f["tracks"] == len(only["items"])
+        assert {s["field"] for i in only["items"] for s in i["suggestions"]} == {f["field"]}
+    assert c.get("/api/review", params={"field": "nonsense"}).json()["items"] == []
+    assert c.get("/api/genres/suggestions/groups").json() == []
     assert c.get("/api/review/count").json() == {
         "tracks": review["total"],
         "genres": 0,

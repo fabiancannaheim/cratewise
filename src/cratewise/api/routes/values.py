@@ -69,8 +69,9 @@ def review(
     conn: Conn,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
+    field: str | None = None,
 ) -> dict[str, Any]:
-    return values.review_items(conn, limit, offset)
+    return values.review_items(conn, limit, offset, field)
 
 
 @router.get("/review/count")
