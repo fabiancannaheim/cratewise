@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   pull_request:
+
+# A newer push to the same branch replaces the run that is still waiting (macOS is scarce).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   python:
@@ -64,3 +69,56 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+
+  e2e:
+    name: Browser tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - run: uv sync --locked
+
+      - name: Cache ffmpeg / fpcalc
+        uses: actions/cache@v6
+        with:
+          path: src/cratewise/bin
+          key: bin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch_binaries.py') }}
+
+      - run: uv run scripts/fetch_binaries.py
+
+      - name: Build the UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the test browser
+        working-directory: ui
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser and accessibility tests
+        working-directory: ui
+        run: npm run e2e
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-tests-${{ runner.os }}
+          path: |
+            ui/playwright-report
+            ui/test-results

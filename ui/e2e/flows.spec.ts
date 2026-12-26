@@ -1,0 +1,102 @@
+// The things a DJ does all the time, on the demo library. These change Cratewise's data
+// and move demo files, so they run one after another on their own copy.
+import { expect, test, type Page } from '@playwright/test'
+
+const rows = (page: Page) => page.getByRole('grid')
+const total = async (page: Page) => Number(await rows(page).getAttribute('aria-rowcount'))
+
+async function openLibrary(page: Page, query = '') {
+  await page.goto(`/#/library${query}`)
+  await expect.poll(() => total(page)).toBeGreaterThan(0)
+}
+
+const present = async (page: Page) =>
+  (await (await page.request.get('/api/tracks?limit=1')).json()).total as number
+
+test('scan again finds nothing new', async ({ page }) => {
+  await openLibrary(page)
+  const before = await total(page)
+  await page.goto('/#/settings')
+  await page.getByRole('button', { name: 'Scan now' }).click()
+  await expect(page.getByText('Scan and analysis queued')).toBeVisible()
+  await expect
+    .poll(async () => {
+      const jobs = (await (await page.request.get('/api/jobs')).json()).items
+      return jobs[0].status + jobs[1].status
+    })
+    .toBe('completedcompleted')
+  await openLibrary(page)
+  expect(await total(page)).toBe(before)
+})
+
+test('search and filter, then reset', async ({ page }) => {
+  await openLibrary(page)
+  const all = await total(page)
+  await page.locator('#search').fill('Mira Volant')
+  await expect.poll(() => total(page)).toBeLessThan(all)
+  await expect(rows(page).getByText('Mira Volant').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Reset filters' }).click()
+  await expect.poll(() => total(page)).toBe(all)
+
+  await page.getByRole('button', { name: '122–126', exact: true }).click()
+  await expect.poll(() => total(page)).toBeLessThan(all)
+  expect(page.url()).toContain('bpm_min=122')
+  // A filter lives in the address, so it survives a reload.
+  const filtered = await total(page)
+  await page.reload()
+  await expect.poll(() => total(page)).toBe(filtered)
+})
+
+test('play a track', async ({ page }) => {
+  await openLibrary(page)
+  await rows(page).getByRole('gridcell').nth(3).hover() // the button shows on hover
+  await rows(page).getByTitle('Preview').first().click()
+  const pause = page.locator('footer').getByRole('button', { name: 'Pause' })
+  await expect(pause).toBeVisible()
+  const clock = page.locator('footer .time').first()
+  await expect(clock).not.toHaveText('0:00')
+  await pause.click()
+  await expect(page.locator('footer').getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+})
+
+test('edit a detail, and go back to the tag', async ({ page }) => {
+  await openLibrary(page, '?q=Kaltwasser')
+  await rows(page).getByRole('gridcell').nth(3).dblclick()
+  await page.getByRole('button', { name: 'Edit label' }).click()
+  await page.getByRole('textbox', { name: 'Label' }).fill('Test Pressing')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Label saved')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('dd').getByText('Test Pressing')).toBeVisible()
+  await page.getByRole('button', { name: 'Label: back to the tag' }).click()
+  await expect(page.getByText('Label: back to the tag').first()).toBeVisible()
+  await expect(page.locator('dd').getByText('Test Pressing')).toHaveCount(0)
+})
+
+test('resolve a duplicate, then undo it', async ({ page }) => {
+  const before = await present(page)
+  await page.goto('/#/duplicates')
+  await page.getByRole('button', { name: 'Resolve', exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Nothing is deleted')).toBeVisible()
+  await dialog.getByRole('button', { name: /^Move \d+ file/ }).click()
+  await expect(page.getByText(/^Moved \d+ file/)).toBeVisible()
+  expect(await present(page)).toBeLessThan(before)
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText(/^Put back \d+ file/)).toBeVisible()
+  expect(await present(page)).toBe(before)
+  await page.goto('/#/history')
+  await expect(page.getByText(/put back/).first()).toBeVisible()
+})
+
+test('change a setting and keep it', async ({ page }) => {
+  await page.goto('/#/settings')
+  const seconds = page.getByLabel('Seconds analyzed per track')
+  await seconds.fill('75')
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(seconds).toHaveValue('75')
+})

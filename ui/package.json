@@ -7,11 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json"
+    "demo": "uv run --directory .. scripts/make_demo_library.py --reset",
+    "e2e": "npm run demo && playwright test",
+    "shots": "node scripts/shots.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@fontsource-variable/inter": "^5.3.2",
     "@lucide/svelte": "^1.96.0",
+    "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "@types/d3-hierarchy": "^3.1.7",

@@ -557,7 +557,6 @@
   .n {
     font-variant-numeric: tabular-nums;
     font-size: 0.8rem;
-    opacity: 0.8;
   }
   .dot {
     width: 8px;
