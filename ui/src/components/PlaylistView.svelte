@@ -4,7 +4,7 @@
   import { ArrowLeft, Heart, ListMusic, ClipboardList, Download, FileSpreadsheet, ListPlus, RefreshCw, Usb } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { toast } from '../lib/toast.svelte'
-  import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
+  import { jobState, whenJobDone } from '../lib/jobs.svelte'
   import {
     api,
     download,
@@ -138,19 +138,17 @@
         params: { playlists: liked ? [] : [detail.source_id], liked, only_changed: true },
       })
       refreshJob = job.id
+      stopWaiting = whenJobDone(job.id, () => {
+        refreshJob = null
+        if (detail) load(detail.id)
+      })
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
   }
 
-  onMount(() =>
-    whenJobFinishes((job) => {
-      if (job.id === refreshJob && detail) {
-        refreshJob = null
-        load(detail.id)
-      }
-    }),
-  )
+  let stopWaiting = () => {}
+  onMount(() => () => stopWaiting())
 
   const items = $derived.by(() => {
     if (!detail) return []

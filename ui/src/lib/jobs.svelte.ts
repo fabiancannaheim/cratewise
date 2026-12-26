@@ -21,6 +21,22 @@ export function whenJobFinishes(fn: Listener): () => void {
   }
 }
 
+/** Call `fn` once when this job has finished, also if that was before we knew its number:
+ * a quick job can be done before the answer to "start it" arrives. */
+export function whenJobDone(id: number, fn: Listener): () => void {
+  const known = jobState.jobs.find((j) => j.id === id)
+  if (known && !ACTIVE.includes(known.status)) {
+    fn(known)
+    return () => {}
+  }
+  const off = whenJobFinishes((j) => {
+    if (j.id !== id) return
+    off()
+    fn(j)
+  })
+  return off
+}
+
 let source: EventSource | null = null
 
 export function connectJobs(): void {
@@ -37,7 +53,7 @@ export function connectJobs(): void {
       const was = before.get(j.id)
       // Finished since the last update; quick jobs may never be seen running at all.
       const finished = was ? ACTIVE.includes(was) : !first
-      if (finished) onFinish.forEach((fn) => fn(j))
+      if (finished) [...onFinish].forEach((fn) => fn(j))
     }
     first = false
     jobState.jobs = next

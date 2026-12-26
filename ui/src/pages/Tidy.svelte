@@ -10,7 +10,7 @@
   import { ask } from '../lib/ask.svelte'
   import { counts } from '../lib/counts.svelte'
   import { bytes, count } from '../lib/format'
-  import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
+  import { jobState, whenJobDone } from '../lib/jobs.svelte'
   import { player, stop } from '../lib/player.svelte'
   import { undoBatch } from '../lib/quarantine.svelte'
   import { href } from '../lib/router.svelte'
@@ -54,15 +54,17 @@
 
   onMount(() => {
     load()
-    return whenJobFinishes((j) => {
-      if (j.id !== jobId) return
-      const r = j.result as { done?: number; failed?: number } | null
-      if (j.status !== 'completed') error = j.message ?? 'The move stopped. History shows what was moved.'
-      result = { done: r?.done ?? 0, failed: r?.failed ?? 0 }
-      plan = null
-      load()
-    })
+    return () => stopWaiting()
   })
+
+  let stopWaiting = () => {}
+  function moved(j: Job) {
+    const r = j.result as { done?: number; failed?: number } | null
+    if (j.status !== 'completed') error = j.message ?? 'The move stopped. History shows what was moved.'
+    result = { done: r?.done ?? 0, failed: r?.failed ?? 0 }
+    plan = null
+    load()
+  }
 
   // Another choice makes the shown plan wrong.
   $effect(() => {
@@ -105,6 +107,7 @@
       const res = await api.post<{ batch_id: string; job: Job }>('/api/actions/apply', { plan_id: p.plan_id })
       batchId = res.batch_id
       jobId = res.job.id
+      stopWaiting = whenJobDone(res.job.id, moved)
     } catch (e) {
       error = errorText(e)
       plan = null

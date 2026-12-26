@@ -375,7 +375,8 @@ test('club check of a playlist', async ({ page }) => {
   const check = page.getByRole('region', { name: 'Club check' })
   await expect(check).toContainText(/\d+ tracks? ready for the club/)
   await expect(check).not.toContainText('not checked yet')
+  // A playlist the stick can't hold already: those are ticked by the page itself.
   await page.goto('/#/usb')
-  await page.getByRole('checkbox', { name: /^Friday night/ }).check()
+  await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
   await expect(page.getByRole('region', { name: 'Club check' })).toBeVisible()
 })

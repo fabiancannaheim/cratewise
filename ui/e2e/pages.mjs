@@ -36,6 +36,7 @@ export const PAGES = {
   playlists: { hash: 'playlists' },
   playlist: { hash: 'playlists?id=1' },
   ownlist: { hash: 'playlists?id=2' },
+  clubcheck: { hash: 'playlists?id=1', ready: (page) => openClubCheck(page) },
   addto: { hash: 'library', ready: (page) => openAddTo(page) },
   usb: { hash: 'usb', ready: (page) => openUsb(page) },
   genres: { hash: 'genres' },
@@ -77,6 +78,12 @@ async function openAddTo(page) {
 async function openTidy(page) {
   await page.getByRole('button', { name: 'Show what would move' }).click()
   await page.getByRole('heading', { name: /would move/ }).waitFor()
+}
+
+/** @param {Page} page */
+async function openClubCheck(page) {
+  await page.getByRole('button', { name: 'Check for the club' }).click()
+  await page.getByRole('region', { name: 'Club check' }).waitFor()
 }
 
 /** @param {Page} page */
