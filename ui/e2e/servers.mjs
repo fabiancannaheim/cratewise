@@ -1,0 +1,28 @@
+// How to start Cratewise on the demo library. Shared by the tests and the screenshots.
+import { fileURLToPath } from 'node:url'
+
+const repo = fileURLToPath(new URL('../..', import.meta.url))
+const run = fileURLToPath(new URL('../../.demo/run', import.meta.url))
+
+export const PORTS = { flows: 8801, view: 8802, first: 8803, shots: 8804 }
+const HOMES = { flows: 'home', view: 'home-view', first: 'home-first', shots: 'home-view' }
+
+/** @param {keyof typeof PORTS} name */
+export function server(name) {
+  return {
+    command: `uv run cratewise serve --no-open --port ${PORTS[name]}`,
+    url: `http://127.0.0.1:${PORTS[name]}`,
+    cwd: repo,
+    env: {
+      CRATEWISE_HOME: `${run}/${HOMES[name]}`,
+      // Never the keys in this computer's own password store.
+      PYTHON_KEYRING_BACKEND: 'keyring.backends.null.Keyring',
+    },
+  }
+}
+
+/** The folder with a few files for the first-run test. */
+export const FIRST_MUSIC = `${run}/first`
+
+// On Windows the installed Edge is used, so nothing has to be downloaded.
+export const channel = process.platform === 'win32' && !process.env.CI ? 'msedge' : undefined

@@ -195,6 +195,7 @@ Checks (all must pass before a commit):
 
 ```powershell
 uv run pytest
+cd ui; npm run e2e; cd ..   # browser and accessibility tests on a generated demo library
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src tests scripts
