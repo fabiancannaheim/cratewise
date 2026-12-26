@@ -2,7 +2,7 @@
   // The review list (M11, D-035): suggestions Cratewise isn't sure enough about to use on
   // its own. Accept one and it's shown from then on; reject it and it isn't offered again.
   // In M11 they come from other copies of the same song; later from MusicBrainz, Discogs …
-  import { Check, CheckCheck, ExternalLink, PanelRightOpen, Sparkles, X } from '@lucide/svelte'
+  import { Check, CheckCheck, ExternalLink, Network, PanelRightOpen, Sparkles, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import Artwork from '../components/Artwork.svelte'
   import EmptyState from '../components/EmptyState.svelte'
@@ -13,7 +13,7 @@
   import { api, errorText } from '../lib/api'
   import { refreshCounts } from '../lib/counts.svelte'
   import { duration } from '../lib/format'
-  import { whenJobFinishes } from '../lib/jobs.svelte'
+  import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
   import { fromList, play, player, type Playing } from '../lib/player.svelte'
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -44,8 +44,23 @@
 
   onMount(() => {
     load()
-    return whenJobFinishes(load)
+    return whenJobFinishes((job) => {
+      load()
+      if (job.kind !== 'genre_hints') return
+      const n = (job.result as { genre_questions?: number } | null)?.genre_questions ?? 0
+      if (job.status !== 'completed') toast(job.message ?? 'That stopped.', { tone: 'error' })
+      else toast(n ? `${n.toLocaleString()} genre${n === 1 ? '' : 's'} suggested from your library.` : 'No clear genre found among your other tracks.')
+    })
   })
+
+  const suggesting = $derived(jobState.jobs.some((j) => j.kind === 'genre_hints' && ['queued', 'running'].includes(j.status)))
+  async function suggestGenres() {
+    try {
+      await api.post('/api/jobs', { kind: 'genre_hints', params: {} })
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
 
   const asPlaying = (i: ReviewItem): Playing => ({
     id: i.track_id,
@@ -108,6 +123,7 @@
     title="Review"
     subtitle="Suggestions for missing or wrong details. Accept the right ones; rejected ones aren't offered again. Your music files stay as they are."
   >
+    <button onclick={suggestGenres} disabled={suggesting} title="Compare tracks without a real genre with the rest of your library"><Network size={15} /> {suggesting ? 'Comparing…' : 'Suggest genres'}</button>
     {#if items.length > 1}
       <button onclick={acceptPage} title="Accept every suggestion shown on this page, except the ones marked “not confirmed”"
         ><CheckCheck size={15} /> Accept all details ({sure(items.flatMap((i) => i.suggestions)).length})</button

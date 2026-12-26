@@ -183,7 +183,22 @@ export const SOURCE_NAMES: Record<string, string> = {
   discogs: "Discogs",
   musicbrainz: "MusicBrainz",
   model: "Sound model",
+  library: "Your library",
 };
+
+/** Why a genre is suggested, in a few words. */
+export function whyGenre(s: { source: string; raw_name?: string | null }): string {
+  if (s.source === "tempo") return "the tempo fits";
+  if (s.source === "model") return "sounds like it";
+  const why: Record<string, string> = {
+    copy: "your other copy is",
+    album: "the album is",
+    artist: "this artist mostly is",
+    label: "this label mostly is",
+    sound: "sounds like yours",
+  };
+  return why[s.raw_name ?? ""] ?? SOURCE_NAMES[s.source] ?? s.source;
+}
 
 /** Categorical slot for the i-th child of the current centre (fixed by entity order). */
 export function seriesColor(i: number): string {

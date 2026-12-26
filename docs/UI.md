@@ -109,6 +109,9 @@ Share of the library in good shape, what to do next, then the shape of the libra
 energy, years, genres, growth, sound, formats, labels. A click opens the Library with that
 filter. "Show numbers" turns all charts into plain tables.
 
+What got filled (M24, D-054): per detail the share in the files, the share now, who added it, what
+is missing and how much of that waits on Review.
+
 ## Duplicates and Issues (U5, D-030)
 
 Duplicates: comparison cards (copies side by side, differences highlighted, mini

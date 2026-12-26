@@ -72,5 +72,6 @@ export const JOB_LABELS: Record<string, string> = {
   usb_export: 'Export to USB',
   sound_models: 'Download sound models',
   discogs: 'Look up in Discogs',
+  genre_hints: 'Suggest genres',
   ai_facts: 'Ask AI about missing facts',
 }

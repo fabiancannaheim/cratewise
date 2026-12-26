@@ -237,6 +237,12 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [x] Undo, crash recovery and other drives, tested on generated files.
 - [ ] The user has tried it on the test copy, then on the library.
 
+## M24 — Better genres and "What got filled" (D-054; asked for by the user on 2026-12-26)
+
+- [x] Genre questions from copies, album, artist, label and sound of the user's own tracks.
+- [x] Overview shows per detail: before, now, added by whom, still missing.
+- [ ] The user has answered a page of them: at least two of three right?
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

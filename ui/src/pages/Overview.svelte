@@ -3,6 +3,7 @@
   // are the Library's own; clicking one opens the Library with that filter.
   import { ArrowRight, ChartColumn, Copy, Gauge, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
+  import Filled from '../components/Filled.svelte'
   import GenreRings from '../components/charts/GenreRings.svelte'
   import GrowthChart from '../components/charts/GrowthChart.svelte'
   import PickBars from '../components/charts/PickBars.svelte'
@@ -181,6 +182,8 @@
         {:else}<p>Nothing. Your library is in great shape.</p>{/each}
       </div>
     </section>
+
+    <Filled />
 
     <section class="shape">
       <header>

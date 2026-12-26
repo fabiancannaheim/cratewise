@@ -59,3 +59,6 @@ is built and tested. Tick them off or just tell Claude what happened.
     few tracks. Open a Spotify playlist → "Make my own". Then USB: are the right things ticked?
 11. **Tidy folders, on the test copy first.** Folders → "Show what would move". Does the year fit for
     ten files you remember? Move, look at the folder in Explorer, then History → Undo.
+12. **Better genres.** Review → Suggest genres. Answer about 30. How many were right, and which reason
+    ("this label mostly is", "sounds like yours" …) was wrong most often? Then Overview → What got
+    filled: do the numbers fit your impression?

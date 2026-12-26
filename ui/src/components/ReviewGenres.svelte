@@ -1,11 +1,11 @@
 <script lang="ts">
-  // Genre suggestions waiting for an answer (M15): the tempo hints, e.g. "Slow
-  // House?" for a House track at 105 BPM. Grouped by genre so one click can answer many.
+  // Genre suggestions waiting for an answer (M15, M24): from similar tracks in the library,
+  // the sound models, or the tempo ("Slow House?" for a House track at 105 BPM). Grouped by genre so one click can answer many.
   import { Check, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { refreshCounts } from '../lib/counts.svelte'
-  import { genreChange } from '../lib/genres.svelte'
+  import { genreChange, whyGenre } from '../lib/genres.svelte'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { href } from '../lib/router.svelte'
 
@@ -14,6 +14,7 @@
     genre_id: number
     name: string
     source: string
+    raw_name: string | null
     artist: string | null
     title: string | null
     mix: string | null
@@ -66,7 +67,7 @@
 {#if groups.length}
   <section class="genres">
     <h2>Genre suggestions <span class="muted small">{total.toLocaleString()} track{total === 1 ? '' : 's'}</span></h2>
-    <p class="muted small">The tempo fits a more specific genre, or it sounds like one. Say yes where it's right; “no” isn't asked again.</p>
+    <p class="muted small">Similar tracks you own, the sound or the tempo point to these. The surest are on top. Say yes where it's right; “no” isn't asked again.</p>
     {#each groups as g (g.id)}
       <div class="card group">
         <div class="ghead">
@@ -85,7 +86,7 @@
               <tr>
                 <td><a href={href('library', { track: it.track_id })}>{it.artist ?? '?'} – {it.title ?? it.filename}{#if it.mix}{' '}<span class="muted">{it.mix}</span>{/if}</a></td>
                 <td class="muted small">{it.genre_names ?? 'none'}</td>
-                <td class="muted small">{it.source === 'model' ? 'sounds like it' : 'the tempo fits'}</td>
+                <td class="muted small">{whyGenre(it)}</td>
                 <td class="num">{it.bpm ? Math.round(it.bpm) : ''}</td>
                 <td class="act">
                   <button class="small" aria-label={`Yes, ${it.title ?? it.filename} is ${g.name}`} onclick={() => decide(g.id, g.name, [it.track_id], true)}><Check size={13} /> Yes</button>
@@ -132,7 +133,7 @@
     width: 24%;
   }
   th:nth-child(3) {
-    width: 8rem;
+    width: 11rem;
   }
   th:nth-child(5) {
     width: 11rem;

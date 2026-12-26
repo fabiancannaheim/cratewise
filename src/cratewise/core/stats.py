@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Any
+
+from cratewise.core import genres
+from cratewise.core.values import FIELDS, is_junk
 
 BPM_RANGE = (70, 180)
 EPOCH = date(1970, 1, 1)
@@ -135,4 +139,86 @@ def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
             f" FROM tracks NOT INDEXED WHERE {present} AND mtime_ns IS NOT NULL"
             " GROUP BY 1 ORDER BY 1",
         ),
+    }
+
+
+FILLED_FIELDS = ("artist", "title", "album", "label", "catalog_no", "year")
+
+
+def library_filled(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """What the files said themselves, what was filled in since and by whom, what is still
+    missing and for how many of those a suggestion waits (M24). A detail that was only read
+    from the file name, or is junk ("Unknown Artist"), was missing."""
+    cols = ", ".join(f"t.tag_{f}, t.{f}" for f in FILLED_FIELDS)
+    waiting = {
+        (r[0], r[1])
+        for r in conn.execute("SELECT track_id, field FROM track_values WHERE status = 'review'")
+    }
+    had: Counter[str] = Counter()
+    missing: Counter[str] = Counter()
+    asked: Counter[str] = Counter()
+    by: dict[str, Counter[str]] = defaultdict(Counter)
+    total = 0
+    cur = conn.cursor()
+    cur.row_factory = None
+    for tid, sources_json, guessed_json, *pairs in cur.execute(
+        f"""SELECT t.id, t.value_sources, (SELECT json_extract(r.extra, '$.from_filename')
+              FROM analysis_runs r WHERE r.track_id = t.id AND r.analyzer = 'tags'), {cols}
+            FROM tracks t WHERE t.status = 'present'"""
+    ):
+        total += 1
+        sources = json.loads(sources_json) if sources_json else {}
+        guessed = json.loads(guessed_json) if guessed_json else ()
+        for i, f in enumerate(FILLED_FIELDS):
+            tag, shown = pairs[2 * i], pairs[2 * i + 1]
+            if f not in guessed and not is_junk(f, tag):
+                had[f] += 1
+            elif not is_junk(f, shown):
+                by[f][sources.get(f, "filename")] += 1
+            else:
+                missing[f] += 1
+                asked[f] += (tid, f) in waiting
+    out = [
+        {
+            "field": f,
+            "label": FIELDS[f].label,
+            "total": total,
+            "file": had[f],
+            "filled": dict(by[f].most_common()),
+            "missing": missing[f],
+            "waiting": asked[f],
+        }
+        for f in FILLED_FIELDS
+    ]
+    return [*out, _filled_genres(conn, total)]
+
+
+def _filled_genres(conn: sqlite3.Connection, total: int) -> dict[str, Any]:
+    """The same for the genre. "Electronic" alone counts as missing: it says too little."""
+    tree = genres.load_tree(conn)
+    file: set[int] = set()
+    now: dict[int, str] = {}
+    asked: set[int] = set()
+    for tid, g, source, status, shown in conn.execute(
+        """SELECT tg.track_id, tg.genre_id, tg.source, tg.status, tg.shown FROM track_genres tg
+           JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+           ORDER BY tg.source != 'user'"""
+    ):
+        if status == "review":
+            asked.add(tid)
+        elif status != "rejected" and not genres.too_general(tree, [g]):
+            if source == genres.TAG:
+                file.add(tid)
+            if shown:
+                now.setdefault(tid, source)
+    filled = Counter(source for tid, source in now.items() if tid not in file)
+    done = file | set(now)
+    return {
+        "field": "genre",
+        "label": "Genre",
+        "total": total,
+        "file": len(file),
+        "filled": dict(filled.most_common()),
+        "missing": total - len(done),
+        "waiting": len(asked - done),
     }
