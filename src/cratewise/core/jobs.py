@@ -195,8 +195,12 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
     options: dict[str, Any] = {"analyze_seconds": cfg.analysis.analyze_seconds}
     data_dir = _data_dir(ctx.conn)
     if not params.get("cheap_only") and sound_models.installed(data_dir):
-        analyzers.append(SoundAnalyzer())
-        options[SOUND_OPTION] = str(sound_models.folder(data_dir))
+        if sound_models.intact(data_dir):
+            analyzers.append(SoundAnalyzer())
+            options[SOUND_OPTION] = str(sound_models.folder(data_dir))
+        else:
+            ctx.error("A sound model file is damaged. Delete the models in Settings and download"
+                      " them again. Everything else is analyzed.")  # fmt: skip
     res = run_analysis(
         ctx.conn,
         analyzers,

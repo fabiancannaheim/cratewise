@@ -392,3 +392,25 @@ def test_analyzer_runs_in_the_pipeline(
         "SELECT track_id FROM analysis_runs WHERE analyzer = 'sound' AND status = 'ok'"
     ).fetchone()[0])  # fmt: skip
     assert detail is not None and detail["styles"][0] == ["Style 399", 1.0]
+
+
+def test_a_track_heard_again_gets_a_new_place(conn: sqlite3.Connection) -> None:
+    fill(conn, [i % 2 for i in range(60)])
+    sound_map.update(conn)
+    assert {"sound_x", "sound_y"} <= set(sound_analyzer.SoundAnalyzer.columns)  # reset by a re-run
+    other = [i for i, _ in sound_map.similar(conn, 2, 5)]
+    # The file of track 1 was replaced: same second, same number of tracks.
+    blob = sound_analyzer.pack(heard(1, np.random.default_rng(9)))
+    conn.execute("UPDATE track_blobs SET data = ? WHERE track_id = 1", (blob,))
+    conn.execute("UPDATE tracks SET sound_x = NULL, sound_y = NULL WHERE id = 1")
+    assert sound_map.update(conn) == 1
+    assert {i % 2 for i, _ in sound_map.similar(conn, 1, 5)} == {0} == {i % 2 for i in other}
+
+
+def test_a_swapped_model_file_is_noticed(site: Site, tmp_path: Path) -> None:
+    sound_models.download(tmp_path, lambda a, b: None)
+    assert sound_models.intact(tmp_path)
+    path = sound_models.folder(tmp_path) / "one.onnx"
+    path.write_bytes(b"x" * path.stat().st_size)
+    assert sound_models.installed(tmp_path)
+    assert not sound_models.intact(tmp_path)

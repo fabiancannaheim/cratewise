@@ -7,6 +7,12 @@ export const PAGES = {
   filtered: { hash: 'library?bpm_min=117.5&bpm_max=126.49&key=8B,6A,12A' },
   list: { hash: 'library', view: 'list' },
   explore: { hash: 'library', view: 'explore' },
+  soundmap: {
+    hash: 'library', view: 'explore',
+    ready: (page) => page.getByRole('group', { name: 'Arrange the songs by' }).getByRole('button', { name: 'Sound' }).click(),
+  },
+  alike: { hash: 'library?like=3&sort=like' },
+  soundmodels: { hash: 'settings?to=sound' },
   drawer: { hash: 'library', ready: (page) => openDeck(page) },
   deck: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true) },
   details: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true, 'Details') },

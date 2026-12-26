@@ -219,6 +219,19 @@ M21 upgrade loop; plus a quick win (`truncated` and `quiet` issue types from dat
 already exists). Scheduled after the whole Enrich plan and M18 (Q-B1). Acceptance
 criteria are written here when each milestone starts.
 
+## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
+
+- Nothing is downloaded before the user accepted the licence. Every file must match its checksum;
+  a wrong, broken or cancelled download leaves nothing behind.
+- Without the models, everything else works as before, and no page shows an empty promise except
+  one invitation on the song map.
+- Our spectrogram agrees with Essentia's reference values (allowed 0.02).
+- At most 2x the time planned in section 8 (0.6 s per track without decoding).
+- "Sounds like this" in the deck and as a filter in the Library, never another copy of the song.
+- The song map can be arranged by sound; the area filter and playing work there too.
+- Styles only suggest genres. The user's tags and answers always win.
+- A report on arousal compared with our energy.
+
 ## M11–M16 — Enrich (version 3, proposed)
 
 Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 identify

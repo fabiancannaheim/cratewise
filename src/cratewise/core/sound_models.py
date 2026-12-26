@@ -138,6 +138,14 @@ def installed(data_dir: Path) -> bool:
         return False
 
 
+def intact(data_dir: Path) -> bool:
+    """Like `installed`, but reads every file again: asked before the models are loaded."""
+    where = folder(data_dir)
+    return installed(data_dir) and all(
+        hashlib.sha256((where / f.name).read_bytes()).hexdigest() == f.sha256 for f in FILES
+    )
+
+
 def status(conn: sqlite3.Connection, data_dir: Path) -> dict[str, Any]:
     heard, total = conn.execute(
         "SELECT COUNT(CASE WHEN t.arousal IS NOT NULL THEN 1 END), COUNT(*) FROM tracks t"

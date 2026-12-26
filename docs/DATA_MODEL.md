@@ -293,3 +293,14 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
 `track_display` isn't needed (D-035).
 
 Labels (M17): `label_sets`, `labels`, `track_labels`.
+
+## Sound models (migration 0011, M13, D-047)
+
+- `tracks.arousal`, `valence` (1-9), `mood_happy`, `mood_sad`, `mood_relaxed`,
+  `mood_aggressive`, `mood_party`, `sound_electronic`, `sound_acoustic`, `danceability`,
+  `voice` (0-1): written by the `sound` analyzer, NULL until the optional models have run.
+- `tracks.sound_x`, `sound_y` (0-1): place on the sound map (`core/sound_map.py`).
+- `track_blobs` name `sound`: `CWS1`, then float16 values: embedding (1280), styles (400),
+  themes (56). `analysis_runs.extra` keeps the top 5 styles and themes with their names.
+- `track_genres.source = 'model'`: a style as a suggestion, always status `review`.
+- `settings.sound_models_accepted`: when the user accepted the models' licence.

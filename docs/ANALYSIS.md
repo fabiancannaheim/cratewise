@@ -183,3 +183,10 @@ line). Computed on demand by `/api/tracks/{id}/waveform` if the analysis hasn't 
 
 Tests assert: BPM within ±0.5, key correct for clear synthetic cases, fake lossless
 detected, real lossless not flagged, duplicates grouped correctly.
+
+## Sound models (`sound`, optional, M13, D-047)
+
+Only when the user downloaded them (Settings → Sound models). Three excerpts of 30 s, 16 kHz,
+log-mel (96 bands) → EffNet-Discogs (embedding, 400 styles) → small heads (moods, voice), and
+MusiCNN → arousal, valence. About 1.2 s per track plus decoding. After the job, new tracks get
+their place on the sound map. "Sounds like this" is the cosine similarity of the embeddings.

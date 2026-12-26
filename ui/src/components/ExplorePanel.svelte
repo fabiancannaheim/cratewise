@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AudioLines } from '@lucide/svelte'
   // The library as pictures, connected to the list below: every chart is a filter, and every
   // filter changes every chart. `full` is the Explore view with the song map.
   import { formatColor, FORMAT_ORDER, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
@@ -6,10 +7,11 @@
     bins, bpmChange, bpmRange, byValue, energyChange, energyRange, energyText, facets, yearChange, yearRange,
   } from '../lib/facets.svelte'
   import { VERDICTS } from '../lib/format'
+  import { href } from '../lib/router.svelte'
   import GenreRings from './charts/GenreRings.svelte'
   import PickBars from './charts/PickBars.svelte'
   import RangeBars from './charts/RangeBars.svelte'
-  import SongMap from './charts/SongMap.svelte'
+  import SongMap, { type Area } from './charts/SongMap.svelte'
   import KeyWheel from './KeyWheel.svelte'
 
   let {
@@ -27,6 +29,19 @@
     update: (changes: Record<string, string | null>) => void
     onopen: (id: number) => void
   } = $props()
+
+  // How the song map is arranged; kept for the next visit.
+  const MAP_KEY = 'cratewise.song-map'
+  let mapBy = $state<'tempo' | 'sound'>(localStorage.getItem(MAP_KEY) === 'sound' ? 'sound' : 'tempo')
+  let heard = $state<number | null>(null)
+  function arrange(by: 'tempo' | 'sound') {
+    mapBy = by
+    localStorage.setItem(MAP_KEY, by)
+  }
+  const area = $derived.by((): Area | null => {
+    const v = (params.get('sound_box') ?? '').split(',').map(Number)
+    return v.length === 4 && v.every(Number.isFinite) ? (v as Area) : null
+  })
 
   let midW = $state(330)
   let midH = $state(330)
@@ -120,17 +135,36 @@
     <p class="state">Your library's shape appears here after the first scan.</p>
   {:else if full}
     <div class="map">
-      <h2>Song map <small>tempo across, energy up, colour is the key. Click a dot to play it, drag to select.</small></h2>
+      <div class="maphead">
+        <h2>Song map</h2>
+        <div class="seg" role="group" aria-label="Arrange the songs by">
+          <button aria-pressed={mapBy === 'tempo'} onclick={() => arrange('tempo')}>Tempo and energy</button>
+          <button aria-pressed={mapBy === 'sound'} onclick={() => arrange('sound')}>Sound</button>
+        </div>
+        <small>{mapBy === 'sound' ? 'Songs that sound alike sit together, colour is the genre.' : 'Tempo across, energy up, colour is the key.'} Click to play, drag to select.</small>
+      </div>
       <div class="mapbox">
         <SongMap
           {query}
           {reload}
+          by={mapBy}
+          bind:heard
+          {area}
+          onarea={(a) => update({ sound_box: a?.join(',') ?? null })}
           {onopen}
           range={tempos.length ? [tempos[0].x - 0.5, tempos[tempos.length - 1].x + 0.5] : null}
           bpm={bpmRange(params)}
           energy={energyRange(params)}
           onselect={(b, e) => update({ ...bpmChange(b), ...energyChange(e) })}
         />
+        {#if mapBy === 'sound' && heard === 0}
+          <div class="invite">
+            <AudioLines size={28} />
+            <strong>Let Cratewise listen to your music</strong>
+            <span>It then places songs that sound alike next to each other, whatever their tags say.</span>
+            <a class="button primary" href={href('settings', { to: 'sound' })}>Set up sound models</a>
+          </div>
+        {/if}
       </div>
     </div>
     <div class="tempo"><h2>Tempo <small>BPM</small>{#if missing}<small>{missing.toLocaleString()} without</small>{/if}</h2>{@render tempo(118)}</div>
@@ -220,7 +254,36 @@
     display: flex;
     flex-direction: column;
   }
+  .maphead {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+    margin-bottom: var(--s-3);
+  }
+  .maphead h2,
+  .maphead small {
+    margin: 0;
+  }
+  .invite {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--s-4);
+    text-align: center;
+    color: var(--muted);
+    background: var(--bg);
+  }
+  .invite strong {
+    font-size: var(--t-5);
+    color: var(--text);
+  }
+  .invite a {
+    margin-top: var(--s-3);
+  }
   .mapbox {
+    position: relative;
     flex: 1;
     min-height: 0;
     border-radius: var(--radius-lg);

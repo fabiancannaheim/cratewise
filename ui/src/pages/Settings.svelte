@@ -7,6 +7,7 @@
   import OnlineServices from '../components/OnlineServices.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import Select from '../components/Select.svelte'
+  import SoundModels from '../components/SoundModels.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
   import ValueSources from '../components/ValueSources.svelte'
   import { inDesktopApp } from '../lib/desktop'
@@ -278,6 +279,11 @@
         <h2>Spotify</h2>
         <p class="intro">Compares your Spotify playlists with the files you own.</p>
         <SpotifyConnect />
+      </section>
+
+      <section id="sound">
+        <h2>Sound models</h2>
+        <SoundModels />
       </section>
 
       <section id="online">

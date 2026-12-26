@@ -153,6 +153,9 @@ def layout(vectors: Floats, seed: int = 7) -> Floats:
 def update(conn: sqlite3.Connection) -> int:
     """Give every heard track its place. A few new tracks slot in beside the ones they sound
     like, so the map the user knows stays put; many new ones draw it again."""
+    global _cache
+    with _lock:
+        _cache = None
     ids, vectors = embeddings(conn)
     placed = {
         r[0]: (r[1], r[2])

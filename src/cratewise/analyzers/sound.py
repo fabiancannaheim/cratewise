@@ -64,7 +64,8 @@ class SoundAnalyzer(Analyzer):
     version = 1
     cost = "expensive"
     requires_audio = True
-    columns = sound.COLUMNS
+    # The place on the sound map isn't set here, so a new run clears it (core/sound_map.py).
+    columns = (*sound.COLUMNS, "sound_x", "sound_y")
     blobs = ("sound",)
 
     def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:

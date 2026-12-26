@@ -68,6 +68,7 @@
       const failed = (r.failed as number | undefined) ?? 0
       return `${done.toLocaleString()} moved${failed ? `, ${failed.toLocaleString()} failed` : ''}`
     }
+    if (job.kind === 'sound_models') return 'sound models ready'
     if (job.kind === 'usb_export') return usbSummary(r as unknown as UsbResult)
     if (job.kind === 'spotify_import') {
       const lists = (r.imported as { name: string; tracks: number }[] | undefined) ?? []
