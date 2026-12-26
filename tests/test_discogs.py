@@ -334,7 +334,7 @@ def test_a_track_renamed_while_reading_gets_nothing(
 ) -> None:
     tid = add(conn)
     dump.holds(release(5, tracks=song("Drift")))
-    renamed = []
+    renamed: list[list[int]] = []
 
     def rename() -> None:
         if not renamed:
