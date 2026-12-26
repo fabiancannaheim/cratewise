@@ -25,7 +25,6 @@ The second line keeps the demo away from the keys in this computer's password st
 from __future__ import annotations
 
 import argparse
-import colorsys
 import hashlib
 import io
 import json
@@ -43,7 +42,7 @@ import numpy.typing as npt
 from make_fixtures import SR, ffmpeg, find_ffmpeg, long_path, tag_args, write_wav
 from PIL import Image, ImageDraw, ImageFilter
 
-VERSION = 1
+VERSION = 2
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped
@@ -213,38 +212,61 @@ def render(song: Song) -> Signal:
     return out
 
 
+# Ground, two colours, a light: picked by eye, so the sleeves look like a record shop's.
+PALETTES = [
+    ("#14213d", "#e76f51", "#f4a261", "#f1e9da"),
+    ("#2b2d42", "#ef476f", "#8d99ae", "#edf2f4"),
+    ("#0b3c49", "#e8871e", "#bad4aa", "#fff4e0"),
+    ("#3d1f2b", "#c8553d", "#f28f3b", "#ffd5c2"),
+    ("#e9e3d5", "#2a4d69", "#d9583b", "#1f1f1f"),
+    ("#101010", "#c9c5bc", "#7a7469", "#f4f1ea"),
+    ("#23395b", "#8ea8c3", "#cbf7ed", "#f7f7ff"),
+    ("#4a1942", "#893168", "#e07be0", "#eaeaea"),
+    ("#d8c99b", "#273e47", "#bd632f", "#a4243b"),
+    ("#1b3022", "#7a9e7e", "#e0c879", "#f3efe0"),
+]
+
+
 def cover(song: Song) -> bytes:
     """Abstract sleeve art: the album decides the colours and the shape."""
     h = hashlib.sha256(song.album.encode()).digest()
     size = 500
-
-    def colour(k: int, light: float, sat: float) -> tuple[int, int, int]:
-        r, g, b = colorsys.hls_to_rgb(((h[0] + k * (30 + h[1] % 90)) % 255) / 255, light, sat)
-        return int(r * 255), int(g * 255), int(b * 255)
-
-    img = Image.new("RGB", (size, size), colour(0, 0.16, 0.45))
+    ground, one, two, light = PALETTES[h[0] % len(PALETTES)]
+    img = Image.new("RGB", (size, size), ground)
     d = ImageDraw.Draw(img)
-    kind = h[2] % 4
-    if kind == 0:  # sun over stripes
-        d.ellipse((110, 70, 390, 350), fill=colour(1, 0.58, 0.75))
-        for i in range(7):
-            y = 260 + i * 34
-            d.rectangle((0, y, size, y + 8 + i * 3), fill=colour(2, 0.3, 0.5))
-    elif kind == 1:  # rings
+    kind = h[2] % 6
+    if kind == 0:  # low sun over water
+        d.ellipse((120, 90, 380, 350), fill=one)
+        for i in range(8):
+            y = 235 + i * 34
+            d.rectangle((0, y, size, y + 5 + i * 3), fill=ground)
+        d.rectangle((0, 440, size, size), fill=two)
+    elif kind == 1:  # record grooves
+        for i, colour in enumerate((one, ground, two, ground, light, ground)):
+            r = 330 - i * 52
+            d.ellipse((90 - r, 410 - r, 90 + r, 410 + r), fill=colour)
+    elif kind == 2:  # two overlapping sheets
+        d.polygon([(0, 0), (340, 0), (160, size), (0, size)], fill=one)
+        d.polygon([(500, 120), (500, 500), (220, 500)], fill=two)
+        d.ellipse((205, 95, 295, 185), fill=light)
+    elif kind == 3:  # soft light in the dark
+        for i, colour in enumerate((one, two, one, light)):
+            cx, cy, r = 90 + h[i + 4] * 5 // 4, 90 + h[i + 10] * 5 // 4, 150 - i * 28
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=colour)
+        img = img.filter(ImageFilter.GaussianBlur(46))
+    elif kind == 4:  # bars like an equalizer
         for i in range(9):
-            r = 260 - i * 28
-            d.ellipse((250 - r, 270 - r, 250 + r, 270 + r), fill=colour(i % 3, 0.2 + i * 0.05, 0.6))
-    elif kind == 2:  # blocks
-        for i in range(5):
-            for j in range(5):
-                if h[(i * 5 + j) % 32] % 3:
-                    box = (i * 100, j * 100, i * 100 + 99, j * 100 + 99)
-                    d.rectangle(box, fill=colour((i + j) % 4, 0.3 + (h[i] % 5) * 0.07, 0.55))
-    else:  # blurred light
-        for i in range(6):
-            cx, cy, r = h[i + 4] * 2, h[i + 10] * 2, 70 + h[i + 16] % 90
-            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=colour(i, 0.55, 0.8))
-        img = img.filter(ImageFilter.GaussianBlur(38))
+            top = 120 + h[i + 4] * 260 // 255
+            d.rectangle((40 + i * 48, top, 72 + i * 48, 440), fill=(one, two, light)[i % 3])
+    else:  # quarter circles
+        for i in range(3):
+            for j in range(3):
+                x, y, colour = i * 167, j * 167, (one, two, light)[(i * 2 + j + h[3]) % 3]
+                dx, dy = (h[4 + i] % 2) * 167, (h[8 + j] % 2) * 167
+                box = (x - 167 + dx, y - 167 + dy, x + 167 + dx, y + 167 + dy)
+                tile = Image.new("RGB", (size, size), ground)
+                ImageDraw.Draw(tile).ellipse(box, fill=colour)
+                img.paste(tile.crop((x, y, x + 167, y + 167)), (x, y))
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=88)
     return buf.getvalue()
