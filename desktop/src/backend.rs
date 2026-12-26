@@ -26,6 +26,10 @@ pub enum Event {
     Busy {
         question: Option<String>,
     },
+    /// Answer to "update?": ready, or why not now.
+    Update {
+        problem: Option<String>,
+    },
     /// The process ended. Never sent by the backend itself.
     #[serde(skip)]
     Gone,

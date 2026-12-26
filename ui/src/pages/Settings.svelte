@@ -9,6 +9,8 @@
   import Select from '../components/Select.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
   import ValueSources from '../components/ValueSources.svelte'
+  import { inDesktopApp } from '../lib/desktop'
+  import { lookForUpdate, updates } from '../lib/updates.svelte'
   import { api, errorText, type Root, type Settings } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import { date } from '../lib/format'
@@ -34,6 +36,7 @@
   let quarantine = $state('')
   let port = $state(8765)
   let openBrowser = $state(true)
+  let checkUpdates = $state(true)
   let formats = $state<string[]>([])
   let preferredFolders = $state<string[]>([])
 
@@ -48,6 +51,7 @@
     quarantine = c.library.quarantine_dir
     port = c.server.port
     openBrowser = c.server.open_browser
+    checkUpdates = c.updates.check
     formats = [...c.cleanup.preferred_formats, ...FORMATS.filter((f) => !c.cleanup.preferred_formats.includes(f))]
     preferredFolders = [...c.cleanup.preferred_folders]
   }
@@ -119,6 +123,7 @@
           analysis: { workers, analyze_seconds: Number(seconds) },
           library: { quarantine_dir: quarantine.trim() },
           server: { port: Number(port), open_browser: openBrowser },
+          updates: { check: checkUpdates },
           cleanup: { preferred_formats: $state.snapshot(formats), preferred_folders: $state.snapshot(preferredFolders) },
         }),
       )
@@ -211,6 +216,19 @@
 {#snippet browser()}
   <input id="open" type="checkbox" class="switch" bind:checked={openBrowser} onchange={save} />
 {/snippet}
+{#snippet newVersions()}
+  <input id="updates" type="checkbox" class="switch" bind:checked={checkUpdates} onchange={save} />
+{/snippet}
+{#snippet updateNow()}
+  {#if updates.info?.version}
+    <button class="primary" onclick={() => (updates.open = true)}>What's new in {updates.info.version}</button>
+  {:else}
+    <button onclick={lookForUpdate}>Look now</button>
+    <span class="muted" role="status">
+      {#if updates.error}{updates.error}{:else if updates.info?.possible}You have the newest version.{:else if updates.info}This copy can't update itself: download new versions from GitHub.{/if}
+    </span>
+  {/if}
+{/snippet}
 {#snippet portBox()}
   <input id="port" type="number" min="1" max="65535" bind:value={port} onchange={save} />
 {/snippet}
@@ -273,6 +291,14 @@
         <ValueSources />
       </section>
 
+      {#if inDesktopApp}
+        <section>
+          <h2>Updates</h2>
+          {@render row('Look for new versions', 'Once a day, at GitHub. Nothing about you or your library is sent.', newVersions, 'updates')}
+          {@render row('This version', updates.info?.current ?? null, updateNow)}
+        </section>
+      {/if}
+
       <section>
         <button class="fold" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>
           <h2>Advanced</h2>
@@ -284,7 +310,7 @@
           {@render row('Analysis speed', 'More at once is faster, but needs about 250 MB of memory each and slows down other programs.', speed)}
           {@render row('Seconds analyzed per track', 'Tempo and key are measured on this much from the middle of a track.', length, 'seconds')}
           {@render row('Quarantine folder', 'Removed copies are moved here, never deleted. Left empty, it is “_cratewise_quarantine” in your first music folder.', quarantineBox, 'quarantine')}
-          {@render row('Open the browser on start', null, browser, 'open')}
+          {#if !inDesktopApp}{@render row('Open the browser on start', null, browser, 'open')}{/if}
           {@render row('Port', 'The local address of Cratewise. Change it only if another program uses it.', portBox, 'port')}
           <h3 class="files">Programs and files</h3>
           <dl class="facts">

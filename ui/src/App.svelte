@@ -18,11 +18,13 @@
   import Playlists from './pages/Playlists.svelte'
   import Review from './pages/Review.svelte'
   import Genres from './pages/Genres.svelte'
+  import UpdateDialog from './components/UpdateDialog.svelte'
   import AskDialog from './components/AskDialog.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
   import ShortcutHelp from './components/ShortcutHelp.svelte'
   import { quarantine } from './lib/quarantine.svelte'
+  import { watchForUpdates } from './lib/updates.svelte'
   import { typing, ui } from './lib/ui.svelte'
 
   let roots = $state<Root[] | null>(null)
@@ -55,7 +57,8 @@
     loadRoots()
     loadPrefs()
     connectJobs()
-    return whenJobFinishes(loadRoots)
+    const stops = [whenJobFinishes(loadRoots), watchForUpdates()]
+    return () => stops.forEach((stop) => stop())
   })
 </script>
 
@@ -110,6 +113,7 @@
 </div>
 <QuarantineDialog />
 <AskDialog />
+<UpdateDialog />
 <CommandPalette />
 <ShortcutHelp />
 <Toaster />

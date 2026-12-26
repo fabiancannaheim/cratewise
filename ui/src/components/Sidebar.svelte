@@ -1,7 +1,7 @@
 <script lang="ts">
   // The rail: every page with its name, what waits there, and the running job.
   import {
-    Activity, Command, Copy, History, Library, LayoutDashboard, ListChecks, ListMusic, Moon, Network, Settings, Sun,
+    Activity, Command, Copy, Download, History, Library, LayoutDashboard, ListChecks, ListMusic, Moon, Network, Settings, Sun,
     TriangleAlert,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
@@ -9,6 +9,7 @@
   import { counts, refreshCounts } from '../lib/counts.svelte'
   import { activeJob, eta, jobState, JOB_LABELS, whenJobFinishes } from '../lib/jobs.svelte'
   import { route } from '../lib/router.svelte'
+  import { updates } from '../lib/updates.svelte'
   import { toggleTheme, ui } from '../lib/ui.svelte'
 
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -77,6 +78,9 @@
   <hr />
   {#each CLEANUP as item (item.page)}{@render link(item)}{/each}
   <span class="space"></span>
+  {#if updates.info?.version}
+    <button class="update" onclick={() => (updates.open = true)} title="Cratewise {updates.info.version} is available"><Download size={18} strokeWidth={1.7} /> Update</button>
+  {/if}
   <a href="#/jobs" class={{ on: route.page === 'jobs' }} aria-current={route.page === 'jobs' ? 'page' : undefined} title={jobText}>
     {#if job}
       <svg viewBox="0 0 20 20" width="18" height="18" class={['ring', { wait: !job.total }]} aria-hidden="true">
@@ -112,7 +116,8 @@
     overflow: hidden auto;
     scrollbar-width: none;
   }
-  a {
+  a,
+  .update {
     position: relative;
     flex: none;
     width: 62px;
@@ -207,5 +212,9 @@
   .tools {
     display: flex;
     flex: none;
+  }
+  .update {
+    color: var(--accent);
+    background: none;
   }
 </style>

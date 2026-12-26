@@ -28,6 +28,8 @@ from cratewise import __version__
 from cratewise.config import HOME_ENV, AppPaths, ConfigError, load_config
 
 HOST = "127.0.0.1"
+# An open page keeps a connection for job progress; don't wait for it when stopping.
+CLOSE_CONNECTIONS_AFTER_S = 1
 APP_ID = "cratewise"
 PORT_TRIES = 20
 LOG_FILENAME = "cratewise.log"
@@ -133,6 +135,7 @@ class Server:
             port=port,
             log_config=None,
             log_level="info",
+            timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
         )
         self._server = uvicorn.Server(config)
         self._thread = threading.Thread(target=self._run, name="cw-server", daemon=True)

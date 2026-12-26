@@ -4,6 +4,7 @@
 
 mod backend;
 mod links;
+mod updates;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -127,6 +128,11 @@ fn on_event(app: &AppHandle, event: Event) {
         Event::Busy {
             question: Some(text),
         } => ask_to_quit(app, text),
+        Event::Update { problem } => {
+            if let Some(waiting) = app.state::<updates::Waiting>().0.lock().unwrap().take() {
+                let _ = waiting.send(problem);
+            }
+        }
         Event::Gone => match phase(app) {
             Phase::Stopping | Phase::Failed => {}
             _ => fail(
@@ -149,6 +155,19 @@ fn fail(app: &AppHandle, message: String) {
             let _ = window.navigate(page);
         }
     }
+}
+
+/// Before an update replaces the program: no job runs, the database is copied, and the
+/// backend has ended. Blocks.
+fn prepare_update(app: &AppHandle) -> Result<(), String> {
+    if phase(app) != Phase::Running {
+        return Err("Cratewise is busy. Try again in a moment.".into());
+    }
+    updates::ask_backend(app)?;
+    set_phase(app, Phase::Stopping);
+    let _ = app.save_window_state(window_flags());
+    app.state::<Backend>().stop();
+    Ok(())
 }
 
 // --- quitting -------------------------------------------------------------------------
@@ -267,6 +286,8 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Waiting::default())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(window_flags())
@@ -285,7 +306,9 @@ fn main() {
             startup,
             retry,
             open_logs,
-            pick_folder
+            pick_folder,
+            updates::update_check,
+            updates::update_install
         ])
         .setup(|app| {
             open_window(app.handle())?;

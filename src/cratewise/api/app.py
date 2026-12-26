@@ -28,10 +28,12 @@ ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
 # (or later: move files) through your browser.
 CSRF_HEADER = "X-Cratewise"
 # What our page may load: only itself. Styles may be inline (bar widths, colours); scripts
-# never. "ipc:" is how the desktop window's folder picker is called.
+# never. Pictures may also come from Spotify (playlist covers). "ipc:" is how the desktop
+# window is asked for a folder or an update.
 CONTENT_POLICY = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; "
+    "img-src 'self' data: blob: https://*.scdn.co https://*.spotifycdn.com; "
+    "media-src 'self' blob:; font-src 'self' data:; "
     "connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; "
     "form-action 'none'; frame-ancestors 'none'"
 )

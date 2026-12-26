@@ -67,15 +67,22 @@ try {
   const { page } = s
   check('window shows the library', true, `${s.ms} ms`)
   const errors = []
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('console', (m) => m.type() === 'error' && !/status of 404/.test(m.text()) && errors.push(m.text()))
+  // A track without a cover answers 404 by design; anything else missing is an error.
+  page.on('response', (r) => r.status() >= 400 && !/\/artwork/.test(r.url()) && errors.push(`${r.status()} ${r.url()}`))
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.reload()
   await page.getByRole('row').nth(3).waitFor()
 
   await page.getByRole('row').nth(3).dblclick()
   await page.keyboard.press('Space')
-  const played = await until(() => page.evaluate(() => [...document.querySelectorAll('audio')].some((a) => a.currentTime > 0.3)), 8000)
-  check('a track plays', !!played || (await page.evaluate(() => navigator.mediaSession?.playbackState === 'playing')))
+  // The clock on the deck follows the sound: it only moves while audio is really played.
+  const clock = () => page.locator('.clock strong').innerText()
+  const first = await clock()
+  const later = await until(async () => ((await clock()) !== first ? clock() : null), 10_000)
+  check('a track plays', !!later, `${first} -> ${later}`)
+  const wide = await page.evaluate(() => [...document.querySelectorAll('[role=grid]')].map((g) => g.scrollWidth - g.clientWidth))
+  check('the list fits the window', Math.max(...wide) <= 0, `${wide} px too wide`)
   if (shot) await page.screenshot({ path: shot })
   const inked = await page.evaluate(() =>
     [...document.querySelectorAll('canvas')].filter((c) => c.width && c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data.some((v) => v)).length,

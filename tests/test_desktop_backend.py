@@ -5,10 +5,12 @@ from __future__ import annotations
 import io
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import time
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -17,10 +19,13 @@ from fastapi.testclient import TestClient
 
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
-from cratewise.desktop_backend import Messenger, serve_commands
+from cratewise.db import open_database
+from cratewise.desktop_backend import UPDATE_BACKUP, Messenger, prepare_update, serve_commands
 
 
 class FakeServer:
+    paths: AppPaths
+
     def __init__(self, jobs: list[str]) -> None:
         self.jobs = jobs
 
@@ -38,6 +43,22 @@ def test_quit_is_asked_only_while_something_runs() -> None:
     assert _answers(["quit?\n"], []) == [{"event": "busy", "question": None}]
     (answer,) = _answers(["quit?\n"], ["analyze"])
     assert "an analysis" in answer["question"]
+
+
+def test_update_waits_for_jobs_and_copies_the_database(tmp_path: Path) -> None:
+    server = FakeServer(["scan"])
+    server.paths = AppPaths(tmp_path, tmp_path, tmp_path)
+    open_database(server.paths.db_file).close()
+    copy = tmp_path / UPDATE_BACKUP
+    problem = prepare_update(server)
+    assert problem and "still working" in problem
+    assert not copy.exists()
+    server.jobs = []
+    copy.write_bytes(b"an older copy")
+    assert prepare_update(server) is None
+    with closing(sqlite3.connect(copy)) as conn:
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert conn.execute("SELECT COUNT(*) FROM tracks").fetchone()[0] == 0
 
 
 def test_stop_ends_the_conversation() -> None:
@@ -70,6 +91,22 @@ def test_backend_starts_and_ends_with_the_window(tmp_path: Path, how: str) -> No
         else:
             proc.stdin.close()
         assert proc.wait(20) == 0
+    finally:
+        proc.kill()
+
+
+def test_an_open_page_does_not_delay_quitting(tmp_path: Path) -> None:
+    proc = _start(tmp_path)
+    assert proc.stdin and proc.stdout
+    try:
+        url = json.loads(proc.stdout.readline())["url"]
+        with urllib.request.urlopen(url + "/api/jobs/stream", timeout=10) as events:
+            events.readline()
+            begun = time.monotonic()
+            proc.stdin.write("stop\n")
+            proc.stdin.flush()
+            assert proc.wait(20) == 0
+        assert time.monotonic() - begun < 8
     finally:
         proc.kill()
 

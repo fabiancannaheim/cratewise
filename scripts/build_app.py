@@ -1,24 +1,25 @@
-"""Build the downloadable app for this OS and pack it into one archive.
+"""Build the desktop app for this OS: the Python backend, then the window and installer.
 
-Needs the built UI (`npm run build` in ui/) and the binaries
-(`uv run scripts/fetch_binaries.py`). Then:
+Needs the built UI (`npm run build` in ui/), the binaries
+(`uv run scripts/fetch_binaries.py`) and Rust (https://rustup.rs). Then:
 
     uv run --group build scripts/build_app.py
 
-Result: dist/Cratewise-<version>-<os>-<arch>.zip (.tar.gz on Linux), containing the app,
-a "Read me first" file and the licenses of everything inside. Before packing, the built
-app runs a self-test (starts its server, loads the UI, finds ffmpeg and fpcalc).
+Result in dist/: an installer (.exe on Windows, .dmg on macOS, .AppImage and .deb on
+Linux) with a checksum next to it. Before packing, the frozen backend runs a self-test
+(starts its server, loads the UI, scans and analyzes a generated tone).
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 from importlib import metadata
 from pathlib import Path
@@ -28,6 +29,9 @@ PKG = REPO / "src" / "cratewise"
 PACKAGING = REPO / "packaging"
 DIST = REPO / "dist"
 WORK = REPO / "build"
+DESKTOP = REPO / "desktop"
+UI = REPO / "ui"
+BACKEND = DIST / "pyinstaller" / "Cratewise-server"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_binaries import ASSETS, platform_key  # noqa: E402
@@ -106,6 +110,55 @@ def license_files(dist: metadata.Distribution) -> list[Path]:
     return found
 
 
+LICENSE_NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "OFL")
+Package = tuple[str, str, str, Path]  # name, version, license, folder
+
+
+def cargo() -> str:
+    found = shutil.which("cargo") or shutil.which("cargo", path=Path.home() / ".cargo" / "bin")
+    if not found:
+        raise SystemExit("Rust is missing: install it from https://rustup.rs")
+    return found
+
+
+def rust_packages() -> list[Package]:
+    """Every crate that is built into the window on this OS."""
+    host = subprocess.run(
+        [cargo(), "-vV"], capture_output=True, text=True, encoding="utf-8", check=True
+    ).stdout
+    triple = re.search(r"host: (\S+)", host)
+    assert triple
+    out = subprocess.run(
+        [cargo(), "metadata", "--format-version", "1", "--filter-platform", triple.group(1)],
+        cwd=DESKTOP,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
+    return sorted(
+        (
+            p["name"],
+            p["version"],
+            p["license"] or "see license file",
+            Path(p["manifest_path"]).parent,
+        )
+        for p in json.loads(out)["packages"]
+        if p["source"]
+    )
+
+
+def ui_packages() -> list[Package]:
+    """The packages whose code ends up in the built page. The lock file marks the rest "dev";
+    ours are all build-time packages there, so the ones used at run time are named here."""
+    found = []
+    for name in ("svelte", "@lucide/svelte", "@fontsource-variable/archivo"):
+        home = UI / "node_modules" / name
+        info = json.loads((home / "package.json").read_text(encoding="utf-8"))
+        found.append((name, info["version"], info.get("license", "see license file"), home))
+    return found
+
+
 def tool_versions() -> dict[str, str]:
     os_name, arch = platform_key()
     return {a.tool: a.version for a in ASSETS.get((os_name, arch), [])}
@@ -134,8 +187,8 @@ def write_licenses(target: Path) -> None:
         f"- **Chromaprint fpcalc {tools.get('fpcalc', '')}** (`fpcalc` program, audio "
         "fingerprints): MIT, with parts of FFmpeg under LGPL 2.1 (Chromaprint-LICENSE.md, "
         "LGPL-2.1.txt). Source code: https://github.com/acoustid/chromaprint",
-        "- **Python** (Python-LICENSE.txt) and **Tcl/Tk** (BSD-style license, "
-        "https://www.tcl-lang.org/software/tcltk/license.html) for the small control window.",
+        "- **Python** (Python-LICENSE.txt).",
+        "- **Tauri** and the Rust packages below, for the window.",
         "",
         "One included Python package, **mutagen** (reads tags), is licensed GPL-2.0-or-later. "
         "So this packaged app as a whole is distributed under the terms of the GNU GPL "
@@ -158,48 +211,19 @@ def write_licenses(target: Path) -> None:
             out = pkg_dir / f"{name}-{f.name}" if i == 0 else pkg_dir / f"{name}-{i}-{f.name}"
             out.parent.mkdir(exist_ok=True)
             shutil.copy2(f, out)
-    lines += ["", "License texts of the Python packages are in python-packages/.", ""]
+    for title, folder, packages in (
+        ("Rust packages (the window)", "rust-packages", rust_packages()),
+        ("JavaScript packages (the user interface)", "ui-packages", ui_packages()),
+    ):
+        lines += ["", f"{title}:", "", "| Package | Version | License |", "|---|---|---|"]
+        for name, version, lic, home in packages:
+            lines.append(f"| {name} | {version} | {lic} |")
+            for f in sorted(home.iterdir()):
+                if f.is_file() and f.name.upper().startswith(LICENSE_NAMES):
+                    (target / folder).mkdir(exist_ok=True)
+                    shutil.copy2(f, target / folder / f"{name.replace('/', '-')}-{f.name}")
+    lines += ["", "The license texts are in the folders next to this file.", ""]
     (target / "THIRD-PARTY-NOTICES.md").write_text("\n".join(lines), encoding="utf-8")
-
-
-README_FIRST = """Cratewise {version}
-==================
-
-Start: {start}
-
-Cratewise opens in your web browser. A small "Cratewise is running" window
-stays open; closing it (or clicking Quit) stops Cratewise.
-
-{first_start}
-Your data (database, settings, logs) is NOT stored in this folder, so you can
-replace this folder with a newer version anytime. Where it is: Settings page
-in the app.
-
-Cratewise never deletes music. Files you remove go to a quarantine folder and
-can be put back from the History page.
-
-Guide: https://github.com/fabiancannaheim/cratewise#using-cratewise
-Licenses of included software: the LICENSES folder.
-"""
-
-FIRST_START = {
-    "windows": (
-        'First start: Windows may show "Windows protected your PC" (SmartScreen),\n'
-        "because this free app isn't signed with a paid certificate. Click\n"
-        '"More info", then "Run anyway". Windows remembers this.\n'
-    ),
-    "macos": (
-        "First start: macOS blocks apps from unidentified developers. Right-click\n"
-        '(or Control-click) Cratewise.app, choose "Open", then "Open" again.\n'
-        "On newer macOS: try to open it once, then go to System Settings > Privacy &\n"
-        'Security and click "Open Anyway" next to the Cratewise message.\n'
-        "Tip: move Cratewise.app into your Applications folder first.\n"
-    ),
-    "linux": (
-        "First start: run ./Cratewise/Cratewise from this folder (or double-click it\n"
-        "in your file manager).\n"
-    ),
-}
 
 
 # --- build steps -------------------------------------------------------------------
@@ -212,23 +236,12 @@ def run_pyinstaller() -> None:
         [
             str(PACKAGING / "cratewise.spec"),
             "--noconfirm",
-            "--clean",
             "--distpath",
             str(DIST / "pyinstaller"),
             "--workpath",
             str(WORK),
         ]
     )
-
-
-def built_app(os_name: str) -> tuple[Path, Path]:
-    """(what goes into the archive, the executable inside it)."""
-    base = DIST / "pyinstaller"
-    if os_name == "macos":
-        app = base / "Cratewise.app"
-        return app, app / "Contents" / "MacOS" / "Cratewise"
-    folder = base / "Cratewise"
-    return folder, folder / ("Cratewise.exe" if os_name == "windows" else "Cratewise")
 
 
 def self_test(exe: Path) -> None:
@@ -241,55 +254,75 @@ def self_test(exe: Path) -> None:
         raise SystemExit(f"Self-test of the built app failed (exit code {proc.returncode}).")
 
 
-def make_archive(stage: Path, os_name: str) -> Path:
-    if os_name == "macos":
-        # ditto keeps the app bundle's symlinks and signatures intact.
-        out = stage.with_suffix(".zip")
-        out.unlink(missing_ok=True)
-        subprocess.run(
-            ["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(stage), str(out)],
-            check=True,
-        )
-        return out
-    if os_name == "linux":
-        out = stage.parent / f"{stage.name}.tar.gz"
-        with tarfile.open(out, "w:gz") as tf:
-            tf.add(stage, arcname=stage.name)
-        return out
-    return Path(shutil.make_archive(str(stage), "zip", stage.parent, stage.name))
+BUNDLES = {"windows": ["nsis"], "macos": ["dmg"], "linux": ["appimage", "deb"]}
+
+
+def build_installers(version: str, os_name: str) -> list[Path]:
+    """The window with the backend inside, packed the way this OS expects."""
+    tauri = UI / "node_modules" / "@tauri-apps" / "cli" / "tauri.js"
+    node = shutil.which("node")
+    if node is None or not tauri.is_file():
+        raise SystemExit("Tauri's build tool is missing: run `npm ci` in the ui folder")
+    output = DESKTOP / "target" / "release" / "bundle"
+    if output.exists():
+        shutil.rmtree(output)
+    settings: dict[str, object] = {"version": version}
+    bundles = list(BUNDLES[os_name])
+    if os.environ.get("TAURI_SIGNING_PRIVATE_KEY"):
+        # Signed update files for installed copies (docs/SIGNING.md).
+        settings["bundle"] = {"createUpdaterArtifacts": True}
+        if os_name == "macos":
+            bundles.append("app")
+    path = os.pathsep.join([str(Path(cargo()).parent), os.environ.get("PATH", "")])
+    subprocess.run(
+        [
+            node, str(tauri), "build",
+            "--bundles", ",".join(bundles),
+            "--config", "tauri.bundle.conf.json",
+            "--config", json.dumps(settings),
+        ],
+        cwd=DESKTOP,
+        env={**os.environ, "PATH": path},
+        check=True,
+    )  # fmt: skip
+    suffixes = (".exe", ".dmg", ".AppImage", ".deb", ".gz", ".sig")
+    built = [f for f in output.rglob("*") if f.is_file() and f.suffix in suffixes]
+    if not built:
+        raise SystemExit("The build made no installer")
+    copies = []
+    for f in built:
+        target = DIST / f.name
+        shutil.copy2(f, target)
+        if f.suffix == ".sig":
+            continue
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        checksum = target.with_name(target.name + ".sha256")
+        checksum.write_text(f"{digest}  {target.name}\n", encoding="utf-8")
+        copies.append(target)
+    return copies
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--skip-build", action="store_true", help="reuse the last PyInstaller run")
+    parser.add_argument("--skip-backend", action="store_true", help="reuse the last backend")
     parser.add_argument("--skip-self-test", action="store_true")
+    parser.add_argument("--backend-only", action="store_true", help="no window, no installer")
     args = parser.parse_args(argv)
 
     check_inputs()
-    version = app_version()
-    os_name, arch = platform_key()
-    if not args.skip_build:
+    os_name, _ = platform_key()
+    if not args.skip_backend:
         run_pyinstaller()
-    app, exe = built_app(os_name)
     if not args.skip_self_test:
-        self_test(exe)
-
-    stage = DIST / f"Cratewise-{version}-{os_name}-{arch}"
-    if stage.exists():
-        shutil.rmtree(stage)
-    stage.mkdir(parents=True)
-    shutil.copytree(app, stage / app.name, symlinks=True)
-    write_licenses(stage / "LICENSES")
-    start = {
-        "windows": r"double-click Cratewise\Cratewise.exe",
-        "macos": "double-click Cratewise.app",
-        "linux": "run Cratewise/Cratewise",
-    }[os_name]
-    readme = README_FIRST.format(version=version, start=start, first_start=FIRST_START[os_name])
-    (stage / "Read me first.txt").write_text(readme, encoding="utf-8", newline="\r\n")
-    archive = make_archive(stage, os_name)
-    size_mb = archive.stat().st_size / 1e6
-    print(f"Built {archive} ({size_mb:.0f} MB)")
+        self_test(BACKEND / ("Cratewise-server.exe" if os_name == "windows" else BACKEND.name))
+    if args.backend_only:
+        return 0
+    licenses = BACKEND / "LICENSES"
+    if licenses.exists():
+        shutil.rmtree(licenses)
+    write_licenses(licenses)
+    for f in build_installers(app_version(), os_name):
+        print(f"Built {f} ({f.stat().st_size / 1e6:.0f} MB)")
     return 0
 
 

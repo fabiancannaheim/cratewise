@@ -2,19 +2,17 @@
 
 | Your computer | File |
 |---|---|
-| Windows 10/11 (64-bit) | `Cratewise-…-windows-x86_64.zip` |
-| Mac with Apple chip (M1 or newer) | `Cratewise-…-macos-arm64.zip` |
-| Linux (64-bit) | `Cratewise-…-linux-x86_64.tar.gz` |
+| Windows 10/11 (64-bit) | `Cratewise_…_x64-setup.exe` |
+| Mac with Apple chip (M1 or newer) | `Cratewise_…_aarch64.dmg` |
+| Linux (64-bit) | `Cratewise_…_amd64.AppImage` or `.deb` |
 
-No Python or anything else needed. Unzip it anywhere and start Cratewise. Cratewise
-opens in your web browser; a small "Cratewise is running" window stays open while
-you use it.
+Nothing else is needed. No administrator rights on Windows.
 
-**Windows:** "Windows protected your PC"? The app isn't signed with a paid
-certificate. Click **More info → Run anyway**.
+**Windows says "Windows protected your PC"?** The app isn't signed with a paid certificate.
+Click **More info → Run anyway**.
 
-**macOS:** right-click `Cratewise.app` → **Open** → **Open**. On newer macOS: open it
-once, then System Settings → Privacy & Security → **Open Anyway**.
+**macOS refuses to open it?** Open it once, then System Settings → Privacy & Security →
+**Open Anyway**.
 
-Cratewise never deletes music: files you remove go to a quarantine folder and can be
-put back from the History page. Full guide: see the README.
+Cratewise never deletes music: files you remove go to a quarantine folder and can be put back
+from the History page.

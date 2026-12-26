@@ -3,10 +3,13 @@
 The window (desktop/, Tauri) starts this process and talks to it over stdin / stdout,
 one message per line:
 
-    window -> backend   "quit?"  is something running?   "stop"  finish and exit
+    window -> backend   "quit?"    is something running?
+                        "update?"  may the program be replaced now? Copies the database first
+                        "stop"     finish and exit
     backend -> window   {"event": "ready", "url": ...}
                         {"event": "error", "message": ..., "log_dir": ...}
                         {"event": "busy", "question": text or null}
+                        {"event": "update", "problem": text or null}
 
 When the window goes away for any reason, stdin closes and the backend stops by itself.
 """
@@ -16,11 +19,17 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sqlite3
 import sys
 import threading
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, TextIO
+
+from cratewise.db import connect
+from cratewise.db.migrate import copy_database
+
+UPDATE_BACKUP = "cratewise.db.before-update"
 
 log = logging.getLogger("cratewise.shell")
 
@@ -63,6 +72,23 @@ class Messenger:
                 log.info("The window is gone")
 
 
+def prepare_update(server: Any) -> str | None:
+    """Copy the database for the case that a new version misbehaves. Why not, or None."""
+    if server.busy_jobs():
+        return "Cratewise is still working. Update when the job is done, or pause it first."
+    try:
+        conn = connect(server.paths.db_file)
+        try:
+            log.info("Copying the database before an update")
+            copy_database(conn, server.paths.db_file.with_name(UPDATE_BACKUP))
+        finally:
+            conn.close()
+    except (sqlite3.Error, OSError) as e:
+        log.exception("No copy of the database")
+        return f"The database couldn't be copied, so nothing was updated: {e}"
+    return None
+
+
 def serve_commands(commands: Iterable[str], server: Any, out: Messenger) -> None:
     """Answer the window until it says stop or disappears."""
     from cratewise.launcher import quit_question
@@ -71,6 +97,8 @@ def serve_commands(commands: Iterable[str], server: Any, out: Messenger) -> None
         command = line.strip()
         if command == "quit?":
             out.send("busy", question=quit_question(server.busy_jobs()))
+        elif command == "update?":
+            out.send("update", problem=prepare_update(server))
         elif command == "stop":
             return
         elif command:
