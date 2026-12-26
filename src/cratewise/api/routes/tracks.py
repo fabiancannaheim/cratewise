@@ -96,6 +96,7 @@ def track_filters(
     genre_not: CsvList = [],  # noqa: B006
     genre_none: bool = False,
     genre_tag: str | None = None,
+    feel: CsvList = [],  # noqa: B006 - label ids: mood, time of day, set role
     like: int | None = None,
     sound_box: str | None = None,
     root_id: int | None = None,
@@ -125,6 +126,7 @@ def track_filters(
         genres_only=_genre_ids(genre_only),
         genres_not=_genre_ids(genre_not),
         genre_none=genre_none,
+        feel=_ids(feel),
         root_id=root_id,
         like=None if like is None else [i for i, _ in similar(conn, like)],
         sound_box=_box(sound_box),

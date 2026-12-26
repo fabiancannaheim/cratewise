@@ -292,7 +292,9 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
 
 `track_display` isn't needed (D-035).
 
-Labels (M17): `label_sets`, `labels`, `track_labels`.
+Labels (migration 0013, M17, D-049): `label_sets` (mood, time, role), `labels` (`rule`: which
+built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto`, `accepted`,
+`rejected`; `shown`; `inherited_from` like in `track_values`). `track_genres.inherited_from` too.
 
 ## Sound models (migration 0011, M13, D-047)
 

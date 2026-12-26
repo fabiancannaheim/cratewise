@@ -425,6 +425,23 @@ def remove_alias(conn: sqlite3.Connection, gid: int, alias: str) -> None:
         recompute(conn)
 
 
+def _move_user_rows(conn: sqlite3.Connection, source: int, into: int) -> None:
+    """Copy the user's choices from one genre to another. A choice made there already wins,
+    unless it only came from a removed duplicate: undoing that would take it away again."""
+    conn.execute(
+        "DELETE FROM track_genres WHERE genre_id = ? AND source = ? AND inherited_from IS NOT NULL"
+        " AND track_id IN (SELECT track_id FROM track_genres WHERE genre_id = ? AND source = ?"
+        " AND inherited_from IS NULL)",
+        (into, USER, source, USER),
+    )
+    conn.execute(
+        "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, raw_name, confidence,"
+        " status, created_at, inherited_from) SELECT track_id, ?, source, raw_name, confidence,"
+        " status, created_at, inherited_from FROM track_genres WHERE genre_id = ? AND source = ?",
+        (into, source, USER),
+    )
+
+
 def merge(conn: sqlite3.Connection, source: int, into: int) -> None:
     """A's tracks, aliases, mappings and children move to B; A's name becomes an alias."""
     if source == into:
@@ -432,13 +449,7 @@ def merge(conn: sqlite3.Connection, source: int, into: int) -> None:
     with transaction(conn):
         a, _b = _genre(conn, source), _genre(conn, into)
         t = load_tree(conn)
-        # User rows move (a row B already has wins).
-        conn.execute(
-            "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, raw_name,"
-            " confidence, status, created_at) SELECT track_id, ?, source, raw_name,"
-            " confidence, status, created_at FROM track_genres WHERE genre_id = ? AND source = ?",
-            (into, source, USER),
-        )
+        _move_user_rows(conn, source, into)
         conn.execute(
             "UPDATE OR IGNORE genre_aliases SET genre_id = ? WHERE genre_id = ?", (into, source)
         )
@@ -485,12 +496,7 @@ def delete(conn: sqlite3.Connection, gid: int, tracks: str = "up") -> None:
                 )
         if tracks == "up":
             for p in parents:
-                conn.execute(
-                    "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, confidence,"
-                    " status, created_at) SELECT track_id, ?, source, confidence, status,"
-                    " created_at FROM track_genres WHERE genre_id = ? AND source = ?",
-                    (p, gid, USER),
-                )
+                _move_user_rows(conn, gid, p)
         conn.execute("DELETE FROM genres WHERE id = ?", (gid,))
         _after_tree_change(conn)
 

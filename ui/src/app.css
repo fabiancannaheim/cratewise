@@ -59,6 +59,14 @@
   --energy-4: #f2b543;
   --energy-5: #f2665a;
   /* charts: everything in the library (behind), what matches now (in front) */
+  /* the day from morning to late night (labels, M17) */
+  --time-1: #f5a3a0;
+  --time-2: #58b7ee;
+  --time-3: #f78f3d;
+  --time-4: #cf6fd0;
+  --time-5: #7f82f5;
+  --time-6: #5a63c9;
+
   --chart-rest: #33383b;
   --chart-now: #d9dedf;
   --chart-hot: #ffffff;
@@ -176,6 +184,12 @@
   --energy-3: #5a9e26;
   --energy-4: #cf8a00;
   --energy-5: #dc4438;
+  --time-1: #e2736f;
+  --time-2: #2a90cf;
+  --time-3: #e27414;
+  --time-4: #b04ab2;
+  --time-5: #585ce0;
+  --time-6: #333c9c;
   --chart-rest: #cfd4d6;
   --chart-now: #3b4448;
   --chart-hot: #0b0d0e;

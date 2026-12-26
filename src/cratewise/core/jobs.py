@@ -185,7 +185,7 @@ def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str,
 def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
     from cratewise.analyzers.sound import OPTION as SOUND_OPTION
     from cratewise.analyzers.sound import SoundAnalyzer
-    from cratewise.core import sound_map, sound_models
+    from cratewise.core import labels, sound_map, sound_models
     from cratewise.core.energy import update_energy
     from cratewise.core.pipeline import run_analysis
     from cratewise.core.plugins import load_builtin_plugins
@@ -218,6 +218,8 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
     if any(a.name == "sound" for a in analyzers):
         ctx.phase("Drawing the sound map")
         out["sound_map"] = sound_map.update(ctx.conn)
+        ctx.phase("Guessing moods")
+        out["labels"] = labels.guess(ctx.conn)
     if not params.get("track_ids") and not params.get("cheap_only"):
         ctx.phase("Finding duplicates")
         out["duplicates"] = _duplicates(ctx, cfg)

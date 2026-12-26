@@ -161,6 +161,28 @@ test('sound: the map shows songs that sound alike, and finds more like one', asy
   await expect(page.getByRole('button', { name: /^Sounds like “/ })).toBeVisible()
 })
 
+test('moods: filter by one, then say what a track is', async ({ page }) => {
+  await page.goto('/#/library')
+  await page.getByRole('button', { name: 'Explore', exact: true }).click()
+  const day = page.getByRole('group', { name: 'Time of day' })
+  await day.getByRole('button', { name: /^Night: \d+ tracks/ }).click()
+  await expect(page).toHaveURL(/feel=\d+/)
+  await expect(day.getByRole('button', { name: /^Night/ })).toHaveAttribute('aria-pressed', 'true')
+  await day.getByRole('button', { name: /^Night/ }).click()
+  await expect(page).not.toHaveURL(/feel=/)
+
+  await page.goto('/#/library?track=3')
+  const deck = page.getByRole('region', { name: 'Track' })
+  await deck.getByRole('tab', { name: 'Mood' }).click()
+  const closing = deck.getByRole('button', { name: 'Closing', exact: true })
+  await closing.click()
+  await expect(closing).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(closing).toHaveAttribute('aria-pressed', 'true')
+  await closing.click()
+  await expect(closing).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('the view is kept: list, split, explore', async ({ page }) => {
   await openLibrary(page)
   await page.getByRole('button', { name: 'Explore', exact: true }).click()

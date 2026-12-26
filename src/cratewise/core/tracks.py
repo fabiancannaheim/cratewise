@@ -11,6 +11,7 @@ from typing import Any
 
 from cratewise.core.genres import filter_sql as genre_filter_sql
 from cratewise.core.keys import compatible
+from cratewise.core.labels import filter_sql as label_filter_sql
 
 # Columns shown in the Library table (the fingerprint blob and internal keys stay out).
 LIST_COLUMNS = (
@@ -84,6 +85,7 @@ class TrackQuery:
     genres_only: list[int] = field(default_factory=list)
     genres_not: list[int] = field(default_factory=list)
     genre_none: bool = False
+    feel: list[int] = field(default_factory=list)  # labels: mood, time of day, set role (M17)
     root_id: int | None = None
     ids: list[int] = field(default_factory=list)  # only these tracks (e.g. a selection)
     like: list[int] | None = None  # tracks that sound like one, closest first (M13)
@@ -185,6 +187,9 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     )
     where += g_where
     args += g_args
+    l_where, l_args = label_filter_sql(query.feel)
+    where += l_where
+    args += l_args
     if query.ids:
         in_list("t.id", query.ids)
     if query.like is not None:

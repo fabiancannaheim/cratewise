@@ -87,3 +87,17 @@ is waiting. Tell me the number and what you prefer if you want one changed.
 - **a) Yes, for tracks without a genre, or a finer one below a broad file tag such as
   "Electronic" (chosen, as in the plan).** Never where you chose the genre yourself.
 - b) Only suggest them on Review.
+
+## 15. Moods: which labels, and what do they mean?
+
+- **a) The lists from the plan (chosen).** Mood: warm, dark, euphoric, melancholic, dreamy, hypnotic,
+  groovy, uplifting, tense. Time: morning, day, sunset, evening, night, late night. Set role:
+  opener, warm-up, build, peak, cool-down, closing, tool. You can change all of them in Settings.
+- The rules, in words: *peak* = high energy, intense, party, fast. *Opener* = calm, low energy,
+  slow. *Late night* = dark, deep, no voice. *Morning* = calm, bright, relaxing. *Sunset* =
+  dreamy, melodic, romantic. *Tool* = no voice, little melody. Tell me which ones feel wrong.
+
+## 16. Moods: are guesses shown right away?
+
+- **a) Yes, dashed, and filters use them (chosen).** Useful from the first minute.
+- b) Only after you confirm each one.

@@ -981,3 +981,23 @@ Decision:
   say little about one track.
 - **The User-Agent has no contact address**: a file download needs none.
 Consequences: new releases are found after the next monthly data and another pass.
+
+## D-049 Labels: guesses relative to the library, shown at once
+2026-12-26 · accepted
+Context: M17 (PLAN_GENRES.md section 8). The models' values lie close together in one DJ's library
+(arousal 4.8-6.7 for nine of ten tracks), so fixed limits would give nearly every track the same
+label.
+Decision:
+- **A rule adds up places in the library** (how many tracks are calmer, darker, slower ...), and a
+  label is given to tracks that stand out: 1 standard deviation for moods (at most two), 0.5 for
+  time of day and set role (at most one). The rules are in `core/labels.py`.
+- **Guesses count at once** (filters, charts) and are drawn dashed; they are not a review list.
+  Answering thousands of questions would help nobody. The user's own label replaces the guess in
+  the one-per-track lists.
+- **All guesses are made again after each analysis** (0.2 s for 450 tracks), so they can shift a
+  little when the library grows. What the user said never does.
+- The filter is called `feel` in the address, because `label` is the record label.
+- **Duplicate cleanup now also carries over genres the user set**, which it didn't before
+  (`track_genres.inherited_from`).
+Consequences: with fewer than 20 heard tracks there are no guesses. Sending a tag name such as
+"Sunset" to a label list (`target_kind = label`) is not built: no such tag exists in the test copy.

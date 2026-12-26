@@ -245,6 +245,17 @@ criteria are written here when each milestone starts.
 - The data is never stored on the disk. The whole pass takes under an hour on a normal line.
 - "Remove what was found" takes everything back.
 
+## M17 — Mood, time of day and set role (docs/PLAN_GENRES.md section 8, D-049)
+
+- Three lists the user can add to, rename, sort and delete from. Deleting says what is lost.
+- With the sound models, every track that stands out gets up to two moods, one time of day and one
+  set role as a guess, compared with the rest of the library. Guesses look like guesses.
+- One click confirms or corrects, on all copies of a song. The user's word is never recomputed.
+- Each label is a filter, in the filter row and as a chart in Explore: any within a list, all
+  across lists.
+- Labels and genres the user set survive a duplicate cleanup, and undo takes the copies back.
+- 30,000 tracks are guessed in under 30 seconds; the charts stay under half a second at 50,000.
+
 ## M11–M16 — Enrich (version 3, proposed)
 
 Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 identify

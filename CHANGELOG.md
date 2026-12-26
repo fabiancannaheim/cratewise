@@ -15,8 +15,11 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **Cratewise can listen** (optional): download the sound models in Settings, and it hears whether a
   track is calm or intense, dark or bright, with or without voice. "Sounds like this" finds the
   closest tracks you own, and the song map can place everything by sound. All on your computer.
+- **Moods, times of day and set roles:** filter for a dark warm-up or a sunset closer. Cratewise
+  guesses them from the sound; one click corrects it. The lists are yours to change.
 - **Discogs** (optional): fills in missing labels, catalogue numbers, years and genres from Discogs'
   free monthly data. No account needed.
+- Fixed: genres you set on a copy were not passed on when that copy was cleaned up.
 - Settings are saved as you change them.
 - Starts about twice as fast, and closes right away.
 - Fixed: the light theme was only half applied after a restart.

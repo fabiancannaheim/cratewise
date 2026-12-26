@@ -9,6 +9,7 @@
   import {
     bins, bpmChange, bpmRange, byValue, energyChange, energyRange, energyText, facets, rangeText, yearChange, yearRange,
   } from '../lib/facets.svelte'
+  import { labelById, labelColor, labelState, loadLabels } from '../lib/labels.svelte'
   import { VERDICTS } from '../lib/format'
   import { genreState } from '../lib/genres.svelte'
   import { showKey } from '../lib/keys'
@@ -35,6 +36,7 @@
   let qTimer: ReturnType<typeof setTimeout> | undefined
 
   onMount(async () => {
+    void loadLabels()
     labels = await api.get<Counted[]>('/api/tracks/values/label').catch(() => [])
   })
 
@@ -101,6 +103,7 @@
       ...(params.has('status') ? [STATUS.find((s) => s.value === params.get('status'))?.label ?? 'Files'] : []),
     ]),
   )
+  const feelText = $derived(joinShort(list('feel').map((id) => labelById(Number(id))?.name ?? '…')))
   let likeTitle = $state('…')
   $effect(() => {
     const id = params.get('like')
@@ -166,6 +169,21 @@
   <Popover label="Genre" value={genreText} onclear={() => update({ genre: null, genre_only: null, genre_not: null, genre_none: null, genre_tag: null })}>
     <GenreFilter {params} {update} />
   </Popover>
+
+  {#if labelState.lists.some((s) => s.labels.some((l) => l.tracks)) || feelText}
+    <Popover label="Mood" value={feelText} onclear={() => update({ feel: null })}>
+      <div class="body">
+        {#each labelState.lists as s (s.key)}
+          <h2>{s.name}</h2>
+          <div class="feels">
+            {#each s.labels as l (l.id)}
+              <button class="small" aria-pressed={list('feel').includes(String(l.id))} onclick={() => toggle('feel', String(l.id))}><i style:background={labelColor(l)}></i>{l.name}</button>
+            {/each}
+          </div>
+        {/each}
+      </div>
+    </Popover>
+  {/if}
 
   <Popover label="Energy" value={energyText(energyRange(params))} onclear={() => update(energyChange(null))}>
     <div class="body">
@@ -320,6 +338,17 @@
     grid-template-columns: repeat(3, 1fr);
     gap: var(--s-2);
   }
+  .feels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+  .feels i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .feels button[aria-pressed='true'],
   .presets button[aria-pressed='true'] {
     background: var(--accent-soft);
     box-shadow: inset 0 0 0 1px var(--accent);

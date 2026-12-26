@@ -13,8 +13,9 @@ from fastapi.staticfiles import StaticFiles
 from cratewise import __version__
 from cratewise.api.routes import cleanup, jobs, online, playlists, settings, tracks, usb, values
 from cratewise.api.routes import genres as genre_routes
+from cratewise.api.routes import labels as label_routes
 from cratewise.config import AppPaths, load_config
-from cratewise.core import genres
+from cratewise.core import genres, labels
 from cratewise.core.jobs import JobRunner
 from cratewise.db import open_database
 
@@ -68,6 +69,7 @@ def create_app(
         conn = open_database(app_paths.db_file)  # create / migrate before serving
         try:
             genres.ensure_seeded(conn)  # the first genre tree, once (M15)
+            labels.ensure_seeded(conn)  # mood, time of day, set role (M17)
         finally:
             conn.close()
         runner = JobRunner(app_paths.db_file, lambda: load_config(app_paths.config_file))
@@ -113,6 +115,7 @@ def create_app(
     app.include_router(playlists.router)
     app.include_router(values.router)
     app.include_router(genre_routes.router)
+    app.include_router(label_routes.router)
     app.include_router(online.router)
     app.include_router(usb.router)
 
