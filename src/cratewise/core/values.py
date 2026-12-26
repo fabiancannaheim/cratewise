@@ -467,6 +467,8 @@ def forget_source(conn: sqlite3.Connection, source: str) -> int:
         ]
         cur = conn.execute("DELETE FROM track_values WHERE source = ?", (source,))
         refresh_shown(conn, ids)
+        if source == "llm":  # its questions can be asked again
+            conn.execute("DELETE FROM ai_answers")
         if source == "discogs":  # its genres come from the matched releases
             from cratewise.core import genres
 

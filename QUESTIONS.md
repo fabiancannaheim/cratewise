@@ -101,3 +101,17 @@ is waiting. Tell me the number and what you prefer if you want one changed.
 
 - **a) Yes, dashed, and filters use them (chosen).** Useful from the first minute.
 - b) Only after you confirm each one.
+
+## 17. AI fact search: which facts?
+
+- **a) Label, catalogue number and year (chosen).** Cratewise has a place for these.
+- b) Also remixer, producer credits, samples and background. Needs new fields first.
+
+## 18. AI fact search: which model?
+
+- **a) Claude Haiku 5.5, about 2 cents per track (chosen, as in the plan).** Nearly all of that is the
+  web search, not the model.
+- b) A stronger model. Several times dearer per track; worth it only if a) finds too little.
+
+No paid question was asked while building. To try it: Settings → AI fact search, your own Anthropic
+key, then select about 10 tracks in the library → right-click → Ask AI. That costs about 20 cents.

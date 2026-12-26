@@ -3,6 +3,7 @@
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
   import { api, errorText, type Job, type JobError } from '../lib/api'
+  import { dollars } from '../lib/ai'
   import { date } from '../lib/format'
   import { ACTIVE, eta, jobState, JOB_LABELS } from '../lib/jobs.svelte'
 
@@ -67,6 +68,11 @@
       const done = (r.done as number | undefined) ?? 0
       const failed = (r.failed as number | undefined) ?? 0
       return `${done.toLocaleString()} moved${failed ? `, ${failed.toLocaleString()} failed` : ''}`
+    }
+    if (job.kind === 'ai_facts') {
+      const found = (r.suggestions as number | undefined) ?? 0
+      const cost = `${found.toLocaleString()} suggestion${found === 1 ? '' : 's'} for ${dollars((r.usd as number | undefined) ?? 0)}`
+      return r.stopped ? `${cost}. ${r.stopped}` : cost
     }
     if (job.kind === 'discogs') return `${((r.found as number | undefined) ?? 0).toLocaleString()} of ${((r.tracks as number | undefined) ?? 0).toLocaleString()} tracks found`
     if (job.kind === 'sound_models') return 'sound models ready'

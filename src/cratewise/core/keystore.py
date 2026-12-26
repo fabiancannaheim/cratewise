@@ -15,6 +15,7 @@ KEYS = {
     "acoustid_client": "AcoustID application key",
     # Required for lookups from 1 January 2027 (PLAN_ENRICH.md, Q12).
     "acoustid_user": "AcoustID user key",
+    "anthropic": "Anthropic API key",
 }
 
 

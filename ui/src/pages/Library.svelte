@@ -15,13 +15,14 @@
   import TrackDetail from '../components/TrackDetail.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
   import Popover from '../components/Popover.svelte'
+  import AskAiDialog from '../components/AskAiDialog.svelte'
   import EditDialog from '../components/EditDialog.svelte'
   import GenreDialog from '../components/GenreDialog.svelte'
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
     Archive, ArrowDown, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, FolderOpen, Network, PanelBottom,
-    PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Trash2, X,
+    PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2, X,
   } from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
@@ -34,6 +35,7 @@
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let editIds = $state<number[] | null>(null)
   let genreIds = $state<number[] | null>(null)
+  let aiIds = $state<number[] | null>(null)
 
   const params = $derived(route.params)
   const sort = $derived(params.get('sort') ?? 'artist')
@@ -259,6 +261,7 @@
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
         { label: `Analyze again${many}`, icon: RotateCw, onclick: reanalyze },
         { label: `Identify online${many}`, icon: ScanSearch, onclick: identifyOnline },
+        { label: `Ask AI about missing facts…${many}`, icon: Sparkles, onclick: () => (aiIds = [...selected]) },
         'separator',
         {
           label: `Move to quarantine…${many}`,
@@ -271,7 +274,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (overlayOpen() || editIds || genreIds) return
+    if (overlayOpen() || editIds || genreIds || aiIds) return
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
     if (e.key === 'Escape' && detailId !== null && !typing) openDetail(null)
     if ((e.key === 'e' || e.key === 'E') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -384,6 +387,7 @@
 
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 {#if editIds}<EditDialog ids={editIds} onclose={() => (editIds = null)} />{/if}
+{#if aiIds}<AskAiDialog ids={aiIds} onclose={() => (aiIds = null)} />{/if}
 {#if genreIds}<GenreDialog ids={genreIds} onclose={() => (genreIds = null)} />{/if}
 
 <style>

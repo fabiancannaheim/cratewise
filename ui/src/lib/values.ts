@@ -37,11 +37,17 @@ export type Suggestion = {
   source_ref: string | null;
   confidence: number;
   url: string | null;
+  quote: string | null;
   ref_filename: string | null;
   current: string | number | null;
   current_source: string;
   tag: string | number | null;
 };
+
+/** Not confirmed: the AI names a page, but Cratewise didn't find the quote there. */
+export function unconfirmed(s: Suggestion): boolean {
+  return s.source === "llm" && s.confidence < 0.5;
+}
 
 export type ReviewItem = {
   track_id: number;

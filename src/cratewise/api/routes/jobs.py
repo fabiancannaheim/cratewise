@@ -123,6 +123,16 @@ class SoundModelsJobRequest(BaseModel):
     params: SoundModelsParams
 
 
+class AiFactsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(min_length=1, max_length=500)  # gapfill.MAX_TRACKS
+
+
+class AiFactsJobRequest(BaseModel):
+    kind: Literal["ai_facts"]
+    params: AiFactsParams
+
+
 JobRequest = Annotated[
     ScanJobRequest
     | AnalyzeJobRequest
@@ -130,7 +140,8 @@ JobRequest = Annotated[
     | SpotifyImportJobRequest
     | IdentifyJobRequest
     | UsbExportJobRequest
-    | SoundModelsJobRequest,
+    | SoundModelsJobRequest
+    | AiFactsJobRequest,
     Field(discriminator="kind"),
 ]
 

@@ -256,6 +256,18 @@ criteria are written here when each milestone starts.
 - Labels and genres the user set survive a duplicate cleanup, and undo takes the copies back.
 - 30,000 tracks are guessed in under 30 seconds; the charts stay under half a second at 50,000.
 
+## M16 — AI fact search (docs/PLAN_ENRICH.md section 10, D-050)
+
+- Off by default. Runs only for tracks the user picked, after showing the price.
+- Asks for label, catalogue number and year, only where missing or disputed; never BPM, key,
+  energy, mood or genre, even if the answer contains them.
+- Every answer is a suggestion with page and quote. Cratewise checks the page itself and says so.
+- "Not found" is kept, so nothing is paid for twice. Copies of a song are asked once.
+- A monthly limit (default $2) stops a run, counted from the provider's own numbers.
+- Never sent: audio, file names, folders, anything about the user. The key is in no log.
+- A page can't make Cratewise contact the home network, freeze it or hold up the job.
+- Tested with a fake server only; no paid call without the user's yes.
+
 ## M11–M16 — Enrich (version 3, proposed)
 
 Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 identify

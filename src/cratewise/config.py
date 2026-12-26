@@ -90,6 +90,8 @@ class OnlineConfig:
     acoustid: bool = False
     musicbrainz: bool = False
     coverart: bool = False
+    anthropic: bool = False  # AI web search for missing facts (M16); costs money
+    ai_monthly_usd: int = 2  # ... and the most it may cost per month, in US dollars
 
 
 @dataclass
@@ -163,6 +165,10 @@ def _validate(cfg: Config) -> None:
     if cfg.analysis.analyze_seconds <= 0:
         raise ConfigError(
             f"[analysis] analyze_seconds must be positive, got {cfg.analysis.analyze_seconds}"
+        )
+    if not 0 <= cfg.online.ai_monthly_usd <= 1000:
+        raise ConfigError(
+            f"[online] ai_monthly_usd must be 0-1000, got {cfg.online.ai_monthly_usd}"
         )
 
 

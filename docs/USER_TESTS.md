@@ -11,6 +11,8 @@ is built and tested. Tick them off or just tell Claude what happened.
 | 4 | M9 Playlist matching | one real Spotify playlist | open |
 | 5 | The desktop app on your PC (Checkpoint 2) | 10 minutes | open |
 | 6 | M13 Sound models | 5 minutes, plus a long analysis | open |
+| 7 | M17 Moods | the sound models, 5 minutes | open |
+| 8 | M16 AI fact search | an Anthropic key, about 20 cents | open |
 
 1. **Identify online.** Settings → Online services: enter both AcoustID keys, press "Check
    key", switch the three services on. Run "Identify new tracks" on the **test copy**. Report
@@ -45,3 +47,8 @@ is built and tested. Tick them off or just tell Claude what happened.
    4. Load a track you know well. Do the tracks under "Sounds like this" fit?
    5. Review: are the genre suggestions with "sounds like it" mostly right? If more than one in
       four is wrong, tell me: then I raise the limit.
+7. **Moods.** After the sound models: Library → Explore, click "Night", then "Closing". Listen to five
+   tracks of each. Do they fit? Which label feels wrong most often?
+8. **AI fact search.** Settings → AI fact search: switch it on, paste the key, "Check key". Library:
+   select about 10 tracks without a label, right-click → Ask AI. On Review: how many answers are
+   right, and were "Not confirmed" ones wrong?
