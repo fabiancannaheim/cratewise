@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from cratewise.core import genres
+from cratewise.core.explore import facets, song_map
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
 from cratewise.db import open_database
@@ -163,3 +164,21 @@ def test_genre_filters_and_tree_speed_50k(big_db: Path) -> None:
     conn.close()
     assert tree["total"] == N_TRACKS
     assert elapsed < LIMIT_S * CI_FACTOR, f"genre tree: {elapsed * 1000:.0f} ms"
+
+
+def test_chart_counts_speed_50k(big_db: Path) -> None:
+    """The Library's charts follow every filter change, so they have to keep up."""
+    conn = open_database(big_db)
+    house = _gid(conn, "House")
+    for name, q in {
+        "everything": TrackQuery(),
+        "tempo": TrackQuery(bpm_min=122, bpm_max=126),
+        "genre and search": TrackQuery(genres=[house], q="night"),
+    }.items():
+        counts, elapsed = timed(partial(facets, conn, q))
+        assert counts["total"] > 0, name
+        assert elapsed < 0.5 * CI_FACTOR, f"charts, {name}: {elapsed * 1000:.0f} ms"
+        dots, elapsed = timed(partial(song_map, conn, q))
+        assert dots["dots"], name
+        assert elapsed < LIMIT_S * CI_FACTOR, f"song map, {name}: {elapsed * 1000:.0f} ms"
+    conn.close()

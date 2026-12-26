@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -17,6 +18,7 @@ from cratewise.config import AppPaths
 from cratewise.core.artwork import thumbnail, thumbnail_of_file
 from cratewise.core.audio import DecodeError, decode
 from cratewise.core.desktop import reveal
+from cratewise.core.explore import facets, song_map
 from cratewise.core.playlist_match import playlists_with_track
 from cratewise.core.plugins import AnalyzerError
 from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
@@ -60,12 +62,12 @@ def _old_genre(values: list[str]) -> str | None:
     return text if text and not all(v.isdigit() for v in _split(values)) else None
 
 
-@router.get("/tracks")
-def tracks_list(
-    conn: Conn,
+def track_filters(
     q: str = "",
     bpm_min: float | None = None,
     bpm_max: float | None = None,
+    energy_min: float | None = None,
+    energy_max: float | None = None,
     key: CsvList = [],  # noqa: B006 - FastAPI copies defaults per request
     compatible_with: CsvList = [],  # noqa: B006
     format: CsvList = [],  # noqa: B006
@@ -85,15 +87,14 @@ def tracks_list(
     root_id: int | None = None,
     ids: CsvList = [],  # noqa: B006
     status: CsvList = [],  # noqa: B006
-    sort: str = "artist",
-    desc: bool = False,
-    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> dict[str, Any]:
-    query = TrackQuery(
+) -> TrackQuery:
+    """The Library's filters: the same for the list and for its charts."""
+    return TrackQuery(
         q=q,
         bpm_min=bpm_min,
         bpm_max=bpm_max,
+        energy_min=energy_min,
+        energy_max=energy_max,
         keys=_split(key),
         compatible_with=_split(compatible_with),
         formats=_split(format),
@@ -113,16 +114,45 @@ def tracks_list(
         root_id=root_id,
         ids=_ids(ids),
         statuses=_split(status) or ["present"],
-        sort=sort,
-        desc=desc,
-        limit=limit,
-        offset=offset,
     )
+
+
+Filters = Annotated[TrackQuery, Depends(track_filters)]
+
+
+@router.get("/tracks")
+def tracks_list(
+    conn: Conn,
+    query: Filters,
+    sort: str = "artist",
+    desc: bool = False,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict[str, Any]:
+    query = replace(query, sort=sort, desc=desc, limit=limit, offset=offset)
     try:
         items, total = search_tracks(conn, query)
     except QueryError as e:
         raise HTTPException(400, str(e)) from e
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/tracks/facets")
+def tracks_facets(conn: Conn, query: Filters) -> dict[str, Any]:
+    """Counts for the Library's charts under the current filters."""
+    try:
+        return facets(conn, query)
+    except QueryError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/tracks/map")
+def tracks_map(conn: Conn, query: Filters) -> dict[str, Any]:
+    """Tracks as dots for the tempo / energy map."""
+    try:
+        return song_map(conn, query)
+    except QueryError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.get("/tracks/values/{column}")
