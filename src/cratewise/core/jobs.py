@@ -38,7 +38,7 @@ PROGRESS_INTERVAL_S = 0.3
 LIBRARY_LOCK = threading.Lock()
 FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 # Talking to online services: own lane, so an import never waits behind a long analysis.
-NET_KINDS = frozenset({"spotify_import", "identify", "sound_models", "discogs"})
+NET_KINDS = frozenset({"spotify_import", "identify", "sound_models", "discogs", "ai_facts"})
 # Copying to a slow stick takes a while: own lane too. It only reads the library.
 USB_KINDS = frozenset({"usb_export"})
 
@@ -386,6 +386,17 @@ def _identify_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[
     )  # fmt: skip
 
 
+def _ai_facts_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """Ask an AI with web search for missing facts (M16): only what the user picked."""
+    from cratewise.core import gapfill
+
+    ctx.phase("Asking the AI about missing facts")
+    return gapfill.run(
+        ctx.conn, cfg.online, params["track_ids"], checkpoint=ctx.checkpoint,
+        progress=ctx.progress, error=lambda name, why: ctx.error(f"{name}: {why}"),
+    )  # fmt: skip
+
+
 def _usb_export_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
     """Write playlists to a USB stick for Pioneer players (M18)."""
     from cratewise.core import spotify
@@ -410,6 +421,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "usb_export": _usb_export_job,
     "sound_models": _sound_models_job,
     "discogs": _discogs_job,
+    "ai_facts": _ai_facts_job,
 }
 
 

@@ -315,3 +315,11 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
 - `track_values.source = 'discogs'`: label, catalog_no, year, album, status `auto`.
 - `track_genres.source = 'discogs'`: from the styles, status `auto`.
 - `settings.discogs_dump`: the month read last.
+
+## AI fact search (migration 0014, M16, D-050)
+
+- `ai_answers`: per track and field `found`, `uncertain` or `not_found`, so a question isn't paid
+  for twice. The values are in `track_values` (source `llm`, status `review`; `confidence` 0.6 =
+  quote found on the page, 0.3 = not confirmed).
+- `ai_spending`: one row per question with searches, tokens and dollars. `assumed = 1`: no answer
+  came back, so the most it can have cost is booked. Never deleted; the monthly limit adds it up.

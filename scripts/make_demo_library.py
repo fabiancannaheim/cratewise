@@ -30,6 +30,7 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -470,7 +471,31 @@ def pretend_to_listen(db_file: Path) -> None:
     sound_map.update(conn)
     labels.ensure_seeded(conn)
     labels.guess(conn)
+    pretend_to_ask(conn)
     conn.close()
+
+
+def pretend_to_ask(conn: sqlite3.Connection) -> None:
+    """Two made-up answers of the AI fact search (M16): one confirmed, one not."""
+    from cratewise.core import gapfill, values
+    from cratewise.db import transaction
+
+    row = conn.execute(
+        "SELECT id FROM tracks WHERE title IS NOT NULL AND artist IS NOT NULL AND label IS NULL"
+        " AND status = 'present' ORDER BY id LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return
+    page = "https://example.com/releases/tw-014"
+    with transaction(conn):
+        for field, value, quote, sure in (
+            ("label", "Tidal Works", "Out now on Tidal Works, limited to 300 copies", True),
+            ("catalog_no", "TW-014", "Cat. no. TW-014", False),
+        ):
+            values.add_found(
+                conn, row["id"], field, value, gapfill.SOURCE, "review",
+                gapfill.CONFIRMED if sure else gapfill.UNCONFIRMED, "demo", page, quote,
+            )  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:

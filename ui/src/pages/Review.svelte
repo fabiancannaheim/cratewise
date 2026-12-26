@@ -17,7 +17,7 @@
   import { fromList, play, player, type Playing } from '../lib/player.svelte'
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
-  import { announceEdit, sourceName, type ReviewItem, type Suggestion } from '../lib/values'
+  import { announceEdit, sourceName, unconfirmed, type ReviewItem, type Suggestion } from '../lib/values'
 
   const PAGE = 50
 
@@ -82,9 +82,20 @@
   }
 
   async function acceptPage() {
-    const all = items.flatMap((i) => i.suggestions)
+    const all = sure(items.flatMap((i) => i.suggestions))
     await decide(all, true)
     toast(`Accepted ${all.length} suggestion${all.length === 1 ? '' : 's'}.`)
+  }
+
+  /** "Accept all" leaves out what Cratewise couldn't confirm: those need a look each. */
+  const sure = (list: Suggestion[]) => list.filter((s) => !unconfirmed(s))
+
+  function site(url: string): string {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '')
+    } catch {
+      return ''
+    }
   }
 
   function now(s: Suggestion): string {
@@ -98,8 +109,8 @@
     subtitle="Suggestions for missing or wrong details. Accept the right ones; rejected ones aren't offered again. Your music files stay as they are."
   >
     {#if items.length > 1}
-      <button onclick={acceptPage} title="Accept every suggestion shown on this page"
-        ><CheckCheck size={15} /> Accept all details ({items.flatMap((i) => i.suggestions).length})</button
+      <button onclick={acceptPage} title="Accept every suggestion shown on this page, except the ones marked “not confirmed”"
+        ><CheckCheck size={15} /> Accept all details ({sure(items.flatMap((i) => i.suggestions)).length})</button
       >
     {/if}
   </PageHeader>
@@ -144,8 +155,8 @@
             <a class="icon" href={href('library', { track: it.track_id })} title="Open in the library" aria-label="Open in the library"
               ><PanelRightOpen size={15} /></a
             >
-            {#if it.suggestions.length > 1}
-              <button class="small" disabled={it.suggestions.some((s) => busy.has(s.id))} onclick={() => decide(it.suggestions, true)}
+            {#if sure(it.suggestions).length > 1}
+              <button class="small" disabled={it.suggestions.some((s) => busy.has(s.id))} onclick={() => decide(sure(it.suggestions), true)}
                 ><Check size={13} /> Accept all</button
               >
             {/if}
@@ -159,15 +170,20 @@
                   <td class="now">
                     {#if now(s)}<span class="old">{now(s)}</span>{:else}<span class="faint">empty</span>{/if}
                   </td>
-                  <td class="new"><strong>{s.value}</strong></td>
+                  <td class="new"><strong>{s.value}</strong>
+                    {#if s.quote}<div class="quote small muted" title={s.quote}>“{s.quote}”</div>{/if}
+                  </td>
                   <td class="from small muted">
                     {#if s.source === 'copy'}
                       <a href={href('library', { track: s.source_ref ?? '' })} title={s.ref_filename ?? ''}
                         >{sourceName(s.source)}{#if s.ref_filename}: {s.ref_filename}{/if}</a
                       >
                     {:else if s.url}
-                      <a href={s.url} target="_blank" rel="noreferrer">{sourceName(s.source)} <ExternalLink size={11} /></a>
+                      <a href={s.url} target="_blank" rel="noreferrer">{sourceName(s.source)}: {site(s.url)} <ExternalLink size={11} /></a>
                     {:else}{sourceName(s.source)}{/if}
+                    {#if s.source === 'llm'}
+                      <div class={unconfirmed(s) ? 'tone-warn' : 'tone-ok'}>{unconfirmed(s) ? 'Not confirmed: check the page' : 'Quote found on the page'}</div>
+                    {/if}
                   </td>
                   <td class="act">
                     <button class="small ok" disabled={busy.has(s.id)} onclick={() => decide([s], true)} aria-label={`Accept ${s.label}: ${s.value}`}
@@ -240,6 +256,12 @@
   }
   .from {
     max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .quote {
+    max-width: 32rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

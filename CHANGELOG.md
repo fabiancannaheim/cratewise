@@ -19,6 +19,9 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
   guesses them from the sound; one click corrects it. The lists are yours to change.
 - **Discogs** (optional): fills in missing labels, catalogue numbers, years and genres from Discogs'
   free monthly data. No account needed.
+- **Ask AI about missing facts** (optional, costs money): for tracks the free databases don't know, an
+  AI searches the web for label, catalogue number and year, with the source. You see the price first,
+  set a monthly limit, and accept each answer yourself.
 - Fixed: genres you set on a copy were not passed on when that copy was cleaned up.
 - Settings are saved as you change them.
 - Starts about twice as fast, and closes right away.

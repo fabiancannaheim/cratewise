@@ -7,6 +7,7 @@
   import OnlineServices from '../components/OnlineServices.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import Select from '../components/Select.svelte'
+  import AiFacts from '../components/AiFacts.svelte'
   import DiscogsData from '../components/DiscogsData.svelte'
   import LabelLists from '../components/LabelLists.svelte'
   import SoundModels from '../components/SoundModels.svelte'
@@ -302,6 +303,11 @@
       <section id="online">
         <h2>Online services</h2>
         <OnlineServices />
+      </section>
+
+      <section id="ai">
+        <h2>AI fact search</h2>
+        <AiFacts />
       </section>
 
       <section>

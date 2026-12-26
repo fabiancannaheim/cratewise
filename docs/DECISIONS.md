@@ -980,6 +980,8 @@ Decision:
   go through the user's genre tree; releases with more than 3 styles are left out, because they
   say little about one track.
 - **The User-Agent has no contact address**: a file download needs none.
+Measured 2026-12-26 on 427 tracks of the test copy: the whole pass took 34 minutes and found 256
+tracks (60 %).
 Consequences: new releases are found after the next monthly data and another pass.
 
 ## D-049 Labels: guesses relative to the library, shown at once
@@ -1001,3 +1003,25 @@ Decision:
   (`track_genres.inherited_from`).
 Consequences: with fewer than 20 heard tracks there are no guesses. Sending a tag name such as
 "Sunset" to a label list (`target_kind = label`) is not built: no such tag exists in the test copy.
+
+## D-050 AI fact search: Anthropic, three facts, only as suggestions
+2026-12-26 · accepted (default picked while the user was away; QUESTIONS 17-18)
+Context: M16 (PLAN_ENRICH.md section 10). Anthropic first (user, Checkpoint 0). No paid call was made
+while building; everything is tested against a fake server.
+Decision:
+- **Claude Haiku 5.5 with the web search tool**, at most 3 searches per track, about $0.02 each.
+  The basic search tool, not the newer filtering one: its search cap, and so the price, is firm.
+- **Three facts: label, catalogue number, year**, only where empty and nothing waits on Review, or
+  where two sources disagree. The rest of section 10.2 (remixer, credits, samples, background) has
+  no field in Cratewise yet.
+- **Always a suggestion.** Cratewise opens the named page itself: the quote and the track's title
+  must be there and the quote must contain the value. If not, it says "Not confirmed", and
+  "Accept all" leaves it out.
+- **Page addresses come from strangers' text**, so `core/webcheck.py` connects only to public
+  addresses, ports 80 and 443, checks redirects again, and gives up after 25 seconds or 3 MB.
+- **Money:** every request is booked from the reported usage before anything else happens; one
+  without an answer is booked at the most it can have cost. A run stops 10 cents before the limit.
+- **New dependency: `anthropic`**, the official package (pure Python plus two small wheels for all
+  three systems). It handles retries and new API versions; our own client would have to follow.
+Consequences: OpenAI and Google can be added behind `GapFiller`. Whether the answers are good is
+unknown until the user tries it with their own key.

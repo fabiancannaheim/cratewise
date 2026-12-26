@@ -183,6 +183,25 @@ test('moods: filter by one, then say what a track is', async ({ page }) => {
   await expect(closing).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('ask AI: off at first, then the price before anything is sent', async ({ page }) => {
+  await openLibrary(page)
+  const ask = async () => {
+    await page.getByRole('grid').getByRole('gridcell').nth(3).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: /^Ask AI/ }).click()
+  }
+  await ask()
+  await page.getByRole('dialog').getByRole('link', { name: 'Open settings' }).click()
+  await page.getByRole('checkbox', { name: 'Allow asking the AI' }).check()
+  await page.getByLabel('Most it may cost per month').fill('5')
+  await page.getByLabel('Most it may cost per month').press('Tab')
+  await page.goto('/#/library')
+  await ask()
+  await expect(page.getByRole('dialog')).toContainText('of $5.00')
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Ask for $0.02' })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('the view is kept: list, split, explore', async ({ page }) => {
   await openLibrary(page)
   await page.getByRole('button', { name: 'Explore', exact: true }).click()

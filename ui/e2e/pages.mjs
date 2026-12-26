@@ -18,6 +18,8 @@ export const PAGES = {
   mood: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Mood') },
   moods: { hash: 'library', view: 'explore', ready: (page) => page.getByRole('group', { name: 'Moods' }).scrollIntoViewIfNeeded() },
   moodfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Mood', exact: true }).first().click() },
+  askai: { hash: 'library', view: 'list', ready: (page) => openAskAi(page) },
+  ai: { hash: 'settings?to=ai' },
   drawer: { hash: 'library', ready: (page) => openDeck(page) },
   deck: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true) },
   details: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true, 'Details') },
@@ -43,6 +45,20 @@ export const PAGES = {
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
   advanced: { hash: 'settings', ready: (page) => page.getByRole('button', { name: /^Advanced/ }).click() },
+}
+
+/** @param {Page} page */
+async function openAskAi(page) {
+  await page.evaluate(() =>
+    fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Cratewise': '1' },
+      body: JSON.stringify({ online: { anthropic: true } }),
+    }),
+  )
+  await page.getByRole('grid').getByRole('gridcell').nth(3).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /^Ask AI/ }).click()
+  await page.getByText('Will cost about').waitFor()
 }
 
 /** @param {Page} page */
