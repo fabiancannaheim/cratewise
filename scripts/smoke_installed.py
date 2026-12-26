@@ -37,6 +37,13 @@ def answers() -> bool:
         return False
 
 
+def kill_window(app: subprocess.Popen[bytes]) -> None:
+    """End only the window, like a crash. An AppImage starts it as a process of its own."""
+    if sys.platform != "win32":
+        subprocess.run(["pkill", "-KILL", "-x", "Cratewise"], check=False)
+    app.kill()
+
+
 def main() -> int:
     program = sys.argv[1:]
     if not program:
@@ -65,7 +72,7 @@ def main() -> int:
             loaded = up and wait_for(lambda: all(part in text() for part in LOADED), 60)
             print(f"the window loaded the page: {loaded}")
         finally:
-            app.kill()
+            kill_window(app)
         gone = wait_for(lambda: not answers(), 20)
         print(f"nothing left running: {gone}")
         if not (loaded and gone):

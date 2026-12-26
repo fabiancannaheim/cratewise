@@ -43,7 +43,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb \
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb dbus \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 
       - name: Cache Rust packages
@@ -111,9 +111,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y ./dist/*.deb
-          xvfb-run -a uv run scripts/smoke_installed.py Cratewise
+          dbus-run-session -- xvfb-run -a uv run scripts/smoke_installed.py Cratewise
           chmod +x dist/*.AppImage
-          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a uv run scripts/smoke_installed.py ./dist/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a uv run scripts/smoke_installed.py ./dist/*.AppImage
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

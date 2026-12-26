@@ -48,6 +48,8 @@ def test_port_free_sees_a_listening_socket() -> None:
 
 def test_port_is_free_again_right_after_quitting() -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        if sys.platform != "win32":  # as every web server does
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind((launcher.HOST, 0))
         server.listen()
         port = server.getsockname()[1]
