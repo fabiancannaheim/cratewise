@@ -30,6 +30,7 @@ from cratewise.core.tracks import (
     facet_values,
     search_tracks,
     track_detail,
+    track_ids,
 )
 from cratewise.core.waveforms import ensure_waveform, small_waveforms
 from cratewise.paths import long_path
@@ -153,6 +154,15 @@ def tracks_list(
     except QueryError as e:
         raise HTTPException(400, str(e)) from e
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/tracks/ids")
+def tracks_ids(conn: Conn, query: Filters, sort: str = "artist", desc: bool = False) -> list[int]:
+    """Every track under the current filters, in the order of the list ("select all")."""
+    try:
+        return track_ids(conn, replace(query, sort=sort, desc=desc))
+    except QueryError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.get("/tracks/facets")

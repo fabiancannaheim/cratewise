@@ -382,6 +382,22 @@ def match_item(
     return best
 
 
+def match_entry(
+    item: dict[str, Any],
+    idx: LibraryIndex,
+    decisions: dict[str, list[tuple[int, str]]],
+) -> Verdict:
+    """An entry of an own playlist names its file. Everything else is looked up by song."""
+    if item.get("own"):
+        t = idx.tracks.get(item["track_id"] or 0)
+        if t is not None:
+            return Verdict("owned", t, "the file you chose")
+        # The file is gone: only the same recording may stand in, never another edit.
+        v = match_item(want_of(item), idx, {})
+        return v if v.status == "owned" else Verdict("missing")
+    return match_item(want_of(item), idx, decisions)
+
+
 # ---------------------------------------------------------------------- playlists
 
 
@@ -395,12 +411,18 @@ def load_decisions(conn: sqlite3.Connection) -> dict[str, list[tuple[int, str]]]
 
 
 def _items(conn: sqlite3.Connection, playlist_id: int) -> list[dict[str, Any]]:
+    own = conn.execute(
+        "SELECT 1 FROM playlists WHERE id = ? AND source = 'own'", (playlist_id,)
+    ).fetchone()
     rows = conn.execute(
         "SELECT position, external_id, artist, artists, title, mix, album, isrc, duration_s,"
-        " url, added_at FROM playlist_items WHERE playlist_id = ? ORDER BY position",
+        " url, added_at, track_id FROM playlist_items WHERE playlist_id = ? ORDER BY position",
         (playlist_id,),
     ).fetchall()
-    return [{**dict(r), "artists": json.loads(r["artists"] or "[]")} for r in rows]
+    return [
+        {**dict(r), "artists": json.loads(r["artists"] or "[]"), "own": own is not None}
+        for r in rows
+    ]
 
 
 def match_playlist(conn: sqlite3.Connection, playlist_id: int) -> list[dict[str, Any]]:
@@ -409,7 +431,11 @@ def match_playlist(conn: sqlite3.Connection, playlist_id: int) -> list[dict[str,
     decisions = load_decisions(conn)
     out = []
     for item in _items(conn, playlist_id):
-        v = match_item(want_of(item), idx, decisions)
+        v = match_entry(item, idx, decisions)
+        if item["own"] and v.track is not None:  # what the library calls it now
+            t = v.track
+            item |= {"artist": t.artist, "artists": [t.artist], "title": t.title or item["title"],
+                     "mix": t.mix, "duration_s": t.duration_s}  # fmt: skip
         item["match"] = {
             "status": v.status,
             "source": v.source,
@@ -442,7 +468,7 @@ def overviews(conn: sqlite3.Connection) -> dict[int, dict[str, Any]]:
         statuses: list[dict[str, Any]] = []
         covers: list[int] = []
         for it in _items(conn, pid):
-            v = match_item(want_of(it), idx, decisions)
+            v = match_entry(it, idx, decisions)
             statuses.append({"match": {"status": v.status}})
             t = v.track
             if (
@@ -473,7 +499,7 @@ def playlists_with_track(conn: sqlite3.Connection, track_id: int) -> list[dict[s
     for pl in conn.execute("SELECT id, name, source, image_url FROM playlists ORDER BY name"):
         hits = []
         for it in _items(conn, pl["id"]):
-            v = match_item(want_of(it), idx, decisions)
+            v = match_entry(it, idx, decisions)
             if v.track is not None and v.track.id == track_id and v.status != "missing":
                 hits.append((it["position"], v.status))
         if hits:

@@ -1,4 +1,4 @@
-"""Spotify connection and imported playlists (docs/PLAN_V2.md).
+"""Spotify connection, imported playlists (docs/PLAN_V2.md) and own playlists (M22).
 
 Login: POST /api/spotify/login returns Spotify's page; Spotify sends the browser back to
 GET /api/spotify/callback, which stores the token and returns to the Playlists page.
@@ -10,6 +10,8 @@ from __future__ import annotations
 import html
 import sqlite3
 import urllib.parse
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
@@ -18,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import playlist_export, playlist_match, playlists, spotify
+from cratewise.core import own_playlists, playlist_export, playlist_match, playlists, spotify
 
 router = APIRouter(prefix="/api", tags=["playlists"])
 
@@ -161,6 +163,77 @@ def playlists_list(conn: Conn) -> list[dict[str, Any]]:
         }
         for p in playlists.list_playlists(conn)
     ]
+
+
+class NewPlaylist(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(max_length=300)
+    track_ids: list[int] = Field(default=[], max_length=own_playlists.MAX_TRACKS)
+    from_playlist: int | None = None  # copy the songs of this one that are owned
+
+
+class Rename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(max_length=300)
+
+
+class AddTracks(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(min_length=1, max_length=own_playlists.MAX_TRACKS)
+
+
+class Arrange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    positions: list[int] = Field(max_length=own_playlists.MAX_TRACKS)
+    expected: int  # how many entries the page showed
+
+
+@contextmanager
+def _friendly() -> Iterator[None]:
+    try:
+        yield
+    except own_playlists.PlaylistChanged as e:
+        raise HTTPException(409, str(e)) from e
+    except playlists.PlaylistError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/playlists", status_code=201)
+def playlist_create(body: Annotated[NewPlaylist, Body()], conn: Conn) -> dict[str, Any]:
+    ids = list(body.track_ids)
+    if body.from_playlist is not None:
+        if playlists.get_playlist(conn, body.from_playlist) is None:
+            raise HTTPException(404, f"No playlist {body.from_playlist}.")
+        ids = own_playlists.owned_tracks(playlist_match.match_playlist(conn, body.from_playlist))
+    with _friendly():
+        return playlist_get(own_playlists.create(conn, body.name, ids), conn)
+
+
+@router.patch("/playlists/{playlist_id}")
+def playlist_rename(
+    playlist_id: int, body: Annotated[Rename, Body()], conn: Conn
+) -> dict[str, bool]:
+    with _friendly():
+        own_playlists.rename(conn, playlist_id, body.name)
+    return {"renamed": True}
+
+
+@router.post("/playlists/{playlist_id}/tracks")
+def playlist_add(
+    playlist_id: int, body: Annotated[AddTracks, Body()], conn: Conn
+) -> dict[str, int]:
+    with _friendly():
+        return own_playlists.add(conn, playlist_id, body.track_ids)
+
+
+@router.put("/playlists/{playlist_id}/tracks")
+def playlist_arrange(
+    playlist_id: int, body: Annotated[Arrange, Body()], conn: Conn
+) -> dict[str, Any]:
+    """New order; entries that aren't named leave the playlist."""
+    with _friendly():
+        own_playlists.arrange(conn, playlist_id, body.positions, body.expected)
+    return playlist_get(playlist_id, conn)
 
 
 @router.get("/playlists/{playlist_id}")
