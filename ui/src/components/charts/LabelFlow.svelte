@@ -82,7 +82,7 @@
         onfocus={() => (hover = l.id)}
         onblur={() => (hover = null)}
       >
-        <span class="clip">{l.name}</span><span class="num">{(now.get(l.id) ?? 0).toLocaleString()}</span>
+        <span class="clip">{l.name}</span>{' '}<span class="num">{(now.get(l.id) ?? 0).toLocaleString()}</span>
       </button>
     {/each}
   {/if}
