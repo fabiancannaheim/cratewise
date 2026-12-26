@@ -138,7 +138,7 @@
                   <div class="muted">{it.artist ?? 'Unknown artist'}</div>
                 {:else}<strong>No details yet</strong>{/if}
               </div>
-              <div class="faint small mono file" title={it.rel_path ?? it.filename}>{it.filename} · {duration(it.duration_s)}</div>
+              <div class="faint small file" title={it.rel_path ?? it.filename}>{it.filename} · {duration(it.duration_s)}</div>
             </div>
             <span class="spacer"></span>
             <a class="icon" href={href('library', { track: it.track_id })} title="Open in the library" aria-label="Open in the library"
@@ -163,7 +163,7 @@
                   <td class="from small muted">
                     {#if s.source === 'copy'}
                       <a href={href('library', { track: s.source_ref ?? '' })} title={s.ref_filename ?? ''}
-                        >{sourceName(s.source)}{#if s.ref_filename}: <span class="mono">{s.ref_filename}</span>{/if}</a
+                        >{sourceName(s.source)}{#if s.ref_filename}: {s.ref_filename}{/if}</a
                       >
                     {:else if s.url}
                       <a href={s.url} target="_blank" rel="noreferrer">{sourceName(s.source)} <ExternalLink size={11} /></a>

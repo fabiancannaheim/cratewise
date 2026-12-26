@@ -396,7 +396,7 @@
   {:else if label === 'Folder'}
     <span class="ellipsis folder" title={m.path}><Folder size={13} /> {dirOf(m)}</span>
   {:else}
-    <span class="ellipsis mono" title={m.path}>{m.filename}</span>
+    <span class="ellipsis" title={m.path}>{m.filename}</span>
   {/if}
 {/snippet}
 
@@ -585,8 +585,5 @@
   }
   .folder :global(svg) {
     vertical-align: -2px;
-  }
-  .mono {
-    font-size: var(--t-2);
   }
 </style>
