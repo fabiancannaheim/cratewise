@@ -2,8 +2,10 @@
   // Settings → Online services (M12, PLAN_ENRICH.md 11): each service switched on
   // separately (all off by default), the AcoustID keys (kept in the system's password
   // store, never shown again), identifying tracks, and the log of what was sent where.
+  // A pasted key is saved as soon as the field is left (or Enter, or Save), and when
+  // the page is left with a key still typed in: nothing typed is ever lost.
   import { onMount } from 'svelte'
-  import { Check, KeyRound, ScanSearch, Trash2 } from '@lucide/svelte'
+  import { Check, CircleAlert, KeyRound, LoaderCircle, ScanSearch, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { refreshCounts } from '../lib/counts.svelte'
@@ -38,11 +40,17 @@
   }
   const KEY_HELP: Record<string, { hint: string; link: string }> = {
     acoustid_client: { hint: 'From the application you registered at AcoustID.', link: 'https://acoustid.org/' },
-    acoustid_user: { hint: 'Your own key, on your AcoustID account page.', link: 'https://acoustid.org/' },
+    acoustid_user: {
+      hint: 'Your own key: log in at AcoustID (free account), it’s on your account page. Required from 1 January 2027.',
+      link: 'https://acoustid.org/',
+    },
   }
 
   let st = $state<Status | null>(null)
   let draft = $state<Record<string, string>>({})
+  let saving = $state<Record<string, boolean>>({})
+  let keyError = $state<Record<string, string>>({})
+  let check = $state<{ state: 'idle' | 'busy' | 'ok' | 'bad'; text: string }>({ state: 'idle', text: '' })
   let log = $state<Req[] | null>(null)
 
   async function load() {
@@ -54,10 +62,17 @@
   }
   onMount(() => {
     load()
-    return whenJobFinishes(() => {
+    const stop = whenJobFinishes(() => {
       load()
       if (log) loadLog()
     })
+    return () => {
+      stop()
+      // Leaving the page with a key typed but not saved yet: save it anyway.
+      for (const [name, value] of Object.entries(draft)) {
+        if (value?.trim() && !saving[name]) api.put(`/api/online/keys/${name}`, { value }).catch(() => {})
+      }
+    }
   })
 
   async function toggle(name: string, on: boolean) {
@@ -70,13 +85,31 @@
   }
 
   async function saveKey(name: string) {
+    const value = (draft[name] ?? '').trim()
+    if (!value || saving[name]) return
+    saving[name] = true
+    keyError[name] = ''
     try {
-      await api.put(`/api/online/keys/${name}`, { value: draft[name] ?? '' })
-      draft[name] = ''
-      toast('Key saved in the system password store.')
+      await api.put(`/api/online/keys/${name}`, { value })
+      if ((draft[name] ?? '').trim() === value) draft[name] = ''
       await load()
+      // Both keys there: ask AcoustID right away whether it takes them.
+      if (on('acoustid') && st && Object.values(st.keys).every((k) => k.set)) await checkKey()
+      else toast('Key saved in the system password store.')
     } catch (e) {
-      toast(errorText(e), { tone: 'error' })
+      keyError[name] = errorText(e)
+    } finally {
+      saving[name] = false
+    }
+  }
+
+  async function checkKey() {
+    check = { state: 'busy', text: 'Asking AcoustID…' }
+    try {
+      const r = await api.post<{ message: string }>('/api/online/keys/check', {})
+      check = { state: 'ok', text: r.message }
+    } catch (e) {
+      check = { state: 'bad', text: errorText(e) }
     }
   }
 
@@ -108,8 +141,10 @@
   }
 
   const on = (name: string) => st?.services.find((s) => s.name === name)?.enabled ?? false
-  const ready = $derived(!!st && on('musicbrainz'))
+  const keyMissing = $derived(!!st && on('acoustid') && Object.values(st.keys).some((k) => !k.set))
+  const ready = $derived(!!st && on('musicbrainz') && !keyMissing)
   const idn = $derived(st?.identify ?? {})
+  const sent = $derived(Object.values(st?.requests ?? {}).reduce((a, b) => a + b, 0))
   const identified = $derived((idn.auto ?? 0) + (idn.accepted ?? 0))
 
   $effect(() => {
@@ -148,13 +183,30 @@
               id={`key-${name}`}
               type="password"
               autocomplete="off"
-              placeholder={k.set ? '•••••••• saved (type to replace)' : 'paste the key'}
+              spellcheck="false"
+              placeholder={k.set ? '•••••••• saved (paste to replace)' : 'paste the key'}
               bind:value={draft[name]}
+              onchange={() => saveKey(name)}
+              onkeydown={(e) => e.key === 'Enter' && saveKey(name)}
             />
-            <button class="small" disabled={!draft[name]?.trim()} onclick={() => saveKey(name)}><KeyRound size={13} /> Save</button>
+            <button class="small" disabled={!draft[name]?.trim() || saving[name]} onclick={() => saveKey(name)}>
+              {#if saving[name]}<LoaderCircle size={13} class="spin" />{:else}<KeyRound size={13} />{/if} Save
+            </button>
             {#if k.set}<button class="small" onclick={() => removeKey(name)} aria-label={`Remove ${k.label}`}><Trash2 size={13} /></button>{/if}
           </div>
-          {#if k.set}<span class="small tone-ok"><Check size={13} /> saved in the system password store</span>{/if}
+          {#if keyError[name]}
+            <span class="small tone-bad" role="alert"><CircleAlert size={13} /> Not saved: {keyError[name]}</span>
+          {:else if k.set}
+            <span class="small tone-ok"><Check size={13} /> saved in the system password store</span>
+          {/if}
+          {#if name === 'acoustid_user' && on('acoustid') && Object.values(st.keys).every((x) => x.set)}
+            <div class="check small">
+              <button class="small" disabled={check.state === 'busy'} onclick={checkKey}><ShieldCheck size={13} /> Check key</button>
+              {#if check.state === 'busy'}<span class="muted" aria-live="polite">{check.text}</span>
+              {:else if check.state === 'ok'}<span class="tone-ok" aria-live="polite"><Check size={13} /> {check.text}</span>
+              {:else if check.state === 'bad'}<span class="tone-bad" role="alert"><CircleAlert size={13} /> {check.text}</span>{/if}
+            </div>
+          {/if}
         {/if}
         <div class="small muted">{KEY_HELP[name].hint} <a href={KEY_HELP[name].link} target="_blank" rel="noreferrer">Open AcoustID</a></div>
       </div>
@@ -175,11 +227,12 @@
   <div class="btns">
     <button class="primary" disabled={!ready} onclick={() => identify(false)}><ScanSearch size={15} /> Identify new tracks</button>
     <button disabled={!ready} onclick={() => identify(true)} title="Everything you haven't confirmed or rejected yourself">Look up all again</button>
-    {#if !ready}<span class="small muted">Switch on MusicBrainz (and AcoustID for tracks without ISRC) first.</span>{/if}
+    {#if keyMissing}<span class="small muted">Paste both AcoustID keys above first (or switch AcoustID off).</span>
+    {:else if !ready}<span class="small muted">Switch on MusicBrainz (and AcoustID for tracks without ISRC) first.</span>{/if}
   </div>
 
   <details ontoggle={(e) => (e.target as HTMLDetailsElement).open && !log && loadLog()}>
-    <summary class="small">What was sent ({Object.values(st.requests).reduce((a, b) => a + b, 0).toLocaleString()} requests)</summary>
+    <summary class="small">What was sent ({sent.toLocaleString()} {sent === 1 ? 'request' : 'requests'})</summary>
     <p class="small muted">Identifies itself as <span class="mono">{st.user_agent}</span>. Keys are never logged.</p>
     {#if log}
       <table class="plain small">
@@ -245,6 +298,28 @@
   .keyrow input {
     flex: 1;
     max-width: 24rem;
+  }
+  .check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 0.35rem;
+  }
+  .check span,
+  .tone-bad,
+  .tone-ok {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+  }
+  :global(.spin) {
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .btns {
     display: flex;

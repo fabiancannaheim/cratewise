@@ -13,6 +13,7 @@ import os
 SERVICE = "cratewise"
 KEYS = {
     "acoustid_client": "AcoustID application key",
+    # Required for lookups from 1 January 2027 (PLAN_ENRICH.md, Q12).
     "acoustid_user": "AcoustID user key",
 }
 
@@ -65,11 +66,18 @@ def set_key(name: str, value: str) -> None:
         import keyring
 
         keyring.set_password(SERVICE, name, value)
+        stored = keyring.get_password(SERVICE, name)
     except Exception as e:
         raise KeyStoreError(
             "This computer's password store can't be used "
             f"({type(e).__name__}). Set the environment variable {env_name(name)} instead."
         ) from None
+    if (stored or "").strip() != value:
+        # Saved "successfully" but not there: a store that silently drops passwords.
+        raise KeyStoreError(
+            "The password store didn't keep the key. "
+            f"Set the environment variable {env_name(name)} instead."
+        )
 
 
 def delete_key(name: str) -> None:

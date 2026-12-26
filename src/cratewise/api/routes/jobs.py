@@ -14,7 +14,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cratewise.api.deps import app_paths, db, runner
-from cratewise.config import AppPaths
+from cratewise.config import AppPaths, ConfigError, load_config
+from cratewise.core import identify, online
 from cratewise.core.jobs import (
     ACTIVE_STATUSES,
     JobError,
@@ -116,7 +117,18 @@ def _job_or_404(conn: sqlite3.Connection, job_id: int) -> dict[str, Any]:
 
 
 @router.post("", status_code=202)
-def start_job(body: JobRequest, conn: Conn, jobs: Runner) -> dict[str, Any]:
+def start_job(
+    body: JobRequest,
+    conn: Conn,
+    jobs: Runner,
+    paths: Annotated[AppPaths, Depends(app_paths)],
+) -> dict[str, Any]:
+    if body.kind == "identify":
+        # Say what's missing right away, not as a failed job a moment later.
+        try:
+            identify.check_ready(load_config(paths.config_file).online)
+        except (online.OnlineError, ConfigError) as e:
+            raise HTTPException(400, str(e)) from e
     params = body.params.model_dump(exclude_none=True)
     job_id = jobs.submit(body.kind, params)
     return _job_or_404(conn, job_id)

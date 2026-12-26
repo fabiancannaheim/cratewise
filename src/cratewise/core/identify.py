@@ -306,7 +306,86 @@ def mb_isrc(client: online.Client, isrc: str, track_id: int | None) -> list[Cand
 
 
 class KeyMissing(online.OnlineError):
-    pass
+    """The AcoustID key is missing or AcoustID doesn't accept it: stops the whole job."""
+
+
+def _missing(which: str) -> str:
+    return (
+        f"The AcoustID {which} is missing. Paste it in Settings → Online services (it's "
+        "saved as soon as you leave the field), or switch AcoustID off to look up files "
+        "with an ISRC only."
+    )
+
+
+# AcoustID's own error codes: 4 invalid API key, 6 invalid user key, 21 user key
+# required (from 1 January 2027).
+_ACOUSTID_BAD_KEY = {4: "application key", 6: "user key", 21: "user key"}
+# Any track id in the right shape: a lookup by track id is the cheapest request that
+# makes AcoustID check the key.
+_PROBE_TRACK = "9ff43b6a-4f16-427c-93c2-92307ca505e0"
+
+
+def check_ready(oc: OnlineConfig) -> None:
+    """Before a run: everything needed is switched on and the key is there."""
+    if not online.enabled(oc, "musicbrainz"):
+        raise online.ServiceOff(
+            "Switch on MusicBrainz in Settings → Online services to identify tracks."
+        )
+    if online.enabled(oc, "acoustid"):
+        _keys()
+
+
+def _keys() -> tuple[str, str]:
+    """(application key, user key); KeyMissing names the one that's missing."""
+    app = keystore.get_key("acoustid_client")
+    if not app:
+        raise KeyMissing(_missing("application key"))
+    user = keystore.get_key("acoustid_user")
+    if not user:
+        raise KeyMissing(_missing("user key"))
+    return app, user
+
+
+def _bad_key(e: online.OnlineError) -> KeyMissing | None:
+    """A key problem hidden in an AcoustID error, or None."""
+    code, text = e.code, str(e).casefold()
+    which = _ACOUSTID_BAD_KEY.get(code or 0)
+    if which is None and ("api key" in text or "user key" in text):
+        which = "user key" if "user" in text else "application key"
+    if which is None and e.status not in (401, 403):
+        return None
+    return KeyMissing(
+        f"AcoustID doesn't accept the {which or 'key'}. Check it in Settings → Online "
+        "services (copy it again from acoustid.org, without spaces).",
+        e.status,
+    )
+
+
+def _error_in_answer(status: int, data: Any) -> None:
+    """AcoustID can also say "error" in a normal answer: raise it like an HTTP error."""
+    if isinstance(data, dict) and data.get("status") == "error":
+        err = data.get("error")
+        err = err if isinstance(err, dict) else {}
+        code = err.get("code") if isinstance(err.get("code"), int) else None
+        e = online.OnlineError(f"AcoustID error: {err.get('message') or 'no details'}",
+                               status, code)  # fmt: skip
+        raise _bad_key(e) or e
+
+
+def check_acoustid_key(client: online.Client) -> None:
+    """Ask AcoustID whether it accepts the application key (one small request).
+    Raises KeyMissing when it's missing or refused, OnlineError when AcoustID can't be
+    reached."""
+    app, user = _keys()
+    try:
+        status, data = client.request(
+            "acoustid", f"{online.ACOUSTID_URL}/lookup",
+            form={"client": app, "user": user, "trackid": _PROBE_TRACK},
+            headers={"Acoustid-User-Key": user}, what="key check",
+        )  # fmt: skip
+    except online.OnlineError as e:
+        raise (_bad_key(e) or e) from None
+    _error_in_answer(status, data)
 
 
 def acoustid_lookup(
@@ -316,25 +395,17 @@ def acoustid_lookup(
     hit = online.cache_get(client.conn, "acoustid", key)
     if hit is not None:
         return parse_acoustid(hit[1])
-    app = keystore.get_key("acoustid_client")
-    if not app:
-        raise KeyMissing("The AcoustID application key is missing. Add it in Settings.")
-    headers = {}
-    user = keystore.get_key("acoustid_user")
-    if user:
-        headers["Acoustid-User-Key"] = user
-    form = {"client": app, "duration": str(duration), "fingerprint": fp, "meta": "recordings"}
-    if user:
-        form["user"] = user
+    app, user = _keys()
+    form = {"client": app, "user": user, "duration": str(duration), "fingerprint": fp,
+            "meta": "recordings"}  # fmt: skip
     try:
         status, data = client.request(
-            "acoustid", f"{online.ACOUSTID_URL}/lookup", form=form, headers=headers,
-            what="fingerprint lookup", track_id=track_id,
+            "acoustid", f"{online.ACOUSTID_URL}/lookup", form=form,
+            headers={"Acoustid-User-Key": user}, what="fingerprint lookup", track_id=track_id,
         )  # fmt: skip
     except online.OnlineError as e:
-        if e.status == 400 and "key" in str(e).casefold():
-            raise KeyMissing(f"{e} Check the AcoustID keys in Settings.") from None
-        raise
+        raise (_bad_key(e) or e) from None
+    _error_in_answer(status, data)
     if status == 404 or not isinstance(data, dict) or data.get("status") != "ok":
         data = {"status": "ok", "results": []}
     online.cache_put(client.conn, "acoustid", key, 200, data)
@@ -548,10 +619,7 @@ def run(
     client: online.Client | None = None,
 ) -> dict[str, Any]:
     oc: OnlineConfig = cfg.online
-    if not online.enabled(oc, "musicbrainz"):
-        raise online.ServiceOff(
-            "Switch on MusicBrainz in Settings → Online services to identify tracks."
-        )
+    check_ready(oc)
     client = client or online.Client(conn, oc)
     use_acoustid = online.enabled(oc, "acoustid")
     rows = _todo(conn, params)

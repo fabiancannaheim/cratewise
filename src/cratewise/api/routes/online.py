@@ -60,6 +60,17 @@ def key_set(name: str, body: KeyBody) -> dict[str, Any]:
     return {"name": name, "set": keystore.key_source(name)}
 
 
+@router.post("/online/keys/check")
+def key_check(conn: Conn, paths: Paths) -> dict[str, Any]:
+    """Ask AcoustID whether it accepts the saved application key (one request)."""
+    cfg = _config(paths)
+    try:
+        identify.check_acoustid_key(online.Client(conn, cfg.online))
+    except online.OnlineError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"ok": True, "message": "AcoustID accepts both keys."}
+
+
 @router.delete("/online/keys/{name}")
 def key_delete(name: str) -> dict[str, Any]:
     if name not in keystore.KEYS:

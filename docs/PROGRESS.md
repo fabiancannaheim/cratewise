@@ -311,4 +311,12 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-26 — Better files plan settled with the user: version families dropped;
   M19–M21 and the quick win come after the whole Enrich plan; answers Q-B1–Q-B7 in
   PLAN_UPGRADE.md section 8.
+- 2026-12-26 — M12 fix after the user's test ("Missing keys", keys gone after leaving
+  Settings): the keys were never saved (a separate Save click per key was needed; typed
+  text was lost when leaving the page). Now: saved when the field is left, on Enter, and
+  when the page is left; the store is read back after saving; a "Check key" button (and an
+  automatic check after saving) asks AcoustID whether it accepts the key; Identify is
+  refused right away when the key is missing; AcoustID's error codes tell "missing" from
+  "not accepted" (also AcoustID's "user key required" from 1 January 2027). Browser-checked
+  on a separate password-store entry. Next: the user tests M12 again.
 

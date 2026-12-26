@@ -67,9 +67,10 @@ class OnlineError(Exception):
 
     user_facing = True
 
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(self, message: str, status: int | None = None, code: int | None = None) -> None:
         super().__init__(message)
         self.status = status
+        self.code = code  # the service's own error code, when it sends one
 
 
 class ServiceOff(OnlineError):
@@ -254,7 +255,9 @@ class Client:
                     pause = _retry_after(e.headers.get("Retry-After"), attempt)
                     slow_down(self.conn, service, pause)
                     continue
-                raise OnlineError(_error_text(label, status, body), status) from None
+                raise OnlineError(
+                    _error_text(label, status, body), status, _error_code(body)
+                ) from None
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 self._log(service, what, track_id, None, started)
                 if attempt < MAX_ATTEMPTS - 1:
@@ -302,6 +305,15 @@ def _retry_after(value: str | None, attempt: int) -> float:
         return min(MAX_WAIT_S, max(0.5, float(value))) if value else _backoff(attempt)
     except ValueError:
         return _backoff(attempt)
+
+
+def _error_code(body: bytes) -> int | None:
+    try:
+        err = json.loads(body).get("error")
+        code = err.get("code") if isinstance(err, dict) else None
+    except (ValueError, AttributeError):
+        return None
+    return code if isinstance(code, int) else None
 
 
 def _error_text(label: str, status: int, body: bytes) -> str:

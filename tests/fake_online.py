@@ -105,6 +105,7 @@ class FakeOnline:
         self.covers = {"release/rel-single"}
         self.fail_next = 0
         self.bad_key = False
+        self.error_in_answer: dict[str, Any] | None = None  # AcoustID: 200 with an error
         self.jpeg = _jpeg()
 
     @property
@@ -124,6 +125,8 @@ class FakeOnline:
                     {"status": "error", "error": {"code": 4, "message": "invalid API key"}},
                     "json",
                 )
+            if self.error_in_answer:
+                return 200, {"status": "error", "error": self.error_in_answer}, "json"
             results = self.acoustid.get(int(form.get("duration", "0")), [])
             return 200, {"status": "ok", "results": results}, "json"
         if path.startswith("/mb/recording/"):

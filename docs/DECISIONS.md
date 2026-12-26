@@ -833,3 +833,14 @@ building)
   (no auto gain in use); a Spotify radio edit may use the owned extended mix (already
   so).
 
+## D-042 AcoustID keys: saved without a Save click, checked with AcoustID
+2026-12-26 · accepted
+- The user's M12 test failed: the pasted keys were never stored (a Save click per key
+  was needed and was easy to miss). Keys are now saved when the field is left, on Enter,
+  or when the page is left; the password store is read back to confirm.
+- "Check key" sends one lookup by track id (no fingerprint) so AcoustID checks the key;
+  error codes 4 / 6 / 21 (application key / user key / user key required) are reported
+  as "not accepted", separate from "missing". A missing key refuses the identify job
+  before it starts. Both keys are required (AcoustID needs the user key for lookups from
+  1 January 2027, Q12).
+

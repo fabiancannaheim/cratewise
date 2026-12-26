@@ -203,6 +203,7 @@ def test_clear_match_fills_gaps_but_never_replaces_a_tag(
     assert json.loads(t["value_sources"])["label"] == "musicbrainz"
     # the keys went along, but never into the log (R8)
     assert fake.forms[0]["client"] == APP_KEY
+    assert fake.forms[0]["user"] == USER_KEY
     assert fake.headers[0].get("Acoustid-User-Key") == USER_KEY
     log = json.dumps([dict(r) for r in conn.execute("SELECT * FROM request_log")])
     assert APP_KEY not in log and USER_KEY not in log
@@ -326,12 +327,51 @@ def test_missing_or_wrong_key_stops_the_job(
 ) -> None:
     strobe(conn, music)
     fake.bad_key = True
-    with pytest.raises(identify.KeyMissing, match="AcoustID"):
+    with pytest.raises(identify.KeyMissing, match="doesn't accept the application key"):
+        run(conn, paths, on())
+    fake.bad_key = False
+    fake.error_in_answer = {"code": 21, "message": "user key required"}
+    with pytest.raises(identify.KeyMissing, match="doesn't accept the user key"):
+        run(conn, paths, on())
+    fake.error_in_answer = None
+    calls = len(fake.calls)
+    monkeypatch.delenv(keystore.env_name("acoustid_user"))
+    with pytest.raises(identify.KeyMissing, match="user key is missing"):
         run(conn, paths, on())
     monkeypatch.delenv(keystore.env_name("acoustid_client"))
     monkeypatch.setattr(keystore, "get_key", lambda name: None)
+    with pytest.raises(identify.KeyMissing, match="application key is missing"):
+        run(conn, paths, on())
+    assert len(fake.calls) == calls  # stopped before asking anything
+    # AcoustID switched off: no key needed (files with an ISRC are still looked up)
+    assert run(conn, paths, on(acoustid=False))["tracks"] == 1
+
+
+def test_bad_key_inside_a_normal_answer(
+    conn: sqlite3.Connection, paths: AppPaths, music: Path, fake: FakeOnline
+) -> None:
+    strobe(conn, music)
+    fake.error_in_answer = {"code": 4, "message": "invalid API key"}
     with pytest.raises(identify.KeyMissing, match="application key"):
         run(conn, paths, on())
+    fake.error_in_answer = {"code": 3, "message": "invalid fingerprint"}
+    errors: list[str] = []
+    client = online.Client(conn, on().online, sleep=lambda s: None)
+    res = identify.run(conn, on(), paths.data_dir, {}, client=client,
+                       error=lambda msg, **kw: errors.append(msg))  # fmt: skip
+    assert res["failed"] == 1 and "invalid fingerprint" in errors[0]
+
+
+def test_check_key(conn: sqlite3.Connection, fake: FakeOnline) -> None:
+    client = online.Client(conn, on().online)
+    identify.check_acoustid_key(client)
+    assert fake.forms[-1]["client"] == APP_KEY and "trackid" in fake.forms[-1]
+    assert fake.forms[-1]["user"] == USER_KEY
+    fake.bad_key = True
+    with pytest.raises(identify.KeyMissing, match="doesn't accept"):
+        identify.check_acoustid_key(client)
+    with pytest.raises(online.ServiceOff):
+        identify.check_acoustid_key(online.Client(conn, on(acoustid=False).online))
 
 
 def test_busy_service_is_retried_and_slowed_down(
@@ -393,6 +433,11 @@ def test_keys_from_store_or_environment(monkeypatch: pytest.MonkeyPatch) -> None
         keystore.set_key("acoustid_client", "has space")
     keystore.delete_key("acoustid_client")
     assert store == {}
+    # a store that says "saved" but doesn't keep it is reported, not trusted
+    monkeypatch.delenv(keystore.env_name("acoustid_client"))
+    monkeypatch.setattr(keyring, "set_password", lambda s, n, v: None)
+    with pytest.raises(keystore.KeyStoreError, match="didn't keep"):
+        keystore.set_key("acoustid_client", "abc123")
 
 
 def test_online_api_keys_and_status(monkeypatch: pytest.MonkeyPatch, paths: AppPaths) -> None:
@@ -416,6 +461,24 @@ def test_online_api_keys_and_status(monkeypatch: pytest.MonkeyPatch, paths: AppP
         st = client.get("/api/online").json()
         assert st["services"][0]["enabled"] is True
         assert st["identify"]["not_tried"] == 0
+
+
+def test_identify_job_refused_right_away_without_key(
+    monkeypatch: pytest.MonkeyPatch, paths: AppPaths
+) -> None:
+    monkeypatch.setattr(keystore, "get_key", lambda name: None)
+    with TestClient(create_app(paths=paths), base_url=BASE) as client:
+        job = {"kind": "identify", "params": {}}
+        r = client.post("/api/jobs", headers=WRITE, json=job)
+        assert r.status_code == 400 and "MusicBrainz" in r.json()["detail"]
+        client.put("/api/settings", headers=WRITE,
+                   json={"online": {"acoustid": True, "musicbrainz": True}})  # fmt: skip
+        r = client.post("/api/jobs", headers=WRITE, json=job)
+        assert r.status_code == 400 and "key is missing" in r.json()["detail"]
+        r = client.post("/api/online/keys/check", headers=WRITE)
+        assert r.status_code == 400 and "key is missing" in r.json()["detail"]
+        client.put("/api/settings", headers=WRITE, json={"online": {"acoustid": False}})
+        assert client.post("/api/jobs", headers=WRITE, json=job).status_code == 202
 
 
 # ---------------------------------------------------------------------- uses
