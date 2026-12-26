@@ -764,3 +764,26 @@ building)
 - **Playlist matching:** every ISRC found for a file counts (a recording can have several).
 - **User-Agent:** `Cratewise/<version> ( <project URL> )`, the public repository; never
   the user's email.
+
+## D-039 M18: own export.pdb / ANLZ writer, own beat grid
+2026-12-26 · accepted (spike stage; hardware test pending)
+- **No library dependency.** No maintained Python package writes `export.pdb`
+  (`rekordbox-pdb` and `rekordcrate` aren't on PyPI; `pyrekordbox` reads ANLZ and
+  master.db but doesn't write the device database). Cratewise has its own writer in
+  `core/usb/pdb.py` and `core/usb/anlz.py`, from the crate-digger Kaitai spec and Deep
+  Symmetry's analysis. Third-party exports were used as data only (never run).
+- **Checked byte for byte** against real Rekordbox exports during development: an empty
+  export is reproduced exactly; track, artist, label and key rows, and the fixed ANLZ
+  tags (header, path, seek index, beat grid, empty cue lists), match. Real export files
+  aren't in the repo (licence); repo tests use our own reader.
+- **What's written:** `export.pdb` (no `exportExt.pdb`), ANLZ `.DAT` + `.EXT` (no
+  `.2EX`, no song structure: the XDJ-1000MK2 doesn't use them), the files under
+  `Contents/<artist>/<album>/`, and `PIONEER/cratewise-export.json`.
+- **Waveform colours** are Cratewise's approximation (low/mid/high from three filter
+  bands); players draw bytes 3–5 of the colour preview, which is what's filled
+  meaningfully. Looks may differ from Rekordbox; the grid is what matters to the user.
+- **Own beat grid** (`core/usb/grid.py`): constant tempo, lined up with the bass attacks
+  (all attacks would sit on off-beat hi-hats), round tempo preferred, downbeat by bass
+  energy. Rekordbox's own grids (D-036 option 1) come next and win when present.
+- **Safety:** sources only read; Rekordbox sticks refused; temp name + rename,
+  database last; same-size files not copied again.

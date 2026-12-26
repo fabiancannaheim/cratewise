@@ -4,10 +4,11 @@ Update at the end of every work session.
 
 ## Current milestone
 
-M12 — Identify online (docs/PLAN_ENRICH.md, D-038): built; waiting for the user to enter the
-AcoustID keys and identify the test copy (calibration, Q1). Then M18 USB export
-(user, 2026-12-26). Later: polish the genre map (M15). Still open from
-earlier: M9's check on a real playlist (≥ 90 % agreement).
+M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-036, D-039): spike stage.
+Database writer, analysis files, own beat grid and the export itself are built and
+tested; next is the user's hardware test with `scripts/usb_spike.py` (see Reminders).
+M12 is built and waits for the user's test. Later: polish the genre map (M15). Still
+open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 ## Status
 
@@ -34,7 +35,7 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M11 Value layers + review | ☑ user: everything works (2026-12-25) |
 | M12 Identify online | ◐ built (2026-12-26); waiting for the user's keys and a test-copy run |
 | M15 Own genre tree | ◐ built, CI green; works for the user; genre map to polish later |
-| M18 USB export (XDJ-1000MK2) | ☐ planned (docs/PLAN_USB.md); Q-U1–Q-U5 answered; after M12 |
+| M18 USB export (XDJ-1000MK2) | ◐ spike built (2026-12-26): writer, analysis files, own grid; waiting for the user's XDJ test |
 
 ## Reminders: the user still has to test
 
@@ -44,6 +45,15 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
   then report accepted / asked / not found and spot-check. After that: calibrate the
   thresholds and run Q1 (50 tracks, our fingerprints vs. `fpcalc <file>`; needs the
   user's OK for the real lookups).
+
+- **M18 USB spike on the XDJ-1000MK2.** With an empty USB stick (FAT32), in PowerShell
+  in the repo folder: `uv run scripts/usb_spike.py --out E:\ "<track1>" "<track2>" "<track3>"`
+  (E: = the stick; 3–5 tracks from the test copy, MP3 and WAV, ideally some that
+  Rekordbox already analysed). Then on the XDJ: is the stick recognised, does the
+  "Cratewise test" playlist show, do the tracks play, are BPM / waveform shown, and does
+  quantize / the beat counter land on the right beat? Best also a reference: the same
+  tracks exported with Rekordbox to a second stick, and a copy of its `PIONEER` folder
+  for comparison.
 
 ## Open questions for the user
 
@@ -277,3 +287,10 @@ earlier: M9's check on a real playlist (≥ 90 % agreement).
   online client, identify job, keys via `keyring`, review / drawer / settings UI,
   found ISRCs in playlist matching. 617 tests pass; axe clean. Next: the user enters the
   keys and identifies the test copy; calibrate; Q1.
+- 2026-12-26 — M18 spike (D-039): own `export.pdb` writer (byte-identical to an empty
+  Rekordbox export; rows match a real one), ANLZ `.DAT`/`.EXT` writer (fixed tags match
+  Rekordbox's; waveforms from three bands), own beat grid (bass-aligned, round tempo,
+  downbeat), export to a stick folder (sources read-only, Rekordbox sticks refused, temp
+  names, database last), `scripts/usb_spike.py`. Tried on 3 test-copy tracks into a
+  scratch folder: grids 122 / 123 / 124 BPM, confidence 0.76–0.94. Next: the user's XDJ
+  test; then Rekordbox 7's own grids (read-only), the export job and UI.

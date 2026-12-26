@@ -1,6 +1,7 @@
 # Plan: USB export for CDJs / XDJs (M18)
 
-Status: **proposed** (2026-12-25, D-036). Docs only: no code or dependencies yet.
+Status: **spike built** (2026-12-26, D-036, D-039): own writer for `export.pdb` and ANLZ,
+own beat grid, export to a stick folder, `scripts/usb_spike.py`. Waiting for the hardware test.
 
 ## 1. What the user wants
 
