@@ -490,6 +490,9 @@ def inherit_to_keeper(conn: sqlite3.Connection, group_id: int) -> int:
     if g is None or g[0] is None:
         return 0
     keeper = int(g[0])
+    from cratewise.core import labels
+
+    labels.inherit(conn, group_id, keeper)  # labels and genres the user set
     rows = conn.execute(
         """SELECT v.* FROM track_values v JOIN duplicate_members m ON m.track_id = v.track_id
            JOIN tracks t ON t.id = v.track_id
@@ -537,6 +540,9 @@ def inherit_to_keeper(conn: sqlite3.Connection, group_id: int) -> int:
 
 def drop_inherited(conn: sqlite3.Connection, restored_track_id: int) -> int:
     """A quarantined copy came back (undo): remove what its resolve copied to keepers."""
+    from cratewise.core import labels
+
+    labels.drop_inherited(conn, restored_track_id)
     keepers = [
         int(r[0])
         for r in conn.execute(

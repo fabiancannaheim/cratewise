@@ -255,7 +255,7 @@ validated colours, hover on everything).
 - Tables: `label_sets(id, key, name)`, `labels(id, set_id, name, name_norm, sort)`,
   `track_labels(track_id, label_id, source, confidence, status)`.
 - Sources: the user; M13 model outputs through rules (e.g. "sunset" from arousal ×
-  valence × BPM, to be designed in M17); tag names mapped with `target_kind = label`.
+  valence × BPM; built, D-049); tag names mapped with `target_kind = label`.
 - Filters work like genres without the descendant part (`label=…`, `label_not=…`).
 - The genre tree never contains these; the Unmapped list can send a name there.
 

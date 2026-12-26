@@ -8,6 +8,7 @@
   import PageHeader from '../components/PageHeader.svelte'
   import Select from '../components/Select.svelte'
   import DiscogsData from '../components/DiscogsData.svelte'
+  import LabelLists from '../components/LabelLists.svelte'
   import SoundModels from '../components/SoundModels.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
   import ValueSources from '../components/ValueSources.svelte'
@@ -285,6 +286,12 @@
       <section id="sound">
         <h2>Sound models</h2>
         <SoundModels />
+      </section>
+
+      <section id="labels">
+        <h2>Moods, times and set roles</h2>
+        <p class="intro">Your lists. With the sound models, Cratewise guesses the ones it came with; labels you add are for you to set.</p>
+        <LabelLists />
       </section>
 
       <section id="discogs">

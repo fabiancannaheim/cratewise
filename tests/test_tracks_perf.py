@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from cratewise.core import genres
+from cratewise.core import genres, labels
 from cratewise.core.explore import facets, song_map
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
@@ -94,6 +94,14 @@ def big_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
     start = time.perf_counter()
     genres.ensure_seeded(conn)  # seeds the tree and resolves all 50k tracks' genres
     print(f"genre recompute 50k: {time.perf_counter() - start:.1f} s")
+    labels.ensure_seeded(conn)
+    ids = [r[0] for r in conn.execute("SELECT id FROM labels")]
+    conn.executemany(
+        "INSERT OR IGNORE INTO track_labels (track_id, label_id, source, confidence, status,"
+        " shown, created_at) VALUES (?, ?, 'rule', 0.7, 'auto', 1, 'now')",
+        [(t, rnd.choice(ids)) for t in range(1, N_TRACKS + 1) for _ in range(4)],
+    )
+    conn.commit()
     conn.execute("ANALYZE")
     conn.close()
     return db_file
@@ -174,6 +182,7 @@ def test_chart_counts_speed_50k(big_db: Path) -> None:
         "everything": TrackQuery(),
         "tempo": TrackQuery(bpm_min=122, bpm_max=126),
         "genre and search": TrackQuery(genres=[house], q="night"),
+        "moods": TrackQuery(feel=[1, 2, 12]),
     }.items():
         counts, elapsed = timed(partial(facets, conn, q))
         assert counts["total"] > 0, name

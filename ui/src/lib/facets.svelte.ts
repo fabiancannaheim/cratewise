@@ -12,6 +12,7 @@ export type Facets = {
   format: Counted[]
   quality: Counted[]
   genre: Counted<number>[]
+  feel: Counted<number>[]
 }
 
 export const facets = $state<{ all: Facets | null; now: Facets | null; loading: boolean; error: boolean }>({

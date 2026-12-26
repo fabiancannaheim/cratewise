@@ -23,6 +23,7 @@
   import Volume from './Volume.svelte'
   import Spectrum from './Spectrum.svelte'
   import TrackFields from './TrackFields.svelte'
+  import TrackLabels from './TrackLabels.svelte'
   import TrackGenres from './TrackGenres.svelte'
   import TrackIdentity from './TrackIdentity.svelte'
   import Waveform from './Waveform.svelte'
@@ -41,6 +42,7 @@
     { id: 'overview', label: 'Overview' },
     { id: 'details', label: 'Details' },
     { id: 'sound', label: 'Sound' },
+    { id: 'mood', label: 'Mood' },
     { id: 'file', label: 'File' },
   ] as const
   type Tab = (typeof TABS)[number]['id']
@@ -311,6 +313,8 @@
               <p class="muted">{t.bpm && t.key_camelot ? 'Nothing in your library fits its key and tempo yet.' : 'Shown once tempo and key are known.'}</p>
             {/if}
           </div>
+        {:else if tab === 'mood'}
+          <div class="wide"><TrackLabels trackId={t.id} copies={copies.map((c) => c.id)} /></div>
         {:else if tab === 'details'}
           <div><TrackFields trackId={t.id} onchange={() => load(trackId)} /></div>
           <div>
@@ -535,6 +539,9 @@
     padding: var(--s-5) 0 var(--s-6);
     /* Fades out at the bottom: there may be more to scroll to. */
     mask-image: linear-gradient(black calc(100% - var(--s-6)), transparent);
+  }
+  .wide {
+    grid-column: 1 / -1;
   }
   .panel > * {
     min-width: 0;

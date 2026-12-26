@@ -61,7 +61,35 @@ def facets(conn: sqlite3.Connection, query: TrackQuery) -> dict[str, Any]:
         for name in names:
             out.setdefault(name, [])
     out["genre"] = _genre_counts(conn, replace(query, **_GENRE_FIELDS))
+    out["feel"] = _label_counts(conn, query)
     return out
+
+
+def _label_counts(conn: sqlite3.Connection, query: TrackQuery) -> list[dict[str, Any]]:
+    """Tracks per label. Each list ignores its own chosen labels and keeps the others'."""
+    set_of = dict(conn.execute("SELECT id, set_id FROM labels").fetchall())
+    out = []
+    sets = {set_of[x] for x in query.feel if x in set_of}
+    if rest := sorted(set(set_of.values()) - sets):  # the lists nothing is chosen from
+        out += _in_lists(conn, query, rest)
+    for set_id in sorted(sets):
+        others = [x for x in query.feel if set_of.get(x) != set_id]
+        out += _in_lists(conn, replace(query, feel=others), [set_id])
+    return out
+
+
+def _in_lists(
+    conn: sqlite3.Connection, query: TrackQuery, set_ids: list[int]
+) -> list[dict[str, Any]]:
+    where, args = build_where(query)
+    rows = conn.execute(
+        "SELECT tl.label_id, COUNT(*) FROM track_labels tl WHERE tl.shown = 1 AND tl.label_id IN"
+        f" (SELECT id FROM labels WHERE set_id IN ({', '.join('?' * len(set_ids))}))"
+        # "+": go through each label once, not through all tracks for every label (10x slower).
+        f" AND +tl.track_id IN (SELECT t.id FROM tracks AS t{where}) GROUP BY tl.label_id",
+        [*set_ids, *args],
+    )
+    return [{"value": r[0], "n": r[1]} for r in rows]
 
 
 def _genre_counts(conn: sqlite3.Connection, query: TrackQuery) -> list[dict[str, Any]]:

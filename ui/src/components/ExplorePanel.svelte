@@ -8,7 +8,10 @@
   } from '../lib/facets.svelte'
   import { VERDICTS } from '../lib/format'
   import { href } from '../lib/router.svelte'
+  import { labelState, loadLabels } from '../lib/labels.svelte'
   import GenreRings from './charts/GenreRings.svelte'
+  import LabelFlow from './charts/LabelFlow.svelte'
+  import MoodBloom from './charts/MoodBloom.svelte'
   import PickBars from './charts/PickBars.svelte'
   import RangeBars from './charts/RangeBars.svelte'
   import SongMap, { type Area } from './charts/SongMap.svelte'
@@ -43,12 +46,20 @@
     return v.length === 4 && v.every(Number.isFinite) ? (v as Area) : null
   })
 
+  $effect(() => {
+    if (full) void loadLabels()
+  })
   let midW = $state(330)
   let midH = $state(330)
 
   const all = $derived(facets.all)
   const now = $derived(facets.now)
   const list = (k: string) => (params.get(k) ?? '').split(',').filter(Boolean)
+  const counts = (list?: { value: number; n: number }[]) => new Map((list ?? []).map((d) => [d.value, d.n]))
+  const feelAll = $derived(counts(all?.feel))
+  const feelNow = $derived(counts(now?.feel))
+  const feels = $derived(list('feel').map(Number))
+  const labelsOf = (key: string) => labelState.lists.find((s) => s.key === key)?.labels ?? []
   const keyParam = $derived(params.has('compatible_with') ? 'compatible_with' : 'key')
   const genreIds = $derived([...list('genre'), ...list('genre_only')].map(Number).filter(Boolean))
 
@@ -167,6 +178,13 @@
         {/if}
       </div>
     </div>
+    {#if feelAll.size}
+      <div class="feel">
+        <div><h2>Mood</h2><MoodBloom items={labelsOf('mood')} all={feelAll} now={feelNow} selected={feels} onpick={(id) => toggle('feel', String(id))} /></div>
+        <div><h2>Time of day</h2><LabelFlow label="Time of day" height={212} items={labelsOf('time')} all={feelAll} now={feelNow} selected={feels} onpick={(id) => toggle('feel', String(id))} /></div>
+        <div><h2>Set role</h2><LabelFlow label="Set role" height={212} items={labelsOf('role')} all={feelAll} now={feelNow} selected={feels} onpick={(id) => toggle('feel', String(id))} /></div>
+      </div>
+    {/if}
     <div class="tempo"><h2>Tempo <small>BPM</small>{#if missing}<small>{missing.toLocaleString()} without</small>{/if}</h2>{@render tempo(118)}</div>
     <div class="genres"><h2>Genres</h2>{@render genres(236, 9)}</div>
     <div class="keys"><h2>Keys</h2><div class="mid" bind:clientWidth={midW} bind:clientHeight={midH}>{@render wheel(Math.max(220, Math.min(midW, midH, 430)))}</div></div>
@@ -316,6 +334,17 @@
     padding: 0 var(--s-5) 0 var(--s-8);
   }
   .more > div {
+    min-width: 0;
+  }
+  .feel {
+    grid-column: 1 / 13;
+    grid-row: 4;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1.3fr;
+    gap: var(--s-8);
+    padding: var(--s-5) var(--s-5) var(--s-6) var(--s-8);
+  }
+  .feel > div {
     min-width: 0;
   }
   .full .keys {
