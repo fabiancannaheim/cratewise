@@ -48,8 +48,8 @@ M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with di
 Experimental until the user tried a stick on the player.
 M13 — sound models (D-047): built; tried on 450 tracks of the test copy. Merged.
 M14 — Discogs (D-048): merged. Full pass: 34 minutes, 256 of 427 test tracks found.
-M17 — moods, time of day, set role (D-049): built.
-M16 — AI fact search (D-050): built, tested with recorded answers only. 
+M17 — moods, time of day, set role (D-049): merged.
+M16 — AI fact search (D-050): merged, tested with recorded answers only.
 Quick win — issues `truncated` and `quiet`: built. Of 200 test tracks none is cut off and none is
 6 LU below the middle (the quietest: 5.4). 
 M19 — Proof: built (D-051).
@@ -84,7 +84,13 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M11 Value layers + review | ☑ user: everything works (2026-12-25) |
 | M12 Identify online | ◐ built (2026-12-26); waiting for the user's keys and a test-copy run |
 | M15 Own genre tree | ◐ built, CI green; works for the user; new genre map "Universe" (2026-12-26) waiting for the user's look |
-| M18 USB export (XDJ-1000MK2) | ◐ spike built (2026-12-26): writer, analysis files, own grid; waiting for the user's XDJ test |
+| M18 USB export (XDJ-1000MK2) | ◐ built, with dialog and job; waiting for the user's XDJ test |
+| M13 Sound models, M14 Discogs, M17 Moods | ◐ built; waiting for the user's look (USER_TESTS 6, 7) |
+| M16 AI fact search | ◐ built; no real answer seen yet (USER_TESTS 8) |
+| Quick win, M19 Proof | ◐ built; waiting for the user's ears (USER_TESTS 9) |
+| M22 Own playlists + USB page | ◐ built; waiting for the user's look (USER_TESTS 10) |
+| M23 Tidy folders | ◐ built; waiting for the user's try on the test copy (USER_TESTS 11) |
+| M20 Club check, M21 Upgrade loop | ☐ |
 
 ## Reminders: the user still has to test
 
