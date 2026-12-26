@@ -562,6 +562,7 @@ def test_a_missing_permission_is_not_waited_for(
         raise PermissionError(13, "Access is denied")
 
     monkeypatch.setattr(Path, "rename", denied)
+    monkeypatch.setattr(os, "link", no_links)
     with pytest.raises(PermissionError):
         actions.move_file(src, tmp_path / "b.mp3", cross_volume=False)
     assert len(tries) == 1 and src.read_bytes() == b"music"
