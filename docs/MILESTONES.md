@@ -250,6 +250,14 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [x] Overview shows per detail: before, now, added by whom, still missing.
 - [ ] The user has answered a page of them: at least two of three right?
 
+## M25 — Pages for big libraries (D-056; asked for by the user on 2026-12-26)
+
+- [x] Review: a tab per kind; genre questions with a list of genres beside them, answered in bulk.
+- [x] Playlists: folding groups, search, order, tiles or a compact list.
+- [x] Every other page with long lists: fold, search or "Show more"; headers stay in view.
+- [x] Browser tests on a made-up library of 8,000 tracks.
+- [ ] The user has looked at it with the real library.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

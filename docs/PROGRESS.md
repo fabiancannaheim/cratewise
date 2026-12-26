@@ -55,7 +55,8 @@ Quick win — issues `truncated` and `quiet`: built. Of 200 test tracks none is 
 M19 — Proof: built (D-051).
 Order agreed with the user on 2026-12-26: quarantine waits for busy files (done), M22 own playlists
 and USB page (built, D-052), M23 "Tidy folders" (merged, D-053),
-M24 better genres and "What got filled" (built, D-054). M20 club check (built, D-055). After that M21.
+M24 better genres and "What got filled" (merged, D-054). M20 club check
+(merged, D-055). M25 pages for big libraries (built, D-056). After that M21.
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).
@@ -388,3 +389,6 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   found that files the user adds to a stick later could be overwritten or deleted; fixed with
   tests. Also fixed: a broken settings file left jobs "waiting" for ever; Escape did nothing
   in a dialog after its button was gone. 710 tests pass, 69 browser tests.
+- 2026-12-26 — M25, asked for by the user: every page for thousands of rows (D-056). Tabs on Review,
+  folding groups, search, "Show more"; tested on 8,100 made-up tracks. Playlist matching runs once and
+  is kept (3 s → 0.06 s at 80 playlists). M20 merged (PR #15).
