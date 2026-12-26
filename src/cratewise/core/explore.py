@@ -122,8 +122,10 @@ def _kinds(conn: sqlite3.Connection, count: int = 8) -> list[str]:
         SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
         JOIN tracks t ON t.id = tg.track_id
         WHERE t.status = 'present' AND t.sound_x IS NOT NULL
-          AND (tg.source = 'model' AND tg.status = 'review' OR tg.shown = 1 AND NOT EXISTS (
-            SELECT 1 FROM track_genres m WHERE m.track_id = t.id AND m.source = 'model'
+          AND (tg.source IN ('model', 'library') AND tg.status = 'review'
+            OR tg.shown = 1 AND NOT EXISTS (
+            SELECT 1 FROM track_genres m WHERE m.track_id = t.id
+              AND m.source IN ('model', 'library')
               AND m.status = 'review'))
           AND EXISTS (SELECT 1 FROM genre_parents p WHERE p.child_id = g.id)
         GROUP BY g.id ORDER BY COUNT(DISTINCT t.id) DESC, g.id LIMIT ?
@@ -149,7 +151,8 @@ def song_map(conn: sqlite3.Connection, query: TrackQuery, limit: int = MAP_LIMIT
         "SELECT id, bpm, energy, key_camelot, artist, title, mix, duration_s, has_artwork,"
         f" filename, genre_names, sound_x, sound_y,"
         " (SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
-        "  WHERE tg.track_id = tracks.id AND tg.source = 'model' AND tg.status = 'review'"
+        "  WHERE tg.track_id = tracks.id AND tg.source IN ('model', 'library')"
+        "  AND tg.status = 'review'"
         "  LIMIT 1) AS sounds_like FROM tracks"
         f" WHERE id IN ({', '.join('?' * len(ids))}) ORDER BY id",
         ids,

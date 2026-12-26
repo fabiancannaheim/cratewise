@@ -357,6 +357,17 @@ export type Insights = {
   added_by_month: Counted[]
 }
 
+/** One detail over the whole library (GET /api/stats/filled). */
+export type FilledRow = {
+  field: string
+  label: string
+  total: number
+  file: number
+  filled: Record<string, number>
+  missing: number
+  waiting: number
+}
+
 export type Config = {
   library: { quarantine_dir: string; exclude_globs: string[] }
   analysis: { workers: number; analyze_seconds: number }

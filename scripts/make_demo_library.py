@@ -43,7 +43,7 @@ import numpy.typing as npt
 from make_fixtures import SR, ffmpeg, find_ffmpeg, long_path, tag_args, write_wav
 from PIL import Image, ImageDraw, ImageFilter
 
-VERSION = 3
+VERSION = 4
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped
@@ -433,7 +433,7 @@ def pretend_to_listen(db_file: Path) -> None:
     demo (licence, size), so this makes it up from genre and energy: alike genres get alike
     sounds. Only ever used on the demo's own database."""
     from cratewise.analyzers.sound import SIZES, SoundAnalyzer, pack
-    from cratewise.core import genres, labels, sound_map
+    from cratewise.core import genre_hints, genres, labels, sound_map
     from cratewise.core.sound import COLUMNS, Sound
     from cratewise.db import open_database, transaction
 
@@ -472,6 +472,7 @@ def pretend_to_listen(db_file: Path) -> None:
             )  # fmt: skip
         genres.recompute(conn)
     sound_map.update(conn)
+    genre_hints.suggest(conn)
     labels.ensure_seeded(conn)
     labels.guess(conn)
     pretend_to_ask(conn)

@@ -12,6 +12,9 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **Your own playlists:** make them from the Library (select, then P), drag tracks into order, or copy
   the songs you own out of a Spotify playlist. After a duplicate cleanup they use the copy you kept.
 - **Select everything a filter shows** with Ctrl+A.
+- **Better genres:** for tracks that are only "Electronic", Cratewise compares the album, artist, label
+  and sound with the rest of your library and asks on Review.
+- **What got filled:** Overview shows how much was missing, what was added and by which source.
 - **Tidy folders:** gather your music in one main folder, sorted by the year you got it. You see every
   move first, nothing is overwritten, and one click undoes it.
 - **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them

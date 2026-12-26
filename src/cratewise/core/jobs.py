@@ -220,6 +220,7 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         out["sound_map"] = sound_map.update(ctx.conn)
         ctx.phase("Guessing moods")
         out["labels"] = labels.guess(ctx.conn)
+    out["genre_questions"] = _genre_hints(ctx)
     if not params.get("track_ids") and not params.get("cheap_only"):
         ctx.phase("Finding duplicates")
         out["duplicates"] = _duplicates(ctx, cfg)
@@ -248,9 +249,21 @@ def _discogs_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
 
     ctx.phase("Reading Discogs' monthly data")
     out = discogs.run(ctx.conn, ctx.progress, ctx.checkpoint)
+    out["genre_questions"] = _genre_hints(ctx)
     ctx.phase("Checking for issues")
     out["issues"] = _issues(ctx.conn)
     return out
+
+
+def _genre_hints(ctx: JobContext) -> int:
+    from cratewise.core import genre_hints
+
+    ctx.phase("Comparing genres across the library")
+    return genre_hints.suggest(ctx.conn, ctx.checkpoint)
+
+
+def _genre_hints_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    return {"genre_questions": _genre_hints(ctx)}
 
 
 def _wait_for_library(ctx: JobContext, message: str) -> None:
@@ -380,10 +393,11 @@ def _identify_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[
     from cratewise.core import identify, spotify
 
     ctx.phase("Identifying tracks online")
-    return identify.run(
+    out = identify.run(
         ctx.conn, cfg, spotify.data_dir_of(ctx.conn), params,
         checkpoint=ctx.checkpoint, progress=ctx.progress, error=ctx.error,
     )  # fmt: skip
+    return {**out, "genre_questions": _genre_hints(ctx)}  # new albums and labels
 
 
 def _ai_facts_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
@@ -421,6 +435,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "usb_export": _usb_export_job,
     "sound_models": _sound_models_job,
     "discogs": _discogs_job,
+    "genre_hints": _genre_hints_job,
     "ai_facts": _ai_facts_job,
 }
 

@@ -3,7 +3,7 @@
   // from), suggestions to answer, and adding / removing by hand (the user always wins).
   import { Check, Plus, Undo2, X } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
-  import { genreChange, SOURCE_NAMES, type TrackGenreInfo } from '../lib/genres.svelte'
+  import { genreChange, SOURCE_NAMES, whyGenre, type TrackGenreInfo } from '../lib/genres.svelte'
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import GenrePicker from './GenrePicker.svelte'
@@ -63,7 +63,7 @@
   {#each info.suggestions as s (s.id + s.source)}
     <div class="sugg small">
       <span class="dotted">{s.name}?</span>
-      <span class="faint">{s.source === 'tempo' ? 'the tempo fits' : s.source === 'model' ? 'it sounds like it' : (SOURCE_NAMES[s.source] ?? s.source)}</span>
+      <span class="faint">{whyGenre(s)}</span>
       <button class="small" onclick={() => verdict(s.id, 'accepted', s.name)}><Check size={12} /> Yes</button>
       <button class="small" onclick={() => verdict(s.id, 'rejected', s.name)}><X size={12} /> No</button>
     </div>

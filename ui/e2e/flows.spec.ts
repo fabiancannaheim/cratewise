@@ -359,3 +359,12 @@ test('tidy the folders by year, and undo it', async ({ page }) => {
   await page.getByRole('button', { name: 'Show what would move' }).click()
   await expect(page.getByRole('heading', { name: /would move/ })).toBeVisible()
 })
+
+test('what got filled, and genres suggested from the library', async ({ page }) => {
+  await page.goto('/#/overview')
+  await expect(page.getByRole('heading', { name: 'What got filled' })).toBeVisible()
+  await expect(page.getByRole('row', { name: /^Genre/ })).toContainText('%')
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'Suggest genres' }).click()
+  await expect(page.getByText(/suggested from your library|No clear genre found/)).toBeVisible()
+})

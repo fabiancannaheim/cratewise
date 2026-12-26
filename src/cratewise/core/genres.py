@@ -28,6 +28,7 @@ TAG = "tag"
 TEMPO = "tempo"
 DISCOGS = "discogs"  # styles of the release (M14)
 MODEL = "model"  # styles heard by the sound models (M13)
+LIBRARY = "library"  # what the user's similar tracks are (core/genre_hints.py)
 SEED_KEY = "genres_seeded"
 SHOWN_NAMES = 2  # the library column shows at most this many names (Q-G6)
 
@@ -37,6 +38,8 @@ CONFIDENCE = {USER: 1.0, TAG: 0.9, DISCOGS: 0.8, TEMPO: 0.5}
 MAX_STYLES = 3
 # A style the models are at least this sure of may be suggested.
 MIN_MODEL = 0.3
+# ... or a wider genre that several styles belong to ("House"), when there is none at all.
+MIN_MODEL_SUM = 0.5
 # Tempo hints only fire on plausible tempos (5.5).
 _BPM_RANGE = (60.0, 200.0)
 
@@ -658,6 +661,11 @@ def _tempo_suggestions(
     return out
 
 
+def too_general(tree: Tree, shown: Iterable[int]) -> bool:
+    """No genre, or only a top one like "Electronic" that says next to nothing."""
+    return all(not tree.parents.get(g) and tree.children.get(g) for g in shown)
+
+
 def _model_suggestions(
     tree: Tree, mapper: Mapper, shown: set[int], blocked: set[int], styles: str | None
 ) -> dict[int, tuple[str, float]]:
@@ -672,7 +680,22 @@ def _model_suggestions(
                 return {}
             if not shown or any(tree.is_ancestor(s, g) for s in shown):
                 return {g: (style, float(sure))}
-    return {}
+    if not too_general(tree, shown):
+        return {}
+    total: dict[int, float] = defaultdict(float)
+    for style, sure in json.loads(styles or "[]"):
+        targets = mapper.resolve(MODEL, style).genres
+        for g in {a for t in targets for a in (t, *tree.ancestors.get(t, ()))}:
+            total[g] += sure
+    wide = [
+        g for g, sure in total.items()
+        if sure >= MIN_MODEL_SUM and tree.parents.get(g) and g not in blocked | shown
+        and (not shown or any(tree.is_ancestor(s, g) for s in shown))
+    ]  # fmt: skip
+    if not wide:
+        return {}
+    best = max(wide, key=lambda g: (len(tree.ancestors.get(g, ())), total[g]))
+    return {best: (tree.names[best], min(1.0, round(total[best], 3)))}
 
 
 def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) -> int:
@@ -737,10 +760,23 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
             if g in user_ok:
                 continue
             want[(g, src)] = (raw, conf, "auto", int(g in shown))
-        heard = _model_suggestions(tree, mapper, shown, blocked | user_ok, t["styles"])
+        # One question per track: the user's own library knows best.
+        library = {
+            g: r for (g, s), r in old.items()
+            if s == LIBRARY and not user_ok and g not in blocked | shown
+            and too_general(tree, shown)
+            and (not shown or any(tree.is_ancestor(h, g) for h in shown))
+        }  # fmt: skip
+        for g, r in library.items():
+            want[(g, LIBRARY)] = (r["raw_name"], r["confidence"], "review", 0)
+        heard = (
+            {}
+            if library
+            else _model_suggestions(tree, mapper, shown, blocked | user_ok, t["styles"])
+        )
         for g, (style, sure) in heard.items():
             want[(g, MODEL)] = (style, sure, "review", 0)
-        for g in hints - set(heard):
+        for g in set() if library else hints - set(heard):
             want[(g, TEMPO)] = (None, CONFIDENCE[TEMPO], "review", 0)
         dirty = False
         for key, r in old.items():
@@ -855,6 +891,7 @@ def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
                 "id": r["genre_id"],
                 "name": r["name"],
                 "source": r["source"],
+                "raw_name": r["raw_name"],
                 "confidence": r["confidence"],
             }
             for r in rows
@@ -1115,11 +1152,11 @@ def genre_stats(conn: sqlite3.Connection, gid: int, only: bool = False) -> dict[
 def suggestion_items(conn: sqlite3.Connection, limit: int = 100) -> dict[str, Any]:
     """Genre suggestions waiting for the user (tempo hints, later model guesses)."""
     rows = conn.execute(
-        """SELECT tg.track_id, tg.genre_id, g.name, tg.source, tg.confidence, t.artist,
+        """SELECT tg.track_id, tg.genre_id, g.name, tg.source, tg.raw_name, tg.confidence, t.artist,
                   t.title, t.mix, t.bpm, t.genre_names, t.duration_s, t.has_artwork, t.filename
            FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
            JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
-           WHERE tg.status = 'review' ORDER BY g.name, t.bpm LIMIT ?""",
+           WHERE tg.status = 'review' ORDER BY g.name, tg.confidence DESC, t.bpm LIMIT ?""",
         (limit,),
     ).fetchall()
     return {"items": [dict(r) for r in rows], "total": suggestion_count(conn)}

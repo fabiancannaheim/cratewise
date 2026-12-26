@@ -1075,3 +1075,24 @@ Decision:
   file is still that track, recovery removes an original only if a copy between drives was made, and
   on Linux and macOS a move uses a second name instead of a rename, which could overwrite.
 Consequences: Rekordbox has to be pointed to the moved files once; the page says so.
+
+## D-054 Genre questions come from the user's own library first
+2026-12-26 · accepted (user: too many tracks are still only "Electronic")
+Context: after Discogs 146 of 427 test tracks were still "Electronic". The first idea, letting the
+sound models choose among the styles of releases with more than three, reaches about 10 tracks and
+was right for 1 of the 3 that could be checked. Not built.
+Measured on 466 test tracks with a known genre (hidden, then guessed; exactly right / right family):
+same album 96 / 100 %, same label 64 / 98 %, same artist 53 / 97 %, nine nearest by sound 66 / 95 %;
+the sound models' best style alone 29 / 89 %.
+Decision:
+- **`core/genre_hints.py` asks for tracks with no genre or only a top one:** another copy, album,
+  artist, label, then sound; the first with a clear majority. Songs vote, not files. Album names
+  repeat ("Remixes"), so the label or artist must fit too.
+- **Always a question on Review,** never an answer: at best two of three are exactly right.
+- **One question per track.** The library's comes before the sound models'.
+- **When no style is clear, the wider genre is asked** ("House?"), from 50 % together.
+- It runs after an analysis, Discogs and online identification, and from Review → Suggest genres:
+  every yes makes the next round better.
+- **Overview → What got filled** counts per detail what the files said, what was added and by whom.
+  Values read from the file name, junk, and "Electronic" alone count as missing before.
+Result on the 178 test tracks without a real genre: a question for 153 instead of 113.
