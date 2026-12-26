@@ -456,6 +456,8 @@ def main(argv: list[str] | None = None) -> int:
         for home in ("home", "home-view"):
             shutil.copytree(out / "template", run / home)
         (run / "first").mkdir()
+        for stick in ("STICK", "STICK-view"):  # folders that play the USB stick (M18)
+            (run / stick).mkdir()
         for p in sorted((out / "music" / "House").glob("*.mp3"))[:5]:
             shutil.copy2(p, run / "first" / p.name)
     n = sum(1 for p in (out / "music").rglob("*") if p.is_file())

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FileSpreadsheet, Heart, ListMusic, X } from '@lucide/svelte'
+  import { FileSpreadsheet, Heart, ListMusic, Usb, X } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -18,6 +18,7 @@
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import { ownedShare } from '../lib/match'
+  import { exportToUsb } from '../lib/usb.svelte'
   import Coverage from '../components/Coverage.svelte'
   import Mosaic from '../components/Mosaic.svelte'
   import PlaylistView from '../components/PlaylistView.svelte'
@@ -207,11 +208,14 @@
       <section>
         <div class="imported-head">
           <h2>Imported</h2>
-          {#if imported.some((p) => p.source !== 'csv')}
-            <button class="small" onclick={refreshAll} title="Get changes from Spotify (only changed playlists are fetched)"
-              >Refresh from Spotify</button
-            >
-          {/if}
+          <div class="head-buttons">
+            {#if imported.some((p) => p.source !== 'csv')}
+              <button class="small" onclick={refreshAll} title="Get changes from Spotify (only changed playlists are fetched)"
+                >Refresh from Spotify</button
+              >
+            {/if}
+            <button class="small" onclick={() => exportToUsb()}><Usb size={14} /> Export to USB…</button>
+          </div>
         </div>
         <div class="cards">
           {#each imported as p (p.id)}
@@ -406,6 +410,10 @@
   }
   tr.sel td {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .head-buttons {
+    display: flex;
+    gap: var(--s-3);
   }
   .imported-head {
     display: flex;

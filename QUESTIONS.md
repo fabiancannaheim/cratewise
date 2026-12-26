@@ -33,3 +33,33 @@ is waiting. Tell me the number and what you prefer if you want one changed.
 - **a) Only what differs, with everything equal in one line below (chosen).** About three songs
   fit on the screen instead of one.
 - b) Every detail for every copy, as before.
+
+## 6. Where does the app install on Windows?
+
+- **a) `%LOCALAPPDATA%\Programs\Cratewise` (chosen).** The place for apps without administrator
+  rights. The usual default would have been the folder your library data is in.
+- b) Program Files, with an administrator question at every update.
+
+## 7. When does a version reach you and others?
+
+- **a) A tag builds everything as a draft; you press "Publish" on GitHub (chosen).** Nothing goes
+  out by accident. Updates inside the app also need a key only you create (docs/SIGNING.md).
+- b) Publish on its own as soon as the build works.
+
+## 8. USB export: what if the player can't play a file (FLAC, ALAC)?
+
+- **a) Use another copy of the same song when there is one, else leave it out; both are listed
+  (chosen).**
+- b) Always ask. c) Convert to AIFF or WAV (not planned in M18).
+
+## 9. USB export: what happens to tracks that are no longer in a playlist?
+
+- **a) They leave the stick at the next export; the dialog says how many before you start
+  (chosen).** Files you put on the stick yourself are never touched.
+- b) Keep everything until the stick is full.
+
+## 10. USB export: which sticks?
+
+- **a) FAT32 (and HFS+) only, never one Rekordbox wrote to (chosen).** The XDJ-1000MK2 can't read
+  exFAT and NTFS, so writing them would only disappoint at the club.
+- b) Write to any stick, with a warning.

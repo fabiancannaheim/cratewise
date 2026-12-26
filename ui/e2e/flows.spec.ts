@@ -150,3 +150,20 @@ test('the light theme is kept, and one click leaves it', async ({ page }) => {
   await toggle.click()
   expect(await theme()).toBe('dark')
 })
+
+test('export a playlist to a stick, then find it there', async ({ page }) => {
+  test.slow() // decodes and analyzes every track
+  await page.goto('/#/playlists?id=1')
+  await page.getByRole('button', { name: 'Export to USB' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('radio', { name: /STICK/ })).toBeChecked() // the only one
+  await expect(dialog.getByText(/to copy \(/)).toBeVisible()
+  await dialog.getByRole('button', { name: /^Export \d+ tracks/ }).click()
+  await expect(dialog.getByRole('heading', { name: 'Ready to play' })).toBeVisible({ timeout: 60_000 })
+  await expect(dialog.getByText(/1 playlist, \d+ tracks?/)).toBeVisible()
+
+  await dialog.getByRole('button', { name: 'Export more' }).click()
+  await expect(dialog.getByText('all files are already there')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})

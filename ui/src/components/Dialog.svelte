@@ -32,11 +32,15 @@
         (x) => !x.hasAttribute('disabled') && x.offsetParent,
       )
       const last = all.at(-1)
-      if (e.shiftKey && document.activeElement === all[0]) (e.preventDefault(), last?.focus())
+      if (document.activeElement === document.body) (e.preventDefault(), all[0]?.focus())
+      else if (e.shiftKey && document.activeElement === all[0]) (e.preventDefault(), last?.focus())
       else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), all[0]?.focus())
     }
   }
 </script>
+
+<!-- A button that was just used may be gone now, and the focus with it: keys still work. -->
+<svelte:window onkeydown={(e) => document.activeElement === document.body && keydown(e)} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="backdrop" onkeydown={keydown} onpointerdown={(e) => e.target === e.currentTarget && onclose()}>

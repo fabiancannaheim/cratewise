@@ -16,6 +16,8 @@ export function server(name) {
     env: {
       CRATEWISE_HOME: `${run}/${HOMES[name]}`,
       // Never the keys in this computer's own password store.
+      // A folder that plays the USB stick.
+      CRATEWISE_STICKS: name === 'flows' ? `${run}/STICK` : `${run}/STICK-view`,
       PYTHON_KEYRING_BACKEND: 'keyring.backends.null.Keyring',
     },
   }

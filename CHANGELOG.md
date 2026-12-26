@@ -9,6 +9,9 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **A new look**, dark and light, made for exploring: every chart in the Library is a filter,
   the song map shows tempo, energy and key of every track, and Explore puts it all on one page.
 - **The deck:** the loaded track sits below the list, with its waveform and tracks that mix well.
+- **Export to USB** (experimental): write playlists straight onto a stick for Pioneer players,
+  without Rekordbox. Uses Rekordbox's own beat grids where it has them. Exporting again copies
+  only what's new.
 - Settings are saved as you change them.
 - Starts about twice as fast, and closes right away.
 - Fixed: the light theme was only half applied after a restart.

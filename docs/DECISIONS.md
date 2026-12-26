@@ -906,3 +906,27 @@ Histogram and StackedBar charts are gone. Supersedes the look described in D-025
 - Stopping no longer waits for open pages (was up to 30 s).
 Consequences: Rust is needed to build the app, not to work on the rest. The zip downloads and
 the small Tk window are gone from the packaged app. Supersedes D-021.
+
+## D-046 USB export: Rekordbox's grids by file name and waveform, a list on the stick
+2026-12-26 · accepted (hardware test open)
+Context: M18 needs the grids Rekordbox 7 made, and an export that can be repeated safely.
+Decision:
+- **`master.db` isn't used, no new dependency.** Rekordbox's analysis files hold everything
+  needed (grid, small waveform, file name). A track is found by file name, and its loudness
+  curve must agree with Rekordbox's preview (correlation ≥ 0.7; the same song has 0.77 or more
+  on 99 % of 196 tracks, different songs stay below 0.57). Replaces PLAN_USB.md 3.1.
+- **The app reads Rekordbox's own `USBANLZ` folder directly**, read-only: these are finished
+  files, not an open database, so a copy first adds nothing. Not when `CRATEWISE_HOME` is set;
+  `[usb] rekordbox_grids = false` switches it off.
+- **MP3s are 25 or 51 ms late on the player**, because Rekordbox plays the silence an encoder
+  adds and ffmpeg skips it. Our grids and waveforms are moved by that.
+- **`PIONEER/cratewise-export.json` lists what Cratewise put on the stick**, with size and a
+  hash of both ends of each file. Only files that still match may be replaced or deleted.
+- **What the database on the stick points at never changes under it.** A changed track gets a
+  new file name; the old file goes after the new database is written.
+- **A stick is recognised as Rekordbox's** when its database has tracks Cratewise didn't write
+  or files only Rekordbox makes. The database may differ otherwise: players add their history.
+- The history a player wrote is lost at a re-export, as the database is written new.
+- Its own job lane: a long analysis never holds up an export.
+Consequences: only FAT32, FAT and HFS+ sticks. Sticks are recognised by the system's "removable"
+flag (Windows: also FAT32 USB disks).

@@ -24,7 +24,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from cratewise.config import Config
+from cratewise.config import Config, ConfigError
 from cratewise.db import connect, transaction, utc_now
 
 log = logging.getLogger(__name__)
@@ -39,6 +39,8 @@ LIBRARY_LOCK = threading.Lock()
 FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 # Talking to online services: own lane, so an import never waits behind a long analysis.
 NET_KINDS = frozenset({"spotify_import", "identify"})
+# Copying to a slow stick takes a while: own lane too. It only reads the library.
+USB_KINDS = frozenset({"usb_export"})
 
 
 class JobCancelled(Exception):
@@ -342,6 +344,18 @@ def _identify_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[
     )  # fmt: skip
 
 
+def _usb_export_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """Write playlists to a USB stick for Pioneer players (M18)."""
+    from cratewise.core import spotify
+    from cratewise.core.usb import library
+
+    ctx.phase("Preparing the USB export")
+    return library.run(
+        ctx.conn, cfg, spotify.data_dir_of(ctx.conn), params,
+        checkpoint=ctx.checkpoint, progress=ctx.progress, phase=ctx.phase, error=ctx.error,
+    )  # fmt: skip
+
+
 JOB_KINDS: dict[str, JobFn] = {
     "scan": _scan_job,
     "analyze": _analyze_job,
@@ -351,12 +365,15 @@ JOB_KINDS: dict[str, JobFn] = {
     "undo_actions": _file_action_job,
     "spotify_import": _spotify_import_job,
     "identify": _identify_job,
+    "usb_export": _usb_export_job,
 }
 
 
 def lane_of(kind: str) -> str:
     if kind in FILE_ACTION_KINDS:
         return "files"
+    if kind in USB_KINDS:
+        return "usb"
     return "net" if kind in NET_KINDS else "main"
 
 
@@ -520,6 +537,7 @@ class JobRunner:
             "main": queue.Queue(),
             "files": queue.Queue(),
             "net": queue.Queue(),
+            "usb": queue.Queue(),
         }
         self._controls: dict[int, JobControl] = {}
         self._lock = threading.Lock()
@@ -642,7 +660,16 @@ class JobRunner:
                     pass
                 if ctl.cancelled:
                     continue
-                run_job(conn, job_id, self.load_config(), ctl)
+                try:
+                    cfg = self.load_config()
+                except ConfigError as e:  # say so; the job would wait forever otherwise
+                    conn.execute(
+                        "UPDATE jobs SET status = 'failed', message = ?, finished_at = ? "
+                        "WHERE id = ?",
+                        (f"Can't read the settings file: {e}", utc_now(), job_id),
+                    )
+                    continue
+                run_job(conn, job_id, cfg, ctl)
             except Exception:
                 log.exception("job runner: job %s crashed", job_id)
             finally:

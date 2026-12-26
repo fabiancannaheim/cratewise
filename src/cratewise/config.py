@@ -93,6 +93,12 @@ class OnlineConfig:
 
 
 @dataclass
+class UsbConfig:
+    rekordbox_grids: bool = True  # use the grids of Rekordbox on this computer (read-only)
+    rekordbox_folder: str = ""  # its USBANLZ folder; "" = the usual place
+
+
+@dataclass
 class UpdatesConfig:
     check: bool = True  # the desktop app looks for a new version once a day
 
@@ -112,6 +118,7 @@ class Config:
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
     online: OnlineConfig = field(default_factory=OnlineConfig)
     updates: UpdatesConfig = field(default_factory=UpdatesConfig)
+    usb: UsbConfig = field(default_factory=UsbConfig)
 
 
 _SECTIONS: dict[str, type[Any]] = {
@@ -122,6 +129,7 @@ _SECTIONS: dict[str, type[Any]] = {
     "spotify": SpotifyConfig,
     "online": OnlineConfig,
     "updates": UpdatesConfig,
+    "usb": UsbConfig,
 }
 
 
