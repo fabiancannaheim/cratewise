@@ -28,6 +28,8 @@ from cratewise import __version__
 from cratewise.config import HOME_ENV, AppPaths, ConfigError, load_config
 
 HOST = "127.0.0.1"
+# An open page keeps a connection for job progress; don't wait for it when stopping.
+CLOSE_CONNECTIONS_AFTER_S = 1
 APP_ID = "cratewise"
 PORT_TRIES = 20
 LOG_FILENAME = "cratewise.log"
@@ -89,6 +91,10 @@ def port_free(port: int) -> bool:
         if sys.platform == "win32":
             # Windows otherwise lets a second program bind a port that is in use.
             s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            # Right after quitting, the port counts as used for a minute; the server itself
+            # doesn't mind. Another port would break the Spotify login address.
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind((HOST, port))
         except OSError:
@@ -120,7 +126,7 @@ def choose_port(
 class Server:
     """uvicorn in a background thread, so the main thread can run the window."""
 
-    def __init__(self, port: int, paths: AppPaths) -> None:
+    def __init__(self, port: int, paths: AppPaths, desktop: bool = False) -> None:
         import uvicorn
 
         from cratewise.api.app import create_app
@@ -128,10 +134,23 @@ class Server:
         self.port = port
         self.paths = paths
         config = uvicorn.Config(
-            create_app(paths=paths), host=HOST, port=port, log_config=None, log_level="info"
+            create_app(paths=paths, desktop=desktop),
+            host=HOST,
+            port=port,
+            log_config=None,
+            log_level="info",
+            timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
         )
         self._server = uvicorn.Server(config)
-        self._thread = threading.Thread(target=self._server.run, name="cw-server", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="cw-server", daemon=True)
+        self.error: str | None = None  # why the server ended, if it failed
+
+    def _run(self) -> None:
+        try:
+            self._server.run()
+        except (Exception, SystemExit) as e:
+            log.exception("The server failed")
+            self.error = str(e)
 
     @property
     def url(self) -> str:
@@ -410,6 +429,10 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--self-test"]:
         return self_test(Path(args[1]) if len(args) > 1 else None)
+    if args[:1] == ["--shell"]:
+        from cratewise.desktop_backend import run
+
+        return run()
     headless = "--no-window" in args
 
     paths = AppPaths.default()

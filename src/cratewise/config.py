@@ -93,6 +93,11 @@ class OnlineConfig:
 
 
 @dataclass
+class UpdatesConfig:
+    check: bool = True  # the desktop app looks for a new version once a day
+
+
+@dataclass
 class ServerConfig:
     port: int = 8765
     open_browser: bool = True
@@ -106,6 +111,7 @@ class Config:
     server: ServerConfig = field(default_factory=ServerConfig)
     spotify: SpotifyConfig = field(default_factory=SpotifyConfig)
     online: OnlineConfig = field(default_factory=OnlineConfig)
+    updates: UpdatesConfig = field(default_factory=UpdatesConfig)
 
 
 _SECTIONS: dict[str, type[Any]] = {
@@ -115,6 +121,7 @@ _SECTIONS: dict[str, type[Any]] = {
     "server": ServerConfig,
     "spotify": SpotifyConfig,
     "online": OnlineConfig,
+    "updates": UpdatesConfig,
 }
 
 

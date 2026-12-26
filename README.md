@@ -4,7 +4,7 @@ A local, cross-platform music library manager for DJs.
 
 Cratewise scans your music folders, analyzes every track (format, quality, tags, BPM, key,
 loudness, acoustic fingerprint), stores everything in a local SQLite database, and gives
-you a browser UI to explore the library and clean it up: find duplicates, detect fake
+you an app to explore the library and clean it up: find duplicates, detect fake
 lossless files and broken tags, and move unwanted files to a quarantine that can always
 be undone.
 
@@ -40,28 +40,22 @@ Download the file for your computer from the
 
 | Your computer | File |
 |---|---|
-| Windows 10/11 (64-bit) | `Cratewise-<version>-windows-x86_64.zip` |
-| Mac with Apple chip (M1 or newer) | `Cratewise-<version>-macos-arm64.zip` |
-| Linux (64-bit) | `Cratewise-<version>-linux-x86_64.tar.gz` |
+| Windows 10/11 (64-bit) | `Cratewise_<version>_x64-setup.exe` |
+| Mac with Apple chip (M1 or newer) | `Cratewise_<version>_aarch64.dmg` |
+| Linux (64-bit) | `Cratewise_<version>_amd64.AppImage` or `.deb` |
 
-Unzip it anywhere (e.g. `Documents\Cratewise`). Nothing else is needed: no Python, no
-installer. To update, replace the folder with the new one; your data is kept elsewhere
-(see below).
+No release is published yet; until then, build it yourself (see below).
 
-**Start it:**
-
-- **Windows:** double-click `Cratewise\Cratewise.exe`. The first time, Windows may say
-  "Windows protected your PC" because the app isn't signed with a paid certificate:
-  click **More info → Run anyway**.
-- **macOS:** move `Cratewise.app` into Applications, then **right-click → Open → Open**
-  the first time. On newer macOS versions: open it once, then go to
+- **Windows:** run the file; no administrator rights needed. If Windows says "Windows
+  protected your PC" (the app isn't signed with a paid certificate): **More info → Run
+  anyway**.
+- **macOS:** drag Cratewise into Applications. The first time, open it once, then go to
   **System Settings → Privacy & Security** and click **Open Anyway**.
-- **Linux:** run `Cratewise/Cratewise`.
+- **Linux:** make the AppImage executable and start it, or install the `.deb`.
 
-Cratewise opens in your web browser (address `http://127.0.0.1:8765`; it only talks to
-your own computer). A small **"Cratewise is running"** window stays open: **Open
-Cratewise** brings the browser page back, **Quit** stops it. Starting Cratewise again
-while it runs just opens the browser page.
+Cratewise has its own window and only talks to your own computer. Closing the window ends it;
+if it is still working it asks first. Uninstalling keeps your library data and never touches
+music or quarantined files.
 
 ### First scan
 
@@ -161,7 +155,6 @@ uv run cratewise analyze                # + BPM, key, loudness, quality, fingerp
 uv run cratewise roots remove 1         # forget folder #1 (files stay untouched)
 uv run cratewise status                 # where data lives + counts
 uv run cratewise serve                  # start the browser UI (server only)
-uv run cratewise app                    # start like the downloadable app (with the small window)
 ```
 
 ## Development quick start
@@ -204,12 +197,14 @@ uv run mypy src tests scripts
 Working on the UI with live reload: run `uv run cratewise serve --no-open` in one window
 and `cd ui; npm run dev` in another, then open http://localhost:5173.
 
-Building the downloadable app yourself (needs the built UI and the binaries from above):
+Building the desktop app yourself needs [Rust](https://rustup.rs) too (on Windows with the
+Microsoft C++ build tools), the built UI and the binaries from above:
 
 ```powershell
-uv run --group build scripts/build_app.py   # -> dist\Cratewise-<version>-<os>-<arch>.zip
+uv run --group build scripts/build_app.py   # -> installer in dist\
+cd ui; node desktop-test/smoke.mjs ..\desktop\target\release\Cratewise.exe   # Windows: drives the real window
 ```
 
-The GitHub workflow `release.yml` does this on Windows, macOS and Linux when a tag like
-`v0.1.0` is pushed (it must match the version in `pyproject.toml`), and publishes a
-Release. "Run workflow" on the Actions tab makes a test build without a release.
+`uv run scripts/set_version.py 0.2.0` sets the version everywhere. Pushing the tag `v0.2.0`
+builds and tests all installers and makes a **draft** release; it becomes public when someone
+presses Publish on GitHub. Signing: [docs/SIGNING.md](docs/SIGNING.md).

@@ -222,10 +222,12 @@
         <h3>Genres <a href={href('genres')}>Genre map</a></h3>
         <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={196} rows={6} />
       </div>
-      <div class="growth">
-        <h3>How it grew</h3>
-        {#if ins.added_by_month.length > 1}<GrowthChart data={ins.added_by_month} height={190} />{:else}<p>All your files are from the same month. The curve appears once there are files from a second one.</p>{/if}
-      </div>
+      {#if ins.added_by_month.length > 1}
+        <div class="growth">
+          <h3>How it grew</h3>
+          <GrowthChart data={ins.added_by_month} height={190} />
+        </div>
+      {/if}
       <div class="sound">
         <h3>Sound quality</h3>
         <PickBars items={quality} onpick={(verdict) => open({ verdict })} label="Sound quality" />
@@ -383,6 +385,9 @@
   }
   .genres {
     grid-column: 1 / 9;
+  }
+  .genres:not(:has(+ .growth)) {
+    grid-column: 1 / -1;
   }
   .growth {
     grid-column: 9 / 13;

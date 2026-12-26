@@ -87,6 +87,7 @@ def serve(
     import uvicorn
 
     from cratewise.api.app import create_app
+    from cratewise.launcher import CLOSE_CONNECTIONS_AFTER_S
 
     cfg = get_config(AppPaths.default())
     port = cfg.server.port if port is None else port
@@ -96,7 +97,13 @@ def serve(
     console.print(f"Cratewise running at {url}  (Ctrl+C to stop)")
     if open_browser:
         webbrowser.open(url)
-    uvicorn.run(create_app(), host=DEFAULT_HOST, port=port, log_level="info")
+    uvicorn.run(
+        create_app(),
+        host=DEFAULT_HOST,
+        port=port,
+        log_level="info",
+        timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
+    )
 
 
 @app.command(name="app")

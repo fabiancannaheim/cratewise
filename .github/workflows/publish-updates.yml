@@ -1,0 +1,30 @@
+name: Offer the update
+
+# When a release is published (by a person, on GitHub), installed copies are told about it:
+# stable.json / beta.json in the release "updates" is what they read.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir files lists
+          gh release download "$TAG" --dir files
+          python3 scripts/update_list.py files "${TAG#v}" "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" lists
+          gh release view updates >/dev/null 2>&1 || gh release create updates --prerelease \
+            --title "Update lists" --notes "Read by installed copies of Cratewise. Nothing to download here."
+          gh release upload updates lists/*.json --clobber

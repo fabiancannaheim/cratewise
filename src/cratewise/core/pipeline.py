@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
 import time
 from collections.abc import Iterable, Sequence
 from concurrent.futures import (
@@ -29,7 +30,7 @@ from concurrent.futures import (
 )
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
-from multiprocessing import get_context
+from multiprocessing import connection, get_context, parent_process
 from typing import Any, Protocol
 
 from cratewise.core import genres, values
@@ -47,6 +48,19 @@ _GENRE_INPUT = {"genre_tag", "bpm"}
 
 ANALYZABLE_STATUSES = ("present", "unreadable")
 WRITE_BATCH = 50
+
+
+def end_with_parent() -> None:
+    """Runs in each worker process: end when Cratewise ends, even if it crashed."""
+    parent = parent_process()
+    if parent is None:
+        return
+
+    def watch() -> None:
+        connection.wait([parent.sentinel])
+        os._exit(1)
+
+    threading.Thread(target=watch, name="cw-parent-watch", daemon=True).start()
 
 
 class Hooks(Protocol):
@@ -435,7 +449,9 @@ def run_analysis(
         if phase == "cheap" or n == 1:
             executor = ThreadPoolExecutor(max_workers=n, thread_name_prefix="cw-analyze")
         else:
-            executor = ProcessPoolExecutor(max_workers=n, mp_context=get_context("spawn"))
+            executor = ProcessPoolExecutor(
+                max_workers=n, mp_context=get_context("spawn"), initializer=end_with_parent
+            )
         _execute(conn, work, writer, hooks, executor, n)
 
     result.tracks_analyzed = len(analyzed)

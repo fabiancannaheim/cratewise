@@ -25,10 +25,10 @@ export type Column = {
 
 export const COLUMNS: Column[] = [
   { id: 'art', label: 'Cover', width: 36, sort: null, align: 'center', kind: 'art', value: () => '' },
-  { id: 'artist', label: 'Artist', width: 148, sort: 'artist', value: (t) => t.artist ?? '' },
-  { id: 'title', label: 'Title', width: 176, sort: 'title', value: (t) => t.title ?? t.filename },
+  { id: 'artist', label: 'Artist', width: 142, sort: 'artist', value: (t) => t.artist ?? '' },
+  { id: 'title', label: 'Title', width: 170, sort: 'title', value: (t) => t.title ?? t.filename },
   { id: 'mix', label: 'Mix', width: 122, sort: 'mix', value: (t) => t.mix ?? '' },
-  { id: 'wave', label: 'Waveform', width: 100, sort: null, kind: 'wave', value: () => '' },
+  { id: 'wave', label: 'Waveform', width: 96, sort: null, kind: 'wave', value: () => '' },
   { id: 'bpm', label: 'BPM', width: 54, sort: 'bpm', align: 'right', value: (t) => f.bpm(t.bpm) },
   { id: 'key', label: 'Key', width: 46, sort: 'key', kind: 'key', value: (t) => showKey(t.key_camelot) },
   {

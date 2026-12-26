@@ -362,6 +362,7 @@ export type Config = {
   analysis: { workers: number; analyze_seconds: number }
   cleanup: { preferred_formats: string[]; preferred_folders: string[] }
   server: { port: number; open_browser: boolean }
+  updates: { check: boolean }
 }
 
 export type Settings = {

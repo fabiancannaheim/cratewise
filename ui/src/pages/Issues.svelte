@@ -343,7 +343,7 @@
                   </td>
                   <td class="track">
                     <div>{i.artist || '?'} – {i.title || i.filename}{#if i.mix}{' '}<span class="muted">({i.mix})</span>{/if}</div>
-                    <div class="mono path" title={i.path}>{i.filename}</div>
+                    <div class="path" title={i.path}>{i.filename}</div>
                   </td>
                   <td><div class="problem">
                     {#if !kind}<span class="kind-ico">{@render sevIcon(i.severity, 14)}</span>{/if}

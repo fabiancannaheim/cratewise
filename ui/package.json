@@ -1,7 +1,7 @@
 {
   "name": "cratewise-ui",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,6 +18,7 @@
     "@lucide/svelte": "^1.96.0",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.1",
     "@tsconfig/svelte": "^5.0.9",
     "@types/d3-hierarchy": "^3.1.7",
     "@types/node": "^26.6.12",

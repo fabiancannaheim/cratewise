@@ -1,0 +1,20 @@
+# Changelog
+
+What changed for people who use Cratewise. Versions follow [semver](https://semver.org).
+
+## Unreleased (0.2.0)
+
+- **An app of its own.** Cratewise opens in its own window, with a normal installer. No browser
+  tab, no second window. Your library, settings, keys and Spotify login are kept.
+- **A new look**, dark and light, made for exploring: every chart in the Library is a filter,
+  the song map shows tempo, energy and key of every track, and Explore puts it all on one page.
+- **The deck:** the loaded track sits below the list, with its waveform and tracks that mix well.
+- Settings are saved as you change them.
+- Starts about twice as fast, and closes right away.
+- Fixed: the light theme was only half applied after a restart.
+- Spotify playlists, own genre tree, online identification, review of suggestions and Rekordbox
+  export, all built since 0.1.0.
+
+## 0.1.0
+
+Never published. Scan, analysis, duplicates, issues, quarantine with undo.

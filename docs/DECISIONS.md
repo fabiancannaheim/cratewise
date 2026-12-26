@@ -882,3 +882,27 @@ Decision:
   theme after a reload).
 Consequences: saved column layouts are upgraded once (new waveform column, new widths). The old
 Histogram and StackedBar charts are gone. Supersedes the look described in D-025 to D-032.
+
+## D-045 Desktop app: Tauri 2 window around the Python backend
+2026-12-26 · accepted (spike and installer tested on Windows)
+- `desktop/` is a small Rust program: it starts the frozen backend (PyInstaller, one folder),
+  shows a start page, then loads `http://127.0.0.1:<port>`. All logic stays in Python.
+- **They talk over stdin / stdout**, one JSON line per message (`desktop_backend.py`). If the
+  window dies in any way, stdin closes and the backend stops. Worker processes watch their
+  parent and end with it. So there are no orphans, on every OS, without extra tricks.
+- **The page may ask the window for three things:** pick a folder, look for an update, install
+  it. Everything else is refused. Outside links and the Spotify login open in the normal
+  browser. Pages get a strict content policy (own files; pictures also from Spotify).
+- **Install folder on Windows is `%LOCALAPPDATA%\Programs\Cratewise`**, not Tauri's default
+  `%LOCALAPPDATA%\Cratewise`: that is where the library data already lives. This needs our own
+  copy of the installer template (one line differs).
+- **Updates** need the owner's key (docs/SIGNING.md). Without it the build works but can't
+  update itself. Order: download, check the signature, refuse while a job runs, copy the
+  database (`cratewise.db.before-update`), stop the backend, install.
+- A tag makes a draft release; a person publishes it; publishing updates the lists.
+- If Cratewise already runs in a terminal (`cratewise serve`), the app says so instead of
+  starting a second server on the same database.
+- scipy is loaded when the analysis needs it: start 2.9 s -> 1.3 s.
+- Stopping no longer waits for open pages (was up to 30 s).
+Consequences: Rust is needed to build the app, not to work on the rest. The zip downloads and
+the small Tk window are gone from the packaged app. Supersedes D-021.

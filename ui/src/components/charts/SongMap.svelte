@@ -160,7 +160,7 @@
     const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32)
     fade.addColorStop(0, 'black')
     fade.addColorStop(1, 'transparent')
-    g.globalAlpha = ui.light ? 0.26 : 0.36
+    g.globalAlpha = ui.light ? 0.14 : 0.36
     g.globalCompositeOperation = 'destination-in'
     g.fillStyle = fade
     g.fillRect(0, 0, 64, 64)

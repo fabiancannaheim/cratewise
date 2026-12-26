@@ -1,0 +1,1 @@
+{ "bundle": { "resources": { "../dist/pyinstaller/Cratewise-server/": "server/" } } }
