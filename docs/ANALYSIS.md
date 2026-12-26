@@ -104,6 +104,13 @@ density, spectral centroid (brightness). After every analyze job, `core/energy.p
 each feature into a library percentile and stores
 `energy = 0.5·rms + 0.3·onsets + 0.2·brightness`, so it's relative to the user's own music.
 
+## Planned: stereo, full-length checks, verdict confidence
+
+docs/PLAN_UPGRADE.md (M19, M20): a confidence for the quality verdict (cliff sharpness,
+floor distance, the same cliff in every part of the track); a `stereo` analyzer from a
+tiny extra output of the same ffmpeg run (both channels low-passed, 2 kHz) for bass lost
+in mono; dropouts, clicks and long silences over the whole decode.
+
 ## quality
 
 Goal: estimate the effective bandwidth, i.e. the frequency above which there's

@@ -212,6 +212,14 @@ Plan version 2 (Enrich) together with the user: collect their genre list and
 mood/time-of-day definitions, then design `labels`, rules, ONNX models and the
 correction loop. Write `docs/PLAN_V2.md` before coding.
 
+## M19–M22 — Better files (proposed, docs/PLAN_UPGRADE.md, D-041)
+
+Asked for by the user on 2026-12-26. M19 proof you can see and hear, M20 club check,
+M21 upgrade loop, M22 version families; plus a quick win (`truncated` and `quiet` issue
+types from data that already exists). Proposed after M18; order and details wait for
+the user's answers (PLAN_UPGRADE.md section 9). Acceptance criteria are written here when
+each milestone starts.
+
 ## M11–M16 — Enrich (version 3, proposed)
 
 Planned in docs/PLAN_ENRICH.md (D-029): M11 value layers + review queue, M12 identify

@@ -83,6 +83,11 @@ The issue finder runs after analysis and on demand. Version 1 issues:
 | `bpm_mismatch` | info | tag BPM vs detected BPM disagree |
 | `tiny_file` | warning | duration < 30 s (probably preview clip or broken) |
 
+Planned (docs/PLAN_UPGRADE.md, M20 and the quick win): `truncated` (cut-off download),
+`quiet`, `mono_bass_loss`, `dropouts`, `clicks`, `long_silence`, and a per-track
+club-ready summary. An upgrade (M21) swaps a better copy in and quarantines the old file
+through the same quarantine plan.
+
 Users can *ignore* an issue (stays ignored on recompute) or act on the track.
 
 ## Quarantine

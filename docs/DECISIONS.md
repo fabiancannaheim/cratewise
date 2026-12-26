@@ -810,3 +810,23 @@ building)
   bubble are real buttons under it (keyboard path and legend); Esc / Backspace go up;
   table view; reduced motion skips the fly animation.
 
+## D-041 Better files: proof, club check, upgrade loop, version families
+2026-12-26 · proposed (docs/PLAN_UPGRADE.md)
+- The user asked for four things: close the upgrade loop, proof you can see and hear,
+  a "will this sound bad in a club?" check, and version families.
+- **Proof before deleting:** every quality verdict gets a confidence and a way to hear
+  it: a high-passed, boosted excerpt above the cutoff, sent as WAV (an MP3 would cut the
+  very highs it's meant to prove), with A/B against the original or the other copy.
+- **Club check as issue types** (`truncated`, `quiet`, `mono_bass_loss`, `dropouts`,
+  `clicks`, `long_silence`) and a club-ready summary per track and playlist. Stereo
+  data comes from an extra output of the existing decode, not a second decode.
+- **Upgrades never loosen the duplicate rules:** same recording means same audio and
+  same mix (or same ISRC); "better" is measured, not assumed; a fake purchase is
+  flagged. Swapping is one undoable batch: playlists repoint, the user's own values
+  move along, the old file goes through the normal quarantine plan.
+- **Version families are separate from duplicates:** different versions of one song,
+  from MusicBrainz relations, names (mix / remixer) and partial fingerprint overlap;
+  never by title alone; the user's grouping wins.
+- **Order (proposed):** quick win, then M19 proof, M20 club check, M21 upgrades, M22
+  families, after M18. Open questions Q-B1–Q-B7.
+
