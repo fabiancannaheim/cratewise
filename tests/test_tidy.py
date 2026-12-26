@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from cratewise.core import actions, own_playlists, tidy
-from cratewise.core.library import add_root, list_roots
+from cratewise.core.library import add_root, list_roots, remove_root
 from cratewise.core.scanner import scan
 from cratewise.db import open_database
 from tests.cleanup_helpers import insert_track, write_file
@@ -179,6 +180,124 @@ def test_undo_after_the_file_moved_on(conn: sqlite3.Connection, tmp_path: Path) 
     assert (tmp_path / "Old" / "a.mp3").exists()
 
 
+def test_undo_never_moves_another_track(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    """a goes Old -> B -> C, then x takes a's place in B. Undoing the first move must not
+    carry x away."""
+    a = add(conn, tmp_path / "Old", "a.mp3", 2020, b"a")
+    first = tidy.plan_tidy(conn, str(tmp_path / "B"))
+    go(conn, first)
+    second = tidy.plan_tidy(conn, str(tmp_path / "C"))
+    go(conn, second)
+    x = add(conn, tmp_path / "Downloads", "a.mp3", 2020, b"x")
+    third = tidy.plan_tidy(conn, str(tmp_path / "B"), root_ids=[2])
+    go(conn, third)
+    assert place(conn, x)[0] == str(tmp_path / "B" / "2020" / "a.mp3")
+    before = files(tmp_path)
+    res = actions.undo(conn, first.batch_id)
+    assert (res.done, res.failed) == (0, 1)
+    assert "later move" in res.errors[0]["error"]
+    assert files(tmp_path) == before
+    # Latest first, everything finds its way back.
+    assert actions.undo(conn, third.batch_id).done == 1
+    assert actions.undo(conn, second.batch_id).done == 1
+    assert actions.undo(conn, first.batch_id).done == 1
+    assert (tmp_path / "Old" / "a.mp3").read_bytes() == b"a"
+    assert place(conn, a)[0] == str(tmp_path / "Old" / "a.mp3")
+
+
+def test_undo_needs_the_old_music_folder(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    add(conn, tmp_path / "Old", "a.mp3", 2020)
+    plan = tidy.plan_tidy(conn, str(tmp_path / "Library"))
+    go(conn, plan)
+    remove_root(conn, 1)
+    before = files(tmp_path)
+    assert actions.undo(conn, plan.batch_id).failed == 1
+    assert files(tmp_path) == before
+    add_root(conn, tmp_path / "Old")
+    assert actions.undo(conn, plan.batch_id).done == 1
+
+
+def test_an_old_plan_moves_nothing_else(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    add(conn, tmp_path / "Old", "a.mp3", 2020, b"a")
+    plan = tidy.plan_tidy(conn, str(tmp_path / "Library"))
+    stale = tidy.plan_tidy(conn, str(tmp_path / "Other"))
+    go(conn, plan)
+    write_file(tmp_path / "Old" / "a.mp3", b"new")
+    with pytest.raises(actions.ActionError, match="check again"):
+        stale.batch_id = plan.batch_id
+        actions.record_plan(conn, stale)
+    stale.batch_id = "later"
+    assert go(conn, stale).failed == 1
+    assert (tmp_path / "Old" / "a.mp3").read_bytes() == b"new"
+
+
+def test_recovery_keeps_an_equal_file_of_the_user(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    """The same song appears at the new place just before a crash: both files stay."""
+    a = add(conn, tmp_path / "Old", "a.mp3", 2020, b"same")
+    plan = tidy.plan_tidy(conn, str(tmp_path / "Library"))
+    tidy.prepare(conn, plan)
+    actions.record_plan(conn, plan)
+    conn.execute("UPDATE action_log SET status='moving'")
+    write_file(Path(plan.moves[0].dst), b"same")
+    actions.recover_actions(conn)
+    assert (tmp_path / "Old" / "a.mp3").exists() and Path(plan.moves[0].dst).exists()
+    assert place(conn, a)[0] == str(tmp_path / "Old" / "a.mp3")
+
+
+def test_recovery_goes_on_after_a_conflict(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    for n in "ab":
+        add(conn, tmp_path / "Old", f"{n}.mp3", 2020)
+    plan = tidy.plan_tidy(conn, str(tmp_path / "Library"))
+    tidy.prepare(conn, plan)
+    actions.record_plan(conn, plan)
+    conn.execute("UPDATE action_log SET status='moving'")
+    for m in plan.moves:
+        Path(m.dst).parent.mkdir(exist_ok=True)
+        Path(m.src).rename(m.dst)
+    insert_track(conn, 3, Path(plan.moves[0].dst), root=tmp_path / "Library")
+    actions.recover_actions(conn)
+    states = [r[0] for r in conn.execute("SELECT status FROM action_log ORDER BY id")]
+    assert states == ["failed", "applied"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows moves in one step")
+def test_recovery_between_the_two_names(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    a = add(conn, tmp_path / "Old", "a.mp3", 2020)
+    plan = tidy.plan_tidy(conn, str(tmp_path / "Library"))
+    tidy.prepare(conn, plan)
+    actions.record_plan(conn, plan)
+    conn.execute("UPDATE action_log SET status='moving'")
+    dst = Path(plan.moves[0].dst)
+    dst.parent.mkdir()
+    os.link(tmp_path / "Old" / "a.mp3", dst)
+    actions.recover_actions(conn)
+    assert dst.exists() and not (tmp_path / "Old" / "a.mp3").exists()
+    assert place(conn, a)[0] == str(dst)
+
+
+def test_folders_that_scans_skip_are_refused(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    for globs, target in [(["**/Skip/**"], "Skip"), (["Sub/**"], "Old/Sub"), (["20*/**"], "New")]:
+        with pytest.raises(actions.ActionError, match="Scans skip"):
+            tidy.plan_tidy(conn, str(tmp_path / target), exclude_globs=globs)
+
+
+def test_a_link_into_a_music_folder_is_refused(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    link = tmp_path / "Link"
+    try:
+        link.symlink_to(tmp_path / "Old", target_is_directory=True)
+    except OSError:
+        pytest.skip("this account can't make links")
+    with pytest.raises(actions.ActionError, match="is a link"):
+        tidy.plan_tidy(conn, str(link))
+
+
+def test_a_cue_sheet_is_mentioned(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    add(conn, tmp_path / "Old", "mix.wav", 2020)
+    write_file(tmp_path / "Old" / "mix.cue", b"")
+    plan = tidy.plan_tidy(conn, str(tmp_path / "Library"))
+    assert any("cue sheet" in w for w in plan.warnings())
+
+
 @pytest.mark.parametrize("moved", [True, False])
 def test_crash_in_the_middle(conn: sqlite3.Connection, tmp_path: Path, moved: bool) -> None:
     a = add(conn, tmp_path / "Old", "a.mp3", 2020)
@@ -231,6 +350,7 @@ def test_refused_targets(conn: sqlite3.Connection, tmp_path: Path) -> None:
     for target, why in [
         ("", "choose"),
         ("relative", "full path"),
+        (tmp_path.anchor, "whole drive"),
         (str(tmp_path), "contains your music folder"),
         (str(tmp_path / "file"), "is a file"),
         (str(tmp_path / "Old" / "_cratewise_quarantine" / "x"), "quarantine"),

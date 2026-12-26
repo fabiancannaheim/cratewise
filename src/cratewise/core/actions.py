@@ -24,6 +24,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -143,9 +144,37 @@ def describe_error(e: OSError) -> str:
 def _rename_no_overwrite(src: Path, dst: Path) -> None:
     if _exists(dst):
         raise FileExistsError(errno.EEXIST, "target already exists", str(dst))
-    # Windows' rename refuses to overwrite by itself; elsewhere the check above guards
-    # the folder Cratewise owns.
+    # Windows' rename refuses to overwrite by itself. Elsewhere it would replace a file that
+    # appeared since the check (a sync client), so there: a second name, then drop the first.
+    if sys.platform != "win32" and not src.is_symlink():
+        try:
+            os.link(src, dst)
+        except FileExistsError:
+            raise
+        except OSError:
+            pass  # a drive without hard links (exFAT, some network drives), or another drive
+        else:
+            try:
+                src.unlink()
+            except OSError:
+                dst.unlink()  # only the second name; the file stays where it was
+                raise
+            return
     _lp(src).rename(_lp(dst))
+
+
+def _two_names(a: Path, b: Path) -> bool:
+    """One file under both names: a move stopped between its two steps (see above)."""
+    try:
+        sa, sb = _lp(a).lstat(), _lp(b).lstat()
+    except OSError:
+        return False
+    return (
+        sys.platform != "win32"
+        and (sa.st_dev, sa.st_ino) == (sb.st_dev, sb.st_ino)
+        and sa.st_nlink > 1
+        and os.path.realpath(a) != os.path.realpath(b)
+    )
 
 
 def move_file(src: Path, dst: Path, cross_volume: bool | None = None) -> None:
@@ -225,7 +254,7 @@ def _remove_empty_dirs(top: Path, stop: Path) -> None:
     """Remove empty folders from `top` upwards, never `stop` or above. Only removes
     folders that are empty, so nothing can be lost."""
     p = top
-    while p != stop and is_under(path_key(p), path_key(stop)):
+    while path_key(p) != path_key(stop) and is_under(path_key(p), path_key(stop)):
         try:
             _lp(p).rmdir()
         except OSError:
@@ -265,6 +294,7 @@ class Plan:
     skipped: list[dict[str, Any]] = field(default_factory=list)
     groups: list[int] = field(default_factory=list)
     action: str = "quarantine"  # or "tidy"
+    notes: list[str] = field(default_factory=list)
 
     @property
     def total_bytes(self) -> int:
@@ -283,7 +313,7 @@ class Plan:
             out.append(f"{renamed} file(s) get a number added because the name was taken.")
         if self.skipped:
             out.append(f"{len(self.skipped)} file(s) can't be moved (see the list).")
-        return out
+        return out + self.notes
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -390,6 +420,10 @@ def record_plan(conn: sqlite3.Connection, plan: Plan) -> None:
                 f"{busy} of these files were moved or are being moved meanwhile. "
                 "Please check again."
             )
+        if conn.execute(
+            "SELECT 1 FROM action_batches WHERE batch_id=?", (plan.batch_id,)
+        ).fetchone():  # two plans made within one second
+            raise ActionError("Something else was moved meanwhile. Please check again.")
         conn.execute(
             "INSERT INTO action_batches (batch_id, action, label, folder, groups, created_at)"
             " VALUES (?, ?, ?, ?, ?, ?)",
@@ -463,11 +497,11 @@ def apply_batch(
                 _resolve_groups(conn, batch_id)
                 raise
         src, dst = Path(r["src_path"]), Path(r["dst_path"])
-        with transaction(conn):
-            _set(conn, r["id"], status="moving")
         try:
-            if r["action"] == "tidy" and _known_to_other(conn, dst, r["track_id"]):
-                raise FileExistsError(errno.EEXIST, "Another track is listed at that place.")
+            # Before "moving" is written down: recovery trusts that the place was free.
+            _check_still_right(conn, r)
+            with transaction(conn):
+                _set(conn, r["id"], status="moving")
             move_file(src, dst)
         except OSError as e:
             msg = describe_error(e)
@@ -488,6 +522,40 @@ def apply_batch(
     return res
 
 
+def _check_still_right(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
+    """The plan may be some minutes old."""
+    dst = Path(r["dst_path"])
+    if _exists(dst):
+        raise FileExistsError(errno.EEXIST, "There is another file at the new place now.")
+    if r["action"] != "tidy":
+        return
+    if _known_to_other(conn, dst, r["track_id"]):
+        raise FileExistsError(errno.EEXIST, "Another track is listed at the new place.")
+    if not _is_at(conn, r["track_id"], Path(r["src_path"])):
+        raise OSError(errno.ESTALE, "This track is somewhere else by now.")
+
+
+def _is_at(conn: sqlite3.Connection, track_id: int | None, p: Path) -> bool:
+    row = conn.execute("SELECT path_key, status FROM tracks WHERE id=?", (track_id,)).fetchone()
+    return row is not None and row[0] == path_key(p) and row[1] != "quarantined"
+
+
+def _why_not_back(conn: sqlite3.Connection, r: sqlite3.Row) -> str | None:
+    """A tidied file lives on in the library, so before moving it back: is it still that
+    track, and is its old music folder still one?"""
+    if r["action"] != "tidy":
+        return None
+    if not _is_at(conn, r["track_id"], Path(r["dst_path"])):
+        return "This track is somewhere else by now. If a later move is listed, undo that first."
+    root = _root_of(conn, Path(r["src_path"]))
+    if root is None or not root["enabled"]:
+        return (
+            "Its old folder isn't a music folder any more (or is switched off). "
+            "Add it again in Settings, then undo."
+        )
+    return None
+
+
 def _moved(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
     """The file is at its new place: write that down (inside the caller's transaction)."""
     _set(conn, r["id"], status="applied", applied_at=utc_now())
@@ -502,9 +570,7 @@ def _moved(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
 def _root_of(conn: sqlite3.Connection, p: Path) -> sqlite3.Row | None:
     """The music folder `p` is in. They never contain each other (library.add_root)."""
     key = path_key(p)
-    rows: list[sqlite3.Row] = conn.execute(
-        "SELECT id, path, path_key FROM library_roots"
-    ).fetchall()
+    rows: list[sqlite3.Row] = conn.execute("SELECT * FROM library_roots").fetchall()
     return next((r for r in rows if is_under(key, r["path_key"])), None)
 
 
@@ -599,6 +665,12 @@ def undo(
             res.failed += 1
             res.errors.append({"path": str(dst), "error": msg})
             continue
+        if why := _why_not_back(conn, r):
+            with transaction(conn):
+                _set(conn, r["id"], error=why)
+            res.failed += 1
+            res.errors.append({"path": str(dst), "error": why})
+            continue
         target = _restore_target(conn, src, r["track_id"])
         with transaction(conn):
             _set(conn, r["id"], status="restoring", restored_path=str(target), error=None)
@@ -679,21 +751,33 @@ def recover_actions(conn: sqlite3.Connection) -> dict[str, int]:
                 _recover_move(conn, r)
             else:
                 _recover_restore(conn, r)
-        except OSError as e:
+        except (OSError, sqlite3.Error) as e:
             log.exception("recovery of action %s failed", r["id"])
+            why = describe_error(e) if isinstance(e, OSError) else "another track is listed there"
             with transaction(conn):
-                _set(conn, r["id"], status="failed", error=f"Check by hand: {describe_error(e)}")
+                _set(conn, r["id"], status="failed", error=f"Check by hand: {why}")
     groups = {r["batch_id"] for r in rows}
     for batch in groups:
         _resolve_groups(conn, batch)
     return out
 
 
+def _is_our_copy(r: sqlite3.Row, original: Path, copy: Path) -> bool:
+    """The file is in both places: is that a finished move whose original is still to be
+    removed? Tidied files live among the user's own, where an equal file can be another
+    one, and within one drive a move never makes a copy."""
+    if _two_names(original, copy):
+        return True
+    if r["action"] == "tidy" and same_volume(original, copy.parent):
+        return False
+    return same_content(original, copy)
+
+
 def _recover_move(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
     src, dst = Path(r["src_path"]), Path(r["dst_path"])
     _remove_quietly(dst.with_name(dst.name + PARTIAL_SUFFIX))  # unfinished copy (ours)
     at_src, at_dst = _exists(src), _exists(dst)
-    if at_dst and at_src and same_content(src, dst):
+    if at_dst and at_src and _is_our_copy(r, src, dst):
         _lp(src).unlink()  # the checked copy is complete: finish the move
         at_src = False
     if at_dst and not at_src:
@@ -714,7 +798,7 @@ def _recover_restore(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
     target = Path(r["restored_path"] or r["src_path"])
     _remove_quietly(target.with_name(target.name + PARTIAL_SUFFIX))
     at_q, at_target = _exists(dst), _exists(target)
-    if at_q and at_target and same_content(dst, target):
+    if at_q and at_target and _is_our_copy(r, dst, target):
         _lp(dst).unlink()  # our own quarantine copy, already safely back in place
         at_q = False
     if at_target and not at_q:

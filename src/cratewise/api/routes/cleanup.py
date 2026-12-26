@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db, runner
-from cratewise.config import AppPaths, ConfigError, load_config
+from cratewise.config import AppPaths, ConfigError, LibraryConfig, load_config
 from cratewise.core import actions, duplicates, issues, tidy
 from cratewise.core.desktop import open_folder
 from cratewise.core.jobs import JobRunner, get_job
@@ -66,11 +66,15 @@ def plans(request: Request) -> PlanStore:
 Plans = Annotated[PlanStore, Depends(plans)]
 
 
-def _configured_quarantine(paths: AppPaths) -> str:
+def _library_config(paths: AppPaths) -> LibraryConfig:
     try:
-        return load_config(paths.config_file).library.quarantine_dir
+        return load_config(paths.config_file).library
     except ConfigError as e:
         raise HTTPException(400, f"config.toml has an error: {e}") from e
+
+
+def _configured_quarantine(paths: AppPaths) -> str:
+    return _library_config(paths).quarantine_dir
 
 
 def _plan_response(plan: actions.Plan, store: PlanStore) -> dict[str, Any]:
@@ -227,9 +231,15 @@ class TidyPlanBody(BaseModel):
 
 @router.post("/actions/tidy/plan")
 def tidy_plan(body: TidyPlanBody, conn: Conn, paths: Paths, store: Plans) -> dict[str, Any]:
+    cfg = _library_config(paths)
     try:
         plan = tidy.plan_tidy(
-            conn, body.target, body.layout, body.root_ids, _configured_quarantine(paths)
+            conn,
+            body.target,
+            body.layout,
+            body.root_ids,
+            cfg.quarantine_dir,
+            cfg.exclude_globs,
         )
     except actions.ActionError as e:
         raise HTTPException(400, str(e)) from e

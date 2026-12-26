@@ -17,9 +17,11 @@ from pathlib import Path
 from cratewise.core import actions
 from cratewise.core.actions import ActionError, Move, Plan
 from cratewise.core.library import RootError, add_root, normalize_root_path
+from cratewise.core.scanner import ExcludeMatcher
 from cratewise.paths import is_under, long_path, path_key
 
 LAYOUTS = ("year", "single")
+COMPANIONS = (".cue", ".lrc")
 FIRST_YEAR = 1995  # before that no MP3 existed: a broken clock or an unpacked archive
 
 
@@ -31,26 +33,49 @@ def year_got(st: os.stat_result) -> int:
     return min((y for y in years if y >= FIRST_YEAR), default=datetime.now().year)
 
 
-def check_target(conn: sqlite3.Connection, target: str, quarantine: Path) -> Path:
+def check_target(
+    conn: sqlite3.Connection, target: str, quarantine: Path, excludes: ExcludeMatcher
+) -> Path:
     """The main folder: a music folder, a folder inside one, or a new one beside them."""
     if not target.strip() or not Path(target.strip()).expanduser().is_absolute():
         raise ActionError("Please choose the main folder (a full path).")
     folder = Path(normalize_root_path(target.strip()))
     key = path_key(folder)
-    if is_under(key, path_key(quarantine)):
+    if folder.parent == folder:
+        raise ActionError(f"Please choose a folder on {folder}, not the whole drive.")
+    real = _real(folder)
+    if is_under(key, path_key(quarantine)) or is_under(real, _real(quarantine)):
         raise ActionError("The quarantine folder can't be the main folder.")
     if os.path.lexists(long_path(folder)) and not long_path(folder).is_dir():
         raise ActionError(f"{folder} is a file, not a folder.")
+    home = folder  # the music folder it is in, or becomes
     for r in conn.execute("SELECT path, path_key, enabled FROM library_roots"):
+        root_real = _real(Path(r["path"]))
+        if is_under(real, root_real) != is_under(key, r["path_key"]) or (
+            is_under(root_real, real) != is_under(r["path_key"], key)
+        ):
+            raise ActionError(
+                f"{folder} is a link to another place in {r['path']}. Choose the real folder."
+            )
         if is_under(key, r["path_key"]):
             if not r["enabled"]:
                 raise ActionError(f"The music folder {r['path']} is switched off in Settings.")
+            home = Path(r["path"])
         elif is_under(r["path_key"], key):
             raise ActionError(
                 f"{folder} contains your music folder {r['path']}. Choose that folder, or a "
                 f"new one such as {folder / 'Library'}."
             )
+    # A scan must find the files again, or it would call them all missing.
+    parts = [*folder.parts[len(home.parts) :], str(datetime.now().year)]
+    for n in range(1, len(parts) + 1):
+        if excludes.excludes_dir("/".join(parts[:n]), str(home.joinpath(*parts[:n]))):
+            raise ActionError(f"Scans skip {folder} (exclude_globs in config.toml).")
     return folder
+
+
+def _real(p: Path) -> str:
+    return path_key(os.path.realpath(p))
 
 
 def plan_tidy(
@@ -59,12 +84,13 @@ def plan_tidy(
     layout: str = "year",
     root_ids: Sequence[int] | None = None,
     configured_quarantine: str = "",
+    exclude_globs: Sequence[str] = (),
 ) -> Plan:
     """What would move where. Changes nothing."""
     if layout not in LAYOUTS:
         raise ActionError(f"Unknown layout: {layout}")
     quarantine = actions.quarantine_dir(conn, configured_quarantine)
-    folder = check_target(conn, target, quarantine)
+    folder = check_target(conn, target, quarantine, ExcludeMatcher(exclude_globs))
     plan = Plan(
         batch_id=actions._new_batch_id(conn, folder, "tidy"),
         label=f"Tidied into {folder.name or folder}",
@@ -81,7 +107,7 @@ def plan_tidy(
     # Every place a track is listed at stays reserved, also those of files in quarantine:
     # undoing that must find its spot free.
     taken = {r[0] for r in conn.execute("SELECT path_key FROM tracks")}
-    needed = 0
+    needed = companions = 0
     for r in rows:
         src = Path(r["path"])
         if r["status"] == "cloud_only":
@@ -102,6 +128,12 @@ def plan_tidy(
             continue
         if _in_place(src, folder, layout):
             continue
+        if long_path(src).is_symlink():
+            plan.skipped.append(
+                {"track_id": r["id"], "path": r["path"], "reason": "A link, not a file."}
+            )
+            continue
+        companions += any(long_path(src.with_suffix(s)).exists() for s in COMPANIONS)
         wanted = (folder / str(year_got(st)) if layout == "year" else folder) / src.name
         dst = actions._unique(wanted, taken)
         cross = not actions.same_volume(src, folder)
@@ -115,6 +147,10 @@ def plan_tidy(
                 cross_volume=cross,
                 note=None if dst == wanted else f"renamed to {dst.name}",
             )
+        )
+    if companions:
+        plan.notes.append(
+            f"{companions} file(s) have a cue sheet or lyrics file beside them. Those stay behind."
         )
     if needed:
         free = shutil.disk_usage(long_path(actions._existing_ancestor(folder))).free

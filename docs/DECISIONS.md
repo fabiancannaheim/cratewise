@@ -1071,4 +1071,7 @@ Decision:
 - **Same moves, log, recovery and undo as the quarantine,** action `tidy`. No second mover.
 - **A main folder that contains a music folder is refused** (music folders never overlap); a new
   folder beside them becomes a music folder after the user's yes.
+- **Tidied files live among the user's own,** unlike in the quarantine. So undo first checks that the
+  file is still that track, recovery removes an original only if a copy between drives was made, and
+  on Linux and macOS a move uses a second name instead of a rename, which could overwrite.
 Consequences: Rekordbox has to be pointed to the moved files once; the page says so.
