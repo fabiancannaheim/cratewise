@@ -1,5 +1,6 @@
 """Own beat grid (M18, PLAN_USB.md 3.2) on synthetic tracks: kicks on the beat, a louder
-kick on the "1", off-beat hi-hats (which must not pull the grid off the kicks)."""
+kick on the "1", a chord that comes and goes every 8 bars (always on a "1"), off-beat
+hi-hats (which must not pull the grid off the kicks)."""
 
 from __future__ import annotations
 
@@ -26,6 +27,11 @@ def synth(
         x[s : s + len(kick)] += ((1.0 if k % 4 == one_at else 0.6) * kick).astype(np.float32)
         h = s + int(period / 2 * R)
         x[h : h + 800] += (0.2 * rng.standard_normal(800)).astype(np.float32)
+        if (k - one_at) % 64 == 32:  # the chord plays for 8 bars, then rests for 8
+            chord = x[s : s + int(32 * period * R)]
+            at = np.arange(len(chord)) / R
+            for hz in (220.0, 277.2, 329.6):
+                chord += (0.08 * np.sin(2 * np.pi * hz * at)).astype(np.float32)
         k += 1
     return x
 

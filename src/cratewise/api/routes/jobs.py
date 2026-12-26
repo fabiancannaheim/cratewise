@@ -24,6 +24,7 @@ from cratewise.core.jobs import (
     list_job_errors,
     list_jobs,
 )
+from cratewise.core.usb import library as usb
 from cratewise.db import connect
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -99,12 +100,25 @@ class IdentifyJobRequest(BaseModel):
     params: IdentifyParams = Field(default_factory=IdentifyParams)
 
 
+class UsbExportParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stick: str = Field(min_length=1, max_length=1000)
+    playlists: list[int] = Field(min_length=1, max_length=1000)
+    uncertain: bool = False
+
+
+class UsbExportJobRequest(BaseModel):
+    kind: Literal["usb_export"]
+    params: UsbExportParams
+
+
 JobRequest = Annotated[
     ScanJobRequest
     | AnalyzeJobRequest
     | FindJobRequest
     | SpotifyImportJobRequest
-    | IdentifyJobRequest,
+    | IdentifyJobRequest
+    | UsbExportJobRequest,
     Field(discriminator="kind"),
 ]
 
@@ -128,6 +142,11 @@ def start_job(
         try:
             identify.check_ready(load_config(paths.config_file).online)
         except (online.OnlineError, ConfigError) as e:
+            raise HTTPException(400, str(e)) from e
+    if body.kind == "usb_export":
+        try:
+            usb.find_stick(conn, paths.data_dir, body.params.stick)
+        except usb.ExportError as e:
             raise HTTPException(400, str(e)) from e
     params = body.params.model_dump(exclude_none=True)
     job_id = jobs.submit(body.kind, params)
