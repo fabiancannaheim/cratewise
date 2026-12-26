@@ -810,10 +810,11 @@ building)
   bubble are real buttons under it (keyboard path and legend); Esc / Backspace go up;
   table view; reduced motion skips the fly animation.
 
-## D-041 Better files: proof, club check, upgrade loop, version families
-2026-12-26 · proposed (docs/PLAN_UPGRADE.md)
+## D-041 Better files: proof, club check, upgrade loop
+2026-12-26 · accepted (docs/PLAN_UPGRADE.md)
 - The user asked for four things: close the upgrade loop, proof you can see and hear,
-  a "will this sound bad in a club?" check, and version families.
+  a "will this sound bad in a club?" check, and version families (dropped by the user
+  the same day).
 - **Proof before deleting:** every quality verdict gets a confidence and a way to hear
   it: a high-passed, boosted excerpt above the cutoff, sent as WAV (an MP3 would cut the
   very highs it's meant to prove), with A/B against the original or the other copy.
@@ -824,9 +825,11 @@ building)
   same mix (or same ISRC); "better" is measured, not assumed; a fake purchase is
   flagged. Swapping is one undoable batch: playlists repoint, the user's own values
   move along, the old file goes through the normal quarantine plan.
-- **Version families are separate from duplicates:** different versions of one song,
-  from MusicBrainz relations, names (mix / remixer) and partial fingerprint overlap;
-  never by title alone; the user's grouping wins.
-- **Order (proposed):** quick win, then M19 proof, M20 club check, M21 upgrades, M22
-  families, after M18. Open questions Q-B1–Q-B7.
+- **Order:** after the whole Enrich plan and M18: quick win, M19 proof, M20 club check,
+  M21 upgrades.
+- **The user's answers:** bought files are spotted in any scanned folder; the old file is
+  quarantined in the same confirmation (undoable, per-row "keep for now"); mono-bass
+  loss is a warning (club systems unknown); `quiet` is a warning with the gain needed
+  (no auto gain in use); a Spotify radio edit may use the owned extended mix (already
+  so).
 

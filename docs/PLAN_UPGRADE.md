@@ -1,6 +1,7 @@
-# Plan: better files: proof, club check, upgrades, version families (M19–M22)
+# Plan: better files: proof, club check, upgrades (M19–M21)
 
-Status: **proposed** (2026-12-26, D-041). Docs only: no code yet.
+Status: **accepted, scheduled after Enrich** (2026-12-26, D-041; the user's answers in
+section 8). Docs only: no code yet.
 
 ## 1. What the user wants
 
@@ -20,8 +21,9 @@ From the user (2026-12-26), in their words, shortened:
      quality is analysed in mono);
    - clicks, dropouts and long silences;
    - tracks much quieter than the rest of the library.
-4. **Version families.** The original, extended mix, radio edit and remixes grouped under
-   one song, so questions like "where do I only own the radio edit?" have an answer.
+
+Version families (original, extended, radio edit, remixes grouped under one song) were
+planned too and **dropped by the user** on the same day.
 
 ## 2. What exists today (checked 2026-12-26)
 
@@ -35,7 +37,6 @@ From the user (2026-12-26), in their words, shortened:
 | Shopping list from quality issues and missing playlist songs | M10, D-034 | no link back when the purchase arrives |
 | Playlists rebuilt from Spotify, M3U export and refresh | M9–M10 | point at track ids |
 | Quarantine with undo | M6 | the only way files are touched |
-| Identification (MusicBrainz recording + release) | M12 | gives the work and remix relations for families |
 
 ## 3. Proof you can see and hear (M19)
 
@@ -81,11 +82,11 @@ before writing a stick).
 | Issue kind | Severity | Rule (thresholds calibrated on the test copy) | Needs |
 |---|---|---|---|
 | `truncated` | problem | decoded audio < 90 % of the length the file claims, minus 1 s (already measured) | nothing new: **quick win** |
-| `mono_bass_loss` | warning | below 150 Hz, the mono sum (L+R)/2 loses ≥ 3 dB against the stereo energy, or the low-band L/R correlation is < 0.2 | stereo analysis |
+| `mono_bass_loss` | warning (Q-B4: not sure whether clubs run mono, so never "problem") | below 150 Hz, the mono sum (L+R)/2 loses ≥ 3 dB against the stereo energy, or the low-band L/R correlation is < 0.2 | stereo analysis |
 | `dropouts` | problem | stretches of digital silence (exact zeros, or below −90 dBFS) of ≥ 30 ms inside the music, not at the start or end | full decode |
 | `clicks` | warning | isolated sample jumps: high-passed first difference > 12 × the local level, too short to be a drum hit; ≥ 3 in a track (each listed with its time) | full decode |
 | `long_silence` | info | a gap ≥ 3 s inside the track (hidden track, broken edit); leading or trailing silence ≥ 5 s | full decode |
-| `quiet` | info | integrated loudness ≥ 6 LU below the library median (Rekordbox's auto gain helps, but an old or bad master is often the reason) | nothing new |
+| `quiet` | warning (Q-B5: no auto gain in use) | integrated loudness ≥ 6 LU below the library median; shows the gain needed ("+7 dB") so it can be set on the mixer | nothing new |
 
 - **Times are clickable**: "click at 3:41" starts the player there.
 - **Stereo analysis:** one extra output from the same ffmpeg run that decodes the track
@@ -105,16 +106,20 @@ before writing a stick).
   better copy"): from the issue, the duplicate card, the shopping list, or in bulk.
   The shopping list (M10) gains a section "Upgrades", with Beatport / Bandcamp search
   links as today.
-- Stored as `upgrades` rows (section 7) with what was wrong and the "before" numbers.
+- Stored as `upgrades` rows (section 6) with what was wrong and the "before" numbers.
 
 ### 5.2 Spotting the new file
+- **Where bought files land (Q-B2: both):** straight into a library folder, or a
+  downloads folder first. Spotting works for any folder Cratewise scans, so a downloads
+  folder is simply added as a library folder in Settings. A new file is never moved by
+  the upgrade; the upgrade screen shows where it is.
 - After every scan, new files are checked against the open wanted upgrades (also when
   the user didn't mark anything: any new file that is a better copy of an existing bad
   one counts, the user's plan to re-download Beatport purchases is exactly this case).
 - **Same recording?** The same rules as duplicates, never looser:
   - fingerprint similarity ≥ 0.90 and duration within ±3 s (or ±2 %), **and** the same
-    mix (`match_key` mix part): a radio edit never "upgrades" an extended mix, it
-    joins its version family instead (section 6);
+    mix (`match_key` mix part): a radio edit never "upgrades" an extended mix; both
+    stay, as different versions;
   - or the same ISRC plus a duration within ±3 s;
   - anything weaker is asked, not assumed.
 - **Really better?** All of these:
@@ -136,8 +141,11 @@ WAV, full range"), with A/B buttons. **Apply** does, as one undoable batch:
    labels set by the user, playlist decisions, identification (M12). Nothing is written
    into the audio files (v1 rule).
 3. **Duplicates:** the new file becomes the keeper of the group.
-4. **The old file goes to quarantine** through the normal quarantine plan (count, size,
-   confirm; undo restores the file **and** the playlist pointers).
+4. **The old file goes to quarantine in the same confirmation** (Q-B3 default) through
+   the normal quarantine plan (count, size, confirm). Quarantine is the safety net: the
+   file is moved into the quarantine folder, not deleted, and undo restores the file
+   **and** the playlist pointers. A per-row switch "keep the old file for now" leaves it
+   in place (marked as replaced) for a later quarantine.
 - Rekordbox's own playlists aren't touched (Cratewise never writes to Rekordbox); the
   re-exported M3U / USB stick carries the new file.
 
@@ -147,46 +155,7 @@ WAV, full range"), with A/B buttons. **Apply** does, as one undoable batch:
   issue counts (`quality_snapshots`).
 - History keeps every upgrade with its before/after numbers.
 
-## 6. Version families (M22)
-
-### 6.1 What a family is
-One song (the "work") and all its versions: original mix, extended, radio edit, dub,
-instrumental, VIP, re-edit, live, acapella, and **remixes by others**. A family is not a
-duplicate group: duplicates are the *same* version twice; families hold *different*
-versions. A file can be in one family; a family can have one member.
-
-### 6.2 How versions are recognised (strongest first)
-1. **MusicBrainz** (when identified, M12): recordings of the same work, and "remix of" /
-   "edit of" relationships between recordings.
-2. **Names:** same original artist + same base title, with the version taken from the mix
-   (`split_mix`, M11): "Extended Mix", "Radio Edit", "Dub", "X Remix" (remixer = X), …
-   Remixes often carry the remixer as artist: the original artist found in the title or
-   mix ("Song (X Remix)" by "Original Artist") or in the remixer field.
-3. **Sound:** a partial fingerprint match with an offset (an extended mix contains the
-   radio edit, shifted by its longer intro) supports a name match; on its own it's only
-   a suggestion (samples and bootlegs share audio too).
-- Same title by an unrelated artist (a cover, or just the same name) is **never** grouped
-  without evidence from 1 or 3.
-- The user can split, merge, move a file and rename a family; their word wins and
-  survives recomputes (like genres, D-037).
-
-### 6.3 Versions you don't own
-- From MusicBrainz (other recordings of the work) and later Beatport / Spotify, a family
-  also lists **known versions not in the library**, marked as such, with search links.
-- That answers "where do I only own the radio edit?": families where the owned versions
-  are all radio edits and an extended or original mix is known.
-
-### 6.4 In the app
-- **Library:** "Group by song" shows one row per family, expandable to its versions;
-  filters "only radio edit owned", "3+ versions", "remixes of songs I own".
-- **Drawer:** "Other versions" with owned ones (format, length, quality) and known
-  missing ones (search links, "add to shopping list").
-- **Playlist matching (M9):** a Spotify playlist often has the radio edit; when only the
-  extended mix is owned, the match says so ("you have the Extended Mix") and the
-  rebuilt playlist can use it (the user's choice per playlist).
-- **USB export / sets later:** prefer the extended mix for DJ use (setting).
-
-## 7. Data model sketch (migrations when the milestones start)
+## 6. Data model sketch (migrations when the milestones start)
 
 - `tracks`: `quality_confidence REAL`; new analyzer columns `mono_loss_db REAL`,
   `low_correlation REAL`, `dropouts INTEGER`, `clicks INTEGER`, `silence_s REAL`
@@ -195,12 +164,8 @@ versions. A file can be in one family; a family can have one member.
   after_json, created_at, found_at, decided_at, batch_id NULL)`; status: `wanted`,
   `found`, `not_same`, `not_better`, `ready`, `applied`, `dismissed`.
 - `quality_snapshots(day, counts_json)`.
-- `version_families(id, name, artist, base_title, mb_work NULL, created_by)`,
-  `version_members(family_id, track_id, kind, remixer, confidence, source,
-  user_decision)`, `known_versions(family_id, title, mix, kind, length_s, mbid,
-  source, links_json)`.
 
-## 8. Order (proposal)
+## 7. Order (decided, Q-B1)
 
 | Milestone | Content | Why here |
 |---|---|---|
@@ -208,23 +173,21 @@ versions. A file can be in one family; a family can have one member.
 | **M19 Proof** | confidence, spectrogram, "listen above the cutoff", A/B | trust first: it's what makes users act on verdicts |
 | **M20 Club check** | stereo analyzer, dropouts / clicks / silences, club-ready summary, "check this playlist", USB export check | the upgrade check (5.2) uses these |
 | **M21 Upgrade loop** | wanted upgrades, spotting, verifying, swap + quarantine, before/after | needs M19 + M20 |
-| **M22 Version families** | families, known versions, group-by-song, "only radio edit" | uses M12 data; independent of M19–M21 |
 
-Proposed after M18 (USB export). The remaining Enrich milestones (M13 sound models, M14
-Discogs, M16 LLM, M17 labels) come after, unless the user prefers otherwise (Q-B1).
+All of it, the quick win included, comes **after the whole Enrich plan** (M13 sound
+models, M14 Discogs, M16 LLM, M17 labels) and M18 USB export.
 
-## 9. Open questions for the user
+## 8. The user's answers (2026-12-26)
 
-- **Q-B1** Order: M19–M22 right after M18, before the rest of Enrich (M13, M14, M16,
-  M17)? And should the quick win go in right away?
-- **Q-B2** Where do bought files land: straight into a library folder, or a downloads
-  folder first? (A watched "inbox" is version 4; until then a scan picks them up.)
-- **Q-B3** After an upgrade, quarantine the old file in the same confirmation, or keep
-  it for a while and quarantine it later?
-- **Q-B4** Club check strictness: do the clubs you play run in mono, or stereo? (Sets the
-  severity of `mono_bass_loss`.)
-- **Q-B5** "Quiet": do you rely on Rekordbox's auto gain? If so, `quiet` stays *info*.
-- **Q-B6** Version families: should versions you **don't** own be looked up online
-  (MusicBrainz now, Beatport later) and listed, or only owned files grouped?
-- **Q-B7** When a Spotify playlist has the radio edit and you own the extended mix, use
-  the extended one in the rebuilt playlist by default?
+- **Q-B1** Order: after the whole Enrich plan, quick win included.
+- **Q-B2** Bought files land in both places (library folder or downloads folder): spot
+  them in any scanned folder (5.2).
+- **Q-B3** The user wasn't sure what this changes. Explained: quarantining in the same
+  step is one click and still undoable (quarantine moves, it doesn't delete); keeping it
+  for later means two copies until the user cleans up. Default: same confirmation, with
+  a per-row "keep for now" (5.3). Can be changed when M21 starts.
+- **Q-B4** Mono or stereo clubs: unknown, so `mono_bass_loss` stays a warning.
+- **Q-B5** Auto gain isn't used, so `quiet` is a warning with the gain needed.
+- **Q-B6** No online lookup of versions not owned (moot: version families dropped).
+- **Q-B7** Yes, a Spotify radio edit may be replaced by the owned extended mix. This is
+  already how playlist matching works (PLAN_V2.md, "owned (other edit)"); kept as is.

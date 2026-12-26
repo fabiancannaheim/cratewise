@@ -58,10 +58,6 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 ## Open questions for the user
 
-- Better files (docs/PLAN_UPGRADE.md section 9, D-041): Q-B1–Q-B7 (order, where bought
-  files land, when to quarantine after an upgrade, mono clubs, auto gain, versions not
-  owned, radio edit vs extended in rebuilt playlists).
-
 - Enrich plan (docs/PLAN_ENRICH.md section 14): Q2, Q4, Q10, Q12 need the user; Q1 needs
   a test-copy run with the user's keys.
 - Genre plan (docs/PLAN_GENRES.md section 13): Q-G6/Q-G7 settled in M15 (D-037; user to confirm); Q-G4/Q-G5 in M13/M12.
@@ -312,4 +308,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   downloads, bass lost in mono via a stereo analyzer, clicks, dropouts, silences, quiet
   tracks), M21 upgrade loop, M22 version families; quick win: `truncated` / `quiet`
   issue types. Proposed after M18; questions Q-B1–Q-B7.
+- 2026-12-26 — Better files plan settled with the user: version families dropped;
+  M19–M21 and the quick win come after the whole Enrich plan; answers Q-B1–Q-B7 in
+  PLAN_UPGRADE.md section 8.
 
