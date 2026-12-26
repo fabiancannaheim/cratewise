@@ -2,7 +2,7 @@
   // Energy (0–1, rank within the library) as 5 segments, cool to hot.
   let { value, size = 'sm' }: { value: number | null | undefined; size?: 'sm' | 'md' } = $props()
   const filled = $derived(value == null ? 0 : Math.max(1, Math.ceil(value * 5)))
-  const COLORS = ['#4f8cff', '#3ec7c0', '#8bd45c', '#f2b543', '#f2665a']
+  const COLORS = [1, 2, 3, 4, 5].map((i) => `var(--energy-${i})`)
 </script>
 
 {#if value != null}
@@ -17,24 +17,20 @@
   .meter {
     display: inline-flex;
     align-items: flex-end;
-    gap: 2px;
+    gap: var(--s-1);
   }
   .seg {
     width: 4px;
-    border-radius: 1px;
+    border-radius: var(--radius-sm);
     background: var(--surface-4);
   }
-  .sm .seg:nth-child(1) { height: 5px; }
-  .sm .seg:nth-child(2) { height: 7px; }
-  .sm .seg:nth-child(3) { height: 9px; }
-  .sm .seg:nth-child(4) { height: 11px; }
-  .sm .seg:nth-child(5) { height: 13px; }
-  .md .seg {
-    width: 7px;
+  .seg:nth-child(1) { height: 4px; }
+  .seg:nth-child(2) { height: 6px; }
+  .seg:nth-child(3) { height: 8px; }
+  .seg:nth-child(4) { height: 10px; }
+  .seg:nth-child(5) { height: 13px; }
+  .md {
+    transform: scale(1.5);
+    transform-origin: 0 50%;
   }
-  .md .seg:nth-child(1) { height: 8px; }
-  .md .seg:nth-child(2) { height: 11px; }
-  .md .seg:nth-child(3) { height: 14px; }
-  .md .seg:nth-child(4) { height: 17px; }
-  .md .seg:nth-child(5) { height: 20px; }
 </style>

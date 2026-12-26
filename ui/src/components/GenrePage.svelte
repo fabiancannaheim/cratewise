@@ -173,12 +173,12 @@
   .head {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
-    margin-bottom: 1rem;
+    gap: var(--s-3);
+    margin-bottom: var(--s-5);
   }
   h1 {
     margin: 0;
-    font-size: 1.8rem;
+    font-size: var(--t-7);
   }
   .paths a {
     color: var(--muted);
@@ -188,16 +188,16 @@
   }
   .mix {
     display: flex;
-    gap: 2px;
+    gap: var(--s-1);
     height: 8px;
     max-width: 30rem;
   }
   .seg {
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
   .legend {
     display: flex;
-    gap: 0.9rem;
+    gap: var(--s-5);
     flex-wrap: wrap;
   }
   .dot {
@@ -205,34 +205,34 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    margin-right: 0.3rem;
+    margin-right: var(--s-2);
   }
   .buttons {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-    margin-top: 0.3rem;
+    margin-top: var(--s-2);
   }
   .only {
     display: inline-flex;
-    gap: 0.35rem;
+    gap: var(--s-2);
     align-items: center;
-    margin-left: 0.5rem;
+    margin-left: var(--s-3);
   }
   .kids {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     flex-wrap: wrap;
   }
   .kid {
-    padding: 0.2rem 0.6rem;
-    border-radius: 999px;
+    padding: var(--s-1) var(--s-4);
+    border-radius: var(--r-full);
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text);
     text-decoration: none;
-    font-size: 0.85rem;
+    font-size: var(--t-2);
   }
   .kid:hover {
     border-color: var(--accent);
@@ -240,25 +240,25 @@
   .charts {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 0.9rem;
-    margin-bottom: 1rem;
+    gap: var(--s-5);
+    margin-bottom: var(--s-5);
   }
   .wheel {
     display: grid;
     place-items: center;
   }
   .list {
-    padding: 1rem;
+    padding: var(--s-5);
   }
   .list h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-3);
   }
   table {
     width: 100%;
   }
   td {
-    padding: 0.3rem 0.5rem;
+    padding: var(--s-2) var(--s-3);
     vertical-align: middle;
   }
   td a {
@@ -271,8 +271,5 @@
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

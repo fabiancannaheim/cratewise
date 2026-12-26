@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
@@ -69,7 +70,7 @@
 
   async function undo(b: Batch, actionIds?: number[]) {
     const what = actionIds ? 'this file' : `${b.applied} file${b.applied === 1 ? '' : 's'}`
-    if (!actionIds && !confirm(`Put ${what} back where ${b.applied === 1 ? 'it was' : 'they were'}?`)) return
+    if (!actionIds && !(await ask({ title: `Put ${what} back?`, text: `${b.applied === 1 ? 'It returns' : 'They return'} to where ${b.applied === 1 ? 'it was' : 'they were'} before.`, action: 'Put back' }))) return
     try {
       await api.post(`/api/actions/batches/${encodeURIComponent(b.batch_id)}/undo`, actionIds ? { action_ids: actionIds } : {})
       say('Restoring: see the status bar.')
@@ -183,17 +184,14 @@
 <style>
   .qfolder {
     display: flex;
-    gap: 1rem;
+    gap: var(--s-5);
     align-items: flex-start;
     justify-content: space-between;
-    margin-bottom: 1rem;
+    margin-bottom: var(--s-5);
     max-width: 980px;
   }
   .qfolder p {
-    margin: 0.4rem 0 0;
-  }
-  .small {
-    font-size: 0.85rem;
+    margin: var(--s-3) 0 0;
   }
   .nowrap {
     white-space: nowrap;
@@ -203,7 +201,7 @@
   }
   .inner {
     width: 100%;
-    margin-top: 0.4rem;
+    margin-top: var(--s-3);
   }
   .name {
     max-width: 640px;
@@ -214,7 +212,7 @@
     white-space: nowrap;
   }
   .path {
-    font-size: 0.78rem;
+    font-size: var(--t-2);
     color: var(--muted);
   }
 </style>

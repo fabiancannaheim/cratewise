@@ -118,7 +118,7 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgb(0 0 0 / 0.45);
+    background: var(--scrim);
     display: grid;
     place-items: center;
     z-index: 50;
@@ -131,21 +131,18 @@
   h2 {
     margin-top: 0;
   }
-  .small {
-    font-size: 0.85rem;
-  }
   .skipped {
     max-height: 140px;
     overflow: auto;
-    padding-left: 1.2rem;
+    padding-left: var(--s-6);
   }
   .files {
     max-height: 200px;
     overflow: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 0.4rem 0.6rem;
-    margin-top: 0.4rem;
+    padding: var(--s-3) var(--s-4);
+    margin-top: var(--s-3);
   }
   .files div {
     white-space: nowrap;
@@ -155,7 +152,7 @@
   .buttons {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 1rem;
+    gap: var(--s-3);
+    margin-top: var(--s-5);
   }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Issues grouped by problem (UI_PLAN 4.7, D-030): each group explains itself in plain
   // words, says what to do about it, and offers the actions that make sense for it.
+  import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
@@ -204,9 +205,9 @@
     }
   }
 
-  function ignoreTargets() {
+  async function ignoreTargets() {
     const n = targets.length
-    if (!selected.size && n > 1 && !confirm(`Ignore all ${n} shown? They stay hidden, even after the next check.`)) return
+    if (!selected.size && n > 1 && !(await ask({ title: `Ignore all ${n} shown?`, text: 'They stay hidden, even after the next check.', action: `Ignore ${n}` }))) return
     setStatus(
       targets.map((i) => i.id),
       'ignored',
@@ -419,30 +420,30 @@
   .toggle {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--s-2);
     color: var(--muted);
   }
   .layout {
     display: grid;
     grid-template-columns: 290px minmax(0, 1fr);
-    gap: 1rem;
+    gap: var(--s-5);
     flex: 1;
     min-height: 0;
   }
   .groups {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--s-2);
     overflow: auto;
-    padding-bottom: 1rem;
+    padding-bottom: var(--s-5);
   }
   .group {
     display: grid;
     grid-template-columns: 22px 1fr auto;
     align-items: center;
-    gap: 0.15rem 0.5rem;
+    gap: var(--s-1) var(--s-3);
     text-align: left;
-    padding: 0.55rem 0.7rem;
+    padding: var(--s-4) var(--s-4);
     border-radius: var(--radius-lg);
     background: var(--surface);
     border: 1px solid var(--border);
@@ -467,11 +468,11 @@
   .g-n {
     font-variant-numeric: tabular-nums;
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--t-2);
   }
   .g-what {
     grid-column: 2 / -1;
-    font-size: 0.78rem;
+    font-size: var(--t-2);
     font-weight: 400;
     color: var(--muted);
     line-height: 1.35;
@@ -488,44 +489,41 @@
     min-width: 0;
   }
   .explain {
-    padding: 0.9rem 1.1rem;
-    margin-bottom: 0.6rem;
+    padding: var(--s-5) var(--s-6);
+    margin-bottom: var(--s-4);
   }
   .ex-head {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: var(--s-4);
   }
   .ex-head h2 {
     margin: 0;
   }
   .explain p {
-    margin: 0.5rem 0 0;
+    margin: var(--s-3) 0 0;
   }
   .fix {
     display: flex;
-    gap: 0.45rem;
+    gap: var(--s-3);
     align-items: flex-start;
     color: var(--text);
     background: var(--surface-2);
     border-radius: var(--radius);
-    padding: 0.5rem 0.65rem;
+    padding: var(--s-3) var(--s-4);
   }
   .fix :global(svg) {
     color: var(--warn);
-    margin-top: 0.15rem;
+    margin-top: var(--s-1);
     flex: none;
   }
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s-3);
     min-height: 34px;
-    margin-bottom: 0.3rem;
+    margin-bottom: var(--s-2);
     flex-wrap: wrap;
-  }
-  .small {
-    font-size: 0.85rem;
   }
   .table-wrap {
     overflow: auto;
@@ -547,28 +545,28 @@
     white-space: nowrap;
   }
   .path {
-    font-size: 0.76rem;
+    font-size: var(--t-2);
     color: var(--faint);
   }
   .problem {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: flex-start;
   }
   .kind-ico {
-    margin-top: 0.15rem;
+    margin-top: var(--s-1);
   }
   .suggest {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: var(--s-1);
   }
   .sugg {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.1rem 0.35rem;
-    font-size: 0.85rem;
+    gap: var(--s-1) var(--s-2);
+    font-size: var(--t-2);
   }
   .sugg > * {
     white-space: nowrap;
@@ -579,7 +577,7 @@
   .sugg a {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
+    gap: var(--s-1);
   }
   .nowrap {
     white-space: nowrap;
@@ -613,6 +611,6 @@
     height: 24px;
   }
   .more {
-    margin: 0.6rem 0;
+    margin: var(--s-4) 0;
   }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Spotify setup: Client ID, the redirect URI to register, connect / disconnect.
   // Used on the Playlists page and in Settings. docs/PLAN_V2.md.
+  import { ask } from '../lib/ask.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type SpotifyStatus } from '../lib/api'
 
@@ -50,7 +51,7 @@
   }
 
   async function disconnect() {
-    if (!confirm('Disconnect Spotify? Imported playlists stay in Cratewise.')) return
+    if (!(await ask({ title: 'Disconnect Spotify?', text: 'Playlists you imported stay in Cratewise.', action: 'Disconnect' }))) return
     try {
       await api.post('/api/spotify/disconnect')
       await load()
@@ -120,27 +121,24 @@
 <style>
   .row {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--s-3);
   }
   .row input {
     width: 22rem;
   }
   .steps {
-    padding-left: 1.3rem;
+    padding-left: var(--s-6);
     line-height: 1.7;
   }
   .uri {
     background: var(--surface);
-    padding: 0.1rem 0.3rem;
-    border-radius: 4px;
-  }
-  .small {
-    font-size: 0.85rem;
+    padding: var(--s-1) var(--s-2);
+    border-radius: var(--radius-sm);
   }
   p {
-    margin: 0.3rem 0;
+    margin: var(--s-2) 0;
   }
 </style>

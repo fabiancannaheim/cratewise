@@ -25,7 +25,7 @@
   .q {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--s-2);
   }
   .fine {
     color: var(--faint);

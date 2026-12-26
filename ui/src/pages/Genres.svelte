@@ -186,7 +186,7 @@
   {#if genreId !== null}
     <GenrePage id={genreId} onedit={() => navigate('genres', { tab: 'tree' })} />
   {:else}
-    <PageHeader title="Genres" subtitle="Your own genre tree. Tags, and later Discogs, MusicBrainz and the sound model, are translated into it; your choices always win." />
+    <PageHeader title="Genres" subtitle="Your own genre tree. The tags in your files are translated into it, and your choices always win." />
     <div class="tabs" role="tablist" aria-label="Genre views">
       {#each TABS as t (t.id)}
         <button role="tab" aria-selected={tab === t.id} class={{ active: tab === t.id }} onclick={() => setTab(t.id)}>
@@ -280,41 +280,23 @@
 </div>
 
 <style>
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-    margin-bottom: 0.9rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .tabs button {
-    background: none;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    padding: 0.5rem 0.8rem;
-    color: var(--muted);
-  }
-  .tabs button.active {
-    color: var(--text);
-    border-bottom-color: var(--accent);
-  }
   .count {
-    font-size: 0.72rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-full);
     background: color-mix(in srgb, var(--warn) 16%, transparent);
     color: var(--warn);
   }
   .mapwrap {
     display: grid;
     grid-template-columns: minmax(280px, 560px) minmax(240px, 1fr);
-    gap: 1.5rem;
+    gap: var(--s-7);
     align-items: start;
   }
   .explore {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
-    gap: 1.25rem;
+    gap: var(--s-6);
     align-items: start;
   }
   @media (max-width: 1000px) {
@@ -329,7 +311,7 @@
   .canvasbox {
     height: min(72vh, 760px);
     min-height: 380px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     box-shadow: inset 0 0 0 1px var(--border);
   }
@@ -337,56 +319,35 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.6rem;
+    gap: var(--s-5);
+    margin-bottom: var(--s-4);
     flex-wrap: wrap;
   }
   .crumbs {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--s-2);
     flex-wrap: wrap;
     min-height: 1.8rem;
   }
   .upbtn {
-    padding: 0.15rem 0.3rem;
+    padding: var(--s-1) var(--s-2);
     display: inline-grid;
     place-items: center;
-  }
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  .seg button {
-    border: 0;
-    border-radius: 0;
-    background: none;
-    padding: 0.3rem 0.7rem;
-    display: inline-flex;
-    gap: 0.35rem;
-    align-items: center;
-    color: var(--muted);
-    font-size: 0.82rem;
-  }
-  .seg button.on {
-    background: var(--surface-3);
-    color: var(--text);
   }
   .inside {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.7rem;
+    gap: var(--s-2);
+    margin-top: var(--s-4);
   }
   .gchip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    font-size: 0.8rem;
-    padding: 0.2rem 0.6rem;
-    border-radius: 999px;
+    gap: var(--s-3);
+    font-size: var(--t-2);
+    padding: var(--s-1) var(--s-4);
+    border-radius: var(--r-full);
     background: var(--surface-2);
     border: 1px solid var(--border);
   }
@@ -402,16 +363,7 @@
   .dot.none {
     background: var(--series-other);
   }
-  .explore {
-    --starlight: #becce8;
-  }
-  :global([data-theme='light']) .explore {
-    --starlight: #5c6c8a;
-  }
   .pad {
-    padding: 1rem;
-  }
-  .small {
-    font-size: 0.8rem;
+    padding: var(--s-5);
   }
 </style>

@@ -4,6 +4,7 @@
   // store, never shown again), identifying tracks, and the log of what was sent where.
   // A pasted key is saved as soon as the field is left (or Enter, or Save), and when
   // the page is left with a key still typed in: nothing typed is ever lost.
+  import { ask } from '../lib/ask.svelte'
   import { onMount } from 'svelte'
   import { Check, CircleAlert, KeyRound, LoaderCircle, ScanSearch, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
@@ -114,7 +115,7 @@
   }
 
   async function removeKey(name: string) {
-    if (!confirm('Remove this key from the password store?')) return
+    if (!(await ask({ title: 'Remove this key?', text: 'It is deleted from your system’s password store. You can enter it again later.', action: 'Remove key', danger: true }))) return
     try {
       await api.del(`/api/online/keys/${name}`)
       await load()
@@ -259,40 +260,40 @@
 <style>
   .services {
     list-style: none;
-    margin: 0.5rem 0 1rem;
+    margin: var(--s-3) 0 var(--s-5);
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--s-4);
   }
   .services li {
     display: grid;
     grid-template-columns: 200px 1fr;
-    gap: 0.1rem 1rem;
+    gap: var(--s-1) var(--s-5);
   }
   .services li .muted {
     grid-column: 2;
   }
   .switch {
     display: inline-flex;
-    gap: 0.45rem;
+    gap: var(--s-3);
     align-items: center;
     grid-row: span 2;
     align-self: start;
   }
   h3 {
-    font-size: 0.95rem;
-    margin: 1.1rem 0 0.5rem;
+    font-size: var(--t-3);
+    margin: var(--s-6) 0 var(--s-3);
   }
   .keys {
     display: grid;
     grid-template-columns: 200px 1fr;
-    gap: 0.7rem 1rem;
+    gap: var(--s-4) var(--s-5);
     align-items: baseline;
   }
   .keyrow {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .keyrow input {
@@ -301,20 +302,20 @@
   }
   .check {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-    margin-top: 0.35rem;
+    margin-top: var(--s-2);
   }
   .check span,
   .tone-bad,
   .tone-ok {
     display: inline-flex;
-    gap: 0.3rem;
+    gap: var(--s-2);
     align-items: center;
   }
   :global(.spin) {
-    animation: spin 1s linear infinite;
+    animation: spin var(--slow) linear infinite;
   }
   @keyframes spin {
     to {
@@ -323,18 +324,18 @@
   }
   .btns {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-    margin-bottom: 0.8rem;
+    margin-bottom: var(--s-5);
   }
   details table {
     width: 100%;
-    margin-top: 0.4rem;
+    margin-top: var(--s-3);
   }
   td,
   th {
-    padding: 0.2rem 0.4rem;
+    padding: var(--s-1) var(--s-3);
     text-align: left;
   }
   .num {
@@ -342,9 +343,6 @@
   }
   .muted a {
     text-decoration: underline;
-  }
-  .small {
-    font-size: 0.85rem;
   }
   @media (max-width: 700px) {
     .services li,

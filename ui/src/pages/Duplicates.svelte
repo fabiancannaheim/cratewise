@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from '../components/Select.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { AudioWaveform, Files, Folder, RefreshCw, Sparkles, Star, Tags } from '@lucide/svelte'
   import Artwork from '../components/Artwork.svelte'
@@ -244,10 +245,12 @@
         >
       {/each}
     </div>
-    <select value={kind} onchange={(e) => setFilter({ kind: (e.target as HTMLSelectElement).value })} aria-label="Kind">
-      <option value="">All kinds</option>
-      {#each Object.entries(KIND_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
-    </select>
+    <Select
+      label="Kind"
+      value={kind}
+      options={[{ value: '', label: 'All kinds' }, ...Object.entries(KIND_LABELS).map(([k, label]) => ({ value: k, label }))]}
+      onchange={(v) => setFilter({ kind: v })}
+    />
     <span class="spacer"></span>
     {#if status === 'open' && groups.length}
       <span class="muted small keys">
@@ -401,9 +404,9 @@
   .progress-card {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.8rem 1.1rem;
-    margin-bottom: 0.9rem;
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-6);
+    margin-bottom: var(--s-5);
     flex-wrap: wrap;
   }
   .ring-bg {
@@ -416,12 +419,12 @@
     stroke: var(--accent);
     stroke-width: 7;
     stroke-linecap: round;
-    transition: stroke-dasharray 0.6s var(--ease);
+    transition: stroke-dasharray var(--slow) var(--ease);
   }
   .progress-card text {
     fill: var(--text);
-    font-size: 14px;
-    font-weight: 680;
+    font-size: var(--t-3);
+    font-weight: 700;
     text-anchor: middle;
   }
   .progress-text {
@@ -429,43 +432,32 @@
     min-width: 260px;
   }
   .progress-text .big {
-    font-size: 1.05rem;
+    font-size: var(--t-4);
   }
   .bulk {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     flex-wrap: wrap;
   }
   .bar {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
     flex-wrap: wrap;
   }
   .spacer {
     flex: 1;
   }
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-  }
-  .tabs button.active {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .small {
-    font-size: 0.85rem;
-  }
   .list {
     overflow: auto;
     flex: 1;
     min-height: 0;
-    padding-bottom: 2rem;
+    padding-bottom: var(--s-7);
   }
   .group {
-    margin-bottom: 0.75rem;
-    padding: 0.75rem 0.9rem 0.6rem;
+    margin-bottom: var(--s-5);
+    padding: var(--s-5) var(--s-5) var(--s-4);
     transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
   }
   .group.current {
@@ -475,8 +467,8 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
   }
   .kind {
     color: var(--text);
@@ -485,10 +477,10 @@
     display: grid;
     grid-template-columns: 7rem repeat(var(--n), minmax(190px, 1fr));
     overflow-x: auto;
-    font-size: 0.88rem;
+    font-size: var(--t-2);
   }
   .compare > div {
-    padding: 0.28rem 0.6rem;
+    padding: var(--s-2) var(--s-4);
     border-top: 1px solid var(--border);
     min-width: 0;
     overflow: hidden;
@@ -499,11 +491,11 @@
     border-top: none;
     flex-direction: column;
     align-items: stretch;
-    padding-bottom: 0.5rem;
+    padding-bottom: var(--s-3);
   }
   .rowlabel {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--t-2);
   }
   /* equal for every copy: nothing to decide here */
   .rowlabel.eq,
@@ -511,7 +503,7 @@
     color: var(--faint);
   }
   .cell:not(.eq) {
-    font-weight: 560;
+    font-weight: 500;
   }
   .copy.keeper,
   .cell.keeper {
@@ -527,16 +519,16 @@
   .copy-top {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--s-4);
   }
   .copy-actions {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--s-2);
   }
   .keep {
-    padding: 0.15rem 0.55rem;
-    font-size: 0.82rem;
+    padding: var(--s-1) var(--s-4);
+    font-size: var(--t-2);
     color: var(--muted);
   }
   .keep.on {
@@ -551,19 +543,19 @@
     color: var(--accent);
   }
   .wave {
-    margin-top: 0.4rem;
+    margin-top: var(--s-3);
     min-width: 30px;
   }
   .wave-placeholder {
     height: 26px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     background: linear-gradient(90deg, var(--surface-3), var(--surface-2));
     opacity: 0.6;
   }
   .why {
-    font-size: 0.76rem;
+    font-size: var(--t-2);
     color: var(--accent);
-    margin-top: 0.3rem;
+    margin-top: var(--s-2);
     line-height: 1.3;
   }
   .ellipsis {
@@ -581,6 +573,6 @@
     vertical-align: -2px;
   }
   .mono {
-    font-size: 0.8rem;
+    font-size: var(--t-2);
   }
 </style>

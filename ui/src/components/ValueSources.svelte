@@ -1,6 +1,7 @@
 <script lang="ts">
   // Settings → "Your edits and found details": how many values each source supplied,
   // and a way to forget all of one source at once (R11). Files are never touched.
+  import { ask } from '../lib/ask.svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { refreshCounts } from '../lib/counts.svelte'
@@ -27,7 +28,7 @@
       r.source === 'user'
         ? `Remove all ${r.n.toLocaleString()} of your own edits? The tracks show their tags again. This can't be undone.`
         : `Forget all ${r.n.toLocaleString()} values from ${sourceName(r.source)}, including the ones you accepted?`
-    if (!confirm(question)) return
+    if (!(await ask({ title: r.source === 'user' ? 'Remove your own edits?' : `Forget ${sourceName(r.source)}?`, text: question, action: r.source === 'user' ? 'Remove edits' : 'Forget values', danger: true }))) return
     try {
       const { removed } = await api.del<{ removed: number }>(`/api/value-sources/${encodeURIComponent(r.source)}`)
       toast(`Removed ${removed.toLocaleString()} values from ${sourceName(r.source)}.`)
@@ -71,8 +72,5 @@
   }
   .right {
     text-align: right;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

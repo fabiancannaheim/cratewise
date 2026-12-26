@@ -265,7 +265,7 @@
 <style>
   .bar {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
   }
@@ -279,15 +279,15 @@
     flex: 1;
   }
   .hint {
-    margin: 0.4rem 0;
+    margin: var(--s-3) 0;
   }
   .toplevel {
     border: 1px dashed var(--accent);
     border-radius: var(--radius);
-    padding: 0.5rem;
+    padding: var(--s-3);
     text-align: center;
     color: var(--accent);
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--s-3);
   }
   ul {
     list-style: none;
@@ -297,9 +297,9 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.2rem 0.4rem;
-    border-radius: 6px;
+    gap: var(--s-3);
+    padding: var(--s-1) var(--s-3);
+    border-radius: var(--radius);
     min-height: 2rem;
   }
   .row:hover {
@@ -314,7 +314,7 @@
   }
   .name {
     color: var(--text);
-    font-weight: 550;
+    font-weight: 500;
     text-decoration: none;
   }
   .name:hover {
@@ -332,32 +332,29 @@
     flex: none;
   }
   .chip {
-    font-size: 0.72rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-full);
     background: var(--surface-3);
     color: var(--muted);
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: var(--s-1);
   }
   .also {
     display: inline-flex;
-    gap: 0.2rem;
+    gap: var(--s-1);
     align-items: center;
   }
   .warn {
     color: var(--warn);
-  }
-  .small {
-    font-size: 0.78rem;
   }
   .num {
     font-variant-numeric: tabular-nums;
   }
   .acts {
     display: inline-flex;
-    gap: 0.1rem;
+    gap: var(--s-1);
     opacity: 0;
   }
   .row:hover .acts,
@@ -365,16 +362,16 @@
     opacity: 1;
   }
   .panel {
-    padding: 0.6rem 0.75rem;
-    margin: 0.2rem 0 0.4rem;
+    padding: var(--s-4) var(--s-5);
+    margin: var(--s-1) 0 var(--s-3);
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--s-3);
     max-width: 42rem;
   }
   .line {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
   }

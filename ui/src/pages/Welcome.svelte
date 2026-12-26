@@ -53,18 +53,18 @@
 <style>
   .welcome {
     max-width: 640px;
-    margin: 3rem auto;
-    padding: 1.5rem 2rem;
+    margin: var(--s-9) auto;
+    padding: var(--s-7) var(--s-7);
   }
   label {
     display: block;
-    margin: 1rem 0 0.3rem;
+    margin: var(--s-5) 0 var(--s-2);
   }
   .actions {
-    margin-top: 1rem;
+    margin-top: var(--s-5);
   }
   .small {
-    font-size: 0.85rem;
-    margin-top: 1.2rem;
+    font-size: var(--t-2);
+    margin-top: var(--s-6);
   }
 </style>

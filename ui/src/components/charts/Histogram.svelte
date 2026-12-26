@@ -180,13 +180,13 @@
   }
   .zone text {
     fill: var(--muted);
-    font-size: 11px;
-    font-weight: 560;
+    font-size: var(--t-1);
+    font-weight: 500;
   }
   .ytick,
   .xtick {
     fill: var(--faint);
-    font-size: 11px;
+    font-size: var(--t-1);
     font-variant-numeric: tabular-nums;
   }
   .ytick {
@@ -204,17 +204,17 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    padding: 0.3rem 0.55rem;
-    font-size: 0.8rem;
+    padding: var(--s-2) var(--s-4);
+    font-size: var(--t-1);
     white-space: nowrap;
     pointer-events: none;
     display: flex;
-    gap: 0.45rem;
+    gap: var(--s-3);
     align-items: baseline;
     z-index: 2;
   }
   .tip strong {
-    font-size: 0.92rem;
+    font-size: var(--t-2);
   }
   .tip span {
     color: var(--muted);

@@ -187,22 +187,19 @@
 <style>
   .buttons {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
-    margin-bottom: 1rem;
+    margin-bottom: var(--s-5);
   }
   .progress-cell {
     min-width: 180px;
-  }
-  .small {
-    font-size: 0.85rem;
   }
   .ctl {
     white-space: nowrap;
     text-align: right;
   }
   .errors td {
-    padding: 0.15rem 0.4rem;
+    padding: var(--s-1) var(--s-3);
   }
   .path {
     max-width: 480px;

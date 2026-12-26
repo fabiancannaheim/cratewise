@@ -20,20 +20,21 @@ export type Column = {
   value: (t: Track) => string
   title?: (t: Track) => string
   /** Drawn as a picture / chip / meter instead of plain text (TrackTable). */
-  kind?: 'art' | 'key' | 'energy' | 'quality' | 'format'
+  kind?: 'art' | 'wave' | 'key' | 'energy' | 'quality' | 'format'
 }
 
 export const COLUMNS: Column[] = [
-  { id: 'art', label: 'Cover', width: 40, sort: null, align: 'center', kind: 'art', value: () => '' },
-  { id: 'artist', label: 'Artist', width: 200, sort: 'artist', value: (t) => t.artist ?? '' },
-  { id: 'title', label: 'Title', width: 240, sort: 'title', value: (t) => t.title ?? t.filename },
-  { id: 'mix', label: 'Mix', width: 140, sort: 'mix', value: (t) => t.mix ?? '' },
-  { id: 'bpm', label: 'BPM', width: 64, sort: 'bpm', align: 'right', value: (t) => f.bpm(t.bpm) },
-  { id: 'key', label: 'Key', width: 62, sort: 'key', align: 'center', kind: 'key', value: (t) => showKey(t.key_camelot) },
+  { id: 'art', label: 'Cover', width: 36, sort: null, align: 'center', kind: 'art', value: () => '' },
+  { id: 'artist', label: 'Artist', width: 148, sort: 'artist', value: (t) => t.artist ?? '' },
+  { id: 'title', label: 'Title', width: 196, sort: 'title', value: (t) => t.title ?? t.filename },
+  { id: 'mix', label: 'Mix', width: 108, sort: 'mix', value: (t) => t.mix ?? '' },
+  { id: 'wave', label: 'Waveform', width: 118, sort: null, kind: 'wave', value: () => '' },
+  { id: 'bpm', label: 'BPM', width: 54, sort: 'bpm', align: 'right', value: (t) => f.bpm(t.bpm) },
+  { id: 'key', label: 'Key', width: 46, sort: 'key', kind: 'key', value: (t) => showKey(t.key_camelot) },
   {
     id: 'duration',
-    label: 'Time',
-    width: 64,
+    label: 'Length',
+    width: 50,
     sort: 'duration',
     align: 'right',
     value: (t) => f.duration(t.duration_s),
@@ -41,39 +42,39 @@ export const COLUMNS: Column[] = [
   {
     id: 'format',
     label: 'Format',
-    width: 64,
+    width: 56,
     sort: 'format',
     kind: 'format',
     value: (t) => (t.ext ?? '').toUpperCase(),
   },
-  { id: 'bitrate', label: 'Bitrate', width: 80, sort: 'bitrate', align: 'right', value: (t) => f.bitrate(t) },
+  { id: 'bitrate', label: 'Quality', width: 62, sort: 'bitrate', align: 'right', value: (t) => f.bitrate(t) },
   {
     id: 'quality',
-    label: 'Quality',
-    width: 66,
+    label: 'Sound',
+    width: 48,
     sort: 'quality',
     align: 'center',
     kind: 'quality',
     value: (t) => (t.quality_verdict ? (f.VERDICTS[t.quality_verdict]?.label ?? t.quality_verdict) : ''),
   },
-  { id: 'year', label: 'Year', width: 56, sort: 'year', align: 'right', value: (t) => (t.year ? String(t.year) : '') },
-  { id: 'label', label: 'Label', width: 140, sort: 'label', value: (t) => t.label ?? '' },
+  { id: 'year', label: 'Year', width: 46, sort: 'year', align: 'right', value: (t) => (t.year ? String(t.year) : '') },
+  { id: 'label', label: 'Label', width: 116, sort: 'label', value: (t) => t.label ?? '' },
   {
     id: 'genre',
     label: 'Genre',
-    width: 150,
+    width: 128,
     sort: 'genre',
     value: (t) => shortGenres(t.genre_names),
     title: (t) => t.genre_names ?? '',
   },
-  { id: 'added', label: 'Added', width: 90, sort: 'added', value: (t) => f.fileDate(t.mtime_ns) },
+  { id: 'added', label: 'Added', width: 82, sort: 'added', value: (t) => f.fileDate(t.mtime_ns) },
   // Off by default:
   { id: 'genre_tag', label: 'Genre tag', width: 120, sort: 'genre_tag', value: (t) => t.genre_tag ?? '' },
   { id: 'album', label: 'Album', width: 160, sort: 'album', value: (t) => t.album ?? '' },
   {
     id: 'energy',
     label: 'Energy',
-    width: 64,
+    width: 52,
     sort: 'energy',
     align: 'center',
     kind: 'energy',
@@ -107,6 +108,7 @@ export const DEFAULT_VISIBLE = [
   'artist',
   'title',
   'mix',
+  'wave',
   'bpm',
   'key',
   'energy',
@@ -120,8 +122,22 @@ export const DEFAULT_VISIBLE = [
   'added',
 ]
 
-/** `v`: layout version. 2 = knows the cover column (added by default, U3). */
+/** `v`: layout version. 2 = knows the cover column, 3 = the waveform column and the narrower
+ * widths of the Deck design. Older layouts get the new column once (upgradeLayout). */
 export type ColumnLayout = { visible: string[]; widths: Record<string, number>; v?: number }
-export const LAYOUT_VERSION = 2
+export const LAYOUT_VERSION = 3
 
 export const COLUMN_BY_ID = new Map(COLUMNS.map((c) => [c.id, c]))
+
+
+/** A saved layout, brought up to date: columns the user removed since stay removed. */
+export function upgradeLayout(saved: Partial<ColumnLayout>): ColumnLayout {
+  let visible = [...(saved.visible ?? [])]
+  const v = saved.v ?? 1
+  if (v < 2 && !visible.includes('art')) visible = ['art', ...visible]
+  if (v < 3 && !visible.includes('wave')) {
+    const after = ['mix', 'title', 'artist'].map((id) => visible.indexOf(id)).find((i) => i >= 0) ?? visible.length - 1
+    visible.splice(after + 1, 0, 'wave')
+  }
+  return { visible, widths: v < 3 ? {} : (saved.widths ?? {}), v: LAYOUT_VERSION }
+}

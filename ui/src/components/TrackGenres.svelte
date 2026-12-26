@@ -8,7 +8,7 @@
   import { toast } from '../lib/toast.svelte'
   import GenrePicker from './GenrePicker.svelte'
 
-  let { trackId, copies = [] }: { trackId: number; copies?: number[] } = $props()
+  let { trackId, copies = [], tag = true }: { trackId: number; copies?: number[]; tag?: boolean } = $props()
 
   let info = $state<TrackGenreInfo | null>(null)
   let adding = $state(false)
@@ -76,24 +76,24 @@
       {/each}
     </div>
   {/if}
-  {#if info.tag}<div class="faint small">Tag: {info.tag}</div>{/if}
+  {#if tag && info.tag}<div class="faint small">Tag: {info.tag}</div>{/if}
 {/if}
 
 <style>
   .genres {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: var(--s-2);
     align-items: center;
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0.1rem 0.2rem 0.1rem 0.55rem;
-    border-radius: 999px;
+    gap: var(--s-1);
+    padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+    border-radius: var(--r-full);
     background: var(--surface-3);
-    font-size: 0.82rem;
+    font-size: var(--t-2);
   }
   .chip a {
     color: var(--text);
@@ -103,7 +103,7 @@
     text-decoration: underline;
   }
   .you {
-    font-size: 0.65rem;
+    font-size: var(--t-2);
     color: var(--accent);
   }
   .tiny {
@@ -111,7 +111,7 @@
     height: 1.3rem;
   }
   .add {
-    padding: 0.1rem 0.5rem;
+    padding: var(--s-1) var(--s-3);
   }
   .pick {
     width: 15rem;
@@ -120,23 +120,20 @@
     display: flex;
     flex-wrap: wrap;
     white-space: nowrap;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
-    margin-top: 0.4rem;
+    margin-top: var(--s-3);
   }
   .dotted {
     border: 1px dashed var(--border-strong, var(--faint));
-    border-radius: 999px;
-    padding: 0.05rem 0.5rem;
+    border-radius: var(--r-full);
+    padding: 0 var(--s-3);
   }
   .rej {
-    margin-top: 0.35rem;
+    margin-top: var(--s-2);
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

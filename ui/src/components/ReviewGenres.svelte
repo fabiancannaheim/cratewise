@@ -101,24 +101,24 @@
 
 <style>
   .genres {
-    margin-bottom: 1.25rem;
+    margin-bottom: var(--s-6);
   }
   h2 {
-    font-size: 1rem;
-    margin: 0 0 0.2rem;
+    font-size: var(--t-3);
+    margin: 0 0 var(--s-1);
   }
   p {
-    margin: 0 0 0.6rem;
+    margin: 0 0 var(--s-4);
   }
   .group {
-    padding: 0.75rem 1rem;
-    margin-bottom: 0.6rem;
+    padding: var(--s-5) var(--s-5);
+    margin-bottom: var(--s-4);
   }
   .ghead {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--s-3);
   }
   .spacer {
     flex: 1;
@@ -127,7 +127,7 @@
     width: 100%;
   }
   td {
-    padding: 0.25rem 0.4rem;
+    padding: var(--s-2) var(--s-3);
   }
   td a {
     color: var(--text);
@@ -142,8 +142,5 @@
     text-align: right;
     white-space: nowrap;
     width: 7rem;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

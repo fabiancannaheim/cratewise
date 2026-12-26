@@ -194,16 +194,16 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--s-5);
   }
   .card {
-    padding: 0.85rem 1rem;
+    padding: var(--s-5) var(--s-5);
   }
   .head {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
-    margin-bottom: 0.5rem;
+    gap: var(--s-4);
+    margin-bottom: var(--s-3);
   }
   .who {
     min-width: 0;
@@ -224,7 +224,7 @@
     width: 100%;
   }
   .sugg td {
-    padding: 0.35rem 0.5rem;
+    padding: var(--s-2) var(--s-3);
     vertical-align: middle;
   }
   .field {
@@ -247,8 +247,5 @@
   .act {
     text-align: right;
     white-space: nowrap;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

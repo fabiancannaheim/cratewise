@@ -224,7 +224,7 @@
     display: block;
   }
   .loading canvas {
-    animation: pulse 1.2s ease-in-out infinite alternate;
+    animation: pulse 1.4s ease-in-out infinite alternate;
   }
   @keyframes pulse {
     from {
@@ -243,9 +243,9 @@
     position: absolute;
     top: 1px;
     transform: translateX(-50%);
-    font-size: 0.72rem;
+    font-size: var(--t-2);
     font-weight: 600;
-    padding: 0 0.35rem;
+    padding: 0 var(--s-2);
     border-radius: var(--radius-sm);
     background: var(--surface-4);
     color: var(--text);

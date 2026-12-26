@@ -201,7 +201,7 @@
     display: block;
     overflow: visible;
     cursor: pointer;
-    margin-top: 14px;
+    margin-top: var(--s-5);
   }
   svg:focus-visible {
     outline: 2px solid var(--accent);
@@ -215,12 +215,12 @@
   .xtick,
   .axis-name {
     fill: var(--faint);
-    font-size: 11px;
+    font-size: var(--t-1);
     font-variant-numeric: tabular-nums;
   }
   .axis-name {
     fill: var(--muted);
-    font-weight: 560;
+    font-weight: 500;
   }
   .ytick {
     text-anchor: end;
@@ -271,8 +271,8 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    padding: 0.35rem 0.6rem;
-    font-size: 0.8rem;
+    padding: var(--s-2) var(--s-4);
+    font-size: var(--t-1);
     pointer-events: none;
     z-index: 3;
     max-width: 320px;
@@ -284,20 +284,20 @@
     text-overflow: ellipsis;
   }
   .k {
-    font-weight: 650;
+    font-weight: 700;
   }
   .warn {
     color: var(--warn);
   }
   .legend {
-    font-size: 0.8rem;
-    margin: 0.4rem 0 0;
+    font-size: var(--t-1);
+    margin: var(--s-3) 0 0;
   }
   .clash-key {
     display: inline-block;
     width: 14px;
     border-top: 2px dashed var(--warn);
     vertical-align: middle;
-    margin-right: 0.2rem;
+    margin-right: var(--s-1);
   }
 </style>

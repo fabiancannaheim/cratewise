@@ -9,13 +9,9 @@
   let {
     params,
     update,
-    open,
-    ontoggle,
   }: {
     params: URLSearchParams
     update: (changes: Record<string, string | null>) => void
-    open: boolean
-    ontoggle: () => void
   } = $props()
 
   onMount(() => {
@@ -52,13 +48,8 @@
   }
 </script>
 
-<div class="pop-wrap">
-  <button class={{ on: count > 0 }} onclick={ontoggle} aria-expanded={open}>
-    Genre{#if incl.length + only.length === 1 && !excl.length}: {name([...incl, ...only][0])}{:else if count}{' '}({count}){/if} ▾
-  </button>
-  {#if open}
-    <div class="pop card genre-pop">
-      <GenrePicker label="Show tracks of genre" placeholder="Show a genre…" autofocus onpick={(g) => include(g.id)} exclude={[...incl, ...only]} />
+<div class="genre-pop">
+      <GenrePicker label="Show tracks of genre" placeholder="Show a genre…" onpick={(g) => include(g.id)} exclude={[...incl, ...only]} />
       {#if incl.length || only.length}
         <div class="group">
           <span class="muted small">Showing (any of)</span>
@@ -93,50 +84,33 @@
         />
       </div>
       {#if count}<button class="small link" onclick={clearAll}>Clear genre filters</button>{/if}
-    </div>
-  {/if}
 </div>
 
 <style>
-  .pop-wrap {
-    position: relative;
-  }
-  .on {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .pop {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    z-index: 20;
-    padding: 0.75rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  }
   .genre-pop {
-    width: 22rem;
+    width: 21rem;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--s-4);
   }
   .group {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: var(--s-2);
   }
   .chiprow {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
-    padding: 0.05rem 0.5rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    font-size: 0.82rem;
+    gap: var(--s-1);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-full);
+    background: var(--accent-soft);
+    font-size: var(--t-2);
     width: fit-content;
   }
   .chip.out {
@@ -149,13 +123,10 @@
   }
   .row {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .row input {
     flex: 1;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

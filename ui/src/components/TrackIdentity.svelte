@@ -113,13 +113,10 @@
 
 <style>
   p {
-    margin: 0 0 0.35rem;
+    margin: 0 0 var(--s-2);
   }
   .btns {
     display: flex;
-    gap: 0.4rem;
-  }
-  .small {
-    font-size: 0.82rem;
+    gap: var(--s-3);
   }
 </style>

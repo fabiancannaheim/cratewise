@@ -108,7 +108,7 @@
     display: block;
   }
   svg:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--wave-low);
     outline-offset: 2px;
     border-radius: var(--radius-sm);
   }
@@ -118,7 +118,7 @@
   .ytick,
   .xtick {
     fill: var(--faint);
-    font-size: 11px;
+    font-size: var(--t-1);
     font-variant-numeric: tabular-nums;
   }
   .ytick {
@@ -129,12 +129,12 @@
     text-anchor: middle;
   }
   .area {
-    fill: var(--accent);
+    fill: var(--wave-low);
     opacity: 0.1;
   }
   .line {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--wave-low);
     stroke-width: 2;
     stroke-linejoin: round;
     stroke-linecap: round;
@@ -144,7 +144,7 @@
     stroke-width: 1;
   }
   .dot {
-    fill: var(--accent);
+    fill: var(--wave-low);
     stroke: var(--surface);
     stroke-width: 2;
   }
@@ -156,17 +156,17 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    padding: 0.3rem 0.55rem;
-    font-size: 0.8rem;
+    padding: var(--s-2) var(--s-4);
+    font-size: var(--t-1);
     white-space: nowrap;
     pointer-events: none;
     z-index: 2;
   }
   .tip strong {
-    font-size: 0.92rem;
+    font-size: var(--t-2);
   }
   .tip span {
     color: var(--muted);
-    margin-left: 0.35rem;
+    margin-left: var(--s-2);
   }
 </style>

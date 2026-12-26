@@ -67,7 +67,7 @@
   .ticks {
     display: flex;
     gap: 1px;
-    font-size: 0.7rem;
+    font-size: var(--t-2);
     color: var(--muted);
   }
   .ticks span {
@@ -79,7 +79,7 @@
   .rows {
     display: grid;
     grid-template-columns: max-content 1fr max-content;
-    gap: 0.3rem 0.6rem;
+    gap: var(--s-2) var(--s-4);
     align-items: center;
   }
   .name {
@@ -88,7 +88,7 @@
   .track {
     height: 10px;
     background: var(--surface-2);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
   }
   .fill {

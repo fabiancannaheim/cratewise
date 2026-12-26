@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
   // Playlists (version 2, docs/PLAN_V2.md): connect Spotify, import playlists / Liked
@@ -161,7 +162,7 @@
   }
 
   async function forget(p: Playlist) {
-    if (!confirm(`Forget "${p.name}" in Cratewise? Nothing changes on Spotify or in your music folder.`)) return
+    if (!(await ask({ title: `Forget “${p.name}”?`, text: 'Only Cratewise forgets it. Nothing changes on Spotify or in your music folder.', action: 'Forget playlist', danger: true }))) return
     try {
       await api.del(`/api/playlists/${p.id}`)
       if (openId === p.id) close()
@@ -307,20 +308,20 @@
     max-width: 1100px;
   }
   section {
-    margin-bottom: 1.2rem;
+    margin-bottom: var(--s-6);
   }
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 0.6rem;
+    gap: var(--s-4);
   }
   .pl {
     position: relative;
     padding: 0;
     overflow: hidden;
     transition:
-      border-color 0.15s,
-      transform 0.15s;
+      border-color var(--slow),
+      transform var(--fast);
   }
   .pl:hover {
     border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
@@ -328,9 +329,9 @@
   }
   .open {
     display: flex;
-    gap: 0.8rem;
+    gap: var(--s-5);
     width: 100%;
-    padding: 0.7rem;
+    padding: var(--s-4);
     background: none;
     border: none;
     text-align: left;
@@ -340,16 +341,16 @@
   .art {
     width: 64px;
     height: 64px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     object-fit: cover;
     flex-shrink: 0;
   }
   .art {
     display: grid;
     place-items: center;
-    font-size: 1.6rem;
-    color: var(--accent-text);
-    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #4c3fbf));
+    font-size: var(--t-6);
+    color: var(--muted);
+    background: var(--surface-4);
   }
   .body {
     flex: 1;
@@ -360,24 +361,24 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding-right: 1rem;
+    padding-right: var(--s-5);
   }
   .cov {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.45rem;
+    gap: var(--s-3);
+    margin-top: var(--s-3);
   }
   .share {
-    font-size: 0.8rem;
+    font-size: var(--t-2);
     font-variant-numeric: tabular-nums;
     color: var(--ok);
     min-width: 2.6rem;
     text-align: right;
   }
   .tiny {
-    font-size: 0.75rem;
-    margin-top: 0.15rem;
+    font-size: var(--t-2);
+    margin-top: var(--s-1);
   }
   .forget {
     position: absolute;
@@ -392,9 +393,9 @@
   }
   .toolbar {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
-    margin: 0.6rem 0;
+    margin: var(--s-4) 0;
     flex-wrap: wrap;
   }
   .spacer {
@@ -402,9 +403,6 @@
   }
   .num {
     text-align: right;
-  }
-  .small {
-    font-size: 0.85rem;
   }
   tr.sel td {
     background: color-mix(in srgb, var(--accent) 12%, transparent);

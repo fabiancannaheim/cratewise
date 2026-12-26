@@ -21,8 +21,8 @@
   header {
     display: flex;
     align-items: flex-end;
-    gap: 1rem;
-    margin-bottom: 1.25rem;
+    gap: var(--s-5);
+    margin-bottom: var(--s-6);
     animation: cw-fade-in var(--slow) var(--ease);
   }
   .titles {
@@ -33,13 +33,13 @@
     margin: 0;
   }
   .sub {
-    margin: 0.3rem 0 0;
+    margin: var(--s-2) 0 0;
     color: var(--muted);
   }
   .actions {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--s-3);
     flex-wrap: wrap;
     justify-content: flex-end;
   }

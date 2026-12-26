@@ -117,30 +117,30 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--s-4);
   }
   li {
-    padding: 0.75rem 1rem;
+    padding: var(--s-5) var(--s-5);
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: var(--s-3);
   }
   .head,
   .line {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
   }
   .raw {
-    font-size: 1rem;
+    font-size: var(--t-3);
   }
   .spacer {
     flex: 1;
   }
   .examples {
     display: flex;
-    gap: 0.9rem;
+    gap: var(--s-5);
     flex-wrap: wrap;
   }
   .examples a {
@@ -152,17 +152,14 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
-    padding: 0.05rem 0.45rem;
-    border-radius: 999px;
+    gap: var(--s-1);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-full);
     background: color-mix(in srgb, var(--accent) 16%, transparent);
-    font-size: 0.8rem;
+    font-size: var(--t-2);
   }
   .tiny {
     width: 1.3rem;
     height: 1.3rem;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

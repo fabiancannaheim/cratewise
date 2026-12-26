@@ -30,7 +30,7 @@ from cratewise.core.tracks import (
     search_tracks,
     track_detail,
 )
-from cratewise.core.waveforms import ensure_waveform
+from cratewise.core.waveforms import ensure_waveform, small_waveforms
 from cratewise.paths import long_path
 
 router = APIRouter(prefix="/api", tags=["tracks"])
@@ -153,6 +153,13 @@ def tracks_map(conn: Conn, query: Filters) -> dict[str, Any]:
         return song_map(conn, query)
     except QueryError as e:
         raise HTTPException(400, str(e)) from e
+
+
+@router.get("/tracks/waveforms")
+def tracks_waveforms(conn: Conn, ids: CsvList = []) -> dict[str, str]:  # noqa: B006
+    """Thumbnail waveforms for the list, base64 per track id. Only those already stored."""
+    small = small_waveforms(conn, _ids(ids)[:500])
+    return {str(i): base64.b64encode(data).decode("ascii") for i, data in small.items()}
 
 
 @router.get("/tracks/values/{column}")

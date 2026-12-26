@@ -81,11 +81,11 @@
   }
   text {
     fill: var(--muted);
-    font-size: 8px;
+    font-size: var(--t-2);
     text-anchor: middle;
   }
   .small {
-    font-size: 0.8rem;
-    margin: 0.3rem 0 0;
+    font-size: var(--t-2);
+    margin: var(--s-2) 0 0;
   }
 </style>

@@ -150,14 +150,14 @@
   .fields {
     display: grid;
     grid-template-columns: 7.5rem 1fr;
-    gap: 0.15rem 0.75rem;
+    gap: var(--s-1) var(--s-5);
     margin: 0;
     align-items: start;
   }
   dt {
     color: var(--muted);
-    font-size: 0.85rem;
-    padding-top: 0.3rem;
+    font-size: var(--t-2);
+    padding-top: var(--s-2);
   }
   dd {
     margin: 0;
@@ -166,12 +166,12 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s-3);
     min-height: 1.9rem;
   }
   .row .icon {
     opacity: 0;
-    transition: opacity 0.12s;
+    transition: opacity var(--fast);
   }
   dd:hover .row .icon,
   .row .icon:focus-visible {
@@ -187,23 +187,22 @@
     flex: 1;
   }
   .src {
-    font-size: 0.7rem;
-    padding: 0.05rem 0.4rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-full);
     white-space: nowrap;
     border: 1px solid var(--border);
     color: var(--muted);
   }
   .src.you {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--text);
   }
   .src.guess {
     border-style: dashed;
   }
   .edit {
     display: flex;
-    gap: 0.25rem;
+    gap: var(--s-2);
     align-items: center;
   }
   .edit input {
@@ -212,16 +211,13 @@
   }
   .copies {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--s-2);
     align-items: center;
-    margin: 0.3rem 0 0.1rem;
+    margin: var(--s-2) 0 var(--s-1);
     color: var(--muted);
   }
-  .small {
-    font-size: 0.8rem;
-  }
   .note {
-    margin: 0.6rem 0 0;
+    margin: var(--s-4) 0 0;
   }
   @media (hover: none) {
     .row .icon {

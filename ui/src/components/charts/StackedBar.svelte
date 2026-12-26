@@ -40,7 +40,7 @@
         style:left="{b.x}px"
         style:width="{b.w}px"
         style:background={b.color}
-        style:color={b.ink ?? '#0b0e14'}
+        style:color={b.ink ?? 'var(--on-series)'}
         aria-label="{b.label}: {b.n} tracks, {b.share}"
         onpointerenter={() => (hover = b.key)}
         onpointerleave={() => (hover = null)}
@@ -81,12 +81,12 @@
     position: absolute;
     top: 0;
     height: 28px;
-    padding: 0 0 0 7px;
+    padding: 0 0 0 var(--s-3);
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     justify-content: flex-start;
-    font-size: 0.78rem;
-    font-weight: 650;
+    font-size: var(--t-2);
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     overflow: hidden;
     transition: filter var(--fast) var(--ease);
@@ -108,8 +108,8 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    padding: 0.3rem 0.55rem;
-    font-size: 0.8rem;
+    padding: var(--s-2) var(--s-4);
+    font-size: var(--t-2);
     white-space: nowrap;
     pointer-events: none;
     z-index: 2;
@@ -120,21 +120,21 @@
   .legend {
     list-style: none;
     padding: 0;
-    margin: 0.6rem 0 0;
+    margin: var(--s-4) 0 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem 1rem;
-    font-size: 0.83rem;
+    gap: var(--s-2) var(--s-5);
+    font-size: var(--t-2);
   }
   .legend li {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s-3);
   }
   .legend i {
     width: 10px;
     height: 10px;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
   }
   .legend .n {
     color: var(--muted);

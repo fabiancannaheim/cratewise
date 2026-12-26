@@ -74,23 +74,19 @@
     flex: none;
     overflow: hidden;
     background: var(--surface-3);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
+    box-shadow: inset 0 0 0 1px var(--edge);
   }
   .placeholder {
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
-    color: oklch(0.85 0.05 var(--h) / 0.55);
-    background:
-      radial-gradient(circle at 30% 25%, oklch(0.42 0.09 var(--h) / 0.9), transparent 70%),
-      linear-gradient(135deg, oklch(0.3 0.06 var(--h)), oklch(0.2 0.04 calc(var(--h) + 40)));
-  }
-  :global([data-theme='light']) .placeholder {
-    color: oklch(0.45 0.06 var(--h) / 0.6);
-    background:
-      radial-gradient(circle at 30% 25%, oklch(0.9 0.06 var(--h)), transparent 70%),
-      linear-gradient(135deg, oklch(0.84 0.05 var(--h)), oklch(0.78 0.04 calc(var(--h) + 40)));
+    color: oklch(var(--cover-ink) var(--cover-c) var(--h));
+    background: linear-gradient(
+      135deg,
+      oklch(var(--cover-l-1) var(--cover-c) var(--h)),
+      oklch(var(--cover-l-2) var(--cover-c) var(--h))
+    );
   }
   img {
     position: absolute;

@@ -432,7 +432,7 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
     align-self: flex-end;
     justify-content: flex-end;
@@ -441,22 +441,22 @@
   .actions button {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s-3);
   }
   .check {
     display: inline-flex;
-    gap: 0.3rem;
+    gap: var(--s-2);
     align-items: center;
   }
   .buy {
     display: inline-flex;
     flex-direction: column;
-    gap: 0.1rem;
+    gap: var(--s-1);
     flex-shrink: 0;
     white-space: nowrap;
   }
   .actions :global(.spin) {
-    animation: spin 1s linear infinite;
+    animation: spin var(--slow) linear infinite;
   }
   @keyframes spin {
     to {
@@ -467,48 +467,46 @@
     max-width: 1200px;
   }
   .back {
-    margin-bottom: 0.8rem;
+    margin-bottom: var(--s-5);
   }
   header {
     display: flex;
-    gap: 1.2rem;
+    gap: var(--s-6);
     align-items: flex-end;
-    margin-bottom: 1rem;
+    margin-bottom: var(--s-5);
   }
   .cover {
     width: 112px;
     height: 112px;
-    border-radius: 10px;
+    border-radius: var(--radius-lg);
     object-fit: cover;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+    box-shadow: var(--shadow);
     flex-shrink: 0;
   }
   .mosaic {
     overflow: hidden;
   }
   .flowcard {
-    margin-bottom: 0.8rem;
+    margin-bottom: var(--s-5);
   }
   .placeholder {
     display: grid;
     place-items: center;
-    font-size: 2.6rem;
-    color: var(--accent-text);
-    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #4c3fbf));
+    font-size: var(--t-8);
+    color: var(--muted);
+    background: var(--surface-4);
   }
   .head-text {
     flex: 1;
     min-width: 0;
   }
   .kicker {
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-size: 0.72rem;
+    font-size: var(--t-2);
     color: var(--muted);
   }
   h1 {
-    font-size: 1.9rem;
-    margin: 0.15rem 0 0.35rem;
+    font-size: var(--t-7);
+    margin: var(--s-1) 0 var(--s-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -517,37 +515,22 @@
     text-align: right;
   }
   .pct {
-    font-size: 2.6rem;
+    font-size: var(--t-8);
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     color: var(--ok);
   }
   .pct span {
-    font-size: 1.2rem;
-    margin-left: 0.1rem;
+    font-size: var(--t-5);
+    margin-left: var(--s-1);
   }
   .summary {
-    padding: 0.9rem 1rem 0.6rem;
-    margin-bottom: 0.8rem;
-  }
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-    align-items: center;
-    margin-top: 0.7rem;
-    flex-wrap: wrap;
+    padding: var(--s-5) var(--s-5) var(--s-4);
+    margin-bottom: var(--s-5);
   }
   .tablist {
     display: contents;
-  }
-  .tabs button {
-    background: none;
-    border: 1px solid transparent;
-    color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
   }
   .tabs button.on {
     background: var(--surface-2);
@@ -556,7 +539,7 @@
   }
   .n {
     font-variant-numeric: tabular-nums;
-    font-size: 0.8rem;
+    font-size: var(--t-2);
   }
   .dot {
     width: 8px;
@@ -570,7 +553,7 @@
     width: 12rem;
   }
   .hint {
-    margin: 0 0 0.6rem;
+    margin: 0 0 var(--s-4);
     color: var(--warn);
   }
   .rows {
@@ -581,9 +564,9 @@
   .row {
     display: grid;
     grid-template-columns: 2.2rem minmax(0, 1fr) 3.2rem minmax(0, 1.25fr) 7rem;
-    gap: 0.8rem;
+    gap: var(--s-5);
     align-items: center;
-    padding: 0.45rem 0.6rem 0.45rem 0.4rem;
+    padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
     border-bottom: 1px solid var(--border);
     border-left: 3px solid var(--tone);
   }
@@ -596,7 +579,7 @@
   .pos {
     text-align: right;
     font-variant-numeric: tabular-nums;
-    font-size: 0.85rem;
+    font-size: var(--t-2);
   }
   .t {
     overflow: hidden;
@@ -608,21 +591,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.85rem;
+    font-size: var(--t-2);
   }
   .mix {
     color: var(--muted);
     font-weight: 400;
-    margin-left: 0.35em;
+    margin-left: var(--s-2);
   }
   .len {
     font-variant-numeric: tabular-nums;
     text-align: right;
-    font-size: 0.85rem;
+    font-size: var(--t-2);
   }
   .have {
     display: flex;
-    gap: 0.6rem;
+    gap: var(--s-4);
     align-items: center;
     min-width: 0;
   }
@@ -630,9 +613,9 @@
     flex-shrink: 0;
     width: 5.4rem;
     text-align: center;
-    font-size: 0.75rem;
-    padding: 0.05rem 0;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: 1px 0;
+    border-radius: var(--r-full);
     color: var(--tone);
     background: color-mix(in srgb, var(--tone) 14%, transparent);
   }
@@ -642,7 +625,7 @@
   }
   .fmt {
     font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    font-size: 0.78rem;
+    font-size: var(--t-2);
   }
   .diff,
   .why {
@@ -655,12 +638,12 @@
     border-radius: 50%;
     padding: 0;
     flex-shrink: 0;
-    font-size: 0.7rem;
+    font-size: var(--t-2);
   }
   .play.small {
     width: 1.5rem;
     height: 1.5rem;
-    font-size: 0.6rem;
+    font-size: var(--t-2);
   }
   .play.playing {
     background: var(--accent);
@@ -669,14 +652,14 @@
   }
   .other {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
-    font-size: 0.85rem;
-    margin-top: 0.15rem;
+    font-size: var(--t-2);
+    margin-top: var(--s-1);
   }
   .acts {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--s-2);
     justify-content: flex-end;
   }
   .yes {
@@ -697,13 +680,13 @@
   }
   .picker {
     grid-column: 2 / -1;
-    padding: 0.6rem;
+    padding: var(--s-4);
     display: grid;
-    gap: 0.3rem;
+    gap: var(--s-2);
   }
   .pick {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .grow {
@@ -713,10 +696,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .small {
-    font-size: 0.85rem;
-  }
   .empty {
-    padding: 1rem;
+    padding: var(--s-5);
   }
 </style>

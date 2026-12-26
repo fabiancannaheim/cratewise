@@ -1,19 +1,7 @@
 <script lang="ts">
+  // The rail: every page with its name, what waits there, and the running job.
   import {
-    Activity,
-    Copy,
-    History,
-    ListChecks,
-    LayoutDashboard,
-    Library,
-    Network,
-    ListMusic,
-    Moon,
-    PanelLeftClose,
-    PanelLeftOpen,
-    Search,
-    Settings,
-    Sun,
+    Activity, Command, Copy, History, Library, LayoutDashboard, ListChecks, ListMusic, Moon, Network, Settings, Sun,
     TriangleAlert,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
@@ -21,53 +9,41 @@
   import { counts, refreshCounts } from '../lib/counts.svelte'
   import { activeJob, eta, jobState, JOB_LABELS, whenJobFinishes } from '../lib/jobs.svelte'
   import { route } from '../lib/router.svelte'
-  import { toggleSidebar, toggleTheme, ui } from '../lib/ui.svelte'
+  import { toggleTheme, ui } from '../lib/ui.svelte'
 
-  const collapsed = $derived(ui.collapsed)
-  const light = $derived(ui.light)
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
-
   type Item = {
     page: string
     label: string
     icon: Component<{ size?: number; strokeWidth?: number }>
-    count?: () => number | null
-    tone?: 'warn' | 'info'
+    count?: () => number
+    what?: string
   }
-  const sections: { title?: string; items: Item[] }[] = [
-    {
-      items: [
-        { page: 'library', label: 'Library', icon: Library, count: () => counts.tracks },
-        { page: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck || null, tone: 'info' },
-        { page: 'genres', label: 'Genres', icon: Network },
-      ],
-    },
-    {
-      title: 'Cleanup',
-      items: [
-        { page: 'duplicates', label: 'Duplicates', icon: Copy, count: () => counts.duplicates || null, tone: 'warn' },
-        { page: 'issues', label: 'Issues', icon: TriangleAlert, count: () => counts.issues || null, tone: 'warn' },
-        { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review || null, tone: 'info' },
-        { page: 'history', label: 'History', icon: History },
-      ],
-    },
-    {
-      title: 'App',
-      items: [
-        { page: 'jobs', label: 'Jobs', icon: Activity },
-        { page: 'settings', label: 'Settings', icon: Settings },
-      ],
-    },
+  const MUSIC: Item[] = [
+    { page: 'library', label: 'Library', icon: Library },
+    { page: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck, what: 'songs to check' },
+    { page: 'genres', label: 'Genres', icon: Network },
   ]
-
+  const CLEANUP: Item[] = [
+    { page: 'duplicates', label: 'Duplicates', icon: Copy, count: () => counts.duplicates, what: 'songs owned more than once' },
+    { page: 'issues', label: 'Issues', icon: TriangleAlert, count: () => counts.issues, what: 'open issues' },
+    { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review, what: 'suggestions to review' },
+    { page: 'history', label: 'History', icon: History },
+  ]
 
   const job = $derived(activeJob())
   const pct = $derived(job && job.total ? Math.min(100, (100 * job.done) / job.total) : 0)
-
-  function compact(n: number): string {
-    return n >= 10000 ? `${Math.round(n / 1000)}k` : n.toLocaleString()
-  }
+  const jobText = $derived(
+    job
+      ? [JOB_LABELS[job.kind] ?? job.kind, job.status === 'paused' ? 'paused' : '', job.total ? `${Math.floor(pct)} %` : '', eta(job) || job.message]
+          .filter(Boolean)
+          .join(' · ')
+      : jobState.connected
+        ? 'Scans and analysis'
+        : 'Connecting…',
+  )
+  const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 
   $effect(() => {
     void route.page
@@ -76,314 +52,159 @@
   onMount(() => whenJobFinishes(() => void refreshCounts()))
 </script>
 
-<nav class={{ collapsed }}>
-  <a class="brand" href="#/library" title="Cratewise">
-    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
-      <defs>
-        <linearGradient id="cw-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="var(--accent-hover)" />
-          <stop offset="1" stop-color="var(--accent)" />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#cw-g)" />
-      <g fill="var(--accent-text)">
-        <rect x="8" y="13" width="2.6" height="6" rx="1.3" />
-        <rect x="12.4" y="9" width="2.6" height="14" rx="1.3" />
-        <rect x="16.8" y="11.5" width="2.6" height="9" rx="1.3" />
-        <rect x="21.2" y="14" width="2.6" height="4" rx="1.3" />
-      </g>
-    </svg>
-    {#if !collapsed}<span>Cratewise</span>{/if}
+{#snippet link(item: Item)}
+  {@const n = item.count?.() ?? 0}
+  <a
+    href="#/{item.page}"
+    class={{ on: route.page === item.page }}
+    aria-current={route.page === item.page ? 'page' : undefined}
+    title={n ? `${n.toLocaleString()} ${item.what}` : undefined}
+  >
+    <item.icon size={18} strokeWidth={1.7} />
+    {item.label}
+    {#if n}<em class="num">{compact(n)}</em>{/if}
   </a>
+{/snippet}
 
-  <button class="find" onclick={() => (ui.palette = true)} title="Go to, find, run ({mac ? '⌘' : 'Ctrl'}+K)" aria-label={collapsed ? 'Search' : undefined}>
-    <Search size={16} />
-    {#if !collapsed}<span class="find-label">Search…</span><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>{/if}
-  </button>
-
-  {#each sections as s (s.title ?? '')}
-    {#if s.title}
-      {#if collapsed}<div class="sep"></div>{:else}<div class="group">{s.title}</div>{/if}
+<nav aria-label="Pages">
+  <a class="brand" href="#/library" title="Cratewise" aria-label="Cratewise">
+    <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" />
+      <path d="M7.5 12v4M11 8.500v11M14.500 10.500v7M18 7v14M21.500 12.500v3" />
+    </svg>
+  </a>
+  {#each MUSIC as item (item.page)}{@render link(item)}{/each}
+  <hr />
+  {#each CLEANUP as item (item.page)}{@render link(item)}{/each}
+  <span class="space"></span>
+  <a href="#/jobs" class={{ on: route.page === 'jobs' }} aria-current={route.page === 'jobs' ? 'page' : undefined} title={jobText}>
+    {#if job}
+      <svg viewBox="0 0 20 20" width="18" height="18" class={['ring', { wait: !job.total }]} aria-hidden="true">
+        <circle cx="10" cy="10" r="8" />
+        <circle cx="10" cy="10" r="8" class="fill" style:stroke-dasharray="{job.total ? (pct / 100) * 50.3 : 14} 50.3" />
+      </svg>
+      <span class="num">{job.total ? `${Math.floor(pct)} %` : 'Working'}</span>
+    {:else}
+      <Activity size={18} strokeWidth={1.7} /> Jobs
     {/if}
-    {#each s.items as item (item.page)}
-      {@render link(item, item.count?.() ?? null)}
-    {/each}
-  {/each}
-
-  <div class="spacer"></div>
-
-  {#if job}
-    <a class="job" href="#/jobs" title="{JOB_LABELS[job.kind] ?? job.kind}: {job.message ?? ''}">
-      {#if collapsed}
-        <svg viewBox="0 0 36 36" width="28" height="28" class="ring" aria-hidden="true">
-          <circle cx="18" cy="18" r="15" />
-          <circle cx="18" cy="18" r="15" class="fill" style:stroke-dasharray="{(pct / 100) * 94.2} 94.2" />
-        </svg>
-      {:else}
-        <div class="jobhead">
-          <span class="pulse"></span>
-          <span class="jobname">{JOB_LABELS[job.kind] ?? job.kind}{job.status === 'paused' ? ' (paused)' : ''}</span>
-          {#if job.total}<span class="num faint">{Math.floor(pct)}%</span>{/if}
-        </div>
-        {#if job.total}<div class="progress"><div style="width: {pct}%"></div></div>{/if}
-        <div class="jobmsg faint">{eta(job) || job.message || 'Working…'}</div>
-      {/if}
-    </a>
-  {:else if !jobState.connected}
-    {#if !collapsed}<div class="jobmsg faint offline">Connecting…</div>{/if}
-  {/if}
-
-  <div class="footer">
-    <button class="icon" onclick={toggleTheme} title={light ? 'Dark theme' : 'Light theme'} aria-label="Switch theme">
-      {#if light}<Moon size={17} />{:else}<Sun size={17} />{/if}
-    </button>
-    <button
-      class="icon"
-      onclick={toggleSidebar}
-      title={collapsed ? 'Show labels' : 'Icons only'}
-      aria-label="Collapse sidebar"
-    >
-      {#if collapsed}<PanelLeftOpen size={17} />{:else}<PanelLeftClose size={17} />{/if}
+  </a>
+  <a href="#/settings" class={{ on: route.page === 'settings' }} aria-current={route.page === 'settings' ? 'page' : undefined}>
+    <Settings size={18} strokeWidth={1.7} /> Settings
+  </a>
+  <div class="tools">
+    <button class="icon" onclick={() => (ui.palette = true)} title="Go to a page, find a track, run an action ({mac ? '⌘' : 'Ctrl'} K)" aria-label="Commands"><Command size={14} /></button>
+    <button class="icon" onclick={toggleTheme} title={ui.light ? 'Dark theme' : 'Light theme'} aria-label="Switch theme">
+      {#if ui.light}<Moon size={14} />{:else}<Sun size={14} />{/if}
     </button>
   </div>
 </nav>
 
-{#snippet link(item: Item, n: number | null)}
-  <a
-    class={{ item: true, active: route.page === item.page }}
-    href="#/{item.page}"
-    title={collapsed ? `${item.label}${n ? ` (${n.toLocaleString()})` : ''}` : undefined}
-  >
-    <item.icon size={18} strokeWidth={1.8} />
-    {#if !collapsed}<span class="label">{item.label}</span>{/if}
-    {#if n}
-      <span class={['count', item.tone, { dot: collapsed }]}>{collapsed ? '' : compact(n)}</span>
-    {/if}
-  </a>
-{/snippet}
-
 <style>
   nav {
-    grid-row: 1;
+    grid-row: 1 / 3;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    gap: var(--s-1);
+    padding: var(--s-4) 0 var(--s-3);
     background: var(--surface);
     border-right: 1px solid var(--border);
-    padding: 0.85rem 0.6rem 0.6rem;
-    gap: 2px;
-    min-width: 0;
-    overflow: hidden;
+    overflow: hidden auto;
+    scrollbar-width: none;
   }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    font-weight: 700;
-    font-size: 1.1rem;
-    letter-spacing: -0.02em;
-    color: var(--text);
-    padding: 0.15rem 0.45rem 1.1rem;
-  }
-  .brand:hover {
-    text-decoration: none;
-  }
-  .item {
+  a {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    color: var(--muted);
-    padding: 0.45rem 0.6rem;
+    flex: none;
+    width: 62px;
+    display: grid;
+    justify-items: center;
+    gap: var(--s-2);
+    padding: var(--s-3) 0 var(--s-2);
     border-radius: var(--radius);
-    font-weight: 520;
-    transition:
-      background var(--fast) var(--ease),
-      color var(--fast) var(--ease);
+    font-size: var(--t-1);
+    line-height: 1.2;
+    color: var(--muted);
+    text-decoration: none;
+    transition: background var(--fast) var(--ease);
   }
-  .item:hover {
+  a:hover {
     background: var(--surface-2);
     color: var(--text);
-    text-decoration: none;
   }
-  .item.active {
-    background: var(--accent-soft);
+  .on,
+  .on:hover {
+    background: var(--surface-3);
     color: var(--text);
+    font-weight: 600;
   }
-  .item.active :global(svg) {
-    color: var(--accent);
-  }
-  .item.active::before {
+  .on::before {
     content: '';
     position: absolute;
-    left: -0.6rem;
-    top: 8px;
-    bottom: 8px;
+    left: -3px;
+    top: 9px;
+    bottom: 9px;
     width: 3px;
-    border-radius: 0 3px 3px 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     background: var(--accent);
   }
-  .label {
-    flex: 1;
-    white-space: nowrap;
-  }
-  .count {
-    font-size: 0.72rem;
-    font-weight: 620;
-    font-variant-numeric: tabular-nums;
-    padding: 0 0.42rem;
-    border-radius: 999px;
-    line-height: 1.6;
-    color: var(--muted);
-    background: var(--surface-3);
-  }
-  .count.warn {
-    color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 14%, transparent);
-  }
-  .count.info {
-    color: var(--info);
-    background: color-mix(in srgb, var(--info) 14%, transparent);
-  }
-  .count.dot {
+  em {
     position: absolute;
-    top: 6px;
-    right: 7px;
-    width: 7px;
-    height: 7px;
-    padding: 0;
-    background: currentColor;
-  }
-  .group {
-    color: var(--faint);
-    font-size: 0.7rem;
-    font-weight: 620;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    padding: 1rem 0.6rem 0.35rem;
-  }
-  .sep {
-    height: 1px;
-    background: var(--border);
-    margin: 0.6rem 0.4rem;
-  }
-  .spacer {
-    flex: 1;
-  }
-  .job {
-    display: block;
-    color: var(--text);
-    padding: 0.6rem 0.65rem;
-    margin-bottom: 0.4rem;
-    border-radius: var(--radius-lg);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: 0.82rem;
-  }
-  .job:hover {
-    text-decoration: none;
-    border-color: var(--border-strong);
-  }
-  .jobhead {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-bottom: 0.4rem;
-  }
-  .jobname {
-    flex: 1;
+    top: 1px;
+    left: 35px;
+    min-width: 16px;
+    padding: 0 var(--s-2);
+    border-radius: var(--r-full);
+    font-style: normal;
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.45;
+    text-align: center;
+    color: var(--text);
+    background: var(--surface-4);
   }
-  .jobmsg {
-    margin-top: 0.35rem;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .brand,
+  .brand:hover {
+    background: none;
+    padding: 0 0 var(--s-4);
   }
-  .offline {
-    padding: 0 0.6rem 0.5rem;
+  .brand rect {
+    fill: var(--text);
   }
-  .pulse {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse 1.4s ease-in-out infinite;
+  .brand path {
+    stroke: var(--surface);
+    stroke-width: 2;
+    stroke-linecap: round;
   }
-  @keyframes pulse {
-    50% {
-      opacity: 0.3;
-    }
+  hr {
+    flex: none;
+    width: 36px;
+    margin: var(--s-3) 0;
+    border: 0;
+    border-top: 1px solid var(--border-strong);
+  }
+  .space {
+    flex: 1;
   }
   .ring circle {
     fill: none;
     stroke: var(--surface-4);
-    stroke-width: 3.5;
+    stroke-width: 2.5;
   }
   .ring .fill {
-    stroke: var(--accent);
+    stroke: var(--text);
+    stroke-linecap: round;
     transform: rotate(-90deg);
     transform-origin: center;
-    stroke-linecap: round;
   }
-  .footer {
+  .wait {
+    animation: turn 1.4s linear infinite;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .tools {
     display: flex;
-    gap: 0.25rem;
-    padding: 0.3rem 0.15rem 0;
-    border-top: 1px solid var(--border);
-  }
-  nav.collapsed {
-    align-items: center;
-    padding-left: 0.4rem;
-    padding-right: 0.4rem;
-  }
-  nav.collapsed .brand {
-    padding: 0.15rem 0 1.1rem;
-  }
-  nav.collapsed .item {
-    padding: 0.55rem;
-  }
-  nav.collapsed .item.active::before {
-    left: -0.4rem;
-  }
-  nav.collapsed .job {
-    padding: 0.3rem;
-    background: none;
-    border: none;
-  }
-  nav.collapsed .footer {
-    flex-direction: column;
-  }
-  .find {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    width: 100%;
-    margin: 0 0 0.8rem;
-    padding: 0.4rem 0.6rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--faint);
-    font-size: 0.88rem;
-    justify-content: flex-start;
-  }
-  .find:hover {
-    color: var(--muted);
-    border-color: var(--border-strong);
-  }
-  .collapsed .find {
-    justify-content: center;
-    padding: 0.45rem 0;
-  }
-  .find-label {
-    flex: 1;
-    text-align: left;
-  }
-  .find kbd {
-    font-size: 0.68rem;
+    flex: none;
   }
 </style>

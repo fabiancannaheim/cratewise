@@ -1,26 +1,47 @@
 // Every page worth a look: for the accessibility tests and the screenshots.
 /** @typedef {import('@playwright/test').Page} Page */
 
-/** @type {Record<string, { hash: string, ready?: (page: Page) => Promise<unknown> }>} */
+/** @type {Record<string, { hash: string, view?: string, ready?: (page: Page) => Promise<unknown> }>} */
 export const PAGES = {
   library: { hash: 'library' },
-  drawer: {
-    hash: 'library',
-    ready: async (page) => {
-      await page.getByRole('grid').getByRole('gridcell').nth(3).dblclick()
-      await page.getByRole('button', { name: 'Edit label' }).waitFor()
-    },
-  },
+  filtered: { hash: 'library?bpm_min=117.5&bpm_max=126.49&key=8B,6A,12A' },
+  list: { hash: 'library', view: 'list' },
+  explore: { hash: 'library', view: 'explore' },
+  drawer: { hash: 'library', ready: (page) => openDeck(page) },
+  deck: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true) },
+  details: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true, 'Details') },
+  sound: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Sound') },
+  file: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'File') },
+  keyfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Key', exact: true }).first().click() },
+  soundfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Sound', exact: true }).first().click() },
+  genrefilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Genre', exact: true }).first().click() },
+  nothing: { hash: 'library?q=zzzz' },
   overview: { hash: 'overview' },
   playlists: { hash: 'playlists' },
   playlist: { hash: 'playlists?id=1' },
   genres: { hash: 'genres' },
+  genretree: { hash: 'genres?tab=tree' },
+  unmapped: { hash: 'genres?tab=unmapped' },
   duplicates: { hash: 'duplicates' },
   issues: { hash: 'issues' },
   review: { hash: 'review' },
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
+  advanced: { hash: 'settings', ready: (page) => page.getByRole('button', { name: /^Advanced/ }).click() },
+}
+
+/** @param {Page} page @param {boolean} [playing] @param {string} [tab] */
+async function openDeck(page, playing = false, tab) {
+  await page.getByRole('grid').getByRole('gridcell').nth(3).dblclick()
+  const deck = page.getByRole('region', { name: 'Track' })
+  await deck.getByRole('heading', { level: 2 }).waitFor()
+  if (playing) {
+    await deck.getByRole('button', { name: 'Play', exact: true }).click()
+    await deck.getByRole('slider', { name: 'Position' }).click()
+    await deck.getByRole('button', { name: 'Pause' }).click()
+  }
+  if (tab) await deck.getByRole('tab', { name: tab }).click()
 }
 export const THEMES = /** @type {const} */ (['dark', 'light'])
 
@@ -29,8 +50,14 @@ export const THEMES = /** @type {const} */ (['dark', 'light'])
  * @param {Page} page @param {string} base @param {string} name @param {string} theme
  */
 export async function openPage(page, base, name, theme) {
-  const { hash, ready } = PAGES[name]
-  await page.addInitScript((t) => localStorage.setItem('cratewise.theme', t), theme)
+  const { hash, ready, view = 'split' } = PAGES[name]
+  await page.addInitScript(
+    ([t, v]) => {
+      localStorage.setItem('cratewise.theme', t)
+      localStorage.setItem('cratewise.library-view', v)
+    },
+    [theme, view],
+  )
   await page.goto(`${base}/#/${hash}`)
   // Not "networkidle": the job stream stays open. Quiet = no request for 400 ms.
   await quiet(page)

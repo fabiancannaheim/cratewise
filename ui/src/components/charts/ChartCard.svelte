@@ -59,7 +59,7 @@
   .chart {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--s-5);
     min-width: 0;
   }
   .wide {
@@ -69,16 +69,16 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1rem;
+    gap: var(--s-5);
   }
   h2 {
     margin: 0;
-    font-size: 0.98rem;
+    font-size: var(--t-3);
   }
   .sub {
-    margin: 0.15rem 0 0;
+    margin: var(--s-1) 0 0;
     color: var(--muted);
-    font-size: 0.82rem;
+    font-size: var(--t-2);
   }
   .table {
     max-height: 260px;
