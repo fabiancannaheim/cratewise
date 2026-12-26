@@ -34,7 +34,8 @@ and your real music library, Cratewise database and Rekordbox folder were never 
   failed: a time limit missed because the PC was running two test suites at once. It now counts its
   own work instead of the clock and passes. All 13 speed tests pass.
 - **Browser and accessibility tests:** all 98 pass, in both themes.
-- **GitHub:** every check of the last merge is green on Windows and Linux. The macOS checks got no
+- **GitHub:** every check of the last merge (number 9) was green on Windows and Linux; one browser
+  test failed afterwards on Windows, see below. The macOS checks got no
   machine and were not waited for, as you allowed.
 - **Installer:** built from the current code. It checked itself, and the built app was started once
   with an empty data folder: window open and page loaded after about 8 seconds, nothing left
@@ -43,6 +44,16 @@ and your real music library, Cratewise database and Rekordbox folder were never 
   (11 clear, 1 unsure). None of the 12 originals was. Fakes made from 256 or 320 kbps MP3s are
   sometimes only "maybe", or missed when the track has little sound up high.
 - **Money and safety of the AI search** were reviewed; the five problems found are fixed.
+
+## Known problem, first thing to fix
+
+**Quarantine can refuse a file right after "Hear the difference".** It showed up once, in the last
+browser test on GitHub's Windows machine: "1 file couldn't be moved and stayed where they were". No
+file is lost or damaged; trying again a few seconds later should work. Probable cause, not
+proven: the new proof (M19) was still reading that file, and Windows doesn't move a file that is
+being read. Likely fix: stop the reading when the comparison closes, or let quarantine wait briefly
+and try again. This is in `next` and in the installer. Because of it, the pull request with this
+report (number 10) is not merged.
 
 ## Not proven
 

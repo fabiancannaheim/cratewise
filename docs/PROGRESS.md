@@ -52,7 +52,8 @@ M17 — moods, time of day, set role (D-049): merged.
 M16 — AI fact search (D-050): merged, tested with recorded answers only.
 Quick win — issues `truncated` and `quiet`: built. Of 200 test tracks none is cut off and none is
 6 LU below the middle (the quietest: 5.4).
-M19 — Proof: built (D-051). **Next: M20** (PLAN_UPGRADE.md 4), then M21;
+M19 — Proof: built (D-051). **Next: the quarantine problem in
+REPORT.md ("Known problem"), then M20** (PLAN_UPGRADE.md 4) and M21;
 neither is started. REPORT.md says what was done on 2026-12-26 and what is unproven.
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
