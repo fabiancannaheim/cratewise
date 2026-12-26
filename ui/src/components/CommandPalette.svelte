@@ -77,6 +77,8 @@
     { id: 'i-low', group: 'Problems', label: 'Low bitrate files', icon: TriangleAlert, words: 'issues quality shopping', run: go('issues', { kind: 'low_bitrate' }) },
     { id: 'i-tags', group: 'Problems', label: 'Files with missing tags', icon: TriangleAlert, words: 'issues artist title beatport', run: go('issues', { kind: 'missing_tags' }) },
     { id: 'i-clip', group: 'Problems', label: 'Heavy clipping', icon: TriangleAlert, words: 'issues loud', run: go('issues', { kind: 'clipping' }) },
+    { id: 'i-cut', group: 'Problems', label: 'Cut-off files', icon: TriangleAlert, words: 'issues truncated broken download short', run: go('issues', { kind: 'truncated' }) },
+    { id: 'i-quiet', group: 'Problems', label: 'Quiet tracks', icon: TriangleAlert, words: 'issues loudness gain volume', run: go('issues', { kind: 'quiet' }) },
     { id: 'i-bpm', group: 'Problems', label: 'BPM differs from tag', icon: TriangleAlert, words: 'issues tempo', run: go('issues', { kind: 'bpm_mismatch' }) },
     { id: 'a-scan', group: 'Actions', label: 'Scan music folders', icon: FolderSearch, words: 'new files rescan', run: () => startJob('scan', 'Scan') },
     { id: 'a-analyze', group: 'Actions', label: 'Analyze new tracks', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },

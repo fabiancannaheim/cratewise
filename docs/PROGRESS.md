@@ -49,8 +49,9 @@ Experimental until the user tried a stick on the player.
 M13 — sound models (D-047): built; tried on 450 tracks of the test copy. Merged.
 M14 — Discogs (D-048): merged. Full pass: 34 minutes, 256 of 427 test tracks found.
 M17 — moods, time of day, set role (D-049): built.
-M16 — AI fact search (D-050): built, tested with recorded answers only. Next: the quick win
-(PLAN_UPGRADE.md 4).
+M16 — AI fact search (D-050): built, tested with recorded answers only. 
+Quick win — issues `truncated` and `quiet`: built. Of 200 test tracks none is cut off and none is
+6 LU below the middle (the quietest: 5.4). Next: M19 (PLAN_UPGRADE.md 3).
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).
