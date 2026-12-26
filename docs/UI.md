@@ -153,8 +153,21 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
 
 ## Genres (M15, D-037)
 
-- **Genres page** (sidebar): **Map** (zoomable sunburst; click a genre to zoom in, the
-  centre to go up; hatched = no more specific genre, grey = no genre; table view),
+- **Genres page** (sidebar): **Map**, two styles (D-040):
+  - **Universe** (default): the tree as nested bubbles on a canvas (night sky / paper),
+    every song a dot in its most specific genre. Bubble area = songs; colour = genre
+    family (top-level genres; an umbrella genre with most of the library, like
+    "Electronic", is neutral "starlight" and its children get the colours); dot
+    brightness and size = energy. Click a bubble to fly in, a dot to play it; wheel or
+    pinch to zoom, drag to pan; up close dots become covers (records when there's no
+    cover) with title and artist. Esc / Backspace / the back arrow go up the way you
+    came. Under the map: the genres inside as buttons (keyboard path, colour legend).
+    Beside it: the picked song (cover, play, BPM, key, energy) and the genre's profile
+    (tempo histogram, key wheel, decades, top artists, "Surprise me" plays a random
+    song from it). Names are fitted (two lines, "…"), never overflow.
+  - **Rings**: the zoomable sunburst; names follow the rings and are shortened to fit;
+    hatched = no more specific genre, grey = no genre.
+  - Both have the table view.
   **Edit tree** (rename, add below, other names, parents, merge, delete; drag to move,
   Ctrl-drag to add a parent), **Unmapped** (tag names to map, with suggestions and a
   count of tracks that change). Each genre has a page (`#/genres?g=id`) with its paths,

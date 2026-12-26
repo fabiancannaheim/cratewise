@@ -204,6 +204,8 @@ Built with the dataviz rules (one style with U4's charts, a table view for every
 validated colours, hover on everything).
 
 ### 7.1 Genre map (new page "Genres")
+- **Update 2026-12-26 (D-040):** the default is now the "Universe" (zoomable bubbles with
+  every song as a dot); the sunburst below stays as the "Rings" style.
 - **Form: a zoomable sunburst.** The centre is the whole library; the rings are the levels
   of the tree; the arc size is the number of tracks in or below the genre.
   - **Click** an arc to zoom into that genre (it becomes the centre, its children fill

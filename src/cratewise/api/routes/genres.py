@@ -209,3 +209,8 @@ def set_track_genres(body: Annotated[TrackGenre, Body()], conn: Conn) -> dict[st
 @router.get("/genres-overview")
 def genre_overview(conn: Conn) -> list[dict[str, Any]]:
     return genres.top_level_counts(conn)
+
+
+@router.get("/genre-universe")
+def genre_universe(conn: Conn) -> dict[str, Any]:
+    return genres.universe(conn)

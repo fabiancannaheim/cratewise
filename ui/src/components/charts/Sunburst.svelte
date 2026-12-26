@@ -113,13 +113,52 @@
     return `M${x0},${y0} A${ro},${ro} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${ri},${ri} 0 ${large} 0 ${x3},${y3} Z`
   }
 
-  function labelPos(arc: Arc): { x: number; y: number; fits: boolean } {
-    const r = R0 + (arc.depth - 0.5) * W
-    const mid = (arc.a0 + arc.a1) / 2
-    const [x, y] = polar(r, mid)
-    const len = (arc.a1 - arc.a0) * r
-    return { x, y, fits: !!arc.node && arc.depth === 1 && len > arc.node.name.length * 6.6 + 10 }
+  // Names follow the ring (curved), shortened with "…" to fit the arc; on the lower half
+  // the path runs the other way so the text is never upside down.
+  const measureCtx = document.createElement('canvas').getContext('2d')
+  const FONT = getComputedStyle(document.documentElement).getPropertyValue('--font') || 'system-ui, sans-serif'
+
+  function fitText(text: string, px: number, max: number): string {
+    if (!measureCtx) return text.length * px * 0.58 <= max ? text : ''
+    measureCtx.font = `650 ${px}px ${FONT}`
+    if (measureCtx.measureText(text).width <= max) return text
+    let lo = 0
+    let hi = text.length
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (measureCtx.measureText(text.slice(0, mid) + '…').width <= max) lo = mid
+      else hi = mid - 1
+    }
+    return lo >= 3 ? text.slice(0, lo).trimEnd() + '…' : ''
   }
+
+  type Label = { id: string; d: string; text: string; size: number; depth: number }
+
+  function labelFor(arc: Arc): Label | null {
+    if (!arc.node || arc.depth > 2) return null
+    const size = arc.depth === 1 ? 11.5 : 10.5
+    const r = R0 + (arc.depth - 0.5) * W - size * 0.35
+    const span = arc.a1 - arc.a0 - GAP
+    const text = fitText(arc.node.name, size, span * r - 8)
+    if (!text) return null
+    const mid = (arc.a0 + arc.a1) / 2
+    const bottom = mid > Math.PI / 2 && mid < (Math.PI * 3) / 2
+    const a0 = arc.a0 + GAP / 2
+    const a1 = arc.a1 - GAP / 2
+    const large = a1 - a0 > Math.PI ? 1 : 0
+    const rr = bottom ? r + size * 0.7 : r
+    const [x0, y0] = polar(rr, bottom ? a1 : a0)
+    const [x1, y1] = polar(rr, bottom ? a0 : a1)
+    return {
+      id: `lbl-${arc.key.replace(/[^\w-]/g, '_')}`,
+      d: `M${x0},${y0} A${rr},${rr} 0 ${large} ${bottom ? 0 : 1} ${x1},${y1}`,
+      text,
+      size,
+      depth: arc.depth,
+    }
+  }
+
+  const labels = $derived(arcs.map(labelFor).filter((l): l is Label => !!l))
 
   let hover = $state<Arc | null>(null)
   let tip = $state<{ x: number; y: number } | null>(null)
@@ -224,8 +263,11 @@
         {#if arc.kind === 'rest'}<path d={arcPath(arc)} fill="url(#hatch)" class="hatch" role="presentation"></path>{/if}
       {/if}
     {/each}
-    {#each ring1 as arc (arc.key)}
-      {@render label(arc, labelPos(arc))}
+    {#each labels as l (l.id)}
+      <path id={l.id} d={l.d} fill="none" stroke="none"></path>
+      <text class={['lbl', `d${l.depth}`]} style:font-size={`${l.size}px`} aria-hidden="true" dy="0.35em">
+        <textPath href={`#${l.id}`} startOffset="50%" text-anchor="middle">{l.text}</textPath>
+      </text>
     {/each}
   </svg>
   {#if hover && tip}
@@ -258,11 +300,6 @@
   ></path>
 {/snippet}
 
-{#snippet label(arc: Arc, p: { x: number; y: number; fits: boolean })}
-  {#if p.fits}
-    <text x={p.x} y={p.y + 4} text-anchor="middle" class="lbl" aria-hidden="true">{arc.node?.name}</text>
-  {/if}
-{/snippet}
 
 <style>
   .sun {
@@ -327,9 +364,16 @@
   }
   .lbl {
     fill: #0b0e14;
-    font-size: 11.5px;
     font-weight: 650;
     pointer-events: none;
+  }
+  .lbl.d2 {
+    fill: var(--text);
+    stroke: var(--surface);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-weight: 600;
   }
   .tip {
     position: absolute;

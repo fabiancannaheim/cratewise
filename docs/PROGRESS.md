@@ -7,7 +7,8 @@ Update at the end of every work session.
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-036, D-039): spike stage.
 Database writer, analysis files, own beat grid and the export itself are built and
 tested; next is the user's hardware test with `scripts/usb_spike.py` (see Reminders).
-M12 is built and waits for the user's test. Later: polish the genre map (M15). Still
+M12 is built and waits for the user's test. The genre map got its polish (D-040,
+2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 ## Status
@@ -34,7 +35,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | U7 Palette, shortcuts, undo message, accessibility | ☑ user: Undo in the message works |
 | M11 Value layers + review | ☑ user: everything works (2026-12-25) |
 | M12 Identify online | ◐ built (2026-12-26); waiting for the user's keys and a test-copy run |
-| M15 Own genre tree | ◐ built, CI green; works for the user; genre map to polish later |
+| M15 Own genre tree | ◐ built, CI green; works for the user; new genre map "Universe" (2026-12-26) waiting for the user's look |
 | M18 USB export (XDJ-1000MK2) | ◐ spike built (2026-12-26): writer, analysis files, own grid; waiting for the user's XDJ test |
 
 ## Reminders: the user still has to test
@@ -294,3 +295,11 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   names, database last), `scripts/usb_spike.py`. Tried on 3 test-copy tracks into a
   scratch folder: grids 122 / 123 / 124 BPM, confidence 0.76–0.94. Next: the user's XDJ
   test; then Rekordbox 7's own grids (read-only), the export job and UI.
+- 2026-12-26 — Genre map polish (user: "much more sophisticated and beautiful", D-040):
+  "Universe" view on a canvas with circle packing (`d3-hierarchy`): genres as glassy
+  bubbles, every song a star (energy = brightness and size), fly-in zoom, wheel / pinch /
+  drag, covers up close, click to play, the way back follows the path taken (genres with
+  two parents). Colour families with an umbrella rule (Electronic → its children get the
+  colours). Side panel: picked song + genre profile (tempo, key wheel, decades, artists,
+  Surprise me). Rings view: curved, fitted labels. New `GET /api/genre-universe`.
+  Checked in Edge on a copy of the real DB, both themes: no console errors, axe clean.

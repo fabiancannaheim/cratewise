@@ -189,3 +189,37 @@ export const SOURCE_NAMES: Record<string, string> = {
 export function seriesColor(i: number): string {
   return i < 8 ? `var(--series-${i + 1})` : "var(--series-other)";
 }
+
+/** Colour families for genre maps: normally the top-level genres. A top-level genre
+ * holding most of the library (like "Electronic") is an umbrella instead: its children
+ * become the families, so the map isn't one colour. The 8 biggest families get the
+ * series colours (assigned by id among them, so they don't swap when counts shift a
+ * little); the rest share "other". Umbrellas get slot -1 (neutral). */
+export function familySlots(tree: GenreTree, byId: Map<number, GenreNode>): Map<number, number> {
+  const withGenre = Math.max(1, tree.total - tree.no_genre);
+  const roots = tree.nodes.filter((n) => !n.parents.length && n.tracks > 0);
+  const out = new Map<number, number>();
+  const families: GenreNode[] = [];
+  for (const r of roots) {
+    const kids = r.children.map((c) => byId.get(c)).filter((c): c is GenreNode => !!c && c.tracks > 0);
+    if (r.tracks / withGenre > 0.5 && kids.length >= 2) {
+      out.set(r.id, -1);
+      families.push(...kids);
+    } else families.push(r);
+  }
+  const unique = [...new Map(families.map((f) => [f.id, f])).values()];
+  const top = [...unique].sort((a, b) => b.tracks - a.tracks || a.id - b.id).slice(0, 8);
+  const hue = new Map([...top].sort((a, b) => a.id - b.id).map((f, i) => [f.id, i]));
+  for (const f of unique) out.set(f.id, hue.get(f.id) ?? 8);
+  return out;
+}
+
+/** The colour slot of any genre: its family's (first path), -1 neutral, 8 other. */
+export function slotOf(id: number, slots: Map<number, number>, byId: Map<number, GenreNode>): number {
+  const path = pathOf(id, byId);
+  for (let i = path.length - 1; i >= 0; i--) {
+    const s = slots.get(path[i].id);
+    if (s !== undefined && (s >= 0 || i === 0)) return s;
+  }
+  return 8;
+}

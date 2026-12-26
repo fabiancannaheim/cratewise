@@ -350,3 +350,23 @@ def test_api(client: tuple[TestClient, int]) -> None:
     assert stats["tracks"] == 1 and stats["artists"] == []
     assert c.get(f"/api/genres/{deep}/stats", params={"only": True}).json()["tracks"] == 0
     assert c.get("/api/genres/suggestions").json() == {"items": [], "total": 0}
+
+
+def test_universe_lists_every_track_once_per_genre(conn: sqlite3.Connection, music: Path) -> None:
+    a = add(conn, music, "Deep House", bpm=122)
+    b = add(conn, music, None)
+    c = add(conn, music, "Minimal / Deep Tech")  # two genres: two stars
+    u = genres.universe(conn)
+    assert u["total"] == 4 and not u["sampled"]
+    by_track: dict[int, list[int]] = {}
+    for row in u["tracks"]:
+        assert len(row) == 10
+        by_track.setdefault(row[0], []).append(row[1])
+    assert by_track[a] == [gid(conn, "Deep House")] and by_track[b] == [0]
+    assert sorted(by_track[c]) == sorted(
+        [gid(conn, "Minimal / Microhouse"), gid(conn, "Deep Tech")]
+    )
+    row_a = next(r for r in u["tracks"] if r[0] == a)
+    assert row_a[3] == 122 and row_a[6].startswith("T")
+    small = genres.universe(conn, limit=2)
+    assert small["sampled"] and len(small["tracks"]) == 2 and small["total"] == 4

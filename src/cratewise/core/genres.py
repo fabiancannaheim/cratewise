@@ -1084,3 +1084,33 @@ def suggestion_count(conn: sqlite3.Connection) -> int:
             " tg.track_id AND t.status = 'present' WHERE tg.status = 'review'"
         ).fetchone()[0]
     )
+
+
+UNIVERSE_LIMIT = 8000
+
+
+def universe(conn: sqlite3.Connection, limit: int = UNIVERSE_LIMIT) -> dict[str, Any]:
+    """Every track for the genre universe (the map's stars), once per shown genre;
+    genre 0 = no genre. Over `limit` rows, an even sample (`sampled` says so).
+    Columns: id, genre, energy (0-1), bpm, key, artist, title, mix, duration, artwork."""
+    rows = conn.execute(
+        """SELECT t.id, COALESCE(tg.genre_id, 0) AS g, t.energy, t.bpm, t.key_camelot,
+                  t.artist, t.title, t.mix, t.duration_s, t.has_artwork, t.filename
+           FROM tracks t
+           LEFT JOIN track_genres tg ON tg.track_id = t.id AND tg.shown = 1
+           WHERE t.status = 'present'
+           ORDER BY g, t.energy, t.id"""
+    ).fetchall()
+    total = len(rows)
+    if total > limit:
+        step = total / limit
+        rows = [rows[int(i * step)] for i in range(limit)]
+    tracks = [
+        [r["id"], r["g"],
+         None if r["energy"] is None else round(r["energy"], 3),
+         None if r["bpm"] is None else round(r["bpm"], 1),
+         r["key_camelot"], r["artist"] or "", r["title"] or r["filename"] or "", r["mix"] or "",
+         r["duration_s"], bool(r["has_artwork"])]
+        for r in rows
+    ]  # fmt: skip
+    return {"tracks": tracks, "total": total, "sampled": total > limit}

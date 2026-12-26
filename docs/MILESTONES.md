@@ -254,8 +254,8 @@ Acceptance (PLAN_GENRES.md section 11):
       1,841 tracks with a genre sit deeper than "Electronic" (most are tagged only
       "Elektronische Musik").
 - [ ] The user tried it and is happy with the tree and the map.
-- [ ] Later (user, 2026-12-26): polish the genre map. Labels overflow and it doesn't
-      look appealing yet.
+- [x] Later (user, 2026-12-26): polish the genre map. Done 2026-12-26: "Universe"
+      view (D-040) and fitted, curved labels on the rings; waiting for the user's look.
 
 ### M11 — Value layers + review (built 2026-12-25, D-035)
 

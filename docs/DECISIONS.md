@@ -787,3 +787,26 @@ building)
   energy. Rekordbox's own grids (D-036 option 1) come next and win when present.
 - **Safety:** sources only read; Rekordbox sticks refused; temp name + rename,
   database last; same-size files not copied again.
+
+## D-040 Genre map: "Universe" view
+2026-12-26 · accepted (user asked for a much more beautiful, joyful map)
+- **Form:** zoomable circle packing (genres nested as bubbles, area = songs) with every
+  song drawn as a dot inside its most specific genre; the sunburst stays as "Rings".
+  Packing keeps every name inside its own shape, so labels fit; songs as dots make the
+  map something to play with, not just to read.
+- **Canvas 2D, not SVG or THREE.js:** thousands of dots, glow and smooth zoom at 60 fps
+  without a 3D engine (~600 KB) whose perspective would distort the sizes that carry
+  the meaning. Layout by **`d3-hierarchy`** (ISC, ~15 KB, no dependencies; UI build
+  only).
+- **Colour:** the validated series palette (both themes pass the six checks; light mode
+  has a contrast WARN → names on every bubble, darker outlines, the genre buttons and the
+  table view). Families are the top-level genres; a top-level genre with more than half
+  the songs (and 2+ children) is an umbrella drawn neutral, its children are the
+  families. The 8 biggest families get colours (by id among them), the rest "other".
+  Dot brightness and size = energy (sequential, one hue).
+- **Data:** `GET /api/genre-universe`: one compact row per song and shown genre; above
+  8,000 rows an even sample (bubble sizes always count every song).
+- **Accessibility:** the canvas is described by a label; the genres inside the current
+  bubble are real buttons under it (keyboard path and legend); Esc / Backspace go up;
+  table view; reduced motion skips the fly animation.
+
