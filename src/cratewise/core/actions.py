@@ -1,9 +1,10 @@
-"""File actions: move to quarantine, restore (undo). docs/CLEANUP.md -> Quarantine.
+"""File actions: move to quarantine, tidy into folders, undo. docs/CLEANUP.md.
 
 This is the only code in Cratewise that changes files in the music folders, and it
 only ever *moves* them (never deletes a user's file):
 
 - quarantine: music folder -> `<quarantine>/<batch>/<path inside the music folder>`
+- tidy:       music folder -> another music folder (planned in core/tidy.py, D-053)
 - restore:    back to where it was; if that spot is taken by now, next to it with a
   " (restored)" suffix, never overwriting anything.
 
@@ -135,7 +136,7 @@ def describe_error(e: OSError) -> str:
     if isinstance(e, FileNotFoundError):
         return "The file isn't there any more."
     if e.errno == errno.ENOSPC:
-        return "Not enough free space on the quarantine drive."
+        return "Not enough free space on the drive it should go to."
     return e.strerror or str(e)
 
 
@@ -200,11 +201,21 @@ def _unique(p: Path, taken: set[str]) -> Path:
     return candidate
 
 
-def _restore_target(src: Path) -> Path:
-    if not _exists(src):
+def _known_to_other(conn: sqlite3.Connection, p: Path, track_id: int | None) -> bool:
+    """Another track is listed at this place, even if its file isn't there right now
+    (missing, or in quarantine and waiting to come back here)."""
+    row = conn.execute("SELECT id FROM tracks WHERE path_key=?", (path_key(p),)).fetchone()
+    return row is not None and row[0] != track_id
+
+
+def _restore_target(conn: sqlite3.Connection, src: Path, track_id: int | None) -> Path:
+    def taken(p: Path) -> bool:
+        return _exists(p) or _known_to_other(conn, p, track_id)
+
+    if not taken(src):
         return src
     n, candidate = 1, src.with_name(f"{src.stem}{RESTORED_SUFFIX}{src.suffix}")
-    while _exists(candidate):
+    while taken(candidate):
         n += 1
         candidate = src.with_name(f"{src.stem}{RESTORED_SUFFIX[:-1]} {n}){src.suffix}")
     return candidate
@@ -253,6 +264,7 @@ class Plan:
     moves: list[Move] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)
     groups: list[int] = field(default_factory=list)
+    action: str = "quarantine"  # or "tidy"
 
     @property
     def total_bytes(self) -> int:
@@ -263,8 +275,8 @@ class Plan:
         cross = sum(m.cross_volume for m in self.moves)
         if cross:
             out.append(
-                f"{cross} file(s) are on another drive than the quarantine folder: they are "
-                "copied, checked, and only then removed from the music folder (slower)."
+                f"{cross} file(s) go to another drive: they are copied, checked, and only "
+                "then removed from where they were (slower)."
             )
         renamed = sum(1 for m in self.moves if m.note)
         if renamed:
@@ -365,13 +377,13 @@ def record_plan(conn: sqlite3.Connection, plan: Plan) -> None:
         raise ActionError("Nothing to move.")
     now = utc_now()
     ids = [m.track_id for m in plan.moves]
-    marks = ",".join("?" * len(ids))
     with transaction(conn):
         busy = conn.execute(
-            f"""SELECT COUNT(*) FROM tracks WHERE id IN ({marks}) AND (status = 'quarantined'
+            """SELECT COUNT(*) FROM tracks WHERE id IN (SELECT value FROM json_each(?))
+                AND (status = 'quarantined'
                 OR id IN (SELECT track_id FROM action_log
                           WHERE status IN ('planned', 'moving', 'restoring')))""",
-            ids,
+            (json.dumps(ids),),
         ).fetchone()[0]
         if busy:
             raise ActionError(
@@ -380,13 +392,16 @@ def record_plan(conn: sqlite3.Connection, plan: Plan) -> None:
             )
         conn.execute(
             "INSERT INTO action_batches (batch_id, action, label, folder, groups, created_at)"
-            " VALUES (?, 'quarantine', ?, ?, ?, ?)",
-            (plan.batch_id, plan.label, plan.folder, json.dumps(plan.groups), now),
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (plan.batch_id, plan.action, plan.label, plan.folder, json.dumps(plan.groups), now),
         )
         conn.executemany(
             "INSERT INTO action_log (batch_id, action, track_id, src_path, dst_path, status,"
-            " size_bytes, created_at) VALUES (?, 'quarantine', ?, ?, ?, 'planned', ?, ?)",
-            [(plan.batch_id, m.track_id, m.src, m.dst, m.size_bytes, now) for m in plan.moves],
+            " size_bytes, created_at) VALUES (?, ?, ?, ?, ?, 'planned', ?, ?)",
+            [
+                (plan.batch_id, plan.action, m.track_id, m.src, m.dst, m.size_bytes, now)
+                for m in plan.moves
+            ],
         )
 
 
@@ -451,6 +466,8 @@ def apply_batch(
         with transaction(conn):
             _set(conn, r["id"], status="moving")
         try:
+            if r["action"] == "tidy" and _known_to_other(conn, dst, r["track_id"]):
+                raise FileExistsError(errno.EEXIST, "Another track is listed at that place.")
             move_file(src, dst)
         except OSError as e:
             msg = describe_error(e)
@@ -460,15 +477,52 @@ def apply_batch(
             res.errors.append({"path": str(src), "error": msg})
             continue
         with transaction(conn):
-            _set(conn, r["id"], status="applied", applied_at=utc_now())
-            if r["track_id"] is not None:
-                conn.execute("UPDATE tracks SET status='quarantined' WHERE id=?", (r["track_id"],))
+            _moved(conn, r)
         res.done += 1
+        if r["action"] == "tidy":
+            _leave_no_empty_dirs(conn, src)
         res.bytes += r["size_bytes"] or 0
     if progress:
         progress(len(rows), len(rows))
     res.groups_resolved = _resolve_groups(conn, batch_id)
     return res
+
+
+def _moved(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
+    """The file is at its new place: write that down (inside the caller's transaction)."""
+    _set(conn, r["id"], status="applied", applied_at=utc_now())
+    if r["track_id"] is None:
+        return
+    if r["action"] == "tidy":
+        _set_place(conn, r["track_id"], Path(r["dst_path"]))
+    else:
+        conn.execute("UPDATE tracks SET status='quarantined' WHERE id=?", (r["track_id"],))
+
+
+def _root_of(conn: sqlite3.Connection, p: Path) -> sqlite3.Row | None:
+    """The music folder `p` is in. They never contain each other (library.add_root)."""
+    key = path_key(p)
+    rows: list[sqlite3.Row] = conn.execute(
+        "SELECT id, path, path_key FROM library_roots"
+    ).fetchall()
+    return next((r for r in rows if is_under(key, r["path_key"])), None)
+
+
+def _set_place(conn: sqlite3.Connection, track_id: int, p: Path) -> None:
+    """The same track, somewhere else: everything known about it stays."""
+    root = _root_of(conn, p)
+    rel = str(Path(*p.parts[len(Path(root["path"]).parts) :])) if root else None
+    conn.execute(
+        "UPDATE tracks SET path=?, path_key=?, filename=?, rel_path=?,"
+        " root_id=COALESCE(?, root_id) WHERE id=?",
+        (str(p), path_key(p), p.name, rel, root["id"] if root else None, track_id),
+    )
+
+
+def _leave_no_empty_dirs(conn: sqlite3.Connection, src: Path) -> None:
+    root = _root_of(conn, src)
+    if root is not None:
+        _remove_empty_dirs(src.parent, Path(root["path"]))
 
 
 def _batch_groups(conn: sqlite3.Connection, batch_id: str) -> list[int]:
@@ -513,9 +567,9 @@ def undo(
     progress: Progress | None = None,
     checkpoint: Callable[[], None] | None = None,
 ) -> ActionResult:
-    """Move quarantined files of the batch back (all, or only `action_ids`)."""
+    """Move the files of the batch back (all, or only `action_ids`)."""
     res = ActionResult(batch_id)
-    sql = "SELECT * FROM action_log WHERE batch_id=? AND status='applied' AND action='quarantine'"
+    sql = "SELECT * FROM action_log WHERE batch_id=? AND status='applied'"
     params: list[Any] = [batch_id]
     if action_ids is not None:
         ids = list(action_ids)
@@ -535,13 +589,17 @@ def undo(
             checkpoint()
         src, dst = Path(r["src_path"]), Path(r["dst_path"])
         if not _exists(dst):
-            msg = "Not in the quarantine folder any more (deleted or moved by hand)."
+            msg = (
+                "Not where Cratewise put it any more (moved again, or moved by hand)."
+                if r["action"] == "tidy"
+                else "Not in the quarantine folder any more (deleted or moved by hand)."
+            )
             with transaction(conn):
                 _set(conn, r["id"], error=msg)
             res.failed += 1
             res.errors.append({"path": str(dst), "error": msg})
             continue
-        target = _restore_target(src)
+        target = _restore_target(conn, src, r["track_id"])
         with transaction(conn):
             _set(conn, r["id"], status="restoring", restored_path=str(target), error=None)
         try:
@@ -570,6 +628,10 @@ def _finish_restore(conn: sqlite3.Connection, r: sqlite3.Row, target: Path) -> N
         if tid is None:
             return
         track = conn.execute("SELECT status, path FROM tracks WHERE id=?", (tid,)).fetchone()
+        if r["action"] == "tidy":
+            if track is not None and path_key(track["path"]) == path_key(r["dst_path"]):
+                _set_place(conn, tid, target)
+            return
         if track is None or track["status"] != "quarantined":
             return  # the row was reused meanwhile; the next scan finds the file
         if path_key(target) == path_key(track["path"]):
@@ -636,14 +698,12 @@ def _recover_move(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
         at_src = False
     if at_dst and not at_src:
         with transaction(conn):
-            _set(conn, r["id"], status="applied", applied_at=utc_now())
-            if r["track_id"] is not None:
-                conn.execute("UPDATE tracks SET status='quarantined' WHERE id=?", (r["track_id"],))
+            _moved(conn, r)
         return
     error = (
         "Interrupted before the move; nothing changed."
         if at_src
-        else "File not found in either place; check the quarantine folder."
+        else "File not found in either place; check both folders."
     )
     with transaction(conn):
         _set(conn, r["id"], status="failed", error=error)
@@ -662,7 +722,7 @@ def _recover_restore(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
         return
     with transaction(conn):
         _set(conn, r["id"], status="applied", restored_path=None,
-             error="Restore was interrupted; the file is still in quarantine.")  # fmt: skip
+             error="Putting it back was interrupted; the file didn't move.")  # fmt: skip
 
 
 # ---------------------------------------------------------------------- history
@@ -677,7 +737,8 @@ def list_batches(conn: sqlite3.Connection, limit: int = 200) -> list[dict[str, A
                   COALESCE(SUM(a.status = 'failed'), 0) AS failed,
                   COALESCE(SUM(a.status = 'undone'), 0) AS undone,
                   COALESCE(SUM(a.status IN ('planned', 'moving', 'restoring')), 0) AS busy,
-                  COALESCE(SUM(CASE WHEN a.status = 'applied' THEN a.size_bytes END), 0)
+                  COALESCE(SUM(CASE WHEN a.status = 'applied' AND a.action = 'quarantine'
+                                    THEN a.size_bytes END), 0)
                     AS bytes_in_quarantine
            FROM action_batches b LEFT JOIN action_log a ON a.batch_id = b.batch_id
            GROUP BY b.batch_id ORDER BY b.created_at DESC, b.batch_id DESC LIMIT ?""",

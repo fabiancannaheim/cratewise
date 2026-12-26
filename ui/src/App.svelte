@@ -19,6 +19,7 @@
   import Review from './pages/Review.svelte'
   import Genres from './pages/Genres.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
+  import Tidy from './pages/Tidy.svelte'
   import Usb from './pages/Usb.svelte'
   import AskDialog from './components/AskDialog.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
@@ -101,6 +102,8 @@
       <History />
     {:else if route.page === 'playlists'}
       <Playlists />
+    {:else if route.page === 'tidy'}
+      <Tidy />
     {:else if route.page === 'usb'}
       <Usb />
     {:else}

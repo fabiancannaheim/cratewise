@@ -1,0 +1,150 @@
+"""Tidy folders: gather the music in one main folder, one folder per year (M23, D-053).
+
+Only plans. The moves run through core/actions.py like the quarantine: every one is written
+down before it happens, nothing is ever overwritten, and the whole batch can be undone.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sqlite3
+from collections.abc import Sequence
+from datetime import datetime
+from pathlib import Path
+
+from cratewise.core import actions
+from cratewise.core.actions import ActionError, Move, Plan
+from cratewise.core.library import RootError, add_root, normalize_root_path
+from cratewise.paths import is_under, long_path, path_key
+
+LAYOUTS = ("year", "single")
+FIRST_YEAR = 1995  # before that no MP3 existed: a broken clock or an unpacked archive
+
+
+def year_got(st: os.stat_result) -> int:
+    """The year the file came to the user: the older of "created" and "changed", because
+    copying renews the first and editing tags the second."""
+    times = [st.st_mtime, getattr(st, "st_birthtime", st.st_mtime)]
+    years = [datetime.fromtimestamp(t).year for t in times if t > 0]
+    return min((y for y in years if y >= FIRST_YEAR), default=datetime.now().year)
+
+
+def check_target(conn: sqlite3.Connection, target: str, quarantine: Path) -> Path:
+    """The main folder: a music folder, a folder inside one, or a new one beside them."""
+    if not target.strip() or not Path(target.strip()).expanduser().is_absolute():
+        raise ActionError("Please choose the main folder (a full path).")
+    folder = Path(normalize_root_path(target.strip()))
+    key = path_key(folder)
+    if is_under(key, path_key(quarantine)):
+        raise ActionError("The quarantine folder can't be the main folder.")
+    if os.path.lexists(long_path(folder)) and not long_path(folder).is_dir():
+        raise ActionError(f"{folder} is a file, not a folder.")
+    for r in conn.execute("SELECT path, path_key, enabled FROM library_roots"):
+        if is_under(key, r["path_key"]):
+            if not r["enabled"]:
+                raise ActionError(f"The music folder {r['path']} is switched off in Settings.")
+        elif is_under(r["path_key"], key):
+            raise ActionError(
+                f"{folder} contains your music folder {r['path']}. Choose that folder, or a "
+                f"new one such as {folder / 'Library'}."
+            )
+    return folder
+
+
+def plan_tidy(
+    conn: sqlite3.Connection,
+    target: str,
+    layout: str = "year",
+    root_ids: Sequence[int] | None = None,
+    configured_quarantine: str = "",
+) -> Plan:
+    """What would move where. Changes nothing."""
+    if layout not in LAYOUTS:
+        raise ActionError(f"Unknown layout: {layout}")
+    quarantine = actions.quarantine_dir(conn, configured_quarantine)
+    folder = check_target(conn, target, quarantine)
+    plan = Plan(
+        batch_id=actions._new_batch_id(conn, folder, "tidy"),
+        label=f"Tidied into {folder.name or folder}",
+        folder=str(folder),
+        action="tidy",
+    )
+    rows = conn.execute(
+        """SELECT t.id, t.path, t.status FROM tracks t JOIN library_roots r ON r.id = t.root_id
+           WHERE r.enabled = 1 AND t.status NOT IN ('missing', 'quarantined')
+             AND (?1 IS NULL OR r.id IN (SELECT value FROM json_each(?1)))
+           ORDER BY t.path""",
+        (None if root_ids is None else json.dumps(list(root_ids)),),
+    ).fetchall()
+    # Every place a track is listed at stays reserved, also those of files in quarantine:
+    # undoing that must find its spot free.
+    taken = {r[0] for r in conn.execute("SELECT path_key FROM tracks")}
+    needed = 0
+    for r in rows:
+        src = Path(r["path"])
+        if r["status"] == "cloud_only":
+            plan.skipped.append(
+                {"track_id": r["id"], "path": r["path"], "reason": "Only in the cloud."}
+            )
+            continue
+        try:
+            st = long_path(src).stat()
+        except OSError:
+            plan.skipped.append(
+                {
+                    "track_id": r["id"],
+                    "path": r["path"],
+                    "reason": "The file isn't there any more (run a scan).",
+                }
+            )
+            continue
+        if _in_place(src, folder, layout):
+            continue
+        wanted = (folder / str(year_got(st)) if layout == "year" else folder) / src.name
+        dst = actions._unique(wanted, taken)
+        cross = not actions.same_volume(src, folder)
+        needed += st.st_size if cross else 0
+        plan.moves.append(
+            Move(
+                track_id=r["id"],
+                src=str(src),
+                dst=str(dst),
+                size_bytes=st.st_size,
+                cross_volume=cross,
+                note=None if dst == wanted else f"renamed to {dst.name}",
+            )
+        )
+    if needed:
+        free = shutil.disk_usage(long_path(actions._existing_ancestor(folder))).free
+        if needed > free:
+            raise ActionError(
+                f"Not enough room on the drive of {folder}: {needed / 1e9:.1f} GB needed, "
+                f"{free / 1e9:.1f} GB free."
+            )
+    return plan
+
+
+def _in_place(src: Path, folder: Path, layout: str) -> bool:
+    """Already tidy. Any year counts, so a second run never moves a file again."""
+    parent, home = src.parent, path_key(folder)
+    if layout == "single":
+        return path_key(parent) == home
+    year = parent.name
+    return path_key(parent.parent) == home and len(year) == 4 and year.isdecimal()
+
+
+def prepare(conn: sqlite3.Connection, plan: Plan) -> None:
+    """After the user's yes: create the main folder and make it a music folder, so that the
+    tracks stay in the library."""
+    folder = Path(plan.folder)
+    if actions._root_of(conn, folder) is not None:
+        return
+    try:
+        long_path(folder).mkdir(parents=True, exist_ok=True)
+        add_root(conn, folder)
+    except OSError as e:
+        raise ActionError(f"Can't create {folder}: {e.strerror or e}") from e
+    except RootError as e:
+        raise ActionError(str(e)) from e
