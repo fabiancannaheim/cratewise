@@ -52,3 +52,6 @@ is built and tested. Tick them off or just tell Claude what happened.
 8. **AI fact search.** Settings → AI fact search: switch it on, paste the key, "Check key". Library:
    select about 10 tracks without a label, right-click → Ask AI. On Review: how many answers are
    right, and were "Not confirmed" ones wrong?
+9. **Proof.** With headphones: Issues → Fake lossless, open a track → Sound → "Show the proof" →
+   "Only above 16 kHz". Then the same with a track you bought as WAV. Is the difference clear? On
+   Duplicates try "Hear the difference" with an MP3 and a WAV of the same song.

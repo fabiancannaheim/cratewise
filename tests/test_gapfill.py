@@ -335,7 +335,7 @@ def test_the_quote_must_be_about_this_track(fake: FakeAnthropic) -> None:
 
 
 def test_a_hostile_page_cant_freeze_the_app() -> None:
-    started = time.monotonic()
+    started = time.process_time()  # not the clock: other tests may keep the PC busy
     for nasty in (
         "<script " * 300_000,
         "<" * 3_000_000,
@@ -343,7 +343,7 @@ def test_a_hostile_page_cant_freeze_the_app() -> None:
         "</script" * 300_000,
     ):
         webcheck.page_text(nasty)
-    assert time.monotonic() - started < 3
+    assert time.process_time() - started < 3
 
 
 def test_page_text() -> None:

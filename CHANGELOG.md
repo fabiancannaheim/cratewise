@@ -22,6 +22,12 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **Ask AI about missing facts** (optional, costs money): for tracks the free databases don't know, an
   AI searches the web for label, catalogue number and year, with the source. You see the price first,
   set a monthly limit, and accept each answer yourself.
+- **See and hear the proof.** Track → Sound → "Show the proof": a picture of the whole track, how
+  sure Cratewise is, and a button that plays only the sound above the cutoff. A fake stays almost
+  silent there. On Duplicates, "Hear the difference" does it for all copies of a song.
+- **Two new checks on Issues:** files that are cut off, and tracks much quieter than the rest, with the
+  gain they need.
+- Fixed: Escape closes a dialog also after you clicked on its text.
 - Fixed: genres you set on a copy were not passed on when that copy was cleaned up.
 - Settings are saved as you change them.
 - Starts about twice as fast, and closes right away.

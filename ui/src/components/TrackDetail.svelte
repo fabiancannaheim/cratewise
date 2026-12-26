@@ -21,7 +21,7 @@
   import SoundProfile, { type Heard } from './SoundProfile.svelte'
   import Transport from './Transport.svelte'
   import Volume from './Volume.svelte'
-  import Spectrum from './Spectrum.svelte'
+  import Proof from './Proof.svelte'
   import TrackFields from './TrackFields.svelte'
   import TrackLabels from './TrackLabels.svelte'
   import TrackGenres from './TrackGenres.svelte'
@@ -36,7 +36,7 @@
 
   let t = $state<TrackDetail | null>(null)
   let error = $state<string | null>(null)
-  let showSpectrum = $state(false)
+  let showProof = $state(false)
 
   const TABS = [
     { id: 'overview', label: 'Overview' },
@@ -118,7 +118,7 @@
   }
 
   $effect(() => {
-    showSpectrum = false
+    showProof = false
     load(trackId)
   })
 
@@ -323,10 +323,11 @@
           </div>
         {:else if tab === 'sound'}
           <div>
+            {#if showProof && t.status === 'present'}<Proof copies={[{ id: t.id, name: t.title ?? t.filename }]} />{/if}
             {#if heard}<SoundProfile {heard} />{/if}
-            {#if showSpectrum}<Spectrum trackId={t.id} />{:else}
-              <p class="muted">The spectrum shows how high the sound reaches, and whether a lossless file was made from an MP3.</p>
-              <button onclick={() => (showSpectrum = true)}>Show spectrum</button>
+            {#if !showProof}
+              <p class="muted">See how high the sound reaches, and hear only what’s above the cutoff: that’s where a file made from an MP3 gives itself away.</p>
+              <button disabled={t.status !== 'present'} onclick={() => (showProof = true)}>Show the proof</button>
             {/if}
           </div>
           <dl class="facts">

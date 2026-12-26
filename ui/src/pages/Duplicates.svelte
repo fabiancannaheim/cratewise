@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Dialog from '../components/Dialog.svelte'
+  import Proof from '../components/Proof.svelte'
   import Select from '../components/Select.svelte'
   import MiniWave from '../components/MiniWave.svelte'
   import PageHeader from '../components/PageHeader.svelte'
@@ -20,6 +22,7 @@
   import { quarantine, resolveGroups } from '../lib/quarantine.svelte'
 
   const PAGE = 50
+  let proving = $state<DuplicateGroup | null>(null)
   const KIND_LABELS: Record<string, string> = {
     exact: 'Exact copy',
     same_audio: 'Same audio',
@@ -141,7 +144,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (quarantine.stage !== 'closed' || overlayOpen()) return
+    if (quarantine.stage !== 'closed' || overlayOpen() || proving) return
     const target = e.target as HTMLElement
     if (target.closest('input, select, textarea')) return
     // A focused button handles its own Enter/Space.
@@ -279,6 +282,17 @@
   </div>
 </div>
 
+{#if proving}
+  <Dialog title="Hear the difference" width="40rem" onclose={() => (proving = null)}>
+    <Proof
+      copies={proving.members
+        .filter((m) => m.status === 'present')
+        .map((m) => ({ id: m.id, name: `${m.id === proving?.keeper_track_id ? 'Keep: ' : ''}${(m.ext ?? '').toUpperCase()} ${f.bitrate(m)}, ${m.filename}` }))}
+    />
+    {#snippet buttons()}<button onclick={() => (proving = null)}>Close</button>{/snippet}
+  </Dialog>
+{/if}
+
 {#snippet card(g: DuplicateGroup, i: number)}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <section class={['card group', { current: i === cur }]} data-index={i} onclick={() => (cur = i)}>
@@ -293,6 +307,9 @@
       {#if g.confidence !== null}<span class="muted small">{Math.round(g.confidence * 100)} % sure</span>{/if}
       {#if g.status === 'open' && g.reclaimable_bytes}<span class="muted small">· frees {f.bytes(g.reclaimable_bytes)}</span>{/if}
       <span class="spacer"></span>
+      {#if g.members.some((m) => m.status === 'present')}
+        <button class="small ghost" onclick={() => (proving = g)} title="Hear the same 20 seconds of each copy, also only the highs">Hear the difference</button>
+      {/if}
       {#if g.status === 'open'}
         <button class="small ghost" onclick={() => focusGroup(i + 1)} title="Decide later (J)">Skip</button>
         <button class="small ghost" onclick={() => setStatus(g, 'ignored')} title="These are different tracks (N)">Not duplicates</button>

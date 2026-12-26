@@ -24,6 +24,8 @@ export const PAGES = {
   deck: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true) },
   details: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true, 'Details') },
   sound: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Sound') },
+  proof: { hash: 'library', view: 'list', ready: (page) => openProof(page) },
+  compare: { hash: 'duplicates', ready: (page) => openCompare(page) },
   file: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'File') },
   keyfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Key', exact: true }).first().click() },
   soundfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Sound', exact: true }).first().click() },
@@ -110,4 +112,17 @@ async function quiet(page) {
   page.on('requestfinished', touch)
   while (Date.now() - last < 400) await page.waitForTimeout(100)
   page.off('requestfinished', touch)
+}
+
+/** @param {Page} page */
+async function openProof(page) {
+  await openDeck(page, false, 'Sound')
+  await page.getByRole('button', { name: 'Show the proof' }).click()
+  await page.getByRole('button', { name: /^Only above/ }).waitFor({ timeout: 30_000 })
+}
+
+/** @param {Page} page */
+async function openCompare(page) {
+  await page.getByRole('button', { name: 'Hear the difference' }).first().click()
+  await page.getByRole('button', { name: /^Only above/ }).nth(1).waitFor({ timeout: 40_000 })
 }

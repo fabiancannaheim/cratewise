@@ -21,6 +21,7 @@ def row(**kw: Any) -> dict[str, Any]:
         "quality_verdict": "ok", "artist": "A", "title": "T", "clipping_ratio": 0.01,
         "duration_s": 400.0, "tag_bpm": None, "bpm": 124.0, "fileinfo_status": "ok",
         "fileinfo_error": None, "tags_status": "ok", "tag_bpm_agrees": None,
+        "truncated": None, "lufs": -9.0,
     }  # fmt: skip
     return base | kw
 
@@ -51,6 +52,7 @@ def test_clean_track_has_no_issues() -> None:
         ({"clipping_ratio": 0.15}, ["clipping"], "15%"),
         ({"tag_bpm": 150.0, "bpm": 120.0, "tag_bpm_agrees": 0}, ["bpm_mismatch"], "150"),
         ({"duration_s": 12.0}, ["tiny_file"], "12 seconds"),
+        ({"truncated": 1}, ["truncated"], "stops early"),
     ],
 )  # fmt: skip
 def test_rules(changes: dict[str, Any], expected: list[str], words: str) -> None:
@@ -163,3 +165,38 @@ def test_missing_tags_suggestions(conn: sqlite3.Connection) -> None:
         "beatport_id": "10612098",
     }
     assert by_track[plain] is None and by_track[other] is None
+
+
+def test_quiet_tracks_are_compared_with_the_library(conn: sqlite3.Connection) -> None:
+    def add(name: str, lufs: float | None, **kw: Any) -> int:
+        return insert_track(
+            conn, 1, Path(f"/m/{name}.mp3"), artist="A", title=name, lufs=lufs, **kw
+        )
+
+    quiet = add("quiet", -16.4)
+    add("nearly", -14.9)
+    for i in range(10):
+        add(f"n{i}", -9.0)
+    issues.find_issues(conn)
+    assert issues.list_issues(conn, kind="quiet")[1] == 0  # too few tracks to compare with
+    for i in range(10, 30):
+        add(f"n{i}", -9.0)
+    add("unheard", None)
+    for i in range(60):  # what's gone doesn't move the middle
+        add(f"gone{i}", -30.0, status="missing")
+    issues.find_issues(conn)
+    items, total = issues.list_issues(conn, kind="quiet")
+    assert total == 1 and items[0]["track_id"] == quiet
+    assert "+7 dB" in items[0]["details"]["text"] and items[0]["severity"] == "warning"
+
+
+def test_a_cut_off_file_is_found_from_the_analysis(conn: sqlite3.Connection) -> None:
+    t = insert_track(conn, 1, Path("/m/cut.mp3"), artist="A", title="T", duration_s=300.0)
+    conn.execute(
+        "INSERT INTO analysis_runs (track_id, analyzer, version, status, extra)"
+        " VALUES (?, 'quality', 2, 'ok', ?)",
+        (t, json.dumps({"truncated": True})),
+    )
+    issues.find_issues(conn)
+    items, total = issues.list_issues(conn, kind="truncated")
+    assert total == 1 and items[0]["severity"] == "problem"

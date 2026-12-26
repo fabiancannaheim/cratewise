@@ -38,6 +38,12 @@
       fix: 'Quarantine it, and download the track again if you still want it.',
       quarantine: true,
     },
+    truncated: {
+      what: 'The music ends before the length the file claims: usually a download that broke off. It would stop in the middle of your set.',
+      fix: 'Play the end to be sure. Then quarantine it and download the track again.',
+      shopping: true,
+      quarantine: true,
+    },
     missing_file: {
       what: 'The file was moved or deleted outside Cratewise since the last scan.',
       fix: 'Moved it? Scan again: Cratewise recognises moved files. Deleted on purpose? Ignore it.',
@@ -61,6 +67,10 @@
     missing_tags: {
       what: 'No artist or title tag: hard to find on the CDJs and in Rekordbox.',
       fix: 'Open a track and fill in the details (pencil under Details), or select several in the library and press E. Suggestions from other copies wait on the Review page. Cratewise keeps your values; writing them into the files comes in a later version.',
+    },
+    quiet: {
+      what: 'At least 6 dB quieter than the middle of your library. Between two loud tracks the floor notices.',
+      fix: 'Turn up the gain on the mixer by about the number shown. A newer master is often louder.',
     },
     clipping: {
       what: 'Many samples hit the ceiling, which can sound harsh. Loud club masters clip a little anyway.',

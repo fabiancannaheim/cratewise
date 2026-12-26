@@ -79,12 +79,13 @@ The issue finder runs after analysis and on demand. Version 1 issues:
 | `suspicious_lossless` | info | quality verdict `suspicious` |
 | `low_bitrate` | warning | quality verdict |
 | `missing_tags` | warning | artist or title empty after the tags were read (details: which fields) |
+| `truncated` | problem | decoded audio < 90 % of the claimed length, minus 1 s (from the quality analyzer) |
+| `quiet` | warning | ≥ 6 LU below the library's middle loudness, from 20 measured tracks on; shows the gain needed |
 | `clipping` | info | clipping_ratio ≥ 10 % (D-020) |
 | `bpm_mismatch` | info | tag BPM vs detected BPM disagree |
 | `tiny_file` | warning | duration < 30 s (probably preview clip or broken) |
 
-Planned (docs/PLAN_UPGRADE.md, M20 and the quick win): `truncated` (cut-off download),
-`quiet`, `mono_bass_loss`, `dropouts`, `clicks`, `long_silence`, and a per-track
+Planned (docs/PLAN_UPGRADE.md, M20): `mono_bass_loss`, `dropouts`, `clicks`, `long_silence`, and a per-track
 club-ready summary. An upgrade (M21) swaps a better copy in and quarantines the old file
 through the same quarantine plan.
 
