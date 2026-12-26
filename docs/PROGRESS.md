@@ -4,8 +4,9 @@ Update at the end of every work session.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 
-**Phase 0 is built, on branch `phase0/safety-net` (from `next`). Checkpoint 0 is answered,
-except the Discogs text.** Next: when CI is green, merge into `next`, then Phase 1 (three design
+**Phase 0 is built, on branch `phase0/safety-net` (from `next`). Checkpoint 0 is answered.**
+Pull requests into `next` may be merged when only macOS jobs are missing for lack of GitHub
+machines (user, 2026-12-26); a real macOS failure is still fixed. Next: merge into `next`, then Phase 1 (three design
 directions for Library with the drawer open).
 
 | Phase | Status |
@@ -19,12 +20,13 @@ directions for Library with the drawer open).
 **Checkpoint 0 answers** (user, 2026-12-26):
 
 1. Essentia sound models (Q4; M13, M17): **yes**, as an opt-in download with the licence shown.
-2. Discogs terms (Q2; M14): **still open**. The user asked what is needed; explained: the text
-   of the two pages, copied by hand (they refuse automated reading). M14 waits for it.
+2. Discogs terms (Q2; M14): **read** (the user pasted them; PLAN_ENRICH.md section 14). API
+   answers may not be shown when older than 6 hours, so M14 starts by checking the CC0 monthly
+   dump instead. No code before that choice is made.
 3. AI provider (M16): **Anthropic** first. Recorded answers only, no paid calls without a yes.
 4. Test copy: **yes, read-only**. Its path is in Claude's memory, not in the repo.
-5. Rekordbox data (M18): **the user will make a copy**, with Rekordbox closed. Work only on that
-   copy, never on the live folder.
+5. Rekordbox data (M18): **copied by the user**, complete. Work only on that copy (path in
+   Claude's memory), never on the live folder.
 6. Label / catalogue number (Q10): **Discogs before MusicBrainz**.
 7. Upgrades quarantine the old file in the same click (Q-B3): **yes**.
 8. GitHub CLI: **installed and logged in**. Older shells need its folder on PATH.

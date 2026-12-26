@@ -575,9 +575,27 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
 - **Q1** Do fingerprints from our own decode (1–3 % bits differ) get the same AcoustID
   results as `fpcalc <file>`? Test 50 tracks in M12; fall back to re-running fpcalc
   (~0.2 s per track).
-- **Q2** Discogs: current rate limits, caching and attribution rules, and whether storing
-  "restricted data" in a local database is allowed. The pages couldn't be read
-  automatically; check by hand.
+- **Q2** ✔ read, one choice open. The user pasted both pages on 2026-12-26 (API terms
+  last updated 2025-05-27, developer page):
+  - **Licence:** release titles, dates, formats, track lists, "barcodes and other
+    identifiers", credits, artist and label names are CC0. Images, user and marketplace
+    data are restricted: Cratewise doesn't use them. Genres and styles aren't named in
+    either list.
+  - **Age:** content from the API may not be shown when it is more than 6 hours older than on
+    Discogs, and not stored longer than needed. The rule names all API content, CC0 or not.
+    So keeping API answers in the library for good is not clearly allowed.
+  - **Monthly data dumps** are CC0 as a whole, according to the developer page, which names
+    no age rule for them.
+  - **Notices:** "This application uses Discogs' API but is not affiliated with, sponsored or
+    endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC." in the app, and "Data
+    provided by Discogs." with a link to the release page next to the data (no `nofollow`).
+  - **Speed:** 60 requests a minute, every request with authentication and its own User-Agent;
+    headers `X-Discogs-Ratelimit`, `-Used`, `-Remaining`. Our 50 a minute stays.
+  - **Money:** charging for the part of an app that uses Discogs data needs their permission.
+    Cratewise is free.
+  - **Open choice for M14:** (a) take the facts from the monthly dump and keep them, or (b) ask
+    Discogs whether a personal library may keep API facts. Proposed: check the dump first (size,
+    whether it has catalogue numbers and styles, how long filtering takes).
 - **Q3** ✔ (user, 2026-12-26) The user enters both AcoustID keys (their registered
   application's key and their user key) in Settings; nothing is built into releases.
 - **Q4** ✔ (user, 2026-12-26: yes, opt-in download, never bundled) Essentia models are non-commercial (and the LICENSE file says NoDerivatives
