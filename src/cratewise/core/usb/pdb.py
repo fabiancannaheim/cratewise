@@ -1,0 +1,453 @@
+"""Write (and read back) `PIONEER/rekordbox/export.pdb`, the device library that Pioneer
+players such as the XDJ-1000MK2 browse (M18, docs/PLAN_USB.md, D-039).
+
+The format is Pioneer's "DeviceSQL" database, reverse-engineered by Deep Symmetry
+(crate-digger, "Rekordbox Export Structure Analysis"). Little-endian, 4096-byte pages:
+
+- page 0: the file header and one pointer entry per table (20 tables, types 0 to 19);
+- per table: an index page (no deleted rows → an empty index), then data pages;
+- a data page: a 0x28-byte header, rows packed from 0x28 on (4-byte steps), and the row
+  index built backwards from the page end in groups of 16 (offsets, presence bits,
+  "last transaction" bits).
+
+The writer behaves like a fresh Rekordbox export with nothing ever deleted: for an
+empty library it produces a file byte-identical to an empty export made by Rekordbox
+(checked during development). Tables Rekordbox always fills (colours, the browse menu
+columns, two unknown tables, one history row) are written with the same contents.
+"""
+
+from __future__ import annotations
+
+import struct
+import zlib
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+
+PAGE = 4096
+HEAP = 0x28
+NUM_TABLES = 20
+
+# Table types (crate-digger page_type)
+TRACKS, GENRES, ARTISTS, ALBUMS, LABELS, KEYS, COLORS = 0, 1, 2, 3, 4, 5, 6
+PLAYLIST_TREE, PLAYLIST_ENTRIES = 7, 8
+HISTORY_PLAYLISTS, HISTORY_ENTRIES, ARTWORK = 11, 12, 13
+COLUMNS, UNKNOWN_17, UNKNOWN_18, HISTORY = 16, 17, 18, 19
+
+# File types in the track row
+FILE_TYPES = {"mp3": 0x01, "m4a": 0x04, "aac": 0x04, "flac": 0x05, "wav": 0x0B, "aif": 0x0C,
+              "aiff": 0x0C}  # fmt: skip
+
+COLOR_NAMES = ("Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple")
+
+# The player's browse menu (table 16) as Rekordbox writes it: (id, number, name).
+COLUMNS_ROWS = (
+    (1, 128, "GENRE"), (2, 129, "ARTIST"), (3, 130, "ALBUM"), (4, 131, "TRACK"),
+    (5, 133, "BPM"), (6, 134, "RATING"), (7, 135, "YEAR"), (8, 136, "REMIXER"),
+    (9, 137, "LABEL"), (10, 138, "ORIGINAL ARTIST"), (11, 139, "KEY"), (12, 141, "CUE"),
+    (13, 142, "COLOR"), (14, 146, "TIME"), (15, 147, "BITRATE"), (16, 148, "FILE NAME"),
+    (17, 132, "PLAYLIST"), (18, 152, "HOT CUE BANK"), (19, 149, "HISTORY"),
+    (20, 145, "SEARCH"), (21, 150, "COMMENTS"), (22, 140, "DATE ADDED"),
+    (23, 151, "DJ PLAY COUNT"), (24, 144, "FOLDER"), (25, 161, "DEFAULT"),
+    (26, 162, "ALPHABET"), (27, 170, "MATCHING"),
+)  # fmt: skip
+# Tables 17 and 18 (meaning unknown; menu configuration), four u16 per row.
+UNKNOWN_17_ROWS = (
+    (1, 1, 355, 0), (5, 6, 261, 0), (6, 7, 355, 0), (7, 8, 355, 0), (8, 9, 355, 0),
+    (9, 10, 355, 0), (10, 11, 355, 0), (13, 15, 355, 0), (14, 19, 260, 0), (15, 20, 262, 0),
+    (16, 21, 355, 0), (18, 23, 355, 0), (2, 2, 2, 1), (3, 3, 3, 2), (4, 4, 1, 3),
+    (11, 12, 99, 4), (17, 5, 99, 5), (19, 22, 99, 6), (20, 18, 99, 7), (27, 26, 611, 8),
+    (24, 17, 99, 9), (22, 27, 99, 10),
+)  # fmt: skip
+UNKNOWN_18_ROWS = (
+    (1, 6, 1, 0), (21, 7, 1, 0), (14, 8, 1, 0), (8, 9, 1, 0), (9, 10, 1, 0), (10, 11, 1, 0),
+    (15, 13, 1, 0), (13, 15, 1, 0), (23, 16, 1, 0), (22, 17, 1, 0), (25, 0, 256, 0),
+    (26, 1, 512, 0), (2, 2, 768, 0), (3, 3, 1024, 0), (5, 4, 1280, 0), (6, 5, 1536, 0),
+    (11, 12, 1792, 0),
+)  # fmt: skip
+
+
+# ---------------------------------------------------------------------- strings
+
+
+def dsql(text: str | None) -> bytes:
+    """A DeviceSQL string: short ASCII when it fits, else UTF-16LE (long form)."""
+    s = text or ""
+    if s.isascii() and len(s) <= 126:
+        return bytes([((len(s) + 1) << 1) | 1]) + s.encode("ascii")
+    data = s.encode("utf-16-le")
+    return struct.pack("<BHB", 0x90, len(data) + 4, 0) + data
+
+
+def read_dsql(b: bytes, o: int) -> str:
+    kind = b[o]
+    if kind == 0x40:
+        n = struct.unpack_from("<H", b, o + 1)[0]
+        return b[o + 4 : o + n].decode("ascii", "replace")
+    if kind == 0x90:
+        n = struct.unpack_from("<H", b, o + 1)[0]
+        return b[o + 4 : o + n].decode("utf-16-le", "replace")
+    return b[o + 1 : o + (kind >> 1)].decode("ascii", "replace")
+
+
+def _pad4(b: bytes) -> bytes:
+    return b + b"\0" * (-len(b) % 4)
+
+
+# ---------------------------------------------------------------------- rows
+
+# A row is built when its place in the page is known (some rows store their index).
+RowFn = Callable[[int], bytes]
+
+
+@dataclass
+class Track:
+    id: int
+    title: str
+    file_path: str  # on the stick, e.g. "/Contents/Artist/Album/file.mp3"
+    filename: str
+    analyze_path: str  # "/PIONEER/USBANLZ/P0xx/xxxxxxxx/ANLZ0000.DAT"
+    artist_id: int = 0
+    album_id: int = 0
+    genre_id: int = 0
+    label_id: int = 0
+    key_id: int = 0
+    remixer_id: int = 0
+    original_artist_id: int = 0
+    composer_id: int = 0
+    artwork_id: int = 0
+    color_id: int = 0
+    rating: int = 0
+    sample_rate: int = 0
+    sample_depth: int = 0
+    bitrate: int = 0
+    file_size: int = 0
+    duration_s: int = 0
+    tempo: float = 0.0
+    year: int = 0
+    track_number: int = 0
+    disc_number: int = 0
+    file_type: int = 0
+    mix_name: str = ""
+    comment: str = ""
+    isrc: str = ""
+    date_added: str = ""
+    release_date: str = ""
+    analyze_date: str = ""
+
+
+def track_row(t: Track) -> RowFn:
+    def build(index: int) -> bytes:
+        strings = [
+            "",  # 0 isrc (written in a mangled form by Rekordbox; left empty)
+            "",  # 1 lyricist
+            "3",  # 2 unknown (Rekordbox writes a small number)
+            "3",  # 3 unknown
+            "",  # 4
+            "",  # 5 message
+            "",  # 6 kuvo / publish track info
+            "ON",  # 7 autoload hot cues
+            "",  # 8
+            "",  # 9
+            t.date_added,  # 10
+            t.release_date,  # 11
+            t.mix_name,  # 12
+            "",  # 13
+            t.analyze_path,  # 14
+            t.analyze_date,  # 15
+            t.comment,  # 16
+            t.title,  # 17
+            "",  # 18
+            t.filename,  # 19
+            t.file_path,  # 20
+        ]
+        head = struct.pack(
+            "<HHIIIIIHHIIIIIIIIIIIIHHHHHHBBHH",
+            0x24, index * 0x20, 0xC0700, t.sample_rate, t.composer_id, t.file_size,
+            zlib.crc32(t.file_path.encode("utf-8")) or 1, 0xFA80, 0x05E7, t.artwork_id,
+            t.key_id, t.original_artist_id, t.label_id,
+            t.remixer_id, t.bitrate, t.track_number, round(t.tempo * 100), t.genre_id,
+            t.album_id, t.artist_id, t.id, t.disc_number, 0, t.year, t.sample_depth,
+            min(t.duration_s, 0xFFFF), 0x29, t.color_id, t.rating, t.file_type, 3,
+        )  # fmt: skip
+        assert len(head) == 0x5E
+        body = b""
+        offsets = []
+        base = 0x5E + 2 * len(strings)
+        for s in strings:
+            offsets.append(base + len(body))
+            body += dsql(s)
+        return head + struct.pack("<21H", *offsets) + body
+
+    return build
+
+
+def artist_row(id_: int, name: str) -> RowFn:
+    def build(index: int) -> bytes:
+        s = dsql(name)
+        if 10 + len(s) <= 0xFF:
+            return struct.pack("<HHIBB", 0x60, index * 0x20, id_, 3, 10) + s
+        return struct.pack("<HHIBBH", 0x64, index * 0x20, id_, 3, 0, 12) + s
+
+    return build
+
+
+def album_row(id_: int, name: str, artist_id: int = 0) -> RowFn:
+    def build(index: int) -> bytes:
+        s = dsql(name)
+        if 0x16 + len(s) <= 0xFF:
+            return struct.pack("<HHIIIIBB", 0x80, index * 0x20, 0, artist_id, id_, 0, 3, 0x16) + s
+        return struct.pack("<HHIIIIBBH", 0x84, index * 0x20, 0, artist_id, id_, 0, 3, 0, 0x18) + s
+
+    return build
+
+
+def named_row(id_: int, name: str) -> RowFn:
+    """Genres, labels, history playlists: id + name."""
+    return lambda _index: struct.pack("<I", id_) + dsql(name)
+
+
+def key_row(id_: int, name: str) -> RowFn:
+    return lambda _index: struct.pack("<II", id_, id_) + dsql(name)
+
+
+def color_row(id_: int, name: str) -> RowFn:
+    return lambda _index: b"\0\0\0\0" + struct.pack("<BHB", id_, id_, 0) + dsql(name)
+
+
+def artwork_row(id_: int, path: str) -> RowFn:
+    return lambda _index: struct.pack("<I", id_) + dsql(path)
+
+
+def playlist_row(
+    id_: int, name: str, parent_id: int = 0, sort: int = 0, folder: bool = False
+) -> RowFn:
+    return lambda _index: struct.pack("<IIIII", parent_id, 0, sort, id_, int(folder)) + dsql(name)
+
+
+def entry_row(position: int, track_id: int, playlist_id: int) -> RowFn:
+    return lambda _index: struct.pack("<III", position, track_id, playlist_id)
+
+
+def column_row(id_: int, number: int, name: str) -> RowFn:
+    text = ("￺" + name + "￻").encode("utf-16-le")
+    return lambda _index: struct.pack("<HHBHB", id_, number, 0x90, len(text) + 4, 0) + text
+
+
+def u16_row(values: Sequence[int]) -> RowFn:
+    return lambda _index: struct.pack("<4H", *values)
+
+
+def history_row(day: date) -> RowFn:
+    """The one row Rekordbox always puts in table 19 (the export date and "1000")."""
+    text = day.strftime("%Y-%m-%d")
+    return lambda _index: (
+        bytes.fromhex("800200000000000000000000") + dsql(text) + bytes.fromhex("191e")
+        + dsql("1000") + dsql("") + b"\0" * 9
+    )  # fmt: skip
+
+
+# ---------------------------------------------------------------------- pages
+
+
+@dataclass
+class _Page:
+    rows: list[bytes] = field(default_factory=list)
+    offsets: list[int] = field(default_factory=list)
+    used: int = 0
+
+    def fits(self, size: int) -> bool:
+        n = len(self.rows) + 1
+        index = ((n - 1) // 16 + 1) * 0x24
+        return HEAP + self.used + size <= PAGE - index
+
+    def add(self, row: bytes) -> None:
+        self.offsets.append(self.used)
+        self.rows.append(row)
+        self.used += len(row)
+
+
+def _fill(rows: Sequence[RowFn]) -> list[_Page]:
+    pages: list[_Page] = []
+    page = _Page()
+    for fn in rows:
+        row = _pad4(fn(len(page.rows)))
+        if not page.fits(len(row)):
+            if not page.rows:
+                raise ValueError("a row is larger than a page")
+            pages.append(page)
+            page = _Page()
+            row = _pad4(fn(0))
+        page.add(row)
+    if page.rows:
+        pages.append(page)
+    return pages
+
+
+def _header(index: int, type_: int, next_page: int, seq: int, flags: int) -> bytearray:
+    p = bytearray(PAGE)
+    struct.pack_into("<IIIIII", p, 0, 0, index, type_, next_page, seq, 0)
+    p[0x1B] = flags
+    return p
+
+
+def _data_page(index: int, type_: int, next_page: int, seq: int, page: _Page) -> bytes:
+    p = _header(index, type_, next_page, seq, 0x24)
+    n = len(page.rows)
+    rc = n | (n << 13)
+    p[0x18:0x1B] = rc.to_bytes(3, "little")
+    free = PAGE - HEAP - page.used - (((n - 1) // 16 + 1) * 4 + 2 * n)
+    struct.pack_into("<HHHHHH", p, 0x1C, free, page.used, n, 0, 0, 0)
+    pos = HEAP
+    for row in page.rows:
+        p[pos : pos + len(row)] = row
+        pos += len(row)
+    for g in range((n - 1) // 16 + 1):
+        base = PAGE - g * 0x24
+        members = range(g * 16, min(n, g * 16 + 16))
+        bits = (1 << len(members)) - 1
+        struct.pack_into("<HH", p, base - 4, bits, bits)
+        for r, i in enumerate(members):
+            struct.pack_into("<H", p, base - 6 - 2 * r, page.offsets[i])
+    return bytes(p)
+
+
+def _index_page(index: int, type_: int, next_page: int, first_data: int | None) -> bytes:
+    p = _header(index, type_, next_page, 1, 0x64)
+    struct.pack_into("<HHHH", p, 0x20, 0x1FFF, 0x1FFF, 0x03EC, 0)
+    struct.pack_into(
+        "<IIIIHH", p, 0x28, index, first_data if first_data is not None else 0x03FFFFFF,
+        0x03FFFFFF, 0, 0, 0x1FFF,
+    )  # fmt: skip
+    for k in range(0x03EC):
+        struct.pack_into("<I", p, 0x3C + 4 * k, 0x1FFFFFF8)
+    return bytes(p)
+
+
+# ---------------------------------------------------------------------- the database
+
+
+@dataclass
+class Database:
+    tracks: list[RowFn] = field(default_factory=list)
+    genres: list[RowFn] = field(default_factory=list)
+    artists: list[RowFn] = field(default_factory=list)
+    albums: list[RowFn] = field(default_factory=list)
+    labels: list[RowFn] = field(default_factory=list)
+    keys: list[RowFn] = field(default_factory=list)
+    artwork: list[RowFn] = field(default_factory=list)
+    playlists: list[RowFn] = field(default_factory=list)
+    entries: list[RowFn] = field(default_factory=list)
+    day: date = field(default_factory=date.today)
+
+    def tables(self) -> dict[int, Sequence[RowFn]]:
+        return {
+            TRACKS: self.tracks,
+            GENRES: self.genres,
+            ARTISTS: self.artists,
+            ALBUMS: self.albums,
+            LABELS: self.labels,
+            KEYS: self.keys,
+            COLORS: [color_row(i + 1, n) for i, n in enumerate(COLOR_NAMES)],
+            PLAYLIST_TREE: self.playlists,
+            PLAYLIST_ENTRIES: self.entries,
+            ARTWORK: self.artwork,
+            COLUMNS: [column_row(*c) for c in COLUMNS_ROWS],
+            UNKNOWN_17: [u16_row(r) for r in UNKNOWN_17_ROWS],
+            UNKNOWN_18: [u16_row(r) for r in UNKNOWN_18_ROWS],
+            HISTORY: [history_row(self.day)],
+        }
+
+    def build(self) -> bytes:
+        rows = self.tables()
+        filled = {t: _fill(rows.get(t, ())) for t in range(NUM_TABLES)}
+        # Pages 2t+1 (index) and 2t+2 (first data page, or the table's empty page), as
+        # in a fresh Rekordbox export; further data pages go after page 40.
+        nxt = 2 * NUM_TABLES + 1
+        data_pages: dict[int, list[int]] = {}
+        for t in range(NUM_TABLES):
+            pages = [2 * t + 2]
+            for _ in filled[t][1:]:
+                pages.append(nxt)
+                nxt += 1
+            data_pages[t] = pages if filled[t] else []
+        # Each table with data gets a fresh empty page past the end (history first).
+        empty: dict[int, int] = {}
+        for t in [HISTORY] + [t for t in range(NUM_TABLES) if t != HISTORY]:
+            if filled[t]:
+                empty[t] = nxt
+                nxt += 1
+            else:
+                empty[t] = 2 * t + 2
+        file_pages = max([2 * NUM_TABLES] + [p for ps in data_pages.values() for p in ps]) + 1
+        out = [bytes(PAGE)] * file_pages
+        seq = 1
+        for t in range(NUM_TABLES):
+            idx = 2 * t + 1
+            dps = data_pages[t]
+            out[idx] = _index_page(idx, t, dps[0] if dps else empty[t], dps[0] if dps else None)
+            for k, (pno, page) in enumerate(zip(dps, filled[t], strict=True)):
+                follow = dps[k + 1] if k + 1 < len(dps) else empty[t]
+                if t == HISTORY:
+                    page_seq = 1
+                else:
+                    seq += 1
+                    page_seq = seq
+                out[pno] = _data_page(pno, t, follow, page_seq, page)
+        header = bytearray(PAGE)
+        struct.pack_into("<IIIIIII", header, 0, 0, PAGE, NUM_TABLES, nxt, 5, seq + 4, 0)
+        for t in range(NUM_TABLES):
+            dps = data_pages[t]
+            last = dps[-1] if dps else 2 * t + 1
+            struct.pack_into("<IIII", header, 0x1C + 16 * t, t, empty[t], 2 * t + 1, last)
+        out[0] = bytes(header)
+        return b"".join(out)
+
+
+# ---------------------------------------------------------------------- reading
+
+
+def read_rows(data: bytes) -> dict[int, list[tuple[int, bytes]]]:
+    """Every present row per table type: (offset of the row in the file, page bytes
+    from the row on). For tests and for checking a stick."""
+    page_len, num = struct.unpack_from("<II", data, 4)
+    out: dict[int, list[tuple[int, bytes]]] = {}
+    for t in range(num):
+        type_, _empty, first, last = struct.unpack_from("<IIII", data, 0x1C + 16 * t)
+        rows: list[tuple[int, bytes]] = []
+        idx, seen = first, 0
+        while seen < 100_000:
+            p = data[idx * page_len : (idx + 1) * page_len]
+            if len(p) < page_len:
+                break
+            nxt = struct.unpack_from("<I", p, 12)[0]
+            rc = int.from_bytes(p[0x18:0x1B], "little")
+            nofs = rc & 0x1FFF
+            if p[0x1B] & 0x40 == 0:
+                for i in range(nofs):
+                    g, r = divmod(i, 16)
+                    base = page_len - g * 0x24
+                    present = struct.unpack_from("<H", p, base - 4)[0]
+                    if present >> r & 1:
+                        ofs = struct.unpack_from("<H", p, base - 6 - 2 * r)[0]
+                        rows.append((idx * page_len + HEAP + ofs, p[HEAP + ofs :]))
+            seen += 1
+            if idx == last:
+                break
+            idx = nxt
+        out[type_] = rows
+    return out
+
+
+def read_track(row: bytes) -> dict[str, object]:
+    f = struct.unpack_from("<HHIIIIIHHIIIIIIIIIIIIHHHHHHBBHH", row, 0)
+    offs = struct.unpack_from("<21H", row, 0x5E)
+    s = [read_dsql(row, o) for o in offs]
+    return {
+        "id": f[20], "title": s[17], "file_path": s[20], "filename": s[19],
+        "analyze_path": s[14], "mix_name": s[12], "comment": s[16], "date_added": s[10],
+        "artist_id": f[19], "album_id": f[18], "genre_id": f[17], "label_id": f[12],
+        "key_id": f[10], "artwork_id": f[9], "tempo": f[16] / 100, "bitrate": f[14],
+        "duration_s": f[25], "year": f[23], "file_type": f[29], "sample_rate": f[3],
+        "file_size": f[5],
+    }  # fmt: skip
