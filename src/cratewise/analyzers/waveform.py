@@ -21,7 +21,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy import fft as sfft
 
 from cratewise.core.audio import Signal
 from cratewise.core.plugins import (
@@ -69,6 +68,8 @@ def compute(x: Signal, rate: int, *, points: int = POINTS, capped: bool = False)
     points = min(points, len(x) // 64)  # at least 64 samples per slice
     size = len(x) // points
     frames = x[: size * points].reshape(points, size)
+    from scipy import fft as sfft  # slow to load, only needed for analysis
+
     n_fft = sfft.next_fast_len(size, real=True)  # odd lengths make the FFT 3-5x slower
     freqs = sfft.rfftfreq(n_fft, 1.0 / rate)
     cut1, cut2 = (int(np.searchsorted(freqs, hz)) for hz in (LOW_HZ, HIGH_HZ))

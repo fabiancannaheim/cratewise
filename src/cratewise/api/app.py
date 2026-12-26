@@ -27,6 +27,14 @@ ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "[::1]"})
 # sites add custom headers to requests to us, so a random web page can't start jobs
 # (or later: move files) through your browser.
 CSRF_HEADER = "X-Cratewise"
+# What our page may load: only itself. Styles may be inline (bar widths, colours); scripts
+# never. "ipc:" is how the desktop window's folder picker is called.
+CONTENT_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; "
+    "connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; "
+    "form-action 'none'; frame-ancestors 'none'"
+)
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 _NO_UI_PAGE = """<!doctype html>
@@ -49,6 +57,7 @@ def create_app(
     static_dir: Path | None = None,
     paths: AppPaths | None = None,
     start_jobs: bool = True,
+    desktop: bool = False,
 ) -> FastAPI:
     app_paths = paths or AppPaths.default()
 
@@ -70,6 +79,7 @@ def create_app(
 
     app = FastAPI(title="Cratewise", version=__version__, lifespan=lifespan)
     app.state.paths = app_paths
+    app.state.desktop = desktop  # shown in the app's own window, not in a browser
 
     @app.middleware("http")
     async def local_only(
@@ -83,7 +93,11 @@ def create_app(
             and request.headers.get(CSRF_HEADER) != "1"
         ):
             return JSONResponse({"detail": f"Missing {CSRF_HEADER} header."}, 403)
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CONTENT_POLICY
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

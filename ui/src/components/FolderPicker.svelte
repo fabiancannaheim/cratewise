@@ -1,7 +1,10 @@
 <script lang="ts">
-  // Browsers can't hand a web page the full path of a folder, so the server lists folders.
+  // The desktop app shows the system's folder dialog. Browsers can't hand a web page the
+  // full path of a folder, so there the server lists folders.
   import { ArrowUp, Folder } from '@lucide/svelte'
   import { api, errorText, type FolderList } from '../lib/api'
+
+  import { inDesktopApp, pickFolder } from '../lib/desktop'
 
   let { value = $bindable(''), onpick }: { value?: string; onpick?: (path: string) => void } = $props()
 
@@ -18,7 +21,16 @@
     }
   }
 
-  function browse() {
+  async function browse() {
+    if (inDesktopApp) {
+      try {
+        const picked = await pickFolder(value.trim() || null)
+        if (picked) choose(picked)
+        return
+      } catch {
+        // No system dialog (some Linux desktops): use our own.
+      }
+    }
     open = true
     load(value.trim() || null)
   }

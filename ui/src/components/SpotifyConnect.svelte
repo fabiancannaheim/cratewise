@@ -2,8 +2,9 @@
   // Spotify setup: Client ID, the redirect URI to register, connect / disconnect.
   // Used on the Playlists page and in Settings. docs/PLAN_V2.md.
   import { ask } from '../lib/ask.svelte'
-  import { onMount } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import { api, errorText, type SpotifyStatus } from '../lib/api'
+  import { inDesktopApp } from '../lib/desktop'
 
   let { onchange }: { onchange?: (s: SpotifyStatus) => void } = $props()
 
@@ -17,7 +18,7 @@
   async function load() {
     try {
       status = await api.get<SpotifyStatus>('/api/spotify/status')
-      clientId = status.client_id
+      if (!waiting) clientId = status.client_id
       onchange?.(status)
     } catch (e) {
       error = errorText(e)
@@ -43,10 +44,32 @@
       if (clientId.trim() !== status?.client_id) await saveClientId()
       const { url } = await api.post<{ url: string }>('/api/spotify/login')
       window.location.href = url // Spotify's page; it sends the browser back here
+      if (inDesktopApp) waitForLogin()
     } catch (e) {
       error = errorText(e)
       busy = false
     }
+  }
+
+  // The desktop app opens Spotify in the normal browser: look until the login arrives.
+  let waiting = $state(false)
+  let timer: ReturnType<typeof setInterval> | undefined
+  onDestroy(() => clearInterval(timer))
+
+  function waitForLogin() {
+    waiting = true
+    const until = Date.now() + 10 * 60_000
+    clearInterval(timer)
+    timer = setInterval(async () => {
+      await load()
+      if (!status?.connected && Date.now() < until) return
+      stopWaiting()
+    }, 2000)
+  }
+
+  function stopWaiting() {
+    clearInterval(timer)
+    waiting = busy = false
   }
 
   async function disconnect() {
@@ -81,8 +104,9 @@
         <label for="spotify-client">Spotify Client ID</label>
         <input id="spotify-client" class="mono" bind:value={clientId} placeholder="32 letters and digits" spellcheck="false" />
         <button class="primary" disabled={!clientId.trim() || busy} onclick={connect}>
-          {busy ? 'Opening Spotify…' : 'Connect Spotify'}
+          {waiting ? 'Waiting for Spotify…' : busy ? 'Opening Spotify…' : 'Connect Spotify'}
         </button>
+        {#if waiting}<button onclick={stopWaiting}>Cancel</button>{/if}
       </div>
       <button class="link small" onclick={() => (showSteps = !showSteps)}
         >{showSteps ? 'Hide the steps' : 'How do I get a Client ID?'}</button

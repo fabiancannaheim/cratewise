@@ -7,12 +7,13 @@ Importing runs as a job (`spotify_import`). Nothing here changes the Spotify acc
 
 from __future__ import annotations
 
+import html
 import sqlite3
 import urllib.parse
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
@@ -71,32 +72,47 @@ def spotify_login(request: Request, paths: Paths) -> dict[str, str]:
     return {"url": LOGINS.start(client_id, spotify.redirect_uri(_port(request)))}
 
 
-def _back(**params: str) -> RedirectResponse:
+_DESKTOP_PAGE = """<!doctype html><html lang="en">
+<head><meta charset="utf-8"><title>Cratewise</title></head>
+<body style="font:16px/1.5 system-ui,sans-serif;background:#121314;color:#eceeee;
+display:grid;place-content:center;min-height:90vh;text-align:center">
+<h1 style="margin:0">{title}</h1><p style="color:#adb4b7">{text}</p></body></html>"""
+
+
+def _back(request: Request, **params: str) -> Response:
+    if request.app.state.desktop:
+        # This is the user's normal browser; Cratewise itself is in its own window.
+        failed = params.get("spotify_error")
+        title = "Spotify isn't connected" if failed else "Spotify is connected"
+        text = f"{failed} " if failed else ""
+        text += "You can close this tab and go back to Cratewise."
+        return HTMLResponse(_DESKTOP_PAGE.format(title=title, text=html.escape(text)))
     return RedirectResponse("/#/playlists?" + urllib.parse.urlencode(params), status_code=303)
 
 
 @router.get("/spotify/callback", include_in_schema=False)
 def spotify_callback(
+    request: Request,
     paths: Paths,
     state: str = "",
     code: str | None = None,
     error: str | None = None,
-) -> RedirectResponse:
+) -> Response:
     """Where Spotify sends the browser after the user agreed (or didn't)."""
     login = LOGINS.take(state)
     if login is None:
-        return _back(spotify_error="This Spotify login is too old or unknown. Try again.")
+        return _back(request, spotify_error="This Spotify login is too old or unknown. Try again.")
     if error or not code:
         reason = "You didn't agree on Spotify's page." if error == "access_denied" else error
-        return _back(spotify_error=f"Spotify login cancelled: {reason or 'no code'}")
+        return _back(request, spotify_error=f"Spotify login cancelled: {reason or 'no code'}")
     try:
         token = spotify.exchange_code(code, login)
         spotify.save_token(paths.data_dir, token)
         user = spotify.SpotifyClient(paths.data_dir, login.client_id).remember_user()
     except spotify.SpotifyError as e:
         spotify.delete_token(paths.data_dir)
-        return _back(spotify_error=str(e))
-    return _back(connected=user.user_name or user.user_id or "yes")
+        return _back(request, spotify_error=str(e))
+    return _back(request, connected=user.user_name or user.user_id or "yes")
 
 
 @router.post("/spotify/disconnect")

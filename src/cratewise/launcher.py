@@ -120,7 +120,7 @@ def choose_port(
 class Server:
     """uvicorn in a background thread, so the main thread can run the window."""
 
-    def __init__(self, port: int, paths: AppPaths) -> None:
+    def __init__(self, port: int, paths: AppPaths, desktop: bool = False) -> None:
         import uvicorn
 
         from cratewise.api.app import create_app
@@ -128,10 +128,22 @@ class Server:
         self.port = port
         self.paths = paths
         config = uvicorn.Config(
-            create_app(paths=paths), host=HOST, port=port, log_config=None, log_level="info"
+            create_app(paths=paths, desktop=desktop),
+            host=HOST,
+            port=port,
+            log_config=None,
+            log_level="info",
         )
         self._server = uvicorn.Server(config)
-        self._thread = threading.Thread(target=self._server.run, name="cw-server", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="cw-server", daemon=True)
+        self.error: str | None = None  # why the server ended, if it failed
+
+    def _run(self) -> None:
+        try:
+            self._server.run()
+        except (Exception, SystemExit) as e:
+            log.exception("The server failed")
+            self.error = str(e)
 
     @property
     def url(self) -> str:
@@ -410,6 +422,10 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--self-test"]:
         return self_test(Path(args[1]) if len(args) > 1 else None)
+    if args[:1] == ["--shell"]:
+        from cratewise.desktop_backend import run
+
+        return run()
     headless = "--no-window" in args
 
     paths = AppPaths.default()

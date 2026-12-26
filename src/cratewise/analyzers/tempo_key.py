@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.ndimage import median_filter, uniform_filter1d
 
 from cratewise.core import keys
 from cratewise.core.audio import Signal, excerpt, resample
@@ -87,6 +86,8 @@ def spectral_flux(mag: NDArray[np.float32]) -> Floats:
 
 
 def onset_envelope(flux: Floats, fps: float) -> Floats:
+    from scipy.ndimage import uniform_filter1d  # slow to load, only needed for analysis
+
     env = flux - uniform_filter1d(flux, size=max(3, int(fps * 0.5)))  # remove slow drift
     env = np.maximum(env, 0.0)
     std = env.std()
@@ -172,6 +173,8 @@ def chroma(x: Signal, rate: int) -> Floats:
     band = (freqs >= CHROMA_LO_HZ) & (freqs <= CHROMA_HI_HZ)
     spec = np.ascontiguousarray(mag[:, band])
     del mag
+    from scipy.ndimage import median_filter
+
     tonal = median_filter(spec, size=(HARMONIC_FILTER, 1)) >= median_filter(
         spec, size=(1, HARMONIC_FILTER)
     )
