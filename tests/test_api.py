@@ -103,7 +103,9 @@ def test_scan_and_analyze_jobs(client: TestClient, paths: AppPaths, tmp_path: Pa
     )
     job = wait_done(client, resp.json()["id"])
     assert job["status"] == "completed"
-    assert job["params"] == {"cheap_only": True, "retry_failed": False, "force": False}
+    assert job["params"] == {
+        "cheap_only": True, "retry_failed": False, "club": False, "force": False,
+    }  # fmt: skip
     assert job["errors"] == 1
     errors = client.get(f"/api/jobs/{job['id']}/errors").json()
     assert errors["total"] == 1

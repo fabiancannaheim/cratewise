@@ -20,7 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import own_playlists, playlist_export, playlist_match, playlists, spotify
+from cratewise.core import club, own_playlists, playlist_export, playlist_match, playlists, spotify
+from cratewise.core.usb import library
 
 router = APIRouter(prefix="/api", tags=["playlists"])
 
@@ -207,6 +208,20 @@ def playlist_create(body: Annotated[NewPlaylist, Body()], conn: Conn) -> dict[st
         ids = own_playlists.owned_tracks(playlist_match.match_playlist(conn, body.from_playlist))
     with _friendly():
         return playlist_get(own_playlists.create(conn, body.name, ids), conn)
+
+
+class CheckBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    playlists: list[int] = Field(min_length=1, max_length=1000)
+
+
+@router.post("/playlists/check")
+def playlists_check(body: CheckBody, conn: Conn) -> dict[str, Any]:
+    """Club check (M20) of the files these playlists would put on a stick."""
+    try:
+        return club.check(conn, library.gather(conn, body.playlists, uncertain=False).ids)
+    except library.ExportError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 @router.patch("/playlists/{playlist_id}")

@@ -210,6 +210,7 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         force=bool(params.get("force")),
         workers=cfg.analysis.workers,
         options=options,
+        also=("club",) if params.get("club") else (),
     )
     out = res.to_dict()
     if any(a.name == "tempo_key" for a in analyzers):

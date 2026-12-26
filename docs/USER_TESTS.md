@@ -62,3 +62,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 12. **Better genres.** Review → Suggest genres. Answer about 30. How many were right, and which reason
     ("this label mostly is", "sounds like yours" …) was wrong most often? Then Overview → What got
     filled: do the numbers fit your impression?
+13. **Club check.** Open a playlist → Check for the club → Check now. Listen to every dropout it names
+    ("Listen at …"): is it really a fault, or did the producer want it?

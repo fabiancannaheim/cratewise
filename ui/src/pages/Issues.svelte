@@ -25,7 +25,7 @@
   import { api, errorText, type IssueItem, type IssueKind } from '../lib/api'
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
-  import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
+  import { play, player, seek, type Neighbours, type Playing } from '../lib/player.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { href, replaceParams, route } from '../lib/router.svelte'
 
@@ -43,6 +43,21 @@
       fix: 'Play the end to be sure. Then quarantine it and download the track again.',
       shopping: true,
       quarantine: true,
+    },
+    dropouts: {
+      what: 'For a moment there is no sound at all, in the middle of loud music. Usually a damaged download or a bad CD copy; sometimes the producer wanted it that way.',
+      fix: 'Press the time to listen. Sounds like a fault? Download the track again and quarantine this file. Meant to be? Ignore it.',
+      shopping: true,
+      quarantine: true,
+    },
+    mono_bass_loss: {
+      what: 'Left and right cancel each other out in the bass. On headphones it sounds fine; on a club system that adds both sides up, the kick or bass gets thin.',
+      fix: 'Get another version or master if you can. Otherwise keep it for places you know play in stereo.',
+      shopping: true,
+    },
+    long_silence: {
+      what: 'At least 3 seconds of silence inside the track, or 5 at its start: a hidden track, a bad edit or a long lead-in.',
+      fix: 'Good to know before you play it. Listen, then ignore the ones that are fine.',
     },
     missing_file: {
       what: 'The file was moved or deleted outside Cratewise since the last scan.',
@@ -106,6 +121,15 @@
   const status = $derived(route.params.get('status') === 'ignored' ? 'ignored' : 'open')
   const current = $derived(kinds.find((k) => k.kind === kind))
   const help = $derived(kind ? HELP[kind] : undefined)
+
+  /** A little before the fault, so it is heard coming. */
+  function listenAt(i: IssueItem, at: number) {
+    const from = Math.max(0, at - 3)
+    if (player.track?.id === i.track_id) {
+      seek(from)
+      if (!player.playing) play(asPlaying(i))
+    } else play(asPlaying(i), { startAt: from, list: neighbours })
+  }
 
   function say(text: string, error = false) {
     toast(text, { tone: error ? 'error' : 'ok' })
@@ -360,7 +384,7 @@
                     {#if i.suggestion}
                       {@render suggestion(i)}
                     {:else}
-                      <span>{i.details.text ?? i.kind}</span>
+                      <span>{i.details.text ?? i.kind}{#if typeof i.details.at === 'number' && i.kind !== 'missing_file'}{' '}<button class="link" onclick={() => listenAt(i, i.details.at as number)}>Listen there</button>{/if}</span>
                     {/if}
                   </div></td>
                   <td class="nowrap"><FormatBadge ext={i.ext} lossless={null} /> {i.bitrate_kbps ? `${i.bitrate_kbps} kbps` : ''}</td>

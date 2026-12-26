@@ -21,7 +21,7 @@ def row(**kw: Any) -> dict[str, Any]:
         "quality_verdict": "ok", "artist": "A", "title": "T", "clipping_ratio": 0.01,
         "duration_s": 400.0, "tag_bpm": None, "bpm": 124.0, "fileinfo_status": "ok",
         "fileinfo_error": None, "tags_status": "ok", "tag_bpm_agrees": None,
-        "truncated": None, "lufs": -9.0,
+        "truncated": None, "club": None, "lufs": -9.0,
     }  # fmt: skip
     return base | kw
 

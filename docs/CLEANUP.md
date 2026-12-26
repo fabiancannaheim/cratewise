@@ -84,9 +84,11 @@ The issue finder runs after analysis and on demand. Version 1 issues:
 | `clipping` | info | clipping_ratio ≥ 10 % (D-020) |
 | `bpm_mismatch` | info | tag BPM vs detected BPM disagree |
 | `tiny_file` | warning | duration < 30 s (probably preview clip or broken) |
+| `dropouts` | warning | 30 ms to 3 s of digital silence in loud music (M20) |
+| `mono_bass_loss` | warning | below 150 Hz, left + right lose 3 dB or more (M20) |
+| `long_silence` | info | 3 s inside the track or 5 s at its start (M20) |
 
-Planned (docs/PLAN_UPGRADE.md, M20): `mono_bass_loss`, `dropouts`, `clicks`, `long_silence`, and a per-track
-club-ready summary. An upgrade (M21) swaps a better copy in and quarantines the old file
+`core/club.py` sums these up for a playlist: ready, have a look, problem. An upgrade (M21) swaps a better copy in and quarantines the old file
 through the same quarantine plan.
 
 Users can *ignore* an issue (stays ignored on recompute) or act on the track.

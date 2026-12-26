@@ -41,6 +41,9 @@ export function energy(v: number | null | undefined): string {
   return v === null || v === undefined ? '' : (v * 10).toFixed(1)
 }
 
+/** "1 track", "12 tracks" */
+export const plural = (n: number, one: string) => `${count(n)} ${one}${n === 1 ? '' : 's'}`
+
 export function count(n: number): string {
   return n.toLocaleString()
 }

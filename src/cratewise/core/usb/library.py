@@ -31,6 +31,7 @@ __all__ = ["ExportError", "find_stick", "gather", "preview", "protected_folders"
 
 @dataclass
 class Selection:
+    ids: list[int] = field(default_factory=list)  # in the library, same order as tracks
     tracks: list[ExportTrack] = field(default_factory=list)
     playlists: list[tuple[str, list[int]]] = field(default_factory=list)
     swapped: list[str] = field(default_factory=list)  # another copy, as the player can't play
@@ -118,6 +119,7 @@ def gather(
                 tid = other
             if tid not in index:
                 index[tid] = len(sel.tracks)
+                sel.ids.append(tid)
                 sel.tracks.append(_track(conn, tid, analyser, cache_dir))
             members.append(index[tid])
         sel.playlists.append((p["name"], members))

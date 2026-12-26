@@ -112,6 +112,11 @@ filter. "Show numbers" turns all charts into plain tables.
 What got filled (M24, D-054): per detail the share in the files, the share now, who added it, what
 is missing and how much of that waits on Review.
 
+## Club check (M20, D-055)
+
+On a playlist a button, on the USB page by itself: how many tracks are ready, which to look at and
+why, "Listen at 1:05" three seconds before the fault, and "Check now" for tracks not checked yet.
+
 ## Duplicates and Issues (U5, D-030)
 
 Duplicates: comparison cards (copies side by side, differences highlighted, mini

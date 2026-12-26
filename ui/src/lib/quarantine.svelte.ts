@@ -3,7 +3,7 @@
 
 import { api, errorText, type Job, type Plan } from './api'
 import { bytes, count } from './format'
-import { jobState, whenJobFinishes } from './jobs.svelte'
+import { jobState, whenJobDone } from './jobs.svelte'
 import { player, stop } from './player.svelte'
 import { route } from './router.svelte'
 import { toast } from './toast.svelte'
@@ -88,21 +88,19 @@ export function finishIfDone(): void {
   }
 }
 
-const undoJobs = new Set<number>()
-
 /** Put every file of a batch back where it was (same as Undo in History). */
 export async function undoBatch(batchId: string): Promise<void> {
   try {
     const res = await api.post<{ job: Job }>(`/api/actions/batches/${encodeURIComponent(batchId)}/undo`, {})
-    undoJobs.add(res.job.id)
     toast('Putting the files back…', { tone: 'info' })
+    whenJobDone(res.job.id, reportUndo)
   } catch (e) {
     toast(errorText(e), { tone: 'error' })
   }
 }
 
-whenJobFinishes((job) => {
-  if (!undoJobs.delete(job.id) || route.page === 'history') return // History reports it itself
+function reportUndo(job: Job): void {
+  if (route.page === 'history') return // History reports it itself
   const r = job.result as { done?: number; failed?: number } | null
   if (job.status !== 'completed' || !r) toast(job.message ?? `Undo ${job.status}.`, { tone: 'error' })
   else if (r.failed)
@@ -111,7 +109,7 @@ whenJobFinishes((job) => {
       action: { label: 'History', run: () => (location.hash = '#/history') },
     })
   else toast(`Put back ${count(r.done ?? 0)} file${r.done === 1 ? '' : 's'} where they were.`)
-})
+}
 
 export function closeDialog(): void {
   if (quarantine.stage === 'moving') return // keep it visible until the files are moved

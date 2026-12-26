@@ -15,6 +15,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **Better genres:** for tracks that are only "Electronic", Cratewise compares the album, artist, label
   and sound with the rest of your library and asks on Review.
 - **What got filled:** Overview shows how much was missing, what was added and by which source.
+- **Club check:** finds dropouts, long silences and bass that disappears in mono. Check a playlist with
+  one click; the USB page does it before you export.
 - **Tidy folders:** gather your music in one main folder, sorted by the year you got it. You see every
   move first, nothing is overwritten, and one click undoes it.
 - **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them

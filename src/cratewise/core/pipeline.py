@@ -19,7 +19,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from concurrent.futures import (
     FIRST_COMPLETED,
     Executor,
@@ -147,9 +147,11 @@ def plan(
     retry_failed: bool = False,
     track_ids: Iterable[int] | None = None,
     force: bool = False,
+    also: Collection[str] = (),
 ) -> tuple[list[_Work], int]:
     """(work items, number of analyzable tracks). `force` re-runs every analyzer, even
-    up-to-date ones (the UI's "Re-analyze" on selected tracks)."""
+    up-to-date ones (the UI's "Re-analyze" on selected tracks). `also`: names of
+    `on_request` analyzers to run even where nothing else is due."""
     names = [a.name for a in analyzers]
     marks = ",".join("?" * len(ANALYZABLE_STATUSES))
     sql = f"SELECT * FROM tracks WHERE status IN ({marks})"
@@ -208,7 +210,7 @@ def plan(
             ):
                 due.append(a)
                 due_names.add(a.name)
-        if due:
+        if any(not a.on_request or a.name in also for a in due):
             work.append(_Work(track, row["status"], due, deps_ok))
     return work, len(rows)
 
@@ -411,6 +413,7 @@ def run_analysis(
     force: bool = False,
     workers: int = 0,
     options: dict[str, Any] | None = None,
+    also: Collection[str] = (),
 ) -> AnalyzeResult:
     """Run `analyzers` where needed. Cheap ones first over all tracks (threads), then the
     audio analyzers (separate processes, one per core), so file info and tags are
@@ -434,7 +437,7 @@ def run_analysis(
             continue
         # Planned per phase: the audio phase needs the file info just written.
         work, result.tracks_total = plan(
-            conn, selected, retry_failed=retry_failed, track_ids=ids, force=force
+            conn, selected, retry_failed=retry_failed, track_ids=ids, force=force, also=also
         )
         if not work:
             continue

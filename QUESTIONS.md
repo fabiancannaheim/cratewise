@@ -133,3 +133,8 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
   playlists are found in Cratewise, not in folders.
 - b) By artist or genre. Nicer to browse in Explorer, but files would have to move again whenever a
   genre is corrected.
+
+## 22. Club check: when are tracks read again that were analysed before it existed?
+
+- **a) Only when you ask (chosen).** Per playlist, or all in Settings. New tracks are checked anyway.
+- b) With the next analysis. Nothing to think about, but it keeps the PC busy as long as the first one.
