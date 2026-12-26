@@ -60,7 +60,7 @@
   <p class="error" role="alert">{error}</p>
 {:else if result?.tracks}
   <section aria-label="Club check">
-    <h3>Club check</h3>
+    <h2>Club check</h2>
     <p>
       {#if result.ready}<CircleCheck size={15} class="tone-ok" /> {result.ready === result.tracks ? 'All' : count(result.ready)} of {plural(result.tracks, 'track')} ready for the club{:else}None of {plural(result.tracks, 'track')} passed yet{/if}
     </p>
@@ -95,7 +95,7 @@
   section {
     margin: var(--s-6) 0;
   }
-  h3 {
+  h2 {
     margin: 0 0 var(--s-4);
     font-size: var(--t-4);
   }
