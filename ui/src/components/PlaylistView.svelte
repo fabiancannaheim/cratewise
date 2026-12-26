@@ -23,6 +23,7 @@
   import ClubCheck from './ClubCheck.svelte'
   import OwnPlaylist from './OwnPlaylist.svelte'
   import PlayIcon from './PlayIcon.svelte'
+  import Section from './Section.svelte'
   import Coverage from './Coverage.svelte'
   import Mosaic from './Mosaic.svelte'
   import ChartCard from './charts/ChartCard.svelte'
@@ -313,7 +314,7 @@
 
     {#if exportCount}{#key detail.id}<div class="clubcheck"><ClubCheck playlists={[detail.id]} /></div>{/key}{/if}
 
-    <div class="summary">
+    <div class="summary stick">
       <Coverage counts={detail.counts} height={12} active={show === 'all' ? null : show} onpick={(s) => (show = show === s ? 'all' : s)} />
       <div class="filter">
         <div class="tabs" role="tablist" aria-label="Show">
@@ -340,10 +341,10 @@
     </div>
 
     {#if flow.some((p) => p.bpm !== null)}
-      <div class="flowcard">
+      <Section id="playlist.flow" title="Set flow">
         <ChartCard
-          title="Set flow"
-          subtitle="Your files in playlist order: tempo, key and energy. Handy to turn a playlist into a DJ set."
+          title="Tempo, key and energy"
+          subtitle="Your files in playlist order. Handy to turn a playlist into a DJ set."
           head={['#', 'Track', 'BPM', 'Key', 'Energy']}
           rows={flow.map((p) => [
             p.position + 1,
@@ -355,7 +356,7 @@
         >
           <SetFlow points={flow} onpick={playPoint} />
         </ChartCard>
-      </div>
+      </Section>
     {/if}
 
     {#if show === 'uncertain' && detail.counts.uncertain}
@@ -515,9 +516,6 @@
   .mosaic {
     overflow: hidden;
   }
-  .flowcard {
-    margin-bottom: var(--s-5);
-  }
   .placeholder {
     display: grid;
     place-items: center;
@@ -556,6 +554,14 @@
   }
   .summary {
     margin-bottom: var(--s-5);
+  }
+  /* Bar and filter stay in view: hundreds of songs, and always one click to "Missing". */
+  .stick {
+    position: sticky;
+    top: calc(-1 * var(--s-7));
+    z-index: 5;
+    padding-top: var(--s-4);
+    background: var(--bg);
   }
   .filter {
     display: flex;
@@ -597,6 +603,9 @@
     align-items: center;
     padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
     border-bottom: 1px solid var(--border);
+    /* Rows far outside the window cost nothing. */
+    content-visibility: auto;
+    contain-intrinsic-height: auto 50px;
   }
   .columns,
   .columns:hover {

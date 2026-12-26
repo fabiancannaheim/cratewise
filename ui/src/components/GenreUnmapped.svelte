@@ -14,6 +14,10 @@
 
   let rows = $state<Unmapped[]>([])
   let loaded = $state(false)
+  const STEP = 30
+  let shown = $state(STEP)
+  let find = $state('')
+  const listed = $derived(rows.filter((r) => r.raw.toLowerCase().includes(find.trim().toLowerCase())))
   let error = $state<string | null>(null)
   let draft = $state<Record<string, { ids: number[]; preview: number | null }>>({})
 
@@ -72,8 +76,9 @@
     {rows.length} name{rows.length === 1 ? '' : 's'} in your file tags that Cratewise doesn't know yet. Pick the genre (or several), or ignore junk.
     Type a new name to create a genre right here.
   </p>
+  {#if rows.length > 10}<input class="find" type="search" placeholder="Find a name…" aria-label="Find a name" bind:value={find} oninput={() => (shown = STEP)} />{/if}
   <ul class="rows">
-    {#each rows as r (r.norm)}
+    {#each listed.slice(0, shown) as r (r.norm)}
       <li class="card">
         <div class="head">
           <strong class="raw">{r.raw}</strong>
@@ -108,9 +113,17 @@
       </li>
     {/each}
   </ul>
+  {#if listed.length > shown}<button class="more" onclick={() => (shown += STEP)}>Show more ({listed.length - shown} left)</button>{/if}
 {/if}
 
 <style>
+  .find {
+    width: 260px;
+    margin-bottom: var(--s-4);
+  }
+  .more {
+    margin-top: var(--s-4);
+  }
   .rows {
     list-style: none;
     margin: 0;

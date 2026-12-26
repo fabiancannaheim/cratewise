@@ -19,6 +19,7 @@
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
   import Mosaic from './Mosaic.svelte'
+  import Section from './Section.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import ChartCard from './charts/ChartCard.svelte'
   import SetFlow from './charts/SetFlow.svelte'
@@ -38,6 +39,8 @@
   const ROW = 44
   let list: HTMLOListElement | undefined = $state()
   let saving = $state(false)
+  let find = $state('')
+  const fits = (it: MatchedItem) => `${it.artist ?? ''} ${it.title ?? ''} ${it.mix ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())
   let from = $state<number | null>(null) // the row being dragged
   let to = $state(0) // it would land before this row
 
@@ -201,10 +204,10 @@
   </EmptyState>
 {:else}
   {#if flow.some((p) => p.bpm !== null)}
-    <div class="flow">
+    <Section id="playlist.flow" title="Set flow">
       <ChartCard
-        title="Set flow"
-        subtitle="Tempo, key and energy in this order. It follows when you move a track."
+        title="Tempo, key and energy"
+        subtitle="In this order. It follows when you move a track."
         head={['#', 'Track', 'BPM', 'Key', 'Energy']}
         rows={flow.map((p) => [
           p.position + 1,
@@ -216,17 +219,25 @@
       >
         <SetFlow points={flow} onpick={(p) => start(items[p.position])} />
       </ChartCard>
-    </div>
+    </Section>
   {/if}
 
+  {#if items.length > 25}
+    <div class="find">
+      <input type="search" placeholder="Find a track…" aria-label="Find a track in this playlist" bind:value={find} />
+      {#if find.trim()}<span class="muted">{tracks(items.filter(fits).length)} found. Clear the search to move tracks.</span>{/if}
+    </div>
+  {/if}
   <ol bind:this={list} class={{ dragging: from !== null }}>
     {#each items as it, i (it.position)}
       {@const t = it.match.track}
+      {#if fits(it)}
       <li class={{ gone: !t, held: from === i, before: from !== null && to === i, after: from !== null && to === items.length && i === items.length - 1 }}>
         <button
           class="grip"
           aria-label="Move {it.title}: arrow up or down"
           title="Drag to move (or arrow keys)"
+          disabled={!!find.trim()}
           onpointerdown={(e) => grab(e, i)}
           onpointermove={(e) => (pointerY = e.clientY)}
           onpointerup={drop}
@@ -252,6 +263,7 @@
         <span class="num muted">{f.duration(it.duration_s)}</span>
         <button class="icon out" title="Take out of the playlist" aria-label="Take {it.title} out of the playlist" onclick={() => remove(i)}><X size={14} /></button>
       </li>
+      {/if}
     {/each}
   </ol>
 {/if}
@@ -301,9 +313,6 @@
     align-items: center;
     gap: var(--s-3);
   }
-  .flow {
-    margin-bottom: var(--s-6);
-  }
   ol {
     margin: 0;
     padding: 0;
@@ -320,10 +329,26 @@
     gap: var(--s-4);
     align-items: center;
     height: 44px;
+    /* Rows far outside the window cost nothing. */
+    content-visibility: auto;
+    contain-intrinsic-height: 44px;
     border-bottom: 1px solid var(--border);
   }
   li:hover {
     background: var(--surface-2);
+  }
+  .find {
+    position: sticky;
+    top: calc(-1 * var(--s-7));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    padding: var(--s-4) 0;
+    background: var(--bg);
+  }
+  .find input {
+    width: 260px;
   }
   .held {
     background: var(--accent-row);

@@ -288,7 +288,7 @@
               {/each}
             </ul>
             {#if t.playlists?.length}
-              <h3>In playlists</h3>
+              <h3>In {t.playlists.length === 1 ? 'one playlist' : `${t.playlists.length} playlists`}</h3>
               <ul class="checks">
                 {#each t.playlists as p (p.id)}
                   <li><i style:background={STATUS[p.status].fill} title={STATUS[p.status].label}></i><a class="clip" href={href('playlists', { id: p.id })}>{p.name}</a></li>

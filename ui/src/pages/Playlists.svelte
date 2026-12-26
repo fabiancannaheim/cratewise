@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FileSpreadsheet, Heart, ListMusic, Plus, X } from '@lucide/svelte'
+  import { FileSpreadsheet, Heart, LayoutGrid, List, ListMusic, Plus, X } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -16,18 +16,46 @@
   } from '../lib/api'
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
+  import { remember, remembered } from '../lib/folds.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import { ownedShare } from '../lib/match'
   import { askNewPlaylist, tracks } from '../lib/playlists'
   import Coverage from '../components/Coverage.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import Mosaic from '../components/Mosaic.svelte'
+  import Section from '../components/Section.svelte'
+  import Select from '../components/Select.svelte'
+  import Skeleton from '../components/Skeleton.svelte'
   import PlaylistView from '../components/PlaylistView.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
 
   let all = $state<Playlist[] | null>(null)
-  const own = $derived((all ?? []).filter((p) => p.source === 'own'))
+  let listError = $state(false)
   const imported = $derived((all ?? []).filter((p) => p.source !== 'own'))
+
+  // Many playlists: find by name, order, and a compact list instead of tiles.
+  const FEW = 12 // tiles before "Show all"
+  let search = $state('')
+  let whole = $state<Record<string, boolean>>({})
+  const order = $derived(remembered('playlists.order', 'name'))
+  const compact = $derived(remembered('playlists.compact', false))
+  const ORDERS = [
+    { value: 'name', label: 'By name' },
+    { value: 'new', label: 'Newest first' },
+    { value: 'size', label: 'Most tracks first' },
+    { value: 'missing', label: 'Most missing first' },
+  ]
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
+  const compare: Record<string, (a: Playlist, b: Playlist) => number> = {
+    name: () => 0,
+    new: (a, b) => b.imported_at.localeCompare(a.imported_at) || b.id - a.id,
+    size: (a, b) => b.track_count - a.track_count,
+    missing: (a, b) => (b.counts?.missing ?? 0) - (a.counts?.missing ?? 0),
+  }
+  const has = (name: string, text: string) => name.toLowerCase().includes(text.trim().toLowerCase())
+  const listed = $derived(
+    (all ?? []).filter((p) => has(p.name, search)).toSorted((a, b) => compare[order]?.(a, b) || byName(a.name, b.name)),
+  )
   let status = $state<SpotifyStatus | null>(null)
   let remote = $state<SpotifyPlaylist[] | null>(null)
   let remoteError = $state<string | null>(null)
@@ -47,7 +75,9 @@
   async function loadImported() {
     try {
       all = await api.get<Playlist[]>('/api/playlists')
+      listError = false
     } catch (e) {
+      listError = true
       say(errorText(e), true)
     }
   }
@@ -193,9 +223,7 @@
   }
 
   const sourceLabel: Record<string, string> = { own: 'Yours', spotify: 'Spotify', spotify_liked: 'Spotify', csv: 'CSV file' }
-  const shown = $derived(
-    (remote ?? []).filter((p) => !filter.trim() || p.name.toLowerCase().includes(filter.trim().toLowerCase())),
-  )
+  const shown = $derived((remote ?? []).filter((p) => has(p.name, filter)))
 </script>
 
 {#snippet card(p: Playlist)}
@@ -228,6 +256,36 @@
   </div>
 {/snippet}
 
+{#snippet line(p: Playlist)}
+  <tr>
+    <td class="clip"><button class="link" onclick={() => open(p.id)}>{p.name}</button></td>
+    <td class="num">{f.count(p.track_count)}</td>
+    <td class="when muted">{new Date(p.imported_at).toLocaleDateString()}</td>
+    {#if p.source !== 'own'}
+      <td>{#if p.counts}<Coverage counts={p.counts} height={6} />{/if}</td>
+      <td class="num muted">{p.counts?.missing ? f.count(p.counts.missing) : ''}</td>
+      <td class="num muted">{p.counts?.uncertain ? f.count(p.counts.uncertain) : ''}</td>
+    {/if}
+    <td class="end"><button class="icon" onclick={() => forget(p)} title={p.source === 'own' ? 'Delete this playlist' : 'Forget this playlist'} aria-label="{p.source === 'own' ? 'Delete' : 'Forget'} {p.name}"><X size={14} /></button></td>
+  </tr>
+{/snippet}
+
+{#snippet group(id: string, items: Playlist[])}
+  {#if compact}
+    <table class="plain lines">
+      <thead>
+        <tr><th>Playlist</th><th class="num">Tracks</th><th class="when">{id === 'own' ? 'Made' : 'Imported'}</th>{#if id !== 'own'}<th class="cover">You own</th><th class="num">Missing</th><th class="num">To check</th>{/if}<th class="end"><span class="sr-only">Delete</span></th></tr>
+      </thead>
+      <tbody>{#each items as p (p.id)}{@render line(p)}{/each}</tbody>
+    </table>
+  {:else}
+    {@const all = whole[id] || !!search.trim() || items.length <= FEW + 3}
+    <div class="cards">{#each all ? items : items.slice(0, FEW) as p (p.id)}{@render card(p)}{/each}</div>
+    {#if !all}<button class="more" onclick={() => (whole[id] = true)}>Show all {items.length}</button>
+    {:else if whole[id] && !search.trim() && items.length > FEW + 3}<button class="more" onclick={() => (whole[id] = false)}>Show fewer</button>{/if}
+  {/if}
+{/snippet}
+
 <div class="page playlists">
   {#if openId}
     <PlaylistView id={openId} onback={close} />
@@ -239,37 +297,45 @@
       <button class="primary" onclick={askNewPlaylist}><Plus size={14} /> New playlist</button>
     </PageHeader>
 
+    {#if all?.length}
+      <div class="bar">
+        <input type="search" placeholder="Find a playlist…" aria-label="Find a playlist" bind:value={search} />
+        <Select label="Order" value={order} options={ORDERS} onchange={(v) => remember('playlists.order', v)} />
+        <span class="spacer"></span>
+        <div class="views" role="group" aria-label="Show as">
+          <button class={['icon', { on: !compact }]} aria-pressed={!compact} title="Tiles" aria-label="Tiles" onclick={() => remember('playlists.compact', false)}><LayoutGrid size={15} /></button>
+          <button class={['icon', { on: compact }]} aria-pressed={compact} title="List" aria-label="List" onclick={() => remember('playlists.compact', true)}><List size={15} /></button>
+        </div>
+      </div>
+      {#if search.trim() && !listed.length}<p class="muted">No playlist is called that.</p>{/if}
+    {/if}
+
     {#if all}
-      <section>
-        <h2>Your playlists</h2>
-        {#if own.length}
-          <div class="cards">{#each own as p (p.id)}{@render card(p)}{/each}</div>
-        {:else}
-          <EmptyState icon={ListMusic} title="No playlists of your own yet" text="Make one here, or select tracks in the Library and press P. An imported playlist can be copied into your own, too." />
-        {/if}
-      </section>
-    {/if}
-
-    {#if imported.length}
-      <section>
-        <div class="imported-head">
-          <h2>Imported</h2>
-          <div class="head-buttons">
+      {@const own = listed.filter((p) => p.source === 'own')}
+      {@const rest = listed.filter((p) => p.source !== 'own')}
+      {#if own.length || !search.trim()}
+        <Section id="playlists.own" title="Your playlists" count={own.length} force={!!search.trim()}>
+          {#if own.length}{@render group('own', own)}
+          {:else}
+            <EmptyState icon={ListMusic} title="No playlists of your own yet" text="Make one here, or select tracks in the Library and press P. An imported playlist can be copied into your own, too." />
+          {/if}
+        </Section>
+      {/if}
+      {#if rest.length}
+        <Section id="playlists.imported" title="Imported" count={rest.length} force={!!search.trim()}>
+          {#snippet actions()}
             {#if imported.some((p) => p.source !== 'csv')}
-              <button class="small" onclick={refreshAll} title="Get changes from Spotify (only changed playlists are fetched)"
-                >Refresh from Spotify</button
-              >
+              <button class="small" onclick={refreshAll} title="Get changes from Spotify (only changed playlists are fetched)">Refresh from Spotify</button>
             {/if}
-          </div>
-        </div>
-        <div class="cards">
-          {#each imported as p (p.id)}{@render card(p)}{/each}
-        </div>
-      </section>
+          {/snippet}
+          {@render group('imported', rest)}
+        </Section>
+      {/if}
     {/if}
 
-    <section class="card">
-      <h2>Spotify</h2>
+    {#if all}
+    <Section id="playlists.spotify" title="Import from Spotify" start={!imported.length} note={status?.connected ? 'connected' : null}>
+      <div class="card">
       <SpotifyConnect onchange={onStatus} />
       {#if status?.connected}
         <div class="toolbar">
@@ -282,6 +348,7 @@
         </div>
         {#if remoteError}<p class="error">{remoteError}</p>{/if}
         {#if remote}
+          <div class="remote">
           <table class="plain">
             <thead><tr><th><span class="sr-only">Cover</span></th><th>Playlist</th><th>By</th><th class="num">Tracks</th><th>In Cratewise</th></tr></thead>
             <tbody>
@@ -306,12 +373,14 @@
               {/each}
             </tbody>
           </table>
+          </div>
         {/if}
       {/if}
-    </section>
+      </div>
+    </Section>
 
-    <section class="card">
-      <h2>From a CSV file</h2>
+    <Section id="playlists.csv" title="Import a CSV file" start={!imported.length}>
+      <div class="card">
       <p class="muted small">
         For playlists Spotify doesn't let personal apps read (Discover Weekly and other Spotify-made playlists), or
         lists from elsewhere: a CSV file with artist and title columns, e.g. made with
@@ -324,16 +393,71 @@
         <input placeholder="Playlist name (optional)" aria-label="Playlist name" bind:value={csvName} />
         <button onclick={importCsv} disabled={!csvFile}>Import</button>
       </div>
-    </section>
+      </div>
+    </Section>
+    {:else if !listError}<Skeleton lines={6} />{/if}
   {/if}
 </div>
 
 <style>
-  section {
-    margin-bottom: var(--s-6);
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    margin-bottom: var(--s-5);
   }
-  section h2 {
-    margin-top: 0;
+  .bar input {
+    width: 260px;
+  }
+  .views {
+    display: flex;
+    gap: var(--s-1);
+  }
+  .views .on {
+    background: var(--accent-row);
+    color: var(--text);
+  }
+  .more {
+    margin-top: var(--s-4);
+  }
+  .lines {
+    table-layout: fixed;
+  }
+  table.lines td,
+  table.lines th {
+    padding: var(--s-2) var(--s-4);
+  }
+  .lines .num {
+    width: 6rem;
+  }
+  .lines .link {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .lines .link:hover {
+    text-decoration: underline;
+  }
+  table.lines .when {
+    width: 9rem;
+    text-align: right;
+  }
+  .lines .cover {
+    width: 14rem;
+  }
+  table.lines .end {
+    width: 3.5rem;
+    text-align: right;
+  }
+  .clip,
+  .clip button {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .remote {
+    max-height: 60vh;
+    overflow: auto;
   }
   .cards {
     display: grid;
@@ -422,19 +546,11 @@
   .spacer {
     flex: 1;
   }
-  .num {
+  table.plain .num {
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   tr.sel td {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-  .head-buttons {
-    display: flex;
-    gap: var(--s-3);
-  }
-  .imported-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
   }
 </style>

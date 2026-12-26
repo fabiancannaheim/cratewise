@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "demo": "uv run --directory .. scripts/make_demo_library.py --reset",
+    "demo": "uv run --directory .. scripts/make_demo_library.py --reset && npm run demo:big",
+    "demo:big": "uv run --directory .. scripts/make_big_library.py",
     "e2e": "npm run demo && playwright test",
     "shots": "node scripts/shots.mjs",
     "check": "node scripts/check-design.mjs && svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json"

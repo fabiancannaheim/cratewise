@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test'
 import { channel, PORTS, server } from './e2e/servers.mjs'
 
 // `npm run e2e` prepares a fresh demo library first (scripts/make_demo_library.py).
-// Three separate apps, so the projects can run at the same time.
+// Separate apps, so the projects can run at the same time.
 const at = (name: keyof typeof PORTS) => ({ baseURL: `http://127.0.0.1:${PORTS[name]}` })
 
 export default defineConfig({
@@ -23,8 +23,9 @@ export default defineConfig({
     { name: 'first-run', testMatch: 'first-run.spec.ts', use: at('first') },
     { name: 'flows', testMatch: 'flows.spec.ts', use: at('flows') },
     { name: 'a11y', testMatch: 'a11y.spec.ts', fullyParallel: true, use: at('view') },
+    { name: 'big', testMatch: 'big.spec.ts', use: at('big') },
   ],
-  webServer: (['first', 'flows', 'view'] as const).map((name) => ({
+  webServer: (['first', 'flows', 'view', 'big'] as const).map((name) => ({
     ...server(name),
     url: `${server(name).url}/api/health`,
     timeout: 60_000,

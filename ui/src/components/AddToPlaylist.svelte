@@ -12,6 +12,8 @@
   let error = $state<string | null>(null)
   let name = $state('')
   let busy = $state(false)
+  let find = $state('')
+  const listed = $derived((own ?? []).filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase())))
 
   onMount(async () => {
     try {
@@ -40,14 +42,15 @@
   </form>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if own?.length}
+    {#if own.length > 8}<input class="find" type="search" placeholder="Find a playlist…" aria-label="Find a playlist" bind:value={find} />{/if}
     <ul>
-      {#each own as p (p.id)}
+      {#each listed as p (p.id)}
         <li>
           <button class="ghost" disabled={busy} onclick={() => run(() => addToPlaylist(p, ids))}>
             <ListMusic size={15} /> <span class="name">{p.name}</span> <span class="muted num">{tracks(p.track_count)}</span>
           </button>
         </li>
-      {/each}
+      {:else}<li class="muted">No playlist is called that.</li>{/each}
     </ul>
   {:else if own}
     <p class="muted">You have no playlists of your own yet. Give the first one a name.</p>
@@ -62,6 +65,13 @@
   }
   form input {
     flex: 1;
+  }
+  .find {
+    width: 100%;
+    margin-top: var(--s-5);
+  }
+  .find + ul {
+    margin-top: var(--s-3);
   }
   ul {
     max-height: 40vh;

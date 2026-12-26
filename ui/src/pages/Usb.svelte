@@ -10,6 +10,7 @@
   import ClubCheck from '../components/ClubCheck.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import PageHeader from '../components/PageHeader.svelte'
+  import Section from '../components/Section.svelte'
   import { href } from '../lib/router.svelte'
 
   let lists = $state<Playlist[] | null>(null)
@@ -115,6 +116,23 @@
     ['Beat grids by Cratewise', r.grids_own],
   ]
 
+  // The playlists, by name; what is ticked can be shown alone.
+  let search = $state('')
+  let onlyTicked = $state(false)
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
+  const listed = $derived(
+    (lists ?? [])
+      .filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()) && (!onlyTicked || usb.picked.includes(p.id)))
+      .toSorted((a, b) => byName(a.name, b.name)),
+  )
+  $effect(() => {
+    if (!usb.picked.length) onlyTicked = false
+  })
+  function tickAll(items: Playlist[], on: boolean) {
+    const ids = new Set(items.map((p) => p.id))
+    usb.picked = on ? [...new Set([...usb.picked, ...ids])] : usb.picked.filter((id) => !ids.has(id))
+  }
+
   const again = () => ((jobId = null), findSticks())
 
   const share = (n: number) => (stick ? `${Math.min(100, (100 * n) / stick.total_bytes)}%` : '0')
@@ -143,6 +161,16 @@
   </label>
 {/snippet}
 
+{#snippet group(id: string, title: string, items: Playlist[])}
+  {@const n = items.filter((p) => usb.picked.includes(p.id)).length}
+  <Section {id} {title} count={items.length} note={n ? `${count(n)} ticked` : null} force={!!search.trim() || onlyTicked}>
+    {#snippet actions()}
+      {#if items.length > 1}<button class="small" disabled={running} onclick={() => tickAll(items, n < items.length)}>{n < items.length ? 'Tick all' : 'Untick all'}</button>{/if}
+    {/snippet}
+    <div class="lists">{#each items as p (p.id)}{@render choice(p)}{/each}</div>
+  </Section>
+{/snippet}
+
 <div class="page usb">
   <PageHeader title="USB stick" subtitle="Tick the playlists the stick should hold. For Pioneer players such as the XDJ-1000MK2, without Rekordbox." />
 
@@ -153,20 +181,28 @@
   {:else}
     <div class="sides">
       <section class="card" aria-label="Playlists">
-        <h2>Your playlists</h2>
-        {#if lists?.some((p) => p.source === 'own')}
-          <div class="lists">{#each lists.filter((p) => p.source === 'own') as p (p.id)}{@render choice(p)}{/each}</div>
-        {:else if lists}
-          <p class="muted">None yet. <a href={href('playlists')}>Make one on Playlists.</a></p>
+        {#if lists && lists.length > 8}
+          <div class="find">
+            <input type="search" placeholder="Find a playlist…" aria-label="Find a playlist" bind:value={search} />
+            <label class="muted"><input type="checkbox" bind:checked={onlyTicked} disabled={!usb.picked.length} /> Only ticked ({count(usb.picked.length)})</label>
+          </div>
         {/if}
-        {#if lists?.some((p) => p.source !== 'own')}
-          <h2>Imported</h2>
-          <p class="muted">Only the songs you own go on the stick.</p>
-          <div class="lists">{#each lists.filter((p) => p.source !== 'own') as p (p.id)}{@render choice(p)}{/each}</div>
+        {#if lists}
+          {@const own = listed.filter((p) => p.source === 'own')}
+          {@const rest = listed.filter((p) => p.source !== 'own')}
+          {#if own.length}{@render group('usb.own', 'Your playlists', own)}
+          {:else if !lists.some((p) => p.source === 'own')}
+            <p class="muted">No playlists of your own yet. <a href={href('playlists')}>Make one on Playlists.</a></p>
+          {/if}
+          {#if rest.length}
+            {@render group('usb.imported', 'Imported', rest)}
+            <p class="muted small">Only the songs you own go on the stick.</p>
+          {/if}
+          {#if !listed.length}<p class="muted">No playlist is called that.</p>{/if}
         {/if}
       </section>
 
-      <section class="card" aria-label="Stick">
+      <section class="card stay" aria-label="Stick">
         {#if running}
           <h2>Exporting…</h2>
       <p class="now">{job?.message ?? 'Preparing…'}</p>
@@ -263,9 +299,28 @@
     margin: 0 0 var(--s-4);
     font-size: var(--t-5);
   }
-  .lists + h2,
-  p + h2 {
-    margin-top: var(--s-7);
+  /* The stick stays in view beside a long list of playlists. */
+  .stay {
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - 2 * var(--s-7));
+    overflow: auto;
+  }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+    margin-bottom: var(--s-4);
+  }
+  .find input[type='search'] {
+    flex: 1;
+    min-width: 0;
+  }
+  .find label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-3);
+    white-space: nowrap;
   }
   h3 {
     margin: var(--s-6) 0 var(--s-4);

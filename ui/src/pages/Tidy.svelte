@@ -26,6 +26,7 @@
   let error = $state<string | null>(null)
   let planning = $state(false)
   let shown = $state(STEP)
+  let allFolders = $state(false)
   let jobId = $state<number | null>(null)
   let batchId = $state<string | null>(null)
   let result = $state<{ done: number; failed: number } | null>(null)
@@ -187,8 +188,9 @@
         {#if plan.count}
           <h2>{files(plan.count)} would move ({bytes(plan.total_bytes)})</h2>
           <ul class="folders">
-            {#each perFolder as [dir, n] (dir)}<li><span class="mono">{dir || plan.folder}</span> <span class="muted num">{count(n)}</span></li>{/each}
+            {#each allFolders ? perFolder : perFolder.slice(0, 12) as [dir, n] (dir)}<li><span class="mono">{dir || plan.folder}</span> <span class="muted num">{count(n)}</span></li>{/each}
           </ul>
+          {#if perFolder.length > 12}<button class="small" onclick={() => (allFolders = !allFolders)}>{allFolders ? 'Show fewer folders' : `Show all ${perFolder.length} folders`}</button>{/if}
           {#each plan.warnings as w (w)}<p class="note"><TriangleAlert size={14} /> <span>{w}</span></p>{/each}
           <p class="muted">Only music moves. Covers and other files stay; folders that end up empty are removed.</p>
           <div class="go"><button class="primary" onclick={move}>Move {files(plan.count)}…</button></div>
