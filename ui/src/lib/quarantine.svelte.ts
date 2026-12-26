@@ -4,6 +4,7 @@
 import { api, errorText, type Job, type Plan } from './api'
 import { bytes, count } from './format'
 import { jobState, whenJobFinishes } from './jobs.svelte'
+import { player, stop } from './player.svelte'
 import { route } from './router.svelte'
 import { toast } from './toast.svelte'
 
@@ -51,6 +52,8 @@ export async function confirmPlan(): Promise<void> {
   const plan = quarantine.plan
   if (!plan?.plan_id) return
   quarantine.stage = 'moving'
+  // The browser keeps the loaded track's file open, and Windows won't move an open file.
+  if (plan.moves.some((m) => m.track_id === player.track?.id)) stop()
   try {
     const res = await api.post<{ batch_id: string; job: Job }>('/api/actions/apply', { plan_id: plan.plan_id })
     quarantine.jobId = res.job.id

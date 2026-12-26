@@ -7,6 +7,10 @@ from typing import Any
 
 import pytest
 
+# Never the developer's real keys: set before anything imports keyring, and passed on to
+# the processes some tests start.
+os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+
 FIXTURES_GEN = Path(__file__).resolve().parent / "fixtures" / "gen"
 
 

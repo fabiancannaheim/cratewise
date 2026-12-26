@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -66,6 +67,14 @@ def test_stop_ends_the_conversation() -> None:
 
 
 def _start(home: Path, **env: str) -> subprocess.Popen[str]:
+    # Not the normal port: the developer's own Cratewise may be running there.
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    config = AppPaths.default().config_file.relative_to(os.environ["CRATEWISE_HOME"])
+    (home / config).parent.mkdir(parents=True, exist_ok=True)
+    if not (home / config).exists():  # a test may bring its own
+        (home / config).write_text(f"[server]\nport = {port}\n", encoding="utf-8")
     return subprocess.Popen(
         [sys.executable, "-c", "from cratewise.launcher import main; main(['--shell'])"],
         stdin=subprocess.PIPE,
