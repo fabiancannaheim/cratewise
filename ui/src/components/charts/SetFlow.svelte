@@ -237,10 +237,10 @@
     stroke-linecap: round;
   }
   .line.en {
-    stroke: var(--accent);
+    stroke: var(--wave-mid);
   }
   .area {
-    fill: var(--accent);
+    fill: var(--wave-mid);
     opacity: 0.1;
   }
   .dot {
@@ -249,7 +249,7 @@
     transition: r var(--fast) var(--ease);
   }
   .edot {
-    fill: var(--accent);
+    fill: var(--wave-mid);
     stroke: var(--surface);
     stroke-width: 1.5;
   }

@@ -173,11 +173,7 @@
       </div>
       <div class="keys">
         <h3>Keys</h3>
-        <KeyWheel counts={byValue(f.key)} size={250} onpick={(key) => open({ key })} />
-      </div>
-      <div class="genres">
-        <h3>Genres <a href={href('genres')}>Genre map</a></h3>
-        <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={250} rows={8} />
+        <KeyWheel counts={byValue(f.key)} size={330} onpick={(key) => open({ key })} />
       </div>
       <div class="energy">
         <h3>Energy</h3>
@@ -188,6 +184,10 @@
         {#if f.year.length}
           <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--wave-mid)'} height={130} every={f.year.length > 40 ? 10 : 5} />
         {:else}<p>No year tags.</p>{/if}
+      </div>
+      <div class="genres">
+        <h3>Genres <a href={href('genres')}>Genre map</a></h3>
+        <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={250} rows={8} />
       </div>
       <div class="growth">
         <h3>How it grew</h3>
@@ -244,7 +244,7 @@
     display: block;
     height: 100%;
     border-radius: var(--radius-sm);
-    background: var(--ok);
+    background: var(--ok-fill);
   }
   dl {
     display: flex;

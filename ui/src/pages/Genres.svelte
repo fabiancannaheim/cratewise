@@ -200,12 +200,10 @@
     {:else if tab === 'map'}
       <ChartCard
         title="Genre map"
-        subtitle={view === 'universe'
-          ? 'Bubbles are your genres, sized by songs; dots are songs, brighter = more energy. Click to fly in, click a dot to play.'
-          : 'Rings are the levels of your tree; arc size is songs in or below. Click to zoom in, the centre to go back up. Hatched: songs with no more specific genre.'}
         head={['Genre', 'Songs in or below', 'Directly', 'Share']}
         {rows}
         wide
+        bare
       >
         <div class="viewbar">
           <nav class="crumbs small" aria-label="Where you are">
@@ -266,7 +264,10 @@
           </div>
         {:else}
           <div class="mapwrap">
-            <Sunburst {tree} centre={centre === 0 ? null : centre} onzoom={zoom} onselect={(id) => (selected = id)} {selected} />
+            <div>
+              <Sunburst {tree} centre={centre === 0 ? null : centre} onzoom={zoom} onselect={(id) => (selected = id)} {selected} />
+              <p class="muted">Rings are the levels of your tree. Click to zoom in, the centre to go back up. Hatched: songs with no more specific genre.</p>
+            </div>
             <GenreExplorePanel focus={selected ?? centre} star={null} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
           </div>
         {/if}
@@ -316,6 +317,8 @@
     box-shadow: inset 0 0 0 1px var(--border);
   }
   .viewbar {
+    padding-right: var(--s-8);
+    min-height: var(--control);
     display: flex;
     justify-content: space-between;
     align-items: center;

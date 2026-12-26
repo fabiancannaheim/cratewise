@@ -1,7 +1,7 @@
 <script lang="ts">
   // One imported playlist, matched against the library (M9, docs/PLAN_V2.md).
   // Left: the song as Spotify has it. Right: your file, with one-click fixes.
-  import { ClipboardList, Download, FileSpreadsheet, RefreshCw } from '@lucide/svelte'
+  import { ArrowLeft, Heart, ListMusic, ClipboardList, Download, FileSpreadsheet, RefreshCw } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { toast } from '../lib/toast.svelte'
   import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
@@ -236,7 +236,7 @@
 </script>
 
 <div class="view">
-  <button class="link back" onclick={onback}>← All playlists</button>
+  <button class="ghost back" onclick={onback}><ArrowLeft size={14} /> All playlists</button>
 
   {#if error}<p class="error">{error}</p>{/if}
 
@@ -247,7 +247,7 @@
       {:else if covers.length}
         <div class="cover mosaic"><Mosaic ids={covers} size={112} radius="10px" /></div>
       {:else}
-        <div class="cover placeholder">{detail.source === 'spotify_liked' ? '♥' : '♫'}</div>
+        <div class="cover placeholder">{#if detail.source === 'spotify_liked'}<Heart size={40} />{:else}<ListMusic size={40} />{/if}</div>
       {/if}
       <div class="head-text">
         <div class="kicker">{detail.source === 'csv' ? 'CSV playlist' : 'Spotify playlist'}</div>
@@ -285,10 +285,10 @@
       </div>
     </header>
 
-    <div class="summary card">
+    <div class="summary">
       <Coverage counts={detail.counts} height={12} active={show === 'all' ? null : show} onpick={(s) => (show = show === s ? 'all' : s)} />
-      <div class="tabs">
-        <div class="tablist" role="tablist" aria-label="Show">
+      <div class="filter">
+        <div class="tabs" role="tablist" aria-label="Show">
         <button role="tab" aria-selected={show === 'all'} class={{ on: show === 'all' }} onclick={() => (show = 'all')}>
           All <span class="n">{total}</span>
         </button>
@@ -301,7 +301,7 @@
             onclick={() => (show = s)}
             disabled={!detail.counts[s]}
           >
-            <span class="dot" style:background={STATUS[s].color}></span>{STATUS[s].label}
+            <span class="dot" style:background={STATUS[s].fill}></span>{STATUS[s].label}
             <span class="n">{detail.counts[s]}</span>
           </button>
         {/each}
@@ -463,11 +463,8 @@
       transform: rotate(360deg);
     }
   }
-  .view {
-    max-width: 1200px;
-  }
   .back {
-    margin-bottom: var(--s-5);
+    margin: 0 0 var(--s-5) calc(var(--s-5) * -1);
   }
   header {
     display: flex;
@@ -526,16 +523,16 @@
     margin-left: var(--s-1);
   }
   .summary {
-    padding: var(--s-5) var(--s-5) var(--s-4);
     margin-bottom: var(--s-5);
   }
-  .tablist {
-    display: contents;
+  .filter {
+    display: flex;
+    align-items: center;
+    margin-top: var(--s-4);
   }
-  .tabs button.on {
-    background: var(--surface-2);
-    border-color: var(--border);
-    color: var(--text);
+  .filter .tabs {
+    margin: 0;
+    border: 0;
   }
   .n {
     font-variant-numeric: tabular-nums;
@@ -568,7 +565,6 @@
     align-items: center;
     padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
     border-bottom: 1px solid var(--border);
-    border-left: 3px solid var(--tone);
   }
   .row:hover {
     background: color-mix(in srgb, var(--surface-2) 60%, transparent);
@@ -648,7 +644,6 @@
   .play.playing {
     background: var(--accent);
     color: var(--accent-text);
-    border-color: var(--accent);
   }
   .other {
     display: flex;

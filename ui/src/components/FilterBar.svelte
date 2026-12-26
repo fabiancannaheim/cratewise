@@ -168,7 +168,7 @@
   <Popover label="Sound" value={soundText} onclear={() => update({ format: null, lossless: null, verdict: null })}>
     <div class="body">
       {#if f}
-        <h3>Quality</h3>
+        <h2>Quality</h2>
         <PickBars
           label="Quality"
           items={QUALITY_ORDER.map((v) => ({ value: v, label: VERDICTS[v].label, all: byValue(f.all.quality)[v] ?? 0, now: byValue(f.now.quality)[v] ?? 0, color: QUALITY_COLOR[v] }))}
@@ -176,7 +176,7 @@
           onpick={(v) => toggle('verdict', v)}
         />
         <button class="small any" onclick={() => update({ verdict: 'fake_lossless,low_bitrate,suspicious' })}>Everything with a sound problem</button>
-        <h3>Format</h3>
+        <h2>Format</h2>
         <PickBars
           label="Format"
           items={f.all.format.toSorted((a, b) => b.n - a.n).map((x) => ({ value: x.value, label: x.value.toUpperCase(), all: x.n, now: byValue(f.now.format)[x.value] ?? 0, color: formatColor(x.value) }))}
@@ -278,7 +278,7 @@
   .keys {
     width: 280px;
   }
-  h3 {
+  h2 {
     margin: 0 0 calc(var(--s-3) * -1);
     font-size: var(--t-2);
     color: var(--muted);

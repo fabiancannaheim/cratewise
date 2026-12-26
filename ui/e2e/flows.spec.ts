@@ -39,6 +39,7 @@ test('search and filter, then reset', async ({ page }) => {
   await page.getByRole('button', { name: 'Reset filters' }).click()
   await expect.poll(() => total(page)).toBe(all)
 
+  await page.getByRole('button', { name: 'Tempo', exact: true }).click()
   await page.getByRole('button', { name: '122–126', exact: true }).click()
   await expect.poll(() => total(page)).toBeLessThan(all)
   expect(page.url()).toContain('bpm_min=122')
@@ -63,11 +64,13 @@ test('play a track', async ({ page }) => {
 test('edit a detail, and go back to the tag', async ({ page }) => {
   await openLibrary(page, '?q=Kaltwasser')
   await rows(page).getByRole('gridcell').nth(3).dblclick()
+  await page.getByRole('tab', { name: 'Details' }).click()
   await page.getByRole('button', { name: 'Edit label' }).click()
   await page.getByRole('textbox', { name: 'Label' }).fill('Test Pressing')
   await page.keyboard.press('Enter')
   await expect(page.getByText('Label saved')).toBeVisible()
   await page.reload()
+  await page.getByRole('tab', { name: 'Details' }).click()
   await expect(page.locator('dd').getByText('Test Pressing')).toBeVisible()
   await page.getByRole('button', { name: 'Label: back to the tag' }).click()
   await expect(page.getByText('Label: back to the tag').first()).toBeVisible()
@@ -93,10 +96,57 @@ test('resolve a duplicate, then undo it', async ({ page }) => {
 
 test('change a setting and keep it', async ({ page }) => {
   await page.goto('/#/settings')
+  const advanced = page.getByRole('button', { name: /^Advanced/ })
+  await advanced.click()
   const seconds = page.getByLabel('Seconds analyzed per track')
-  await seconds.fill('75')
-  await page.getByRole('button', { name: 'Save settings' }).click()
+  const next = (await seconds.inputValue()) === '75' ? '80' : '75'
+  await seconds.fill(next)
+  await seconds.press('Enter')
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible()
   await page.reload()
-  await expect(seconds).toHaveValue('75')
+  await advanced.click()
+  await expect(seconds).toHaveValue(next)
+})
+
+test('explore: charts filter each other and the list', async ({ page }) => {
+  await openLibrary(page)
+  const all = await total(page)
+  // Drag across part of the tempo chart.
+  const chart = page.getByRole('region', { name: 'Explore' }).getByLabel(/^Tempo\./)
+  const box = (await chart.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.35, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.55, box.y + 30, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(() => total(page)).toBeLessThan(all)
+  expect(page.url()).toContain('bpm_min=')
+  const some = await total(page)
+  // A second chart narrows it further; removing the chip brings the first result back.
+  await page.getByRole('button', { name: /^Deep House/ }).first().click()
+  await expect.poll(() => total(page)).toBeLessThan(some)
+  expect(page.url()).toContain('genre=')
+  await page.getByRole('button', { name: 'Reset filters' }).click()
+  await expect.poll(() => total(page)).toBe(all)
+})
+
+test('the view is kept: list, split, explore', async ({ page }) => {
+  await openLibrary(page)
+  await page.getByRole('button', { name: 'Explore', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Song map' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Song map' })).toBeVisible()
+  await page.keyboard.press('v')
+  await expect(rows(page)).toBeVisible()
+})
+
+test('the light theme is kept, and one click leaves it', async ({ page }) => {
+  await openLibrary(page)
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme)
+  const toggle = page.getByRole('button', { name: /theme/i })
+  await toggle.click()
+  expect(await theme()).toBe('light')
+  await page.reload()
+  expect(await theme()).toBe('light')
+  await toggle.click()
+  expect(await theme()).toBe('dark')
 })

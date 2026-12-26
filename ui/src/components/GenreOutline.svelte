@@ -4,13 +4,14 @@
   // instead. A change that would make a loop is refused with the path explained.
   import { ChevronDown, ChevronRight, GitMerge, Link2, Pencil, Plus, Trash2, X } from '@lucide/svelte'
   import { api } from '../lib/api'
-  import { genreChange, genreState, type GenreNode, type GenreTree } from '../lib/genres.svelte'
+  import { familySlots, genreChange, genreState, seriesColor, slotOf, type GenreNode, type GenreTree } from '../lib/genres.svelte'
   import { href } from '../lib/router.svelte'
   import GenrePicker from './GenrePicker.svelte'
 
   let { tree }: { tree: GenreTree } = $props()
 
-  let open = $state(new Set<number>())
+  // svelte-ignore state_referenced_locally
+  let open = $state(new Set<number>(tree.nodes.filter((n) => !n.parents.length && n.tracks).map((n) => n.id)))
   let editing = $state<number | null>(null)
   let draft = $state('')
   let panel = $state<{ id: number; kind: 'alias' | 'child' | 'parent' | 'merge' | 'delete' } | null>(null)
@@ -23,6 +24,12 @@
   const rootNodes = $derived(
     tree.nodes.filter((n) => !n.parents.length).sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name)),
   )
+  const slots = $derived(familySlots(tree, byId))
+  const colour = (id: number) => {
+    const s = slotOf(id, slots, byId)
+    return s < 0 ? 'var(--series-other)' : seriesColor(s)
+  }
+  const most = $derived(Math.max(1, ...tree.nodes.map((n) => n.tracks)))
   const matches = $derived.by(() => {
     const q = filter.trim().toLowerCase()
     if (!q) return null
@@ -203,7 +210,8 @@
       {#if n.aliases.length > 4}<span class="faint small">+{n.aliases.length - 4}</span>{/if}
       {#if n.bpm_hint}<span class="faint small">{n.bpm_hint[0]}–{n.bpm_hint[1]} BPM</span>{/if}
       <span class="spacer"></span>
-      <span class="num muted small" title="Tracks in or below · directly">{n.tracks.toLocaleString()}{#if n.direct !== n.tracks}{' '}<span class="faint">· {n.direct.toLocaleString()}</span>{/if}</span>
+      <span class="weight" aria-hidden="true"><i style:width="{(100 * n.tracks) / most}%" style:background={colour(n.id)}></i></span>
+      <span class="num muted" title="Tracks in or below · directly">{n.tracks.toLocaleString()}{#if n.direct !== n.tracks}{' '}<span class="faint">· {n.direct.toLocaleString()}</span>{/if}</span>
       <span class="acts">
         <button class="icon tiny" title="Rename" aria-label={`Rename ${n.name}`} onclick={() => ((editing = n.id), (draft = n.name))}><Pencil size={13} /></button>
         <button class="icon tiny" title="Add a genre below" aria-label={`Add a genre below ${n.name}`} onclick={() => (panel = { id: n.id, kind: 'child' })}><Plus size={14} /></button>
@@ -349,7 +357,19 @@
   .warn {
     color: var(--warn);
   }
+  .weight {
+    width: 180px;
+    flex: none;
+  }
+  .weight i {
+    display: block;
+    height: 6px;
+    min-width: 0;
+    border-radius: var(--radius-sm);
+  }
   .num {
+    width: 72px;
+    text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .acts {

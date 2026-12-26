@@ -73,7 +73,7 @@
     if (!actionIds && !(await ask({ title: `Put ${what} back?`, text: `${b.applied === 1 ? 'It returns' : 'They return'} to where ${b.applied === 1 ? 'it was' : 'they were'} before.`, action: 'Put back' }))) return
     try {
       await api.post(`/api/actions/batches/${encodeURIComponent(b.batch_id)}/undo`, actionIds ? { action_ids: actionIds } : {})
-      say('Restoring: see the status bar.')
+      say('Restoring: progress is shown on the left.')
     } catch (e) {
       say(errorText(e), true)
     }

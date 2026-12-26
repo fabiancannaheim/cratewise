@@ -474,7 +474,7 @@
     const showCount = !atTop && r > 54
     const lh = fs * 1.2
     const extra = (lines.length - 1) * lh
-    const ty = atTop ? y - r + fs * 1.25 : y - (showCount ? fs * 0.35 : 0) - extra / 2
+    const ty = atTop ? Math.max(fs * 1.4, y - r - extra / 2) : y - (showCount ? fs * 0.35 : 0) - extra / 2
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + fs * 1.1
     pill(ctx, x, ty + extra / 2, w, fs * 1.6 + extra)
     ctx.fillStyle = css(pal.light ? WHITE : BLACK, pal.light ? 0.86 : 0.62)

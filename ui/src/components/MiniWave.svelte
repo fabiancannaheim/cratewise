@@ -3,7 +3,7 @@
   import { smallWave } from '../lib/smallwaves.svelte'
   import { ui } from '../lib/ui.svelte'
 
-  let { trackId, width, height = 20 }: { trackId: number; width: number; height?: number } = $props()
+  let { trackId, width, height = 20, fluid = false }: { trackId: number; width: number; height?: number; fluid?: boolean } = $props()
   let canvas: HTMLCanvasElement
   let wave = $state.raw<Uint8Array | null>(null)
 
@@ -35,4 +35,4 @@
   })
 </script>
 
-<canvas bind:this={canvas} style:width="{width}px" style:height="{height}px" aria-hidden="true"></canvas>
+<canvas bind:this={canvas} style:width={fluid ? '100%' : `${width}px`} style:height="{height}px" aria-hidden="true"></canvas>

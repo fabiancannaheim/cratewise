@@ -4,7 +4,7 @@
   // to the Library with that filter.
   import { Library, Pause, Play, Shuffle } from '@lucide/svelte'
   import { api, type Counted } from '../lib/api'
-  import { contiguous } from '../lib/charts'
+
   import { duration } from '../lib/format'
   import { genreState, pathOf } from '../lib/genres.svelte'
   import { player } from '../lib/player.svelte'
@@ -12,7 +12,8 @@
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
   import KeyWheel from './KeyWheel.svelte'
-  import Histogram from './charts/Histogram.svelte'
+  import RangeBars from './charts/RangeBars.svelte'
+  import { bins } from '../lib/facets.svelte'
   import type { Star } from './charts/GenreUniverse.svelte'
 
   type Stats = {
@@ -123,11 +124,14 @@
       {#if stats && statsFor === g.id && stats.tracks}
         {#if stats.bpm.length}
           <h4>Tempo {#if bpmTop}<span class="muted small">· most at {bpmTop} BPM</span>{/if}</h4>
-          <Histogram
-            data={contiguous(stats.bpm)}
+          <RangeBars
+            data={bins(stats.bpm, stats.bpm)}
             height={110}
-            ariaLabel={`${g.name}: songs per BPM`}
-            onpick={(lo, hi) => navigate('library', { genre: String(g.id), bpm_min: String(lo), bpm_max: String(hi) })}
+            label="{g.name}: tempo"
+            name={(x) => `${x} BPM`}
+            color={() => 'var(--wave-low)'}
+            mirror
+            onselect={(r) => r && navigate('library', { genre: String(g.id), bpm_min: String(r[0] - 0.5), bpm_max: String(r[1] + 0.49) })}
           />
         {/if}
         {#if stats.keys.length}

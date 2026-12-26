@@ -127,7 +127,7 @@
   async function identify(again = false) {
     try {
       await api.post('/api/jobs', { kind: 'identify', params: { again } })
-      toast('Identifying runs in the background: see the status bar. You can keep working.')
+      toast('Identifying runs in the background: progress is shown on the left. You can keep working.')
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }

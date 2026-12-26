@@ -8,7 +8,7 @@ const at = (name: keyof typeof PORTS) => ({ baseURL: `http://127.0.0.1:${PORTS[n
 export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
-  workers: 3,
+  workers: process.env.CI ? 3 : 5,
   timeout: 30_000,
   expect: { timeout: 10_000 },
   forbidOnly: !!process.env.CI,

@@ -3,6 +3,7 @@
   // Click a dot to play it, drag a box to select. What's playing pulses.
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
+  import { ui } from '../../lib/ui.svelte'
   import { keyHue, showKey } from '../../lib/keys'
   import { fromList, play, player, type Playing } from '../../lib/player.svelte'
   import Artwork from '../Artwork.svelte'
@@ -148,11 +149,16 @@
     c = document.createElement('canvas')
     c.width = c.height = 64
     const g = c.getContext('2d')!
-    const light = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-    light.addColorStop(0, fill)
-    light.addColorStop(1, 'transparent')
-    g.globalAlpha = 0.34
-    g.fillStyle = light
+    // One flat colour, then faded out towards the edge: mixing with "transparent" itself
+    // would pass through grey.
+    g.fillStyle = fill
+    g.fillRect(0, 0, 64, 64)
+    const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+    fade.addColorStop(0, 'black')
+    fade.addColorStop(1, 'transparent')
+    g.globalAlpha = ui.light ? 0.26 : 0.36
+    g.globalCompositeOperation = 'destination-in'
+    g.fillStyle = fade
     g.fillRect(0, 0, 64, 64)
     glows.set(fill, c)
     return c

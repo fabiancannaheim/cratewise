@@ -1,5 +1,6 @@
 <script lang="ts">
   import Select from '../components/Select.svelte'
+  import MiniWave from '../components/MiniWave.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { AudioWaveform, Files, Folder, RefreshCw, Sparkles, Star, Tags } from '@lucide/svelte'
   import Artwork from '../components/Artwork.svelte'
@@ -126,7 +127,7 @@
   async function findAgain() {
     try {
       await api.post('/api/jobs', { kind: 'find_duplicates' })
-      say('Searching for duplicates: see the status bar.')
+      say('Searching for duplicates: progress is shown on the left.')
     } catch (e) {
       say(errorText(e), true)
     }
@@ -201,12 +202,7 @@
   </PageHeader>
 
   {#if summary}
-    <section class="card progress-card">
-      <svg viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="{Math.round(progress * 100)} % reviewed">
-        <circle class="ring-bg" cx="32" cy="32" r="26" />
-        <circle class="ring" cx="32" cy="32" r="26" stroke-dasharray="{163.36 * progress} 163.36" transform="rotate(-90 32 32)" />
-        <text x="32" y="36">{Math.round(progress * 100)}%</text>
-      </svg>
+    <section class="progress-card">
       <div class="progress-text">
         <div class="big">
           <strong>{f.count(reviewed)}</strong> of {f.count(allGroups)} reviewed
@@ -220,6 +216,7 @@
             Nothing left to review.
           {/if}
         </div>
+        <div class="meter" role="img" aria-label="{Math.round(progress * 100)} % reviewed"><i style:width="{100 * progress}%"></i></div>
       </div>
       {#if status === 'open'}
         <div class="bulk">
@@ -235,7 +232,7 @@
   {/if}
 
   <div class="bar">
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" aria-label="Groups">
       {#each [['open', 'To review'], ['ignored', 'Not duplicates'], ['resolved', 'Resolved']] as [s, label] (s)}
         <button
           role="tab"
@@ -347,7 +344,7 @@
             {#if i === cur && m.status === 'present'}
               <Waveform trackId={m.id} duration={m.duration_s ?? 0} height={26} />
             {:else}
-              <div class="wave-placeholder"></div>
+              <MiniWave trackId={m.id} width={400} height={26} fluid />
             {/if}
           </div>
           {#if keeper && m.reasons.some((r) => r.points > 0)}
@@ -404,28 +401,26 @@
   .progress-card {
     display: flex;
     align-items: center;
-    gap: var(--s-5);
-    padding: var(--s-5) var(--s-6);
-    margin-bottom: var(--s-5);
+    gap: var(--s-8);
+    margin-bottom: var(--s-6);
     flex-wrap: wrap;
   }
-  .ring-bg {
-    fill: none;
-    stroke: var(--surface-3);
-    stroke-width: 7;
+  .meter {
+    height: 6px;
+    margin-top: var(--s-4);
+    border-radius: var(--radius-sm);
+    background: var(--chart-rest);
   }
-  .ring {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 7;
-    stroke-linecap: round;
-    transition: stroke-dasharray var(--slow) var(--ease);
+  .meter i {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--ok-fill);
+    transition: width var(--slow) var(--ease);
   }
-  .progress-card text {
-    fill: var(--text);
-    font-size: var(--t-3);
-    font-weight: 700;
-    text-anchor: middle;
+  .bar .tabs {
+    margin: 0;
+    border: 0;
   }
   .progress-text {
     flex: 1;
@@ -532,9 +527,9 @@
     color: var(--muted);
   }
   .keep.on {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 600;
+    background: var(--accent-row);
   }
   .keep:disabled {
     opacity: 1;
@@ -546,15 +541,9 @@
     margin-top: var(--s-3);
     min-width: 30px;
   }
-  .wave-placeholder {
-    height: 26px;
-    border-radius: var(--radius-sm);
-    background: linear-gradient(90deg, var(--surface-3), var(--surface-2));
-    opacity: 0.6;
-  }
   .why {
     font-size: var(--t-2);
-    color: var(--accent);
+    color: var(--muted);
     margin-top: var(--s-2);
     line-height: 1.3;
   }

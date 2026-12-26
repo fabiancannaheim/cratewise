@@ -31,7 +31,7 @@
         aria-hidden={onpick ? undefined : 'true'}
         class={['seg', { dim: active && active !== s }]}
         style:flex-grow={counts[s]}
-        style:background={STATUS[s].color}
+        style:background={STATUS[s].fill}
         title="{counts[s]} {STATUS[s].label.toLowerCase()} ({Math.round((100 * counts[s]) / total)} %)"
         tabindex={onpick ? 0 : -1}
         disabled={!onpick}

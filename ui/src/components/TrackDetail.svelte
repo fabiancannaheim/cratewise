@@ -270,7 +270,7 @@
               <h3>In playlists</h3>
               <ul class="checks">
                 {#each t.playlists as p (p.id)}
-                  <li><i style:background={STATUS[p.status].color} title={STATUS[p.status].label}></i><a class="clip" href={href('playlists', { id: p.id })}>{p.name}</a></li>
+                  <li><i style:background={STATUS[p.status].fill} title={STATUS[p.status].label}></i><a class="clip" href={href('playlists', { id: p.id })}>{p.name}</a></li>
                 {/each}
               </ul>
             {/if}

@@ -86,7 +86,7 @@
         </button>
       </div>
       <button class="link small" onclick={() => (showSteps = !showSteps)}
-        >{showSteps ? 'Hide' : 'How do I get a Client ID?'} {showSteps ? '▴' : '▾'}</button
+        >{showSteps ? 'Hide the steps' : 'How do I get a Client ID?'}</button
       >
       {#if showSteps}
         <ol class="small steps">

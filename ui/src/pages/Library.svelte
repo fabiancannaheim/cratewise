@@ -331,7 +331,7 @@
               <button class="icon" disabled={i === layout.visible.length - 1} onclick={() => moveColumn(id, 1)} aria-label="Move {name} to the right"><ArrowDown size={13} /></button>
             </div>
           {/each}
-          <h3>More columns</h3>
+          <h2>More columns</h2>
           {#each COLUMNS.filter((c) => !layout.visible.includes(c.id)) as c (c.id)}
             <div class="line"><label><input type="checkbox" onchange={() => toggleColumn(c.id)} /> {c.label}</label></div>
           {/each}
@@ -435,7 +435,7 @@
   .pop p {
     margin: 0 0 var(--s-4);
   }
-  .pop h3 {
+  .pop h2 {
     font-size: var(--t-2);
     color: var(--muted);
     margin: var(--s-4) 0 0;

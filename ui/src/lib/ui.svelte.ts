@@ -2,6 +2,10 @@
 
 import { asking } from './ask.svelte'
 
+// The saved theme comes first: charts drawn on a canvas read `ui.light` while they start.
+const saved = localStorage.getItem('cratewise.theme')
+if (saved) document.documentElement.dataset.theme = saved
+
 export const ui = $state({
   palette: false,
   shortcuts: false,

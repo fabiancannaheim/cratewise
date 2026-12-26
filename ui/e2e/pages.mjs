@@ -21,6 +21,7 @@ export const PAGES = {
   playlist: { hash: 'playlists?id=1' },
   genres: { hash: 'genres' },
   genretree: { hash: 'genres?tab=tree' },
+  genre: { hash: 'genres?g=2' },
   unmapped: { hash: 'genres?tab=unmapped' },
   duplicates: { hash: 'duplicates' },
   issues: { hash: 'issues' },

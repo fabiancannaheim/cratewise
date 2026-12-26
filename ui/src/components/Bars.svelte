@@ -57,7 +57,7 @@
   .col {
     flex: 1;
     min-height: 1px;
-    background: var(--accent);
+    background: var(--wave-low);
     opacity: 0.85;
   }
   .col:hover {
@@ -93,7 +93,7 @@
   }
   .fill {
     height: 100%;
-    background: var(--accent);
+    background: var(--wave-low);
   }
   .n {
     text-align: right;

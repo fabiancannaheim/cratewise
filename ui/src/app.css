@@ -27,6 +27,9 @@
   --accent-row: #143a37;
   --accent-text: #06211e;
   /* meaning */
+  --ok-fill: #5dc487;
+  --warn-fill: #efb84f;
+  --bad-fill: #f4707f;
   --ok: #6fce94;
   --warn: #efb84f;
   --bad: #f4707f;
@@ -146,6 +149,9 @@
   --accent-soft: rgb(0 117 106 / 0.13);
   --accent-row: #c8e6e1;
   --accent-text: #ffffff;
+  --ok-fill: #2f9e63;
+  --warn-fill: #dd9a16;
+  --bad-fill: #dc4a61;
   --ok: #17663f;
   --warn: #7d4a05;
   --bad: #b92540;
@@ -569,7 +575,7 @@ table.plain td {
   text-align: left;
   padding: var(--s-3) var(--s-4);
   border-bottom: 1px solid var(--border);
-  vertical-align: top;
+  vertical-align: middle;
 }
 table.plain th {
   color: var(--faint);
@@ -656,6 +662,7 @@ kbd {
 /* Tabs of a page or panel: the current one is underlined. */
 .tabs:not(.own) {
   display: flex;
+  margin-bottom: var(--s-6);
   gap: var(--s-6);
   border-bottom: 1px solid var(--border);
 }

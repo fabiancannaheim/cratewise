@@ -71,12 +71,12 @@
     stroke-width: 1;
   }
   .area {
-    fill: color-mix(in srgb, var(--accent) 25%, transparent);
+    fill: color-mix(in srgb, var(--wave-low) 25%, transparent);
     stroke: none;
   }
   .line {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--wave-low);
     stroke-width: 1;
   }
   text {

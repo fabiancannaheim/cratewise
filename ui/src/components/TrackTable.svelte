@@ -230,6 +230,7 @@
   const w = (c: Column) => liveWidths[c.id] ?? width(c)
 </script>
 
+<div class="box">
 <div
   class="viewport"
   bind:this={viewport}
@@ -322,7 +323,7 @@
       </div>
     {/each}
   </div>
-
+</div>
   {#if error}
     <div class="msg error">Couldn't load tracks: {error}</div>
   {:else if total === 0 && version > 0}
@@ -335,6 +336,11 @@
 </div>
 
 <style>
+  .box {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+  }
   .viewport {
     position: relative;
     overflow: auto;

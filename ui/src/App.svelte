@@ -37,8 +37,6 @@
     }
   }
 
-  const theme = localStorage.getItem('cratewise.theme')
-  if (theme) document.documentElement.dataset.theme = theme
 
   // Ctrl+K (⌘K) everywhere, even in a text field; "?" outside text fields.
   function keydown(e: KeyboardEvent) {

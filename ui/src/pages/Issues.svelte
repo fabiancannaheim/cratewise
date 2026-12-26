@@ -217,7 +217,7 @@
   async function recheck() {
     try {
       await api.post('/api/jobs', { kind: 'find_issues' })
-      say('Checking: see the job in the sidebar.')
+      say('Checking: progress is shown on the left.')
     } catch (e) {
       say(errorText(e), true)
     }
@@ -445,18 +445,16 @@
     text-align: left;
     padding: var(--s-4) var(--s-4);
     border-radius: var(--radius-lg);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background: none;
     white-space: normal;
     justify-content: stretch;
   }
   .group:hover:not(:disabled) {
-    background: var(--surface-2);
-    border-color: var(--border-strong);
+    background: var(--surface);
   }
   .group.active {
-    border-color: var(--accent);
-    background: var(--accent-soft);
+    background: var(--accent-row);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   .g-ico {
     display: grid;

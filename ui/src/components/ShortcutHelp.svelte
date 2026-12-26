@@ -13,16 +13,17 @@
         [['Space'], 'Play / pause'],
         [['←', '→'], 'Jump 10 s back / forward'],
         [['Shift', '← →'], 'Jump 30 s'],
-        [['Esc'], 'Close a dialog or the track detail'],
+        [['Esc'], 'Close a dialog or the deck'],
       ],
     },
     {
       title: 'Library',
       keys: [
         [['/'], 'Search'],
+        [['V'], 'Switch view: list, split, explore'],
         [['↑', '↓'], 'Move through the list'],
         [['PgUp', 'PgDn'], 'A page up / down'],
-        [['Enter'], 'Open the track detail'],
+        [['Enter'], 'Open the track on the deck'],
         [['Space'], 'Play the selected track'],
         [['E'], 'Edit details of the selected tracks'],
         [['G'], 'Set a genre for the selected tracks'],
@@ -41,7 +42,8 @@
     {
       title: 'Charts and waveforms',
       keys: [
-        [['←', '→'], 'Move along (BPM, set flow, waveform)'],
+        [['←', '→'], 'Move along a chart or waveform'],
+        [['Shift', '← →'], 'Select a range in a chart'],
         [['Enter'], 'Open / play what is selected'],
       ],
     },

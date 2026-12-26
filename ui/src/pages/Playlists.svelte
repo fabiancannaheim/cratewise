@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FileSpreadsheet, Heart, ListMusic, X } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -29,6 +30,7 @@
   let loadingRemote = $state(false)
   let picked = $state(new Set<string>())
   let csvName = $state('')
+  let csvFile = $state('')
   let csvInput: HTMLInputElement | undefined = $state()
   let filter = $state('')
 
@@ -139,7 +141,7 @@
         params: { playlists: ids.filter((i) => i !== 'liked'), liked },
       })
       picked = new Set()
-      say('Importing: see the status bar.')
+      say('Importing: progress is shown on the left.')
     } catch (e) {
       say(errorText(e), true)
     }
@@ -220,7 +222,7 @@
                 {:else if p.covers?.length}
                   <Mosaic ids={p.covers} size={64} />
                 {:else}
-                  <div class="art">{p.source === 'spotify_liked' ? '♥' : '♫'}</div>
+                  <div class="art">{#if p.source === 'spotify_liked'}<Heart size={22} />{:else}<ListMusic size={22} />{/if}</div>
                 {/if}
                 <div class="body">
                   <div class="name">{p.name}</div>
@@ -238,7 +240,7 @@
                   {/if}
                 </div>
               </button>
-              <button class="link small forget" onclick={() => forget(p)} title="Forget this playlist">✕</button>
+              <button class="icon forget" onclick={() => forget(p)} title="Forget this playlist" aria-label="Forget {p.name}"><X size={14} /></button>
             </div>
           {/each}
         </div>
@@ -295,20 +297,22 @@
         <a href="https://exportify.app" target="_blank" rel="noreferrer">Exportify</a>.
       </p>
       <div class="toolbar">
-        <input type="file" aria-label="CSV file" accept=".csv,text/csv" bind:this={csvInput} />
-        <input placeholder="Name (default: file name)" bind:value={csvName} />
-        <button onclick={importCsv}>Import CSV</button>
+        <input class="sr-only" type="file" aria-label="CSV file" tabindex="-1" accept=".csv,text/csv" bind:this={csvInput}
+          onchange={() => (csvFile = csvInput?.files?.[0]?.name ?? '')} />
+        <button onclick={() => csvInput?.click()}><FileSpreadsheet size={14} /> {csvFile || 'Choose a CSV file…'}</button>
+        <input placeholder="Playlist name (optional)" aria-label="Playlist name" bind:value={csvName} />
+        <button onclick={importCsv} disabled={!csvFile}>Import</button>
       </div>
     </section>
   {/if}
 </div>
 
 <style>
-  .playlists {
-    max-width: 1100px;
-  }
   section {
     margin-bottom: var(--s-6);
+  }
+  section h2 {
+    margin-top: 0;
   }
   .cards {
     display: grid;
@@ -319,13 +323,9 @@
     position: relative;
     padding: 0;
     overflow: hidden;
-    transition:
-      border-color var(--slow),
-      transform var(--fast);
   }
   .pl:hover {
-    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-    transform: translateY(-1px);
+    background: var(--surface-2);
   }
   .open {
     display: flex;
@@ -382,8 +382,8 @@
   }
   .forget {
     position: absolute;
-    top: 0.4rem;
-    right: 0.55rem;
+    top: var(--s-2);
+    right: var(--s-2);
     color: var(--muted);
     opacity: 0;
   }
