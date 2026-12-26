@@ -2,6 +2,39 @@
 
 Update at the end of every work session.
 
+## Current phase (docs/QUALITY_PROMPT.md)
+
+**Phase 0 is built, on branch `phase0/safety-net` (from `next`). Checkpoint 0 is open: the
+questions below wait for the user.** Next: merge into `next`, then Phase 1 (three design
+directions for Library with the drawer open).
+
+| Phase | Status |
+|---|---|
+| 0 Questions and safety net | ◐ safety net built; CI not run yet; questions open |
+| 1 Design | ☐ |
+| 2 Desktop app, 0.2.0 beta | ☐ |
+| 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ☐ |
+| 4 Hardening, 1.0.0 | ☐ |
+
+**Checkpoint 0 questions** (asked 2026-12-26; "wait" = build nothing that depends on it):
+
+1. Essentia sound models, non-commercial licence (Q4; M13, M17): wait. Suggested: opt-in download.
+2. Discogs terms (Q2; M14): both pages answer 403 to automated reading. The user is asked to
+   paste them: is permanent local storage allowed, credit text, requests per minute. Wait.
+3. AI provider (M16): wait. Suggested: the one the user has an account with.
+4. May the test copy be used for this work (read-only)? Wait; the demo library is enough so far.
+5. A copy of the Rekordbox data folder for the grids (M18): wait; never open the live files.
+6. Label / catalogue number source (Q10): default Discogs before MusicBrainz.
+7. Upgrades quarantine the old file in the same click (Q-B3): default yes.
+8. GitHub: `gh` isn't installed, so no pull requests yet. `winget install GitHub.cli`, `gh auth login`.
+9. Install Rust and the Microsoft C++ build tools for Tauri (Phase 2)? Wait.
+10. Which tests in docs/USER_TESTS.md can the user do now?
+
+**Working with the safety net:** `cd ui`, then `npm run e2e` (fresh demo library, then browser
+and axe tests), `npm run shots -- --pages library,drawer --themes dark --sizes 1440x900`. After
+an analyzer change: `uv run scripts/make_demo_library.py --rescan`. Run the UI build first; both
+use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: docs/BASELINE.md.
+
 ## Current milestone
 
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-036, D-039): spike stage.
@@ -66,8 +99,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 
 - Run `uv run mypy --platform linux|darwin|win32 src tests scripts` before committing
   platform-specific code; CI only type-checks each OS on its own runner.
-- `test_stats_speed_50k` is borderline on this laptop when it's busy (503 ms vs 500 ms,
-  also without the U1/U2 changes); passes when idle.
+- Startup takes 3.6 s until the server answers; look at it in Phase 2.
 
 ## Session log
 
@@ -319,4 +351,8 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   refused right away when the key is missing; AcoustID's error codes tell "missing" from
   "not accepted" (also AcoustID's "user key required" from 1 January 2027). Browser-checked
   on a separate password-store entry. Next: the user tests M12 again.
-
+- 2026-12-26 — Quality work, Phase 0 (D-043): demo library (100 invented tracks), Playwright
+  flows and axe in both themes, screenshot script, `design-critic` and `safety-reviewer`
+  agents, CI job for the browser tests on three systems, baseline. Overview numbers read the
+  table once instead of eight times (388 → about 250 ms at 50,000 tracks). Found by axe and
+  fixed: "owned" labels too pale in the light theme. Q12 answered from AcoustID's own page.

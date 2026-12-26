@@ -844,3 +844,17 @@ building)
   before it starts. Both keys are required (AcoustID needs the user key for lookups from
   1 January 2027, Q12).
 
+## D-043 Safety net: demo library, browser tests, screenshots
+2026-12-26 · accepted
+Context: the redesign and the desktop app touch every page; the UI had no tests.
+Decision:
+- `scripts/make_demo_library.py` generates 100 short invented tracks with covers, copies and
+  problems into `.demo/` (git-ignored, cached). It only ever wipes a folder it made itself.
+- Playwright (`@playwright/test`) and axe (`@axe-core/playwright`), development only. Locally
+  they use the installed Edge, in CI Chromium. Three apps run side by side, so tests that
+  change things never disturb the ones that only look.
+- Demo and test runs switch the password store off (`PYTHON_KEYRING_BACKEND` = null):
+  `CRATEWISE_HOME` separates the data, but the store is shared by the whole computer.
+- Speed tests take the best of three runs; the limits stay.
+- `library_stats` reads the tracks once and counts in Python.
+Consequences: Edge/Chromium only; the web views of macOS and Linux are checked in Phase 2.

@@ -593,8 +593,13 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
 - **Q10** Default per-field source priority (section 3.3): does the user trust Discogs
   over MusicBrainz for label/catalogue number (electronic music usually yes)?
 - **Q11** ✔ (user, 2026-12-26) About 2,500 tracks.
-- **Q12** AcoustID requires a user key from 1 January 2027. Each user then has to create
-  a free AcoustID account; check how the key is obtained and say so in the setup screen.
+- **Q12** ✔ (read on [acoustid.org/webservice](https://acoustid.org/webservice), 2026-12-26)
+  From 1 January 2027 lookups without a user key are refused (error 21,
+  `user_key_required`). Everyone who signs in (MusicBrainz, Google or an e-mailed link) has a
+  key on [acoustid.org/api-key](https://acoustid.org/api-key); it works with any application.
+  Free for non-commercial use, at most 3 requests per second. An app may also ask for a
+  linked key (`/v2/user/request_link`: the user approves a code), which could later replace
+  the copying.
 
 ## Sources used (all read 2026-12-25)
 
