@@ -43,7 +43,7 @@ import numpy.typing as npt
 from make_fixtures import SR, ffmpeg, find_ffmpeg, long_path, tag_args, write_wav
 from PIL import Image, ImageDraw, ImageFilter
 
-VERSION = 2
+VERSION = 3
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped
@@ -418,6 +418,9 @@ def make_template(out: Path) -> None:
         "import sys; from cratewise.config import AppPaths; from cratewise.db import open_database;"
         "from cratewise.core import playlists; c = open_database(AppPaths.default().db_file);"
         "playlists.import_csv(c, 'Friday night', sys.stdin.buffer.read().decode('utf-8'));"
+        "from cratewise.core import own_playlists;"
+        "own_playlists.create(c, 'Warm-up', [r[0] for r in c.execute("
+        "'SELECT id FROM tracks WHERE bpm IS NOT NULL ORDER BY bpm, id LIMIT 9')]);"
         "c.close()"
     )
     subprocess.run([sys.executable, "-c", code], input=playlist_csv().encode("utf-8"),

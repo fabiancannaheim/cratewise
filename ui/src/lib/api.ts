@@ -402,7 +402,8 @@ export type SpotifyPlaylist = {
 
 export type Playlist = {
   id: number
-  source: 'spotify' | 'spotify_liked' | 'csv'
+  /** `own`: made in Cratewise, each entry names one file. */
+  source: 'own' | 'spotify' | 'spotify_liked' | 'csv'
   source_id: string | null
   name: string
   owner: string | null

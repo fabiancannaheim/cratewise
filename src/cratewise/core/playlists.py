@@ -89,7 +89,7 @@ def list_playlists(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
         "SELECT id, source, source_id, name, owner, description, url, image_url, snapshot_id,"
         " track_count, imported_at FROM playlists"
-        " ORDER BY source = 'spotify_liked' DESC, name COLLATE NOCASE"
+        " ORDER BY source = 'own' DESC, source = 'spotify_liked' DESC, name COLLATE NOCASE"
     ).fetchall()
     return [dict(r) for r in rows]
 
@@ -113,7 +113,7 @@ def get_playlist(conn: sqlite3.Connection, playlist_id: int) -> dict[str, Any] |
 
 
 def delete_playlist(conn: sqlite3.Connection, playlist_id: int) -> bool:
-    """Forget an imported playlist (nothing changes on Spotify or on disk)."""
+    """Delete a playlist (nothing changes on Spotify or on disk)."""
     with transaction(conn):
         conn.execute("DELETE FROM playlist_items WHERE playlist_id = ?", (playlist_id,))
         cur = conn.execute("DELETE FROM playlists WHERE id = ?", (playlist_id,))

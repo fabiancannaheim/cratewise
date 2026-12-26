@@ -27,6 +27,8 @@
         [['Space'], 'Play the selected track'],
         [['E'], 'Edit details of the selected tracks'],
         [['G'], 'Set a genre for the selected tracks'],
+        [['P'], 'Add the selected tracks to a playlist'],
+        [['Ctrl', 'A'], 'Select every track in the list'],
       ],
     },
     {

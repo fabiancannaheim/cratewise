@@ -29,6 +29,7 @@
   import { play, player, toggle } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
+  import { askNewPlaylist } from '../lib/playlists'
   import { exportToUsb } from '../lib/usb.svelte'
   import { toggleTheme, ui } from '../lib/ui.svelte'
 
@@ -63,7 +64,8 @@
   const commands = $derived<Cmd[]>([
     { id: 'p-library', group: 'Go to', label: 'Library', icon: Library, words: 'tracks songs files', run: go('library') },
     { id: 'p-overview', group: 'Go to', label: 'Overview', icon: LayoutDashboard, words: 'dashboard health charts stats', run: go('overview') },
-    { id: 'p-playlists', group: 'Go to', label: 'Playlists', icon: ListMusic, words: 'spotify csv', run: go('playlists') },
+    { id: 'p-playlists', group: 'Go to', label: 'Playlists', icon: ListMusic, words: 'spotify csv own', run: go('playlists') },
+    { id: 'a-newlist', group: 'Actions', label: 'New playlist', icon: ListMusic, words: 'create make own', run: askNewPlaylist },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
     { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },
     { id: 'p-genre-unmapped', group: 'Go to', label: 'Unmapped genre tags', icon: Network, words: 'genres map tags', run: go('genres', { tab: 'unmapped' }) },
@@ -84,7 +86,7 @@
     { id: 'a-analyze', group: 'Actions', label: 'Analyze new tracks', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },
     { id: 'a-dupes', group: 'Actions', label: 'Search for duplicates again', icon: ScanSearch, words: 'find copies', run: () => startJob('find_duplicates', 'Duplicate search') },
     { id: 'a-identify', group: 'Actions', label: 'Identify new tracks online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
-    { id: 'a-usb', group: 'Actions', label: 'Export playlists to USB', icon: Usb, words: 'stick cdj xdj pioneer rekordbox player', run: () => exportToUsb() },
+    { id: 'a-usb', group: 'Actions', label: 'Export playlists to USB stick', icon: Usb, words: 'stick cdj xdj pioneer rekordbox player', run: () => exportToUsb() },
     { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings') },
     { id: 'a-issues', group: 'Actions', label: 'Check for issues again', icon: ScanSearch, words: 'problems', run: () => startJob('find_issues', 'Issue check') },
     ...(player.track

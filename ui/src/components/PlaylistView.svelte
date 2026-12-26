@@ -1,7 +1,7 @@
 <script lang="ts">
-  // One imported playlist, matched against the library (M9, docs/PLAN_V2.md).
+  // One playlist. Your own: OwnPlaylist. Imported: matched against the library (M9, docs/PLAN_V2.md).
   // Left: the song as Spotify has it. Right: your file, with one-click fixes.
-  import { ArrowLeft, Heart, ListMusic, ClipboardList, Download, FileSpreadsheet, RefreshCw, Usb } from '@lucide/svelte'
+  import { ArrowLeft, Heart, ListMusic, ClipboardList, Download, FileSpreadsheet, ListPlus, RefreshCw, Usb } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { toast } from '../lib/toast.svelte'
   import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
@@ -20,6 +20,7 @@
   import * as f from '../lib/format'
   import { fileFormat, ORDER, ownedShare, STATUS } from '../lib/match'
   import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
+  import OwnPlaylist from './OwnPlaylist.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import Coverage from './Coverage.svelte'
   import Mosaic from './Mosaic.svelte'
@@ -27,6 +28,8 @@
   import SetFlow, { type FlowPoint } from './charts/SetFlow.svelte'
   import { showKey } from '../lib/keys'
   import { exportToUsb } from '../lib/usb.svelte'
+  import { ask } from '../lib/ask.svelte'
+  import { createPlaylist } from '../lib/playlists'
 
   let { id, onback }: { id: number; onback: () => void } = $props()
 
@@ -51,6 +54,7 @@
     error = null
     try {
       detail = await api.get<PlaylistDetail>(`/api/playlists/${pid}`)
+      if (detail.source === 'own') return
       const m = await api.get<{ items: MissingRow[] }>(`/api/playlists/${pid}/missing`)
       shop = new Map(m.items.map((r) => [r.position, r]))
     } catch (e) {
@@ -104,6 +108,19 @@
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
+  }
+
+  /** An own playlist with the songs of this one that are in the library. */
+  async function makeOwn() {
+    if (!detail) return
+    const n = detail.counts.owned + detail.counts.owned_edit
+    const name = await ask({
+      title: 'Make your own playlist',
+      text: `It starts with the ${n} song${n === 1 ? '' : 's'} you own. You can add, remove and reorder tracks there; this one stays as it is.`,
+      action: 'Create',
+      input: { label: 'Name', value: detail.name },
+    })
+    if (name) await createPlaylist(name, { from_playlist: detail.id }, true)
   }
 
   let refreshJob = $state<number | null>(null)
@@ -241,7 +258,9 @@
 
   {#if error}<p class="error">{error}</p>{/if}
 
-  {#if detail}
+  {#if detail?.source === 'own'}
+    <OwnPlaylist {detail} onchange={(d) => (detail = d)} onreload={() => load(id)} ondeleted={onback} />
+  {:else if detail}
     <header>
       {#if detail.image_url}
         <img class="cover" src={detail.image_url} alt="" />
@@ -262,6 +281,9 @@
         <button class="primary" onclick={() => exportToUsb([detail!.id])} disabled={!exportCount}
           title="Write this playlist to a USB stick for Pioneer players, without Rekordbox"
           ><Usb size={15} /> Export to USB…</button
+        >
+        <button onclick={makeOwn} disabled={!(detail.counts.owned + detail.counts.owned_edit)}
+          title="A copy you can edit, with the songs you own"><ListPlus size={15} /> Make my own…</button
         >
         <button onclick={exportM3u8} disabled={exporting || !exportCount}
           title="An M3U8 playlist file with your files in playlist order"

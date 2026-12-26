@@ -1,4 +1,5 @@
-/** Export to a USB stick for Pioneer players (M18): the dialog's state. */
+/** Export to a USB stick for Pioneer players (M18): what is ticked on its page. */
+import { navigate } from './router.svelte'
 
 export interface Stick {
   path: string
@@ -38,11 +39,12 @@ export interface UsbResult {
   missing: number
 }
 
-export const usb = $state({ open: false, picked: [] as number[] })
+export const usb = $state({ picked: [] as number[] })
 
+/** Open the USB page, with these playlists ticked as well. */
 export function exportToUsb(playlists: number[] = []): void {
-  usb.picked = playlists
-  usb.open = true
+  usb.picked = [...new Set([...usb.picked, ...playlists])]
+  navigate('usb')
 }
 
 export function usbSummary(r: UsbResult): string {

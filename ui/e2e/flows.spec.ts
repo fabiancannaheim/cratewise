@@ -264,15 +264,78 @@ test('export a playlist to a stick, then find it there', async ({ page }) => {
   test.slow() // decodes and analyzes every track
   await page.goto('/#/playlists?id=1')
   await page.getByRole('button', { name: 'Export to USB' }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('radio', { name: /STICK/ })).toBeChecked() // the only one
-  await expect(dialog.getByText(/to copy \(/)).toBeVisible()
-  await dialog.getByRole('button', { name: /^Export \d+ tracks/ }).click()
-  await expect(dialog.getByRole('heading', { name: 'Ready to play' })).toBeVisible({ timeout: 60_000 })
-  await expect(dialog.getByText(/1 playlist, \d+ tracks?/)).toBeVisible()
+  await expect(page).toHaveURL(/#\/usb$/)
+  await expect(page.getByRole('radio', { name: /STICK/ })).toBeChecked() // the only one
+  await expect(page.getByRole('checkbox', { name: /^Friday night/ })).toBeChecked()
+  await expect(page.getByText(/to copy \(/)).toBeVisible()
+  await page.getByRole('button', { name: /^Export \d+ tracks/ }).click()
+  await expect(page.getByRole('heading', { name: 'Ready to play' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText(/1 playlist, \d+ tracks?/)).toBeVisible()
+  await page.getByRole('button', { name: 'Export again' }).click()
+  await expect(page.getByText('all files are already there')).toBeVisible()
 
-  await dialog.getByRole('button', { name: 'Export more' }).click()
-  await expect(dialog.getByText('all files are already there')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
+  // Opened later, the page starts with what the stick holds, so nothing vanishes from it.
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: /^Friday night/ })).toBeChecked()
+  await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
+  await expect(page.getByText(/no longer needed/)).toHaveCount(0)
+})
+
+test('make a playlist, order it, take a track out and back', async ({ page }) => {
+  await openLibrary(page, '?q=Mira')
+  const n = await total(page)
+  expect(n).toBeGreaterThan(2)
+  await rows(page).getByRole('gridcell').nth(3).click()
+  await page.keyboard.press('Control+a')
+  await expect(page.getByText(`${n} selected`)).toBeVisible()
+  await page.keyboard.press('p')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Name of a new playlist' }).fill('Sunday')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sunday' })).toBeVisible()
+
+  const names = () => page.locator('ol .title a').allTextContents()
+  const first = await names()
+  expect(first).toHaveLength(n)
+  // Drag the first track below the second one.
+  const grip = page.getByRole('button', { name: /arrow up or down$/ })
+  await grip.first().scrollIntoViewIfNeeded()
+  const a = (await grip.nth(0).boundingBox())!
+  const b = (await grip.nth(1).boundingBox())!
+  await page.mouse.move(a.x + 8, a.y + a.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 8, b.y + b.height - 4, { steps: 5 })
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+  const swapped = [first[1], first[0], ...first.slice(2)]
+  await expect.poll(names).toEqual(swapped)
+  // And back with the keyboard; the focus stays on the moved track.
+  await grip.nth(1).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(names).toEqual(first)
+
+  await page.getByRole('button', { name: /^Take .* out of the playlist$/ }).first().click()
+  await expect.poll(names).toEqual(first.slice(1))
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(names).toEqual(first)
+
+  await page.getByRole('button', { name: 'Rename…' }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Sunday morning')
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
+  await expect(page.getByRole('heading', { name: 'Sunday morning' })).toBeVisible()
+  await page.getByRole('button', { name: 'Delete the playlist' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete playlist' }).click()
+  await expect(page.getByRole('heading', { name: 'Your playlists' })).toBeVisible()
+  await expect(page.getByText('Sunday morning')).toHaveCount(0)
+})
+
+test('copy an imported playlist into an own one', async ({ page }) => {
+  await page.goto('/#/playlists?id=1')
+  await page.getByRole('button', { name: 'Make my own…' }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Friday, mine')
+  await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByRole('heading', { name: 'Friday, mine' })).toBeVisible()
+  expect(await page.locator('ol .title a').count()).toBeGreaterThan(5)
+  await expect(page.getByText('not in your library any more')).toHaveCount(0)
 })

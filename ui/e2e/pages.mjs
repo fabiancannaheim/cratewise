@@ -35,7 +35,9 @@ export const PAGES = {
   numbers: { hash: 'overview', ready: (page) => page.getByRole('button', { name: 'Show numbers' }).click() },
   playlists: { hash: 'playlists' },
   playlist: { hash: 'playlists?id=1' },
-  usb: { hash: 'playlists?id=1', ready: (page) => openUsb(page) },
+  ownlist: { hash: 'playlists?id=2' },
+  addto: { hash: 'library', ready: (page) => openAddTo(page) },
+  usb: { hash: 'usb', ready: (page) => openUsb(page) },
   genres: { hash: 'genres' },
   genretree: { hash: 'genres?tab=tree' },
   genre: { hash: 'genres?g=2' },
@@ -64,8 +66,15 @@ async function openAskAi(page) {
 }
 
 /** @param {Page} page */
+async function openAddTo(page) {
+  await page.getByRole('grid').getByRole('gridcell').nth(3).click()
+  await page.keyboard.press('p')
+  await page.getByRole('dialog').getByText('Warm-up').waitFor()
+}
+
+/** @param {Page} page */
 async function openUsb(page) {
-  await page.getByRole('button', { name: 'Export to USB' }).click()
+  await page.getByRole('checkbox', { name: /^Friday night/ }).check()
   await page.getByText(/to copy \(/).waitFor()
 }
 

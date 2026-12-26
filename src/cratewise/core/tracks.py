@@ -204,12 +204,9 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     return (" WHERE " + " AND ".join(where)) if where else "", args
 
 
-def search_tracks(conn: sqlite3.Connection, query: TrackQuery) -> tuple[list[dict[str, Any]], int]:
-    """One page of matching tracks and the total number of matches."""
+def _order(query: TrackQuery) -> str:
     if query.sort not in SORTS and query.sort != "like":
         raise QueryError(f"Can't sort by '{query.sort}' (known: {', '.join(SORTS)}).")
-    where, args = build_where(query)
-    (total,) = conn.execute(f"SELECT COUNT(*) FROM tracks AS t{where}", args).fetchone()
     if query.sort == "like":  # the order of `like`
         ranks = " ".join(f"WHEN {int(i)} THEN {n}" for n, i in enumerate(query.like or []))
         expr = f"CASE t.id {ranks} END" if ranks else "t.id"
@@ -217,7 +214,23 @@ def search_tracks(conn: sqlite3.Connection, query: TrackQuery) -> tuple[list[dic
         expr = SORTS[query.sort]
     direction = "DESC" if query.desc else "ASC"
     # Empty values always go last, whichever direction; id keeps the order stable.
-    order = f"({expr}) IS NULL, {expr} {direction}, t.id {direction}"
+    return f"({expr}) IS NULL, {expr} {direction}, t.id {direction}"
+
+
+def track_ids(conn: sqlite3.Connection, query: TrackQuery) -> list[int]:
+    """All matching tracks in list order, whatever `limit` says."""
+    where, args = build_where(query)
+    return [
+        int(r[0])
+        for r in conn.execute(f"SELECT t.id FROM tracks AS t{where} ORDER BY {_order(query)}", args)
+    ]
+
+
+def search_tracks(conn: sqlite3.Connection, query: TrackQuery) -> tuple[list[dict[str, Any]], int]:
+    """One page of matching tracks and the total number of matches."""
+    where, args = build_where(query)
+    order = _order(query)
+    (total,) = conn.execute(f"SELECT COUNT(*) FROM tracks AS t{where}", args).fetchone()
     # Sort only ids first, then fetch the page's columns: sorting narrow rows keeps
     # deep pages of a big library fast.
     ids = [
