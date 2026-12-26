@@ -4,31 +4,32 @@ Update at the end of every work session.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 
-**Phase 0 is built, on branch `phase0/safety-net` (from `next`). Checkpoint 0 is open: the
-questions below wait for the user.** Next: merge into `next`, then Phase 1 (three design
+**Phase 0 is built, on branch `phase0/safety-net` (from `next`). Checkpoint 0 is answered,
+except the Discogs text.** Next: when CI is green, merge into `next`, then Phase 1 (three design
 directions for Library with the drawer open).
 
 | Phase | Status |
 |---|---|
-| 0 Questions and safety net | ◐ safety net built; CI not run yet; questions open |
+| 0 Questions and safety net | ◐ safety net built; waiting for CI and the merge |
 | 1 Design | ☐ |
 | 2 Desktop app, 0.2.0 beta | ☐ |
 | 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ☐ |
 | 4 Hardening, 1.0.0 | ☐ |
 
-**Checkpoint 0 questions** (asked 2026-12-26; "wait" = build nothing that depends on it):
+**Checkpoint 0 answers** (user, 2026-12-26):
 
-1. Essentia sound models, non-commercial licence (Q4; M13, M17): wait. Suggested: opt-in download.
-2. Discogs terms (Q2; M14): both pages answer 403 to automated reading. The user is asked to
-   paste them: is permanent local storage allowed, credit text, requests per minute. Wait.
-3. AI provider (M16): wait. Suggested: the one the user has an account with.
-4. May the test copy be used for this work (read-only)? Wait; the demo library is enough so far.
-5. A copy of the Rekordbox data folder for the grids (M18): wait; never open the live files.
-6. Label / catalogue number source (Q10): default Discogs before MusicBrainz.
-7. Upgrades quarantine the old file in the same click (Q-B3): default yes.
-8. GitHub: `gh` isn't installed, so no pull requests yet. `winget install GitHub.cli`, `gh auth login`.
-9. Install Rust and the Microsoft C++ build tools for Tauri (Phase 2)? Wait.
-10. Which tests in docs/USER_TESTS.md can the user do now?
+1. Essentia sound models (Q4; M13, M17): **yes**, as an opt-in download with the licence shown.
+2. Discogs terms (Q2; M14): **still open**. The user asked what is needed; explained: the text
+   of the two pages, copied by hand (they refuse automated reading). M14 waits for it.
+3. AI provider (M16): **Anthropic** first. Recorded answers only, no paid calls without a yes.
+4. Test copy: **yes, read-only**. Its path is in Claude's memory, not in the repo.
+5. Rekordbox data (M18): **the user will make a copy**, with Rekordbox closed. Work only on that
+   copy, never on the live folder.
+6. Label / catalogue number (Q10): **Discogs before MusicBrainz**.
+7. Upgrades quarantine the old file in the same click (Q-B3): **yes**.
+8. GitHub CLI: **installed and logged in**. Older shells need its folder on PATH.
+9. Rust and the Microsoft C++ build tools (Phase 2): **may be installed**.
+10. docs/USER_TESTS.md: **none now**, the user does them later. Don't wait for them.
 
 **Working with the safety net:** `cd ui`, then `npm run e2e` (fresh demo library, then browser
 and axe tests), `npm run shots -- --pages library,drawer --themes dark --sizes 1440x900`. After

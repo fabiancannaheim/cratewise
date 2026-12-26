@@ -580,7 +580,7 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
   automatically; check by hand.
 - **Q3** ✔ (user, 2026-12-26) The user enters both AcoustID keys (their registered
   application's key and their user key) in Settings; nothing is built into releases.
-- **Q4** Essentia models are non-commercial (and the LICENSE file says NoDerivatives
+- **Q4** ✔ (user, 2026-12-26: yes, opt-in download, never bundled) Essentia models are non-commercial (and the LICENSE file says NoDerivatives
   while the website says ShareAlike). Is using them on a working DJ's library OK for the
   user? Ask MTG if unsure.
 - **Q5** Exact MusiCNN mel preprocessing (filter type, normalization, log formula);
@@ -590,7 +590,7 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
 - **Q7** Keep all 400 style activations per track (0.8 KB) or only the top 5?
 - **Q8** Any local-LLM option, given that it has no web search?
 - **Q9** Gemini's cheapest model price (not readable verbatim).
-- **Q10** Default per-field source priority (section 3.3): does the user trust Discogs
+- **Q10** ✔ (user, 2026-12-26: Discogs first) Default per-field source priority (section 3.3): does the user trust Discogs
   over MusicBrainz for label/catalogue number (electronic music usually yes)?
 - **Q11** ✔ (user, 2026-12-26) About 2,500 tracks.
 - **Q12** ✔ (read on [acoustid.org/webservice](https://acoustid.org/webservice), 2026-12-26)
