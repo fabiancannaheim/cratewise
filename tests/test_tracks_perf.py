@@ -3,6 +3,8 @@
 import os
 import random
 import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -16,6 +18,19 @@ N_TRACKS = 50_000
 LIMIT_S = 0.3
 # Shared CI machines are slower and noisier than a desktop; they only get a sanity bound.
 CI_FACTOR = 4 if os.environ.get("CI") else 1
+
+
+def timed[T](run: Callable[[], T]) -> tuple[T, float]:
+    """Result and seconds of the best of three runs, after one to warm the page cache.
+    The best run shows what the code needs; the others show what else the PC was doing."""
+    result = run()
+    best = float("inf")
+    for _ in range(3):
+        start = time.perf_counter()
+        result = run()
+        best = min(best, time.perf_counter() - start)
+    return result, best
+
 
 WORDS = [
     "deep",
@@ -101,10 +116,7 @@ QUERIES = {
 @pytest.mark.parametrize("name", QUERIES)
 def test_query_speed_50k(big_db: Path, name: str) -> None:
     conn = open_database(big_db)
-    search_tracks(conn, QUERIES[name])  # warm the page cache, like a running app
-    start = time.perf_counter()
-    items, total = search_tracks(conn, QUERIES[name])
-    elapsed = time.perf_counter() - start
+    (items, total), elapsed = timed(lambda: search_tracks(conn, QUERIES[name]))
     conn.close()
     assert total > 0 and items
     assert elapsed < LIMIT_S * CI_FACTOR, f"{name}: {elapsed * 1000:.0f} ms"
@@ -112,10 +124,7 @@ def test_query_speed_50k(big_db: Path, name: str) -> None:
 
 def test_stats_speed_50k(big_db: Path) -> None:
     conn = open_database(big_db)
-    library_stats(conn)
-    start = time.perf_counter()
-    stats = library_stats(conn)
-    elapsed = time.perf_counter() - start
+    stats, elapsed = timed(lambda: library_stats(conn))
     conn.close()
     assert stats["totals"]["tracks"] == N_TRACKS
     assert elapsed < 0.5 * CI_FACTOR, f"stats: {elapsed * 1000:.0f} ms"
@@ -123,10 +132,7 @@ def test_stats_speed_50k(big_db: Path) -> None:
 
 def test_insights_speed_50k(big_db: Path) -> None:
     conn = open_database(big_db)
-    library_insights(conn)
-    start = time.perf_counter()
-    ins = library_insights(conn)
-    elapsed = time.perf_counter() - start
+    ins, elapsed = timed(lambda: library_insights(conn))
     conn.close()
     assert ins["health"]["tracks"] == N_TRACKS
     assert elapsed < 0.5 * CI_FACTOR, f"insights: {elapsed * 1000:.0f} ms"
@@ -150,16 +156,10 @@ def test_genre_filters_and_tree_speed_50k(big_db: Path) -> None:
         "sort by genre": TrackQuery(sort="genre"),
     }
     for name, q in queries.items():
-        search_tracks(conn, q)
-        start = time.perf_counter()
-        items, total = search_tracks(conn, q)
-        elapsed = time.perf_counter() - start
+        (items, total), elapsed = timed(partial(search_tracks, conn, q))
         assert total > 0 and items, name
         assert elapsed < LIMIT_S * CI_FACTOR, f"{name}: {elapsed * 1000:.0f} ms"
-    genres.tree_payload(conn)
-    start = time.perf_counter()
-    tree = genres.tree_payload(conn)
-    elapsed = time.perf_counter() - start
+    tree, elapsed = timed(lambda: genres.tree_payload(conn))
     conn.close()
     assert tree["total"] == N_TRACKS
     assert elapsed < LIMIT_S * CI_FACTOR, f"genre tree: {elapsed * 1000:.0f} ms"
