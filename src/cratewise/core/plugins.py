@@ -107,6 +107,9 @@ class Analyzer:
     blobs: ClassVar[tuple[str, ...]] = ()  # `track_blobs` names this analyzer owns
     # If this analyzer fails, the file counts as unreadable (status `unreadable`).
     marks_unreadable: ClassVar[bool] = False
+    # Added later: runs along when a track is decoded anyway. Tracks that are otherwise done
+    # are only read again for it when the user asks (`also` in pipeline.run_analysis).
+    on_request: ClassVar[bool] = False
     # Re-run whenever a dependency re-runs (only if this analyzer uses its output).
     rerun_with_deps: ClassVar[bool] = False
 

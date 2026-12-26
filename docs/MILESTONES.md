@@ -237,6 +237,13 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [x] Undo, crash recovery and other drives, tested on generated files.
 - [ ] The user has tried it on the test copy, then on the library.
 
+## M20 — Club check (D-055)
+
+- [x] Dropouts, long silences and bass lost in mono, as issue types with a time to listen at.
+- [x] "Check for the club" on a playlist; the USB page checks before an export.
+- [x] Finished tracks are read again only when the user asks.
+- [ ] Checked on real tracks with real faults (USER_TESTS 13).
+
 ## M24 — Better genres and "What got filled" (D-054; asked for by the user on 2026-12-26)
 
 - [x] Genre questions from copies, album, artist, label and sound of the user's own tracks.

@@ -74,6 +74,8 @@ planned too and **dropped by the user** on the same day.
 
 ## 4. Club check (M20)
 
+> Built differently in places, see D-055: no `clicks`, dropouts are a warning, no new columns.
+
 Every check becomes an **issue type** (Issues page, filters, ignore) and feeds one summary
 per track: **club-ready** / **have a look** / **problem**, with the reasons. A playlist
 gets a **"Check this playlist"** button (and the USB export, M18, shows the same check

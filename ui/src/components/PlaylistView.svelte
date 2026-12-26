@@ -20,6 +20,7 @@
   import * as f from '../lib/format'
   import { fileFormat, ORDER, ownedShare, STATUS } from '../lib/match'
   import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
+  import ClubCheck from './ClubCheck.svelte'
   import OwnPlaylist from './OwnPlaylist.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import Coverage from './Coverage.svelte'
@@ -312,6 +313,8 @@
       </div>
     </header>
 
+    {#if exportCount}{#key detail.id}<div class="clubcheck"><ClubCheck playlists={[detail.id]} /></div>{/key}{/if}
+
     <div class="summary">
       <Coverage counts={detail.counts} height={12} active={show === 'all' ? null : show} onpick={(s) => (show = show === s ? 'all' : s)} />
       <div class="filter">
@@ -457,6 +460,9 @@
 {/snippet}
 
 <style>
+  .clubcheck {
+    margin: var(--s-5) 0;
+  }
   .actions {
     display: flex;
     flex-wrap: wrap;

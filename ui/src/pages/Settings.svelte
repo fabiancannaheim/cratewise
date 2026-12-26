@@ -119,6 +119,15 @@
     }
   }
 
+  async function clubCheck() {
+    try {
+      await api.post('/api/jobs', { kind: 'analyze', params: { club: true } })
+      say('Club check queued: tracks not checked yet are read once more.')
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
   async function save() {
     try {
       const before = s?.config?.server.port
@@ -247,7 +256,8 @@
     {/if}
 
     <section>
-      <header><h2>Music folders</h2><button class="primary" disabled={!roots.length} onclick={scan}><ScanSearch size={14} /> Scan now</button></header>
+      <header><h2>Music folders</h2><button class="primary" disabled={!roots.length} onclick={scan}><ScanSearch size={14} /> Scan now</button>
+<button onclick={clubCheck} title="Dropouts, long silences and bass that disappears in mono. Reads every track once that was analyzed before this check existed, so it takes about as long as the first analysis.">Club check for all tracks</button></header>
       <p class="intro">Cratewise only reads these folders. It moves a file only from the cleanup pages, after you confirm.</p>
       <ul class="roots">
         {#each roots as r (r.id)}

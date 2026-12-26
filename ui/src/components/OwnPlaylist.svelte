@@ -13,6 +13,7 @@
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import { exportToUsb } from '../lib/usb.svelte'
+  import ClubCheck from './ClubCheck.svelte'
   import Artwork from './Artwork.svelte'
   import EmptyState from './EmptyState.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
@@ -192,6 +193,8 @@
   </div>
 </header>
 
+{#if here.length}{#key detail.id}<div class="check"><ClubCheck playlists={[detail.id]} /></div>{/key}{/if}
+
 {#if !items.length}
   <EmptyState icon={ListMusic} title="Nothing in it yet" text="Select tracks in the Library, right-click and choose “Add to playlist…”, or press P.">
     <a class="button primary" href={href('library')}>Go to the library</a>
@@ -254,6 +257,9 @@
 {/if}
 
 <style>
+  .check {
+    margin: var(--s-5) 0;
+  }
   header {
     display: flex;
     gap: var(--s-6);

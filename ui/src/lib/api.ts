@@ -215,6 +215,18 @@ export type IssueItem = {
   }
 }
 
+/** Club check of playlists (POST /api/playlists/check). */
+export type ClubFound = {
+  id: number
+  artist: string | null
+  title: string
+  mix: string | null
+  duration_s: number | null
+  level: 'problem' | 'look'
+  reasons: { kind: string; text: string; at: number | null }[]
+}
+export type ClubCheck = { tracks: number; ready: number; unchecked: number[]; found: ClubFound[] }
+
 export type IssueKind = { kind: string; label: string; severity: string; open: number; ignored: number }
 
 export type Plan = {

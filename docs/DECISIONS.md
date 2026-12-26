@@ -1096,3 +1096,18 @@ Decision:
 - **Overview → What got filled** counts per detail what the files said, what was added and by whom.
   Values read from the file name, junk, and "Electronic" alone count as missing before.
 Result on the 178 test tracks without a real genre: a question for 153 instead of 113.
+
+## D-055 Club check: without clicks, and only on request for finished tracks
+2026-12-26 · accepted (plan: PLAN_UPGRADE.md 4)
+- **No `clicks`.** Clicks were added to 10 decoded test tracks: the best version found 49 % of the loud
+  ones and 14 % of the skips, and named 15 in a track that most likely has none. Drums look the same.
+- **`dropouts` is a warning, not a problem:** some producers cut to silence on purpose. It must be loud
+  right before and after, so fade-outs don't count.
+- **Bass in mono** is measured in 4 of every 20 seconds: same result to 0.01 dB in two tracks, about
+  0.15 s per minute of music more, instead of 0.8 s.
+- **Silence at the end isn't reported;** it harms nobody.
+- **Finished tracks are read again only on request** (`on_request` analyzers), per playlist or all.
+- **No new columns:** results stay in `analysis_runs.extra`; nothing filters by them yet.
+- **The check of a playlist uses the open issues,** so ignoring one counts there too.
+Limits: only 10 real tracks could be measured (none had a fault), so the limits rest on made-up
+faults. USER_TESTS 13 asks for the first real ones.

@@ -19,10 +19,11 @@ then the expensive ones. The UI shows which tracks still lack audio analysis.
 
 - One ffmpeg run per track (bundled binary, argument list, 180 s timeout), decoding at
   most the first 600 s (`MAX_DECODE_SECONDS`; DJ mixes are capped, `capped=True`).
-  `asplit` sends the audio two ways:
+  `asplit` sends the audio three ways:
   - `ebur128=peak=sample` on the original channels → integrated LUFS and sample peak,
     parsed from ffmpeg's log (stereo-correct; no pyloudnorm needed). True peak would cost
     ~1.2 s per track, more than everything else together;
+  - 4 of every 20 s below 150 Hz, once per channel and once added up → `astats` levels in the log (`club`);
   - mono float32 at 44.1 kHz to stdout → numpy (quality needs the full band). **Not
     clipped**: loud masters go above 1.0, and clipping adds distortion that hides cutoffs.
 - Decoded once per track per job (`AnalysisContext.audio()`), shared by all audio
@@ -104,12 +105,11 @@ density, spectral centroid (brightness). After every analyze job, `core/energy.p
 each feature into a library percentile and stores
 `energy = 0.5·rms + 0.3·onsets + 0.2·brightness`, so it's relative to the user's own music.
 
-## Planned: stereo, full-length checks, verdict confidence
+## club (M20, D-055)
 
-docs/PLAN_UPGRADE.md (M19, M20): a confidence for the quality verdict (cliff sharpness,
-floor distance, the same cliff in every part of the track); a `stereo` analyzer from a
-tiny extra output of the same ffmpeg run (both channels low-passed, 2 kHz) for bass lost
-in mono; dropouts, clicks and long silences over the whole decode.
+Dropouts (30 ms to 3 s below -90 dBFS, louder than -40 dB right before and after), silences (3 s
+inside, 5 s at the start) and bass lost in mono, all in `extra`. `on_request`: runs along when a
+track is decoded anyway; finished tracks are read again only when the user asks (`club: true`).
 
 ## quality
 

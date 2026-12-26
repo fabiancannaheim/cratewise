@@ -55,7 +55,7 @@ Quick win — issues `truncated` and `quiet`: built. Of 200 test tracks none is 
 M19 — Proof: built (D-051).
 Order agreed with the user on 2026-12-26: quarantine waits for busy files (done), M22 own playlists
 and USB page (built, D-052), M23 "Tidy folders" (merged, D-053),
-M24 better genres and "What got filled" (built, D-054). After that M20 (PLAN_UPGRADE.md 4), M21.
+M24 better genres and "What got filled" (built, D-054). M20 club check (built, D-055). After that M21.
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).
@@ -92,7 +92,8 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M22 Own playlists + USB page | ◐ built; waiting for the user's look (USER_TESTS 10) |
 | M23 Tidy folders | ◐ built; waiting for the user's try on the test copy (USER_TESTS 11) |
 | M24 Better genres, What got filled | ◐ built; waiting for the user's answers on Review (USER_TESTS 12) |
-| M20 Club check, M21 Upgrade loop | ☐ |
+| M20 Club check | ◐ built (D-055), without clicks; USER_TESTS 13 |
+| M21 Upgrade loop | ☐ |
 
 ## Reminders: the user still has to test
 

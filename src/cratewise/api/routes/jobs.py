@@ -43,6 +43,7 @@ class AnalyzeParams(BaseModel):
     cheap_only: bool = False
     retry_failed: bool = False
     track_ids: list[int] | None = None
+    club: bool = False  # also read finished tracks again for the club check (M20)
     force: bool = False  # re-run even up-to-date analyzers (only with track_ids)
 
     @model_validator(mode="after")

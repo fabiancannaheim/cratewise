@@ -4,9 +4,10 @@
   import { CircleCheck, TriangleAlert, Usb } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type Job, type Playlist } from '../lib/api'
-  import { bytes, count } from '../lib/format'
+  import { bytes, count, plural } from '../lib/format'
   import { ACTIVE, eta, jobState } from '../lib/jobs.svelte'
   import { usb, usbSummary, type Stick, type UsbPreview, type UsbResult } from '../lib/usb.svelte'
+  import ClubCheck from '../components/ClubCheck.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { href } from '../lib/router.svelte'
@@ -23,7 +24,6 @@
   const job = $derived<Job | null>(jobId === null ? null : (jobState.jobs.find((j) => j.id === jobId) ?? null))
   const running = $derived(jobId !== null && (!job || ACTIVE.includes(job.status)))
   const result = $derived(job?.status === 'completed' ? (job.result as unknown as UsbResult) : null)
-  const plural = (n: number, one: string) => `${count(n)} ${one}${n === 1 ? '' : 's'}`
 
   onMount(() => {
     // An export that already runs is shown again.
@@ -239,6 +239,7 @@
         {@render names(`${plural(preview.unplayable.length, 'track')} left out: the player can't play the format`, preview.unplayable)}
         {@render names(`${plural(preview.without_bpm.length, 'track')} not analyzed yet: no beat grid`, preview.without_bpm)}
       {/if}
+      {#if usb.picked.length}<ClubCheck playlists={usb.picked} auto />{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
           <div class="go">
             <button class="primary" disabled={!ready} onclick={start}>{preview?.tracks ? `Export ${plural(preview.tracks, 'track')}` : 'Export'}</button>
