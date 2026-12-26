@@ -115,7 +115,7 @@
     {#if children.length}
       <div class="kids">
         {#each children as c (c!.id)}
-          <a class="kid" href={href('genres', { g: c!.id })}>{c!.name} <span class="faint">{c!.tracks}</span></a>
+          <a class={['kid', { none: !c!.tracks }]} href={href('genres', { g: c!.id })}>{c!.name} <span class="faint">{c!.tracks}</span></a>
         {/each}
       </div>
     {/if}
@@ -234,8 +234,12 @@
     text-decoration: none;
     font-size: var(--t-2);
   }
+  .none {
+    color: var(--faint);
+    background: none;
+  }
   .kid:hover {
-    border-color: var(--accent);
+    background: var(--surface-3);
   }
   .charts {
     display: grid;

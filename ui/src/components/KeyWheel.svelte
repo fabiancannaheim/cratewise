@@ -134,7 +134,7 @@
     stroke-width: 3;
   }
   .dim {
-    opacity: 0.32;
+    opacity: 0.55;
   }
   text {
     fill: var(--text);

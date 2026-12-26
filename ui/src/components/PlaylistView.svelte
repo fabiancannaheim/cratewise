@@ -334,6 +334,7 @@
       <p class="hint">Is it the same song? Click <strong>Yes</strong> or <strong>No</strong>. Cratewise remembers the answer for every playlist.</p>
     {/if}
 
+    <div class="row columns"><span></span><span>In the playlist</span><span></span><span class="mine"><span class="gap" aria-hidden="true"></span>Your file</span></div>
     <ol class="rows">
       {#each items as it (it.position)}
         <li class={['row', it.match.status]} style:--tone={STATUS[it.match.status].color}>
@@ -566,6 +567,20 @@
     padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
     border-bottom: 1px solid var(--border);
   }
+  .columns,
+  .columns:hover {
+    padding-block: var(--s-2);
+    background: none;
+    color: var(--faint);
+  }
+  .gap {
+    flex: none;
+    width: calc(7.3rem + var(--s-4));
+  }
+  .mine {
+    display: flex;
+    gap: var(--s-4);
+  }
   .row:hover {
     background: color-mix(in srgb, var(--surface-2) 60%, transparent);
   }
@@ -618,10 +633,6 @@
   .file {
     min-width: 0;
     flex: 1;
-  }
-  .fmt {
-    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    font-size: var(--t-2);
   }
   .diff,
   .why {

@@ -18,7 +18,6 @@
     try {
       status = await api.get<SpotifyStatus>('/api/spotify/status')
       clientId = status.client_id
-      showSteps = !status.client_id
       onchange?.(status)
     } catch (e) {
       error = errorText(e)

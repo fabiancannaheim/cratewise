@@ -235,6 +235,14 @@
     align-items: center;
     color: var(--faint);
   }
+  @media (max-width: 1180px) {
+    .search {
+      flex-basis: 150px;
+    }
+    .search kbd {
+      display: none;
+    }
+  }
   .search > :global(svg) {
     position: absolute;
     left: 9px;

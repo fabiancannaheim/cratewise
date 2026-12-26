@@ -22,7 +22,7 @@
   const RIGHT = 10
   const BPM_H = 150
   const EN_H = 70
-  const GAP = 18
+  const GAP = 28
   const AXIS = 20
   const H = BPM_H + GAP + EN_H + AXIS
   const plotW = $derived(Math.max(10, width - LEFT - RIGHT))
@@ -35,7 +35,7 @@
   const yB = (b: number) => 8 + (BPM_H - 16) * (1 - (b - lo) / Math.max(1, hi - lo))
   const yE = (e: number) => BPM_H + GAP + EN_H * (1 - e)
   const bpmTicks = $derived.by(() => {
-    const step = niceTicks(hi - lo, 3)[1] || 5
+    const step = niceTicks(hi - lo, 5)[1] || 5
     const out: number[] = []
     for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) out.push(t)
     return out
@@ -128,7 +128,7 @@
     <path class="line" d={bpmLine} />
     {#each clashes as c (c.i)}
       <g class="clash">
-        <line x1={(x(c.i) + x(c.i - 1)) / 2} x2={(x(c.i) + x(c.i - 1)) / 2} y1={4} y2={BPM_H - 4} />
+        <line x1={(x(c.i) + x(c.i - 1)) / 2} x2={(x(c.i) + x(c.i - 1)) / 2} y1={BPM_H - 14} y2={BPM_H - 2} />
       </g>
     {/each}
     {#each points as p, i (p.position)}
@@ -154,6 +154,8 @@
     {#each points as p, i (p.position)}
       {#if p.energy !== null}
         <circle class="edot" cx={x(i)} cy={yE(p.energy)} r={hover === i ? 4.5 : 3} />
+      {:else if p.trackId === null}
+        <path class="gone" d="M{x(i) - 4},{yB((lo + hi) / 2) - 4}l8,8m0,-8l-8,8" />
       {/if}
     {/each}
 
@@ -184,6 +186,7 @@
   <p class="legend muted">
     Dots in key colours · <span class="clash-key"></span>
     {clashes.length ? `${clashes.length} key change${clashes.length === 1 ? '' : 's'} between neighbours that don't mix harmonically` : 'every key change between neighbours mixes harmonically'}
+    {#if points.some((p) => p.trackId === null)}· × missing{/if}
     · click a track to play it
   </p>
 </div>
@@ -193,6 +196,12 @@
 {/snippet}
 
 <style>
+  .gone {
+    fill: none;
+    stroke: var(--missing);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
   .flow {
     position: relative;
     width: 100%;
@@ -255,9 +264,8 @@
   }
   .clash line {
     stroke: var(--warn);
-    stroke-width: 1.5;
-    stroke-dasharray: 3 3;
-    opacity: 0.8;
+    stroke-width: 3;
+    stroke-linecap: round;
   }
   .cross {
     stroke: var(--faint);
@@ -290,13 +298,13 @@
     color: var(--warn);
   }
   .legend {
-    font-size: var(--t-1);
+    font-size: var(--t-2);
     margin: var(--s-3) 0 0;
   }
   .clash-key {
     display: inline-block;
     width: 14px;
-    border-top: 2px dashed var(--warn);
+    border-top: 3px solid var(--warn);
     vertical-align: middle;
     margin-right: var(--s-1);
   }

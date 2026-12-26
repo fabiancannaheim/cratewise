@@ -35,12 +35,14 @@
 <style>
   .picks {
     display: grid;
+    gap: var(--s-1) 0;
   }
   button {
     display: grid;
-    grid-template-columns: 84px 1fr 44px;
-    gap: var(--s-4);
-    min-height: 24px;
+    grid-template-columns: 1fr auto;
+    gap: var(--s-1) var(--s-4);
+    align-content: center;
+    min-height: 26px;
     padding: 0;
     border: 0;
     background: none;
@@ -65,8 +67,11 @@
     opacity: 0.45;
   }
   .track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: stretch;
     position: relative;
-    height: 8px;
+    height: 4px;
   }
   i {
     position: absolute;

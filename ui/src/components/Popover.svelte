@@ -111,7 +111,8 @@
     color: var(--text);
   }
   .set {
-    background: var(--accent-soft);
+    background: var(--accent-row);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
   }
   .set > button,
   .set > button:hover:not(:disabled) {
@@ -122,8 +123,10 @@
     font-weight: 600;
   }
   .wrap > .clear {
-    padding: 0 var(--s-3) 0 0;
-    color: var(--muted);
+    justify-content: center;
+    width: var(--control);
+    padding: 0;
+    color: var(--text);
   }
   .wrap > .clear:hover:not(:disabled) {
     color: var(--text);

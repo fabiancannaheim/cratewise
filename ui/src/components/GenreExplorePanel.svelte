@@ -2,7 +2,7 @@
   // Beside the genre universe: the song you picked (cover, play, details) and the
   // profile of the genre you're in: tempo, keys, decades, artists. Everything links on
   // to the Library with that filter.
-  import { Library, Pause, Play, Shuffle } from '@lucide/svelte'
+  import { Music, Library, Pause, Play, Shuffle } from '@lucide/svelte'
   import { api, type Counted } from '../lib/api'
 
   import { duration } from '../lib/format'
@@ -85,7 +85,7 @@
         {#if star.art}
           <img src={`/api/tracks/${star.id}/artwork?size=256`} alt="" width="96" height="96" />
         {:else}
-          <div class="noart" aria-hidden="true">♪</div>
+          <div class="noart" aria-hidden="true"><Music size={32} /></div>
         {/if}
         <button class="playbtn" onclick={() => onplay(star)} aria-label={playingThis ? 'Pause' : `Play ${star.title}`}>
           {#if playingThis}<Pause size={18} />{:else}<Play size={18} />{/if}
@@ -289,7 +289,7 @@
   .bar span {
     display: block;
     height: 100%;
-    background: var(--accent);
+    background: var(--wave-mid);
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
   .num {

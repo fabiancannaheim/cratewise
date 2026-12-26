@@ -26,9 +26,9 @@ export type Column = {
 export const COLUMNS: Column[] = [
   { id: 'art', label: 'Cover', width: 36, sort: null, align: 'center', kind: 'art', value: () => '' },
   { id: 'artist', label: 'Artist', width: 148, sort: 'artist', value: (t) => t.artist ?? '' },
-  { id: 'title', label: 'Title', width: 196, sort: 'title', value: (t) => t.title ?? t.filename },
-  { id: 'mix', label: 'Mix', width: 108, sort: 'mix', value: (t) => t.mix ?? '' },
-  { id: 'wave', label: 'Waveform', width: 118, sort: null, kind: 'wave', value: () => '' },
+  { id: 'title', label: 'Title', width: 176, sort: 'title', value: (t) => t.title ?? t.filename },
+  { id: 'mix', label: 'Mix', width: 122, sort: 'mix', value: (t) => t.mix ?? '' },
+  { id: 'wave', label: 'Waveform', width: 100, sort: null, kind: 'wave', value: () => '' },
   { id: 'bpm', label: 'BPM', width: 54, sort: 'bpm', align: 'right', value: (t) => f.bpm(t.bpm) },
   { id: 'key', label: 'Key', width: 46, sort: 'key', kind: 'key', value: (t) => showKey(t.key_camelot) },
   {
@@ -58,11 +58,11 @@ export const COLUMNS: Column[] = [
     value: (t) => (t.quality_verdict ? (f.VERDICTS[t.quality_verdict]?.label ?? t.quality_verdict) : ''),
   },
   { id: 'year', label: 'Year', width: 46, sort: 'year', align: 'right', value: (t) => (t.year ? String(t.year) : '') },
-  { id: 'label', label: 'Label', width: 116, sort: 'label', value: (t) => t.label ?? '' },
+  { id: 'label', label: 'Label', width: 128, sort: 'label', value: (t) => t.label ?? '' },
   {
     id: 'genre',
     label: 'Genre',
-    width: 128,
+    width: 140,
     sort: 'genre',
     value: (t) => shortGenres(t.genre_names),
     title: (t) => t.genre_names ?? '',

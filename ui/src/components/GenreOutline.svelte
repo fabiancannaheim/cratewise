@@ -137,6 +137,7 @@
   <div class="toplevel" role="region" aria-label="Drop to make top-level" ondragover={(e) => e.preventDefault()} ondrop={makeTop}>Make it a top-level genre</div>
 {/if}
 
+<div class="row columns" aria-hidden="true"><span class="spacer"></span><span class="num">Songs</span><span class="num">Direct</span><span class="actspace"></span></div>
 <ul class="tree" role="tree" aria-label="Genre tree">
   {#each rootNodes.filter((n) => !visible || visible.has(n.id)) as n (n.id)}
     {@render node(n, null, 0)}
@@ -146,7 +147,7 @@
 {#snippet node(n: GenreNode, parent: GenreNode | null, depth: number)}
   <li role="treeitem" aria-expanded={n.children.length ? open.has(n.id) || !!visible : undefined} aria-selected="false">
     <div
-      class={['row', { drop: dropOn === n.id, hit: matches?.has(n.id) }]}
+      class={['row', { drop: dropOn === n.id, hit: matches?.has(n.id), none: !n.tracks }]}
       style:padding-left={`${depth * 1.25 + 0.25}rem`}
       draggable="true"
       role="group"
@@ -206,12 +207,13 @@
       {#if parent && n.redundant_parents.includes(parent.id)}
         <span class="warn small" title="This genre is already below it through another parent; this link changes nothing.">redundant</span>
       {/if}
-      {#each n.aliases.slice(0, 4) as a (a)}<span class="chip">{a}</span>{/each}
-      {#if n.aliases.length > 4}<span class="faint small">+{n.aliases.length - 4}</span>{/if}
+      {#each n.aliases.slice(0, 2) as a (a)}<span class="chip">{a}</span>{/each}
+      {#if n.aliases.length > 2}<span class="faint small" title={n.aliases.slice(2).join(', ')}>+{n.aliases.length - 2}</span>{/if}
       {#if n.bpm_hint}<span class="faint small">{n.bpm_hint[0]}–{n.bpm_hint[1]} BPM</span>{/if}
       <span class="spacer"></span>
       <span class="weight" aria-hidden="true"><i style:width="{(100 * n.tracks) / most}%" style:background={colour(n.id)}></i></span>
-      <span class="num muted" title="Tracks in or below · directly">{n.tracks.toLocaleString()}{#if n.direct !== n.tracks}{' '}<span class="faint">· {n.direct.toLocaleString()}</span>{/if}</span>
+      <span class="num muted" title="Songs in this genre or below it">{n.tracks.toLocaleString()}</span>
+      <span class="num faint" title="Songs directly in this genre">{n.direct.toLocaleString()}</span>
       <span class="acts">
         <button class="icon tiny" title="Rename" aria-label={`Rename ${n.name}`} onclick={() => ((editing = n.id), (draft = n.name))}><Pencil size={13} /></button>
         <button class="icon tiny" title="Add a genre below" aria-label={`Add a genre below ${n.name}`} onclick={() => (panel = { id: n.id, kind: 'child' })}><Plus size={14} /></button>
@@ -320,6 +322,21 @@
   .row.hit .name {
     color: var(--accent);
   }
+  .none .name {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .columns {
+    min-height: 0;
+    color: var(--faint);
+  }
+  .columns:hover {
+    background: none;
+  }
+  .actspace {
+    width: 128px;
+    flex: none;
+  }
   .name {
     color: var(--text);
     font-weight: 500;
@@ -373,6 +390,9 @@
     font-variant-numeric: tabular-nums;
   }
   .acts {
+    width: 128px;
+    flex: none;
+    justify-content: flex-end;
     display: inline-flex;
     gap: var(--s-1);
     opacity: 0;

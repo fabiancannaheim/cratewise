@@ -15,6 +15,7 @@
     reload = 0,
     bpm = null,
     energy = null,
+    range = null,
     onselect,
     onopen,
   }: {
@@ -23,11 +24,13 @@
     /** Selected tempo and energy (steps 0-9), as set in the filters. */
     bpm?: [number, number] | null
     energy?: [number, number] | null
+    /** Tempo axis, when another chart shares it. */
+    range?: [number, number] | null
     onselect: (bpm: [number, number] | null, energy: [number, number] | null) => void
     onopen: (id: number) => void
   } = $props()
 
-  const LEFT = 34
+  const LEFT = 32
   const BOTTOM = 22
   const TOP = 8
   const RIGHT = 12
@@ -66,6 +69,7 @@
 
   // The tempo axis covers the bulk of the library; the few beyond sit at the edges.
   const span = $derived.by((): [number, number] => {
+    if (range) return range
     if (!dots.length) return [110, 140]
     const s = dots.map((d) => d.bpm).sort((a, b) => a - b)
     const lo = Math.floor(s[Math.floor(s.length * 0.01)] / 5) * 5 - 2
@@ -115,7 +119,7 @@
       for (const d of dots) if (!inside(d)) dot(g, d, r * 0.85, colour(d))
     }
     g.globalAlpha = 1
-    const halo = r * 5
+    const halo = r * 3.8
     for (const d of front) g.drawImage(glow(colour(d)), X(d.bpm) - halo, Y(d.energy) - halo, halo * 2, halo * 2)
     g.globalAlpha = 0.95
     for (const d of front) dot(g, d, r, colour(d))

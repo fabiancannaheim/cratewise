@@ -168,30 +168,30 @@
         <p>Every chart opens the tracks behind it. <a href={href('library')} onclick={() => localStorage.setItem('cratewise.library-view', 'explore')}>Explore them all together</a></p>
       </header>
       <div class="tempo">
-        <h3>Tempo</h3>
-        <RangeBars data={bins(f.bpm, f.bpm)} onselect={(r) => open(bpmChange(r))} label="Tempo" name={(x) => `${x} BPM`} color={() => 'var(--wave-low)'} mirror height={180} />
+        <h3>Tempo, BPM</h3>
+        <RangeBars data={bins(f.bpm, f.bpm)} onselect={(r) => open(bpmChange(r))} label="Tempo" name={(x) => `${x} BPM`} color={() => 'var(--wave-low)'} mirror height={150} />
       </div>
       <div class="keys">
         <h3>Keys</h3>
-        <KeyWheel counts={byValue(f.key)} size={330} onpick={(key) => open({ key })} />
+        <KeyWheel counts={byValue(f.key)} size={296} onpick={(key) => open({ key })} />
       </div>
       <div class="energy">
         <h3>Energy</h3>
-        <RangeBars data={bins(f.energy, f.energy, 0, 9)} onselect={(r) => open(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={130} />
+        <RangeBars data={bins(f.energy, f.energy, 0, 9)} onselect={(r) => open(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={104} />
       </div>
       <div class="years">
         <h3>Year released</h3>
         {#if f.year.length}
-          <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--wave-mid)'} height={130} every={f.year.length > 40 ? 10 : 5} />
+          <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--wave-mid)'} height={104} every={f.year.length > 40 ? 10 : 5} />
         {:else}<p>No year tags.</p>{/if}
       </div>
       <div class="genres">
         <h3>Genres <a href={href('genres')}>Genre map</a></h3>
-        <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={250} rows={8} />
+        <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={196} rows={6} />
       </div>
       <div class="growth">
         <h3>How it grew</h3>
-        {#if ins.added_by_month.length}<GrowthChart data={ins.added_by_month} height={170} />{:else}<p>No file dates.</p>{/if}
+        {#if ins.added_by_month.length}<GrowthChart data={ins.added_by_month} height={190} />{:else}<p>No file dates.</p>{/if}
       </div>
       <div class="sound">
         <h3>Sound quality</h3>
@@ -221,7 +221,7 @@
     display: grid;
     grid-template-columns: 1.1fr 1fr;
     gap: var(--s-9);
-    padding-bottom: var(--s-8);
+    padding-bottom: var(--s-6);
   }
   h1 {
     margin: 0;
@@ -268,7 +268,7 @@
   }
   .next button {
     width: 100%;
-    min-height: 44px;
+    min-height: 36px;
     padding: 0 var(--s-4);
     margin-left: calc(var(--s-4) * -1);
     gap: var(--s-5);
@@ -299,8 +299,8 @@
   .shape {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: var(--s-8);
-    padding-top: var(--s-7);
+    gap: var(--s-7) var(--s-8);
+    padding-top: var(--s-6);
     border-top: 1px solid var(--border);
   }
   .shape header {
@@ -314,7 +314,7 @@
     font-size: var(--t-6);
   }
   h3 {
-    margin: 0 0 var(--s-5);
+    margin: 0 0 var(--s-4);
     color: var(--muted);
     display: flex;
     gap: var(--s-5);
@@ -324,24 +324,23 @@
     font-size: var(--t-3);
   }
   .tempo {
-    grid-column: 1 / 8;
+    grid-column: 1 / 9;
   }
   .keys {
-    grid-column: 8 / 13;
+    grid-column: 9 / 13;
     grid-row: 2 / 4;
-    justify-self: center;
   }
   .energy {
     grid-column: 1 / 4;
   }
   .years {
-    grid-column: 4 / 8;
+    grid-column: 4 / 9;
   }
   .genres {
-    grid-column: 1 / 7;
+    grid-column: 1 / 9;
   }
   .growth {
-    grid-column: 7 / 13;
+    grid-column: 9 / 13;
   }
   .sound,
   .files {

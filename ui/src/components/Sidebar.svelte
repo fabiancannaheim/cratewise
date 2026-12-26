@@ -121,7 +121,7 @@
     gap: var(--s-2);
     padding: var(--s-3) 0 var(--s-2);
     border-radius: var(--radius);
-    font-size: var(--t-1);
+    font-size: var(--t-2);
     line-height: 1.2;
     color: var(--muted);
     text-decoration: none;
@@ -148,6 +148,7 @@
     background: var(--accent);
   }
   em {
+    font-size: var(--t-1);
     position: absolute;
     top: 1px;
     left: 35px;

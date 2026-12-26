@@ -89,12 +89,16 @@
     interrupted: 'tone-warn',
     cancelled: 'tone-muted',
   }
+
+  const STATUS_LABELS: Record<string, string> = {
+    queued: 'Waiting', running: 'Running', paused: 'Paused', completed: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted',
+  }
 </script>
 
 <div class="page">
   <PageHeader title="Jobs" subtitle="Scans and analyses run here in the background; you can keep working meanwhile." />
   <div class="buttons">
-    <button onclick={() => start('scan')}>Scan now</button>
+    <button class="primary" onclick={() => start('scan')}>Scan now</button>
     <button onclick={() => start('analyze')} title="New tracks, changed files and analyzers that got better"
       >Analyze new &amp; outdated</button
     >
@@ -115,9 +119,11 @@
               .retry_failed
               ? ' (retry)'
               : ''}</td>
-          <td class={tone[job.status] ?? ''}>{job.status}</td>
+          <td class={tone[job.status] ?? ''}>{STATUS_LABELS[job.status] ?? job.status}</td>
           <td class="progress-cell">
-            {#if job.total}
+            {#if job.total && job.status === 'completed'}
+              <span class="muted num">{job.done.toLocaleString()} {job.kind === 'scan' ? 'files' : 'done'}</span>
+            {:else if job.total}
               <div class="progress"><div style="width: {(100 * job.done) / job.total}%"></div></div>
               <span class="muted small">{job.done.toLocaleString()} / {job.total.toLocaleString()} {eta(job)}</span>
             {:else if ACTIVE.includes(job.status)}
@@ -128,7 +134,7 @@
             {summary(job)}
             {#if job.errors}
               <button class="link" onclick={() => toggle(job)}
-                >{job.errors.toLocaleString()} error{job.errors === 1 ? '' : 's'} {open === job.id ? '▴' : '▾'}</button
+                >{job.errors.toLocaleString()} error{job.errors === 1 ? '' : 's'}</button
               >
             {/if}
           </td>
@@ -180,7 +186,7 @@
   </table>
   <p class="muted small">
     Pausing stops after the tracks in progress; resuming continues where it stopped. A cancelled or interrupted
-    analysis keeps everything finished so far — "Analyze new &amp; outdated" picks up the rest.
+    analysis keeps everything finished so far; “Analyze new &amp; outdated” picks up the rest.
   </p>
 </div>
 

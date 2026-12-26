@@ -47,6 +47,8 @@
   } = $props()
 
   const ROW = 28
+  /** More than the sort order narrows the list. */
+  const filtered = $derived([...new URLSearchParams(query).keys()].some((k) => k !== 'sort' && k !== 'order'))
   const PAGE = 200
   const OVERSCAN = 15
   const PLAY_W = 28
@@ -332,6 +334,10 @@
       <p class="muted">Remove one of them above, or start over.</p>
       {#if onreset && query}<button onclick={onreset}>Show the whole library</button>{/if}
     </div>
+  {:else if onreset && filtered && total && (total + 4) * ROW < height}
+    <p class="end" style:top="{(total + 1.6) * ROW}px">
+      That's all {total.toLocaleString()} that match. <button class="link" onclick={onreset}>Show the whole library</button>
+    </p>
   {/if}
 </div>
 
@@ -483,6 +489,14 @@
   }
   .playbtn.playing {
     color: var(--accent);
+  }
+  .end {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin: 0;
+    text-align: center;
+    color: var(--faint);
   }
   .msg {
     position: absolute;

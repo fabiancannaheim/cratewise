@@ -126,7 +126,9 @@
   }
   const inside = $derived.by(() => {
     if (!tree) return []
-    const ids = centre === null ? tree.nodes.filter((n) => !n.parents.length).map((n) => n.id) : (genreState.byId.get(centre)?.children ?? [])
+    const tops = tree.nodes.filter((n) => !n.parents.length && n.tracks)
+    // One umbrella genre says nothing: list what is below it.
+    const ids = centre === null ? (tops.length === 1 ? tops[0].children : tops.map((n) => n.id)) : (genreState.byId.get(centre)?.children ?? [])
     return ids
       .map((i) => genreState.byId.get(i))
       .filter((n): n is GenreNode => !!n && n.tracks > 0)
@@ -244,23 +246,27 @@
                   onplay={(s, sibs) => playStar(s, sibs)}
                 />
               </div>
-              {#if inside.length}
-                <nav class="inside" aria-label={centre === null ? 'Top-level genres' : `Inside ${sel?.name ?? ''}`}>
-                  {#each inside as n (n.id)}
-                    <button class="gchip" onclick={() => zoom(n.id)}>
-                      <span class="dot" style:background={swatch(n.id)}></span>{n.name} <span class="muted">{n.tracks.toLocaleString()}</span>
-                    </button>
-                  {/each}
-                  {#if centre === null && tree.no_genre}
-                    <button class="gchip" onclick={() => zoom(0)}><span class="dot none"></span>No genre <span class="muted">{tree.no_genre.toLocaleString()}</span></button>
-                  {/if}
-                </nav>
-              {/if}
               {#if universe?.sampled}
                 <p class="small muted">Showing {universe.stars.length.toLocaleString()} of {universe.total.toLocaleString()} songs as dots; bubble sizes count all.</p>
               {/if}
             </div>
-            <GenreExplorePanel focus={centre} {star} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
+            <div class="side">
+              <GenreExplorePanel focus={centre} {star} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
+              {#if inside.length}
+                <nav class="inside" aria-label={centre === null ? 'Top-level genres' : `Inside ${sel?.name ?? ''}`}>
+                  {#each inside as n (n.id)}
+                    <button class="ghost" onclick={() => zoom(n.id)}>
+                      <span>{n.name}</span><span class="muted">{n.tracks.toLocaleString()}</span>
+                      <i style:width="{(100 * n.tracks) / Math.max(1, ...inside.map((x) => x.tracks))}%" style:background={swatch(n.id)}></i>
+                    </button>
+                  {/each}
+                  {#if centre === null && tree.no_genre}
+                    <button class="ghost" onclick={() => zoom(0)}><span>No genre</span><span class="muted">{tree.no_genre.toLocaleString()}</span>
+                      <i style:width="{(100 * tree.no_genre) / Math.max(1, ...inside.map((x) => x.tracks))}%" style:background="var(--series-other)"></i></button>
+                  {/if}
+                </nav>
+              {/if}
+            </div>
           </div>
         {:else}
           <div class="mapwrap">
@@ -339,34 +345,25 @@
     place-items: center;
   }
   .inside {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-    margin-top: var(--s-4);
+    display: grid;
+    margin-top: var(--s-5);
   }
-  .gchip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-3);
-    font-size: var(--t-2);
-    padding: var(--s-1) var(--s-4);
-    border-radius: var(--r-full);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
+  .inside button {
+    position: relative;
+    justify-content: space-between;
+    padding: 0 0 var(--s-2);
+    min-height: 34px;
+    font-weight: 400;
   }
-  .gchip:hover {
-    background: var(--surface-3);
-  }
-  .dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    flex: none;
-  }
-  .dot.none {
-    background: var(--series-other);
+  .inside i {
+    position: absolute;
+    left: 0;
+    bottom: 2px;
+    height: 3px;
+    border-radius: var(--radius-sm);
   }
   .pad {
+    max-width: 1040px;
     padding: var(--s-5);
   }
 </style>

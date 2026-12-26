@@ -35,6 +35,7 @@
     padding: var(--s-2) var(--s-3);
     border-radius: var(--radius-sm);
     color: var(--text);
+    text-decoration: none;
   }
   a:hover {
     background: var(--surface-2);
@@ -56,7 +57,7 @@
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
   a:hover .fill {
-    background: var(--accent-hover);
+    background: var(--chart-hot);
   }
   .n {
     text-align: right;

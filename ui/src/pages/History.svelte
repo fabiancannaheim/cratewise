@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { History as HistoryIcon } from '@lucide/svelte'
+  import EmptyState from '../components/EmptyState.svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -123,6 +125,7 @@
     <button disabled={!folder?.exists} onclick={openFolder}>Open quarantine folder</button>
   </section>
 
+  {#if batches.length}
   <table class="plain">
     <thead>
       <tr><th>When</th><th>What</th><th>Files</th><th>Size</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
@@ -132,7 +135,7 @@
         <tr>
           <td class="nowrap">{f.date(b.created_at)}</td>
           <td>
-            <button class="link" onclick={() => toggle(b)}>{b.label ?? b.action} {open === b.batch_id ? '▴' : '▾'}</button>
+            <button class="link" onclick={() => toggle(b)}>{b.label ?? b.action}</button>
           </td>
           <td>{f.count(b.files)}</td>
           <td class="nowrap">{f.bytes(b.bytes)}</td>
@@ -172,13 +175,12 @@
             </td>
           </tr>
         {/if}
-      {:else}
-        {#if loaded}
-          <tr><td colspan="6" class="muted">Nothing moved yet. Files you remove on the Duplicates or Issues pages show up here.</td></tr>
-        {/if}
       {/each}
     </tbody>
   </table>
+  {:else if loaded}
+    <EmptyState icon={HistoryIcon} title="Nothing moved yet" text="Files you remove on Duplicates or Issues are listed here, and you can put them back at any time." />
+  {/if}
 </div>
 
 <style>
@@ -188,7 +190,6 @@
     align-items: flex-start;
     justify-content: space-between;
     margin-bottom: var(--s-5);
-    max-width: 980px;
   }
   .qfolder p {
     margin: var(--s-3) 0 0;
