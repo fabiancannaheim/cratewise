@@ -114,6 +114,22 @@ test('resolve a duplicate, then undo it', async ({ page }) => {
   await expect(page.getByText(/put back/).first()).toBeVisible()
 })
 
+test('quarantine the track that is playing', async ({ page }) => {
+  await openLibrary(page, '?q=Kaltwasser')
+  const before = await present(page)
+  await rows(page).getByRole('gridcell').nth(3).hover()
+  await rows(page).getByTitle('Preview').first().click()
+  await expect(page.locator('footer').getByRole('button', { name: 'Pause' })).toBeVisible()
+  await rows(page).getByRole('gridcell').nth(3).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /^Move to quarantine/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Move \d+ file/ }).click()
+  await expect(page.getByText(/^Moved 1 file/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('footer').getByRole('button', { name: /^(Pause|Play)$/ })).toHaveCount(0)
+  expect(await present(page)).toBe(before - 1)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText(/^Put back 1 file/)).toBeVisible()
+})
+
 test('change a setting and keep it', async ({ page }) => {
   await page.goto('/#/settings')
   const advanced = page.getByRole('button', { name: /^Advanced/ })

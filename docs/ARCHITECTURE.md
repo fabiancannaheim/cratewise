@@ -238,7 +238,9 @@ The DB lives in `platformdirs.user_data_dir("cratewise")/cratewise.sqlite3`; log
 - **Binaries:** `ffmpeg` and `fpcalc` are looked up in this order: bundled `bin/` →
   configured path → system PATH. The settings screen shows which one is used.
 - **Locked files:** Windows may refuse to move a file that's open (e.g. in Rekordbox).
-  Report it clearly ("file is in use"), skip it, let the user retry.
+  Cratewise unloads the track from its own player first, then keeps trying for 6 seconds (it is
+  often a virus scanner, kDrive or its own listening). After that: report it clearly ("file is
+  in use"), skip it, let the user retry.
 - **Cloud placeholders:** OneDrive/Dropbox/kDrive (Lite Sync) "online-only" files must not be force-
   downloaded by a scan. Detect via file attributes on Windows
   (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` / `FILE_ATTRIBUTE_OFFLINE`) and mark them

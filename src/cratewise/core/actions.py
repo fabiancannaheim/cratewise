@@ -23,6 +23,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -39,6 +40,10 @@ QUARANTINE_DIRNAME = "_cratewise_quarantine"
 PARTIAL_SUFFIX = ".cratewise-partial"
 RESTORED_SUFFIX = " (restored)"
 _HASH_CHUNK = 1024 * 1024
+# Windows won't move a file that something is reading. Often that is over in a moment:
+# Cratewise's own listening, a virus scanner, kDrive.
+BUSY_WAIT_S = 6.0
+BUSY_STEP_S = 0.2
 
 
 class ActionError(ValueError):
@@ -102,9 +107,27 @@ def same_content(a: Path, b: Path) -> bool:
         return False
 
 
+def _busy(e: OSError) -> bool:
+    """Opened by someone else right now (Windows errors 32 and 33), not forbidden."""
+    return getattr(e, "winerror", None) in (32, 33)
+
+
+def _when_free(step: Callable[[], None]) -> None:
+    """Do it, and while the file is in use, try again for a few seconds."""
+    end = time.monotonic() + BUSY_WAIT_S
+    while True:
+        try:
+            step()
+            return
+        except OSError as e:
+            if not _busy(e) or time.monotonic() >= end:
+                raise
+        time.sleep(BUSY_STEP_S)
+
+
 def describe_error(e: OSError) -> str:
     """A sentence for the user. Windows reports a file opened elsewhere as error 32."""
-    if getattr(e, "winerror", None) in (32, 33) or isinstance(e, PermissionError):
+    if _busy(e) or isinstance(e, PermissionError):
         return (
             "The file is in use or protected (maybe open in Rekordbox or a player). "
             "Close it and try again."
@@ -131,7 +154,7 @@ def move_file(src: Path, dst: Path, cross_volume: bool | None = None) -> None:
         cross_volume = not same_volume(src, dst.parent)
     if not cross_volume:
         try:
-            _rename_no_overwrite(src, dst)
+            _when_free(lambda: _rename_no_overwrite(src, dst))
             return
         except OSError as e:
             if e.errno != errno.EXDEV:
@@ -147,12 +170,12 @@ def _copy_verify_remove(src: Path, dst: Path) -> None:
         shutil.copy2(_lp(src), _lp(tmp))
         if not same_content(src, tmp):
             raise OSError(errno.EIO, "the copy doesn't match the original")
-        _rename_no_overwrite(tmp, dst)
+        _when_free(lambda: _rename_no_overwrite(tmp, dst))
     except BaseException:
         _remove_quietly(tmp)
         raise
     try:
-        _lp(src).unlink()
+        _when_free(lambda: _lp(src).unlink())
     except OSError:
         # Couldn't remove the original: take back the copy, the file stays where it was.
         _remove_quietly(dst)

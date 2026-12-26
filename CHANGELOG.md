@@ -27,6 +27,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
   silent there. On Duplicates, "Hear the difference" does it for all copies of a song.
 - **Two new checks on Issues:** files that are cut off, and tracks much quieter than the rest, with the
   gain they need.
+- Fixed: a file that was being read for a moment, or was loaded in the player, couldn't be moved to
+  quarantine on Windows. Cratewise now unloads it and waits a few seconds.
 - Fixed: Escape closes a dialog also after you clicked on its text.
 - Fixed: genres you set on a copy were not passed on when that copy was cleaned up.
 - Settings are saved as you change them.
