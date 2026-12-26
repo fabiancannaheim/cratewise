@@ -18,6 +18,7 @@
   import PlayIcon from './PlayIcon.svelte'
   import QualityIcon from './QualityIcon.svelte'
   import Skeleton from './Skeleton.svelte'
+  import SoundProfile, { type Heard } from './SoundProfile.svelte'
   import Transport from './Transport.svelte'
   import Volume from './Volume.svelte'
   import Spectrum from './Spectrum.svelte'
@@ -85,6 +86,24 @@
       .catch(() => {})
   })
   const mixList = $derived(fromList(mixes))
+
+  // What the sound models heard (M13), and the closest tracks. Empty until they have run.
+  let heard = $state<Heard | null>(null)
+  let alike = $state<Track[]>([])
+  $effect(() => {
+    const id = trackId
+    heard = null
+    alike = []
+    api
+      .get<{ sound: Heard | null; similar: Track[] }>(`/api/tracks/${id}/sound`)
+      .then((r) => {
+        if (id !== trackId) return
+        heard = r.sound
+        alike = r.similar
+      })
+      .catch(() => {})
+  })
+  const alikeList = $derived(fromList(alike))
 
   async function load(id: number) {
     error = null
@@ -156,7 +175,7 @@
   }
 </script>
 
-{#snippet small(x: Playing, list: ReturnType<typeof fromList>, facts: 'mix' | 'copy', m?: (typeof copies)[number])}
+{#snippet small(x: Playing, list: ReturnType<typeof fromList>, facts: 'mix' | 'copy' | 'alike', m?: (typeof copies)[number])}
   <li>
     <button class="cover" aria-label="Play {x.title}" onclick={() => play(x, { list })}>
       <Artwork trackId={x.id} size={30} seed={x.artist} radius="var(--radius-sm)" />
@@ -280,6 +299,10 @@
               <h3>Other copies <a href={href('duplicates')}>Compare</a></h3>
               <ul class="list">{#each copies as m (m.id)}{@render small(m as unknown as Playing, copyList, 'copy', m)}{/each}</ul>
             {/if}
+            {#if alike.length}
+              <h3>Sounds like this <a href={href('library', { like: t.id, sort: 'like' })}>Show all</a></h3>
+              <ul class="list">{#each alike.slice(0, 3) as x (x.id)}{@render small(x, alikeList, 'alike')}{/each}</ul>
+            {/if}
             {#if mixes.length}
               <h3>Mixes well with this</h3>
               <ul class="list">{#each mixes as x (x.id)}{@render small(x, mixList, 'mix')}{/each}</ul>
@@ -296,6 +319,7 @@
           </div>
         {:else if tab === 'sound'}
           <div>
+            {#if heard}<SoundProfile {heard} />{/if}
             {#if showSpectrum}<Spectrum trackId={t.id} />{:else}
               <p class="muted">The spectrum shows how high the sound reaches, and whether a lossless file was made from an MP3.</p>
               <button onclick={() => (showSpectrum = true)}>Show spectrum</button>
@@ -508,7 +532,9 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-content: start;
     gap: var(--s-7);
-    padding: var(--s-5) 0;
+    padding: var(--s-5) 0 var(--s-6);
+    /* Fades out at the bottom: there may be more to scroll to. */
+    mask-image: linear-gradient(black calc(100% - var(--s-6)), transparent);
   }
   .panel > * {
     min-width: 0;

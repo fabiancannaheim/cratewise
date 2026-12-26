@@ -85,10 +85,31 @@ def _genre_counts(conn: sqlite3.Connection, query: TrackQuery) -> list[dict[str,
     return [{"value": g, "n": n} for g, n in sorted(counts.items())]
 
 
+def _kinds(conn: sqlite3.Connection, count: int = 8) -> list[str]:
+    """The genres that get a colour of their own on the sound map: the most common ones in
+    the whole library, whatever is filtered, so a filter never repaints a dot. Top-level
+    genres ("Electronic") say too little and stay neutral."""
+    rows = conn.execute(
+        """
+        SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
+        JOIN tracks t ON t.id = tg.track_id
+        WHERE t.status = 'present' AND t.sound_x IS NOT NULL
+          AND (tg.source = 'model' AND tg.status = 'review' OR tg.shown = 1 AND NOT EXISTS (
+            SELECT 1 FROM track_genres m WHERE m.track_id = t.id AND m.source = 'model'
+              AND m.status = 'review'))
+          AND EXISTS (SELECT 1 FROM genre_parents p WHERE p.child_id = g.id)
+        GROUP BY g.id ORDER BY COUNT(DISTINCT t.id) DESC, g.id LIMIT ?
+        """,
+        (count,),
+    ).fetchall()
+    return sorted(r[0] for r in rows)
+
+
 def song_map(conn: sqlite3.Connection, query: TrackQuery, limit: int = MAP_LIMIT) -> dict[str, Any]:
-    """Tracks as dots for the tempo / energy map, an even sample when there are too many.
-    Tempo and energy filters are left out: they are the map's own axes."""
-    own = {**_CHARTS["bpm"][1], **_CHARTS["energy"][1]}
+    """Tracks as dots for the song map, by tempo and energy or by sound; an even sample when
+    there are too many. Tempo, energy and sound area filters are left out: they are the map's
+    own axes, and the map shows them as a selection."""
+    own = {**_CHARTS["bpm"][1], **_CHARTS["energy"][1], "sound_box": None}
     where, args = build_where(replace(query, **own))
     known = "t.bpm IS NOT NULL AND t.energy IS NOT NULL"
     where = f"{where} AND {known}" if where else f" WHERE {known}"
@@ -98,7 +119,11 @@ def song_map(conn: sqlite3.Connection, query: TrackQuery, limit: int = MAP_LIMIT
         ids = [ids[int(i * total / limit)] for i in range(limit)]
     rows = conn.execute(
         "SELECT id, bpm, energy, key_camelot, artist, title, mix, duration_s, has_artwork,"
-        f" filename FROM tracks WHERE id IN ({', '.join('?' * len(ids))}) ORDER BY id",
+        f" filename, genre_names, sound_x, sound_y,"
+        " (SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
+        "  WHERE tg.track_id = tracks.id AND tg.source = 'model' AND tg.status = 'review'"
+        "  LIMIT 1) AS sounds_like FROM tracks"
+        f" WHERE id IN ({', '.join('?' * len(ids))}) ORDER BY id",
         ids,
     )
     dots = [
@@ -112,7 +137,12 @@ def song_map(conn: sqlite3.Connection, query: TrackQuery, limit: int = MAP_LIMIT
             "mix": r["mix"],
             "duration_s": r["duration_s"],
             "has_artwork": r["has_artwork"],
+            "genre": (r["genre_names"] or "").split(", ")[0] or None,
+            # A finer genre the sound models heard, not confirmed by the user.
+            "sounds_like": r["sounds_like"],
+            "x": r["sound_x"],
+            "y": r["sound_y"],
         }
         for r in rows
     ]
-    return {"dots": dots, "total": total, "sampled": total > limit}
+    return {"dots": dots, "total": total, "sampled": total > limit, "kinds": _kinds(conn)}

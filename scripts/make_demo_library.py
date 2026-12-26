@@ -421,6 +421,53 @@ def make_template(out: Path) -> None:
     )
     subprocess.run([sys.executable, "-c", code], input=playlist_csv().encode("utf-8"),
                    check=True, env=app_env(template))  # fmt: skip
+    pretend_to_listen(template / "data" / "cratewise.sqlite3")
+
+
+def pretend_to_listen(db_file: Path) -> None:
+    """Fill in what the sound models would hear (M13). The real ones can't be part of the
+    demo (licence, size), so this makes it up from genre and energy: alike genres get alike
+    sounds. Only ever used on the demo's own database."""
+    from cratewise.analyzers.sound import SIZES, SoundAnalyzer, pack
+    from cratewise.core import genres, sound_map
+    from cratewise.core.sound import COLUMNS, Sound
+    from cratewise.db import open_database, transaction
+
+    conn = open_database(db_file)
+    rng = np.random.default_rng(11)
+    kinds: dict[str, Any] = {}
+    with transaction(conn):
+        rows = conn.execute(
+            "SELECT id, genre_tag, energy, mtime_ns FROM tracks WHERE energy NOT NULL ORDER BY id"
+        ).fetchall()
+        for r in rows:
+            name = r["genre_tag"] or "Tech House"
+            kind = kinds.setdefault(name, rng.normal(size=SIZES[0]))
+            e = float(r["energy"])
+            v = (kind + rng.normal(0, 0.9, SIZES[0]) + e).astype(np.float32)
+            values = {c: round(float(rng.uniform(0.05, 0.95)), 3) for c in COLUMNS}
+            values["arousal"] = round(4 + 3 * e + float(rng.normal(0, 0.2)), 3)
+            values["valence"] = round(float(rng.uniform(4, 7)), 3)
+            sound = Sound(
+                values, v / np.linalg.norm(v),
+                np.zeros(SIZES[1], np.float32), np.zeros(SIZES[2], np.float32),
+            )  # fmt: skip
+            conn.execute(
+                f"UPDATE tracks SET {', '.join(f'{c} = ?' for c in COLUMNS)} WHERE id = ?",
+                [*(values[c] for c in COLUMNS), r["id"]],
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO track_blobs VALUES (?, 'sound', ?)", (r["id"], pack(sound))
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO analysis_runs (track_id, analyzer, version, status,"
+                " file_mtime_ns, ran_at, extra) VALUES (?, 'sound', ?, 'ok', ?, '2026-01-01', ?)",
+                (r["id"], SoundAnalyzer.version, r["mtime_ns"],
+                 json.dumps({"styles": [[name, 0.62], ["House", 0.21]]})),
+            )  # fmt: skip
+        genres.recompute(conn)
+    sound_map.update(conn)
+    conn.close()
 
 
 def main(argv: list[str] | None = None) -> int:

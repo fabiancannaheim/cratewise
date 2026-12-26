@@ -63,3 +63,14 @@ is waiting. Tell me the number and what you prefer if you want one changed.
 - **a) FAT32 (and HFS+) only, never one Rekordbox wrote to (chosen).** The XDJ-1000MK2 can't read
   exFAT and NTFS, so writing them would only disappoint at the club.
 - b) Write to any stick, with a warning.
+
+## 11. Sound models: how should the song map look when it is arranged by sound?
+
+- **a) A second arrangement of the song map in Explore, one click away; the dots fly over
+  (chosen).** One map to learn, and all filters work on both.
+- b) A page of its own. c) Replace the tempo and energy map.
+
+## 12. Sound models: may they set genres on their own?
+
+- **a) No, they only suggest; you answer on Review (chosen).** They are often right, not always.
+- b) Yes, for tracks without any genre. c) No suggestions at all.

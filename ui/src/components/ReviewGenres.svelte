@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Genre suggestions waiting for an answer (M15): today the tempo hints, e.g. "Slow
+  // Genre suggestions waiting for an answer (M15): the tempo hints, e.g. "Slow
   // House?" for a House track at 105 BPM. Grouped by genre so one click can answer many.
   import { Check, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
@@ -66,7 +66,7 @@
 {#if groups.length}
   <section class="genres">
     <h2>Genre suggestions <span class="muted small">{total.toLocaleString()} track{total === 1 ? '' : 's'}</span></h2>
-    <p class="muted small">The tempo fits a more specific genre. Say yes where it's right; “no” isn't asked again.</p>
+    <p class="muted small">The tempo fits a more specific genre, or it sounds like one. Say yes where it's right; “no” isn't asked again.</p>
     {#each groups as g (g.id)}
       <div class="card group">
         <div class="ghead">
@@ -79,12 +79,13 @@
           {/if}
         </div>
         <table class="plain">
-          <thead><tr><th>Track</th><th>Genre now</th><th class="num">BPM</th><th><span class="sr-only">Decide</span></th></tr></thead>
+          <thead><tr><th>Track</th><th>Genre now</th><th>Why</th><th class="num">BPM</th><th><span class="sr-only">Decide</span></th></tr></thead>
           <tbody>
             {#each g.items as it (it.track_id)}
               <tr>
                 <td><a href={href('library', { track: it.track_id })}>{it.artist ?? '?'} – {it.title ?? it.filename}{#if it.mix}{' '}<span class="muted">{it.mix}</span>{/if}</a></td>
-                <td class="muted small">{it.genre_names ?? ''}</td>
+                <td class="muted small">{it.genre_names ?? 'none'}</td>
+                <td class="muted small">{it.source === 'model' ? 'sounds like it' : 'the tempo fits'}</td>
                 <td class="num">{it.bpm ? Math.round(it.bpm) : ''}</td>
                 <td class="act">
                   <button class="small" aria-label={`Yes, ${it.title ?? it.filename} is ${g.name}`} onclick={() => decide(g.id, g.name, [it.track_id], true)}><Check size={13} /> Yes</button>
@@ -128,9 +129,12 @@
     width: 100%;
   }
   th:nth-child(2) {
-    width: 30%;
+    width: 24%;
   }
-  th:nth-child(4) {
+  th:nth-child(3) {
+    width: 8rem;
+  }
+  th:nth-child(5) {
     width: 11rem;
   }
   td {

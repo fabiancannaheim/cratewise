@@ -930,3 +930,35 @@ Decision:
 - Its own job lane: a long analysis never holds up an export.
 Consequences: only FAT32, FAT and HFS+ sticks. Sticks are recognised by the system's "removable"
 flag (Windows: also FAT32 USB disks).
+
+## D-047 Sound models: own columns, a sound map, and speed over overlap
+2026-12-26 · accepted
+Context: M13 (PLAN_ENRICH.md section 8). Q4: opt-in download, never bundled.
+Decision:
+- **New dependency `onnxruntime`** (MIT; wheels for Windows, macOS arm64 and Linux; about 17 MB on
+  Windows). It is imported only when the models run.
+- **15 files, 29 MB, from essentia.upf.edu**, each pinned by SHA-256. The licence must be accepted
+  first; the app stores when. The files sit in the data folder and can be deleted in Settings.
+- **Outputs go into columns of `tracks`, not `track_values`** (the plan said found values): they
+  are measurements like BPM and energy, have no tag to compete with, and must be sortable. The
+  user's own mood labels come with M17.
+- **All 400 styles, the 56 themes and the embedding are kept** per track (3.5 KB, blob `sound`),
+  so later features need no second listening (Q7).
+- **The mel spectrogram is our own code** with the settings from Essentia's source (Slaney mel,
+  linear triangles of equal area, `log10(1 + 10000 x)`) and the fade-out of its resampler
+  (7.0-7.75 kHz). It agrees with the values in Essentia's own test to 0.012
+  (`scripts/check_sound_mel.py`). Answers Q5; no Linux run needed.
+- **Pieces don't overlap** (Essentia's do). 1.2 s instead of 4 s per track (3.2 s when four
+  tracks run at once on a laptop); the embedding stays
+  0.9996 alike, arousal and valence move by 0.06 and 0.04 on average (scale 1-9).
+- **A style only ever asks** ("Tech House?" on Review), from 30 % sure, when the track has no genre
+  or the style is a finer one below its genre. It never sets a genre.
+- **Colours on the sound map** are the 8 most common genres of the whole library, and a finer genre
+  the models heard counts before a tag like "Electronic" (shown as "sounds like").
+- **The sound map** is our own small layout (nearest neighbours, after UMAP) in numpy instead of
+  `umap-learn`, which would bring numba and LLVM (over 100 MB). 2 s for 2,500 tracks, 25 s for
+  30,000. New tracks slot in beside the ones they sound like; the map is only drawn again when
+  more than 15 % are new, so places the user knows stay put.
+Consequences: `sound` isn't in the analyzer registry; the analyze job adds it when the models are
+there. Danceability and "electronic" say almost nothing in a DJ's library (nearly all 1.0), so the
+app doesn't show them.

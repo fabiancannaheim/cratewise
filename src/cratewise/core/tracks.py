@@ -43,6 +43,9 @@ SORTS: dict[str, str] = {
     "quality": "t.quality_verdict",
     "cutoff": "t.cutoff_hz",
     "year": "t.year",
+    "arousal": "t.arousal",
+    "valence": "t.valence",
+    "voice": "t.voice",
     "added": "t.mtime_ns",  # file date on disk (see stats.year_added)
     "id": "t.id",
 }
@@ -83,6 +86,8 @@ class TrackQuery:
     genre_none: bool = False
     root_id: int | None = None
     ids: list[int] = field(default_factory=list)  # only these tracks (e.g. a selection)
+    like: list[int] | None = None  # tracks that sound like one, closest first (M13)
+    sound_box: tuple[float, float, float, float] | None = None  # part of the sound map
     statuses: list[str] = field(default_factory=lambda: ["present"])
     sort: str = "artist"
     desc: bool = False
@@ -182,6 +187,12 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     args += g_args
     if query.ids:
         in_list("t.id", query.ids)
+    if query.like is not None:
+        in_list("t.id", query.like or [-1])
+    if query.sound_box is not None:
+        where.append("t.sound_x BETWEEN ? AND ? AND t.sound_y BETWEEN ? AND ?")
+        x0, y0, x1, y1 = query.sound_box
+        args += [x0, x1, y0, y1]
     if query.root_id is not None:
         where.append("t.root_id = ?")
         args.append(query.root_id)
@@ -190,11 +201,15 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
 
 def search_tracks(conn: sqlite3.Connection, query: TrackQuery) -> tuple[list[dict[str, Any]], int]:
     """One page of matching tracks and the total number of matches."""
-    if query.sort not in SORTS:
+    if query.sort not in SORTS and query.sort != "like":
         raise QueryError(f"Can't sort by '{query.sort}' (known: {', '.join(SORTS)}).")
     where, args = build_where(query)
     (total,) = conn.execute(f"SELECT COUNT(*) FROM tracks AS t{where}", args).fetchone()
-    expr = SORTS[query.sort]
+    if query.sort == "like":  # the order of `like`
+        ranks = " ".join(f"WHEN {int(i)} THEN {n}" for n, i in enumerate(query.like or []))
+        expr = f"CASE t.id {ranks} END" if ranks else "t.id"
+    else:
+        expr = SORTS[query.sort]
     direction = "DESC" if query.desc else "ASC"
     # Empty values always go last, whichever direction; id keeps the order stable.
     order = f"({expr}) IS NULL, {expr} {direction}, t.id {direction}"

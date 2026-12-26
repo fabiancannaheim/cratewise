@@ -129,6 +129,30 @@ test('explore: charts filter each other and the list', async ({ page }) => {
   await expect.poll(() => total(page)).toBe(all)
 })
 
+test('sound: the map shows songs that sound alike, and finds more like one', async ({ page }) => {
+  await page.goto('/#/library')
+  await page.getByRole('button', { name: 'Explore', exact: true }).click()
+  await page.getByRole('group', { name: 'Arrange the songs by' }).getByRole('button', { name: 'Sound' }).click()
+  const map = page.getByRole('img', { name: /those that sound alike close together/ })
+  await expect(map).toBeVisible()
+  const b = (await map.boundingBox())!
+  await page.waitForTimeout(900) // the dots fly over
+  await page.mouse.move(b.x + 40, b.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 })
+  await page.mouse.up()
+  await expect(page).toHaveURL(/sound_box=/)
+  await page.getByRole('button', { name: 'Part of the sound map' }).click()
+  await expect(page).not.toHaveURL(/sound_box=/)
+
+  await page.goto('/#/library?track=3')
+  const deck = page.getByRole('region', { name: 'Track' })
+  await deck.getByRole('tab', { name: 'Overview' }).click()
+  await expect(deck.getByRole('heading', { name: /Sounds like this/ })).toBeVisible()
+  await deck.getByRole('link', { name: 'Show all' }).click()
+  await expect(page.getByRole('button', { name: /^Sounds like “/ })).toBeVisible()
+})
+
 test('the view is kept: list, split, explore', async ({ page }) => {
   await openLibrary(page)
   await page.getByRole('button', { name: 'Explore', exact: true }).click()

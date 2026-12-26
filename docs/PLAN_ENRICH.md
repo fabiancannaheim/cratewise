@@ -394,6 +394,12 @@ bassline" search). They would need the same ONNX, preprocessing and license chec
 - **M13 acceptance:** report how arousal correlates with energy on the test library. If
   a combined "intensity" is wanted later, it gets a new name and its own decision entry.
 
+**Measured in M13 (2026-12-26, 450 random tracks of the test copy):** arousal and our energy
+rank tracks almost independently (rank correlation 0.12; "aggressive" 0.23, "relaxed" -0.26,
+BPM 0.15). So arousal isn't a better energy, it says something else (how agitated the music feels,
+not how loud and dense it is). Both stay, side by side, never mixed. Of the 450 tracks 327 are
+only tagged "Electronic"; the models suggest a finer genre for 290.
+
 ## 10. LLM gap filler (M16)
 
 ### 10.1 Interface (provider-neutral)
@@ -601,11 +607,10 @@ Short form here; the full lists go to MILESTONES.md when each milestone starts.
 - **Q4** ✔ (user, 2026-12-26: yes, opt-in download, never bundled) Essentia models are non-commercial (and the LICENSE file says NoDerivatives
   while the website says ShareAlike). Is using them on a working DJ's library OK for the
   user? Ask MTG if unsure.
-- **Q5** Exact MusiCNN mel preprocessing (filter type, normalization, log formula);
-  verify against Essentia on Linux in M13.
-- **Q6** Which of the other mood heads (sad, relaxed, aggressive, party, electronic,
-  acoustic) have an EffNet ONNX file.
-- **Q7** Keep all 400 style activations per track (0.8 KB) or only the top 5?
+- **Q5** ✔ (2026-12-26, D-047) Exact MusiCNN mel preprocessing: read from Essentia's source and
+  checked against the values in its own test.
+- **Q6** ✔ (2026-12-26) All of them have an EffNet ONNX file.
+- **Q7** ✔ (D-047) All 400 are kept.
 - **Q8** Any local-LLM option, given that it has no web search?
 - **Q9** Gemini's cheapest model price (not readable verbatim).
 - **Q10** ✔ (user, 2026-12-26: Discogs first) Default per-field source priority (section 3.3): does the user trust Discogs

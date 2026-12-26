@@ -63,7 +63,7 @@
   {#each info.suggestions as s (s.id + s.source)}
     <div class="sugg small">
       <span class="dotted">{s.name}?</span>
-      <span class="faint">{s.source === 'tempo' ? 'the tempo fits' : (SOURCE_NAMES[s.source] ?? s.source)}</span>
+      <span class="faint">{s.source === 'tempo' ? 'the tempo fits' : s.source === 'model' ? 'it sounds like it' : (SOURCE_NAMES[s.source] ?? s.source)}</span>
       <button class="small" onclick={() => verdict(s.id, 'accepted', s.name)}><Check size={12} /> Yes</button>
       <button class="small" onclick={() => verdict(s.id, 'rejected', s.name)}><X size={12} /> No</button>
     </div>

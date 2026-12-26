@@ -101,12 +101,21 @@
       ...(params.has('status') ? [STATUS.find((s) => s.value === params.get('status'))?.label ?? 'Files'] : []),
     ]),
   )
+  let likeTitle = $state('…')
+  $effect(() => {
+    const id = params.get('like')
+    if (!id) return
+    api
+      .get<{ title: string | null; filename: string }>(`/api/tracks/${id}`)
+      .then((t) => (likeTitle = t.title ?? t.filename))
+      .catch(() => (likeTitle = 'a track'))
+  })
   const anyFilter = $derived([...params.keys()].some((k) => !['sort', 'desc', 'track'].includes(k)))
 
   function reset() {
     q = ''
     const next = new URLSearchParams()
-    for (const k of ['sort', 'desc', 'track']) if (params.has(k)) next.set(k, params.get(k)!)
+    for (const k of ['sort', 'desc', 'track']) if (params.has(k) && params.get(k) !== 'like') next.set(k, params.get(k)!)
     onchange(next)
   }
   const energies = Array.from({ length: 5 }, (_, i) => `var(--energy-${i + 1})`)
@@ -223,12 +232,25 @@
     </div>
   </Popover>
 
+  {#if params.has('like')}
+    <button class="chip" onclick={() => update({ like: null, sort: params.get('sort') === 'like' ? null : params.get('sort') })} title="Remove this filter">Sounds like “{likeTitle}” <X size={13} /></button>
+  {/if}
+  {#if params.has('sound_box')}
+    <button class="chip" onclick={() => update({ sound_box: null })} title="Remove this filter">Part of the sound map <X size={13} /></button>
+  {/if}
+
   {#if anyFilter}
     <button class="ghost reset" onclick={reset} title="Remove all filters">Reset filters</button>
   {/if}
 </div>
 
 <style>
+  .chip {
+    background: var(--accent-soft);
+    max-width: 260px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
   .search {
     position: relative;
     flex: 0 1 224px;

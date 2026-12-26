@@ -70,4 +70,5 @@ export const JOB_LABELS: Record<string, string> = {
   undo_actions: 'Undo (put files back)',
   identify: 'Identify online',
   usb_export: 'Export to USB',
+  sound_models: 'Download sound models',
 }

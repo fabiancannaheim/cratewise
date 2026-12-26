@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import identify, online
+from cratewise.core import identify, online, sound_models
 from cratewise.core.jobs import (
     ACTIVE_STATUSES,
     JobError,
@@ -113,13 +113,24 @@ class UsbExportJobRequest(BaseModel):
     params: UsbExportParams
 
 
+class SoundModelsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    accept_licence: Literal[True]
+
+
+class SoundModelsJobRequest(BaseModel):
+    kind: Literal["sound_models"]
+    params: SoundModelsParams
+
+
 JobRequest = Annotated[
     ScanJobRequest
     | AnalyzeJobRequest
     | FindJobRequest
     | SpotifyImportJobRequest
     | IdentifyJobRequest
-    | UsbExportJobRequest,
+    | UsbExportJobRequest
+    | SoundModelsJobRequest,
     Field(discriminator="kind"),
 ]
 
@@ -144,6 +155,8 @@ def start_job(
             identify.check_ready(load_config(paths.config_file).online)
         except (online.OnlineError, ConfigError) as e:
             raise HTTPException(400, str(e)) from e
+    if body.kind == "sound_models":
+        sound_models.accept(conn)
     if body.kind == "usb_export":
         try:
             usb.find_stick(conn, paths.data_dir, body.params.stick, body.params.stick_id)
