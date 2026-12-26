@@ -80,6 +80,9 @@
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     transition: width var(--slow) var(--ease);
   }
+  i[style*="width: 0%"] {
+    min-width: 0;
+  }
   .all {
     background: var(--chart-rest);
   }

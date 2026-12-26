@@ -21,3 +21,15 @@ is waiting. Tell me the number and what you prefer if you want one changed.
 - **a) Health and what to do next, plus how the collection grew (chosen).** Its charts open the
   Library with that filter.
 - b) Remove Overview.
+
+## 4. How much does the Library table show?
+
+- **a) All default columns at 1440 px, plus a small waveform per track (chosen).** Dense, like
+  DJ software. You can hide columns with the button at the top right.
+- b) Fewer columns, calmer look. The design critic would have liked this more.
+
+## 5. Duplicates: what does a card show?
+
+- **a) Only what differs, with everything equal in one line below (chosen).** About three songs
+  fit on the screen instead of one.
+- b) Every detail for every copy, as before.

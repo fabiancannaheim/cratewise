@@ -17,6 +17,7 @@ export const PAGES = {
   genrefilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Genre', exact: true }).first().click() },
   nothing: { hash: 'library?q=zzzz' },
   overview: { hash: 'overview' },
+  numbers: { hash: 'overview', ready: (page) => page.getByRole('button', { name: 'Show numbers' }).click() },
   playlists: { hash: 'playlists' },
   playlist: { hash: 'playlists?id=1' },
   genres: { hash: 'genres' },

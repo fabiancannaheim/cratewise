@@ -185,9 +185,9 @@
   {/if}
   <p class="legend muted">
     Dots in key colours · <span class="clash-key"></span>
-    {clashes.length ? `${clashes.length} key change${clashes.length === 1 ? '' : 's'} between neighbours that don't mix harmonically` : 'every key change between neighbours mixes harmonically'}
-    {#if points.some((p) => p.trackId === null)}· × missing{/if}
-    · click a track to play it
+    {clashes.length ? `keys clash between two tracks (${clashes.length}×)` : 'no two neighbours clash in key'}
+    {#if points.some((p) => p.trackId === null)}· × not in your library{/if}
+    · click a dot to play it
   </p>
 </div>
 

@@ -289,6 +289,11 @@ button.primary,
   color: var(--accent-text);
   font-weight: 600;
 }
+button.primary:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--surface-3);
+}
 button.primary:hover:not(:disabled),
 .button.primary:hover {
   background: var(--accent-hover);

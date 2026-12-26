@@ -161,8 +161,8 @@
   <ul class="services">
     {#each st.services as s (s.name)}
       <li>
-        <label class="switch">
-          <input type="checkbox" checked={s.enabled} onchange={(e) => toggle(s.name, (e.target as HTMLInputElement).checked)} />
+        <label class="service">
+          <input type="checkbox" class="switch" checked={s.enabled} onchange={(e) => toggle(s.name, (e.target as HTMLInputElement).checked)} />
           <strong>{s.label}</strong>
         </label>
         <span class="small">{ABOUT[s.name].what}</span>
@@ -171,6 +171,7 @@
     {/each}
   </ul>
 
+  {#if on('acoustid')}
   <h3>AcoustID keys</h3>
   <div class="keys">
     {#each Object.entries(st.keys) as [name, k] (name)}
@@ -213,14 +214,16 @@
       </div>
     {/each}
   </div>
+  {/if}
 
   <h3>Identify tracks</h3>
-  <p class="small">
-    {identified.toLocaleString()} identified · {(idn.review ?? 0).toLocaleString()} to check
-    {#if idn.review}(<a href={href('review')}>Review</a>){/if}
-    · {((idn.none ?? 0) + (idn.rejected ?? 0)).toLocaleString()} not found or another version · {(idn.failed ?? 0).toLocaleString()}
-    failed · {(idn.not_tried ?? 0).toLocaleString()} not tried yet
-  </p>
+  <dl class="counts">
+    <div><dd>{identified.toLocaleString()}</dd><dt>identified</dt></div>
+    <div><dd>{(idn.review ?? 0).toLocaleString()}</dd><dt>{#if idn.review}<a href={href('review')}>to check</a>{:else}to check{/if}</dt></div>
+    <div><dd>{((idn.none ?? 0) + (idn.rejected ?? 0)).toLocaleString()}</dd><dt>not found</dt></div>
+    {#if idn.failed}<div><dd>{idn.failed.toLocaleString()}</dd><dt>failed</dt></div>{/if}
+    <div><dd>{(idn.not_tried ?? 0).toLocaleString()}</dd><dt>not tried yet</dt></div>
+  </dl>
   <p class="small muted">
     Found details only fill empty or junk tags; your tags and your own edits always win. A different remix or version is never
     accepted. About 3 seconds per track (the services' speed limits).
@@ -229,7 +232,7 @@
     <button class="primary" disabled={!ready} onclick={() => identify(false)}><ScanSearch size={15} /> Identify new tracks</button>
     <button disabled={!ready} onclick={() => identify(true)} title="Everything you haven't confirmed or rejected yourself">Look up all again</button>
     {#if keyMissing}<span class="small muted">Paste both AcoustID keys above first (or switch AcoustID off).</span>
-    {:else if !ready}<span class="small muted">Switch on MusicBrainz (and AcoustID for tracks without ISRC) first.</span>{/if}
+    {:else if !ready}<span class="small muted">Switch on MusicBrainz first. AcoustID also finds tracks by their sound.</span>{/if}
   </div>
 
   <details ontoggle={(e) => (e.target as HTMLDetailsElement).open && !log && loadLog()}>
@@ -258,6 +261,19 @@
 {/if}
 
 <style>
+  .counts {
+    display: flex;
+    gap: var(--s-7);
+    margin: 0;
+  }
+  .counts dd {
+    margin: 0;
+    font-size: var(--t-5);
+    font-weight: 600;
+  }
+  .counts dt {
+    color: var(--muted);
+  }
   .services {
     list-style: none;
     margin: var(--s-3) 0 var(--s-5);
@@ -274,7 +290,7 @@
   .services li .muted {
     grid-column: 2;
   }
-  .switch {
+  .service {
     display: inline-flex;
     gap: var(--s-3);
     align-items: center;

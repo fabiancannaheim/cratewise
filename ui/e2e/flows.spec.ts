@@ -80,7 +80,7 @@ test('edit a detail, and go back to the tag', async ({ page }) => {
 test('resolve a duplicate, then undo it', async ({ page }) => {
   const before = await present(page)
   await page.goto('/#/duplicates')
-  await page.getByRole('button', { name: 'Resolve', exact: true }).first().click()
+  await page.getByRole('button', { name: /^Keep starred, quarantine/ }).first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Nothing is deleted')).toBeVisible()
   await dialog.getByRole('button', { name: /^Move \d+ file/ }).click()

@@ -19,10 +19,11 @@
   let dragging = $state<{ id: number; from: number | null } | null>(null)
   let dropOn = $state<number | null>(null)
   let filter = $state('')
+  let used = $state(false) // only genres with songs
 
   const byId = $derived(genreState.byId)
   const rootNodes = $derived(
-    tree.nodes.filter((n) => !n.parents.length).sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name)),
+    tree.nodes.filter((n) => !n.parents.length && (!used || n.tracks > 0)).sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name)),
   )
   const slots = $derived(familySlots(tree, byId))
   const colour = (id: number) => {
@@ -54,7 +55,7 @@
   function kids(n: GenreNode): GenreNode[] {
     return n.children
       .map((c) => byId.get(c))
-      .filter((c): c is GenreNode => !!c && (!visible || visible.has(c.id)))
+      .filter((c): c is GenreNode => !!c && (!visible || visible.has(c.id)) && (!used || !!visible || c.tracks > 0))
       .sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name))
   }
 
@@ -124,6 +125,7 @@
 
 <div class="bar">
   <input class="filter" bind:value={filter} placeholder="Filter genres…" aria-label="Filter genres" />
+  <label class="used"><input type="checkbox" class="switch" bind:checked={used} /> Only genres with songs</label>
   <button class="small" onclick={expandAll}>Expand all</button>
   <button class="small" onclick={() => (open = new Set())}>Collapse all</button>
   <span class="spacer"></span>
@@ -278,6 +280,12 @@
     gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
+  }
+  .used {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin: 0 var(--s-4);
   }
   .filter {
     width: 14rem;

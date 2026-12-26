@@ -1,7 +1,7 @@
 <script lang="ts">
   // The library at a glance: how healthy it is, what to do next, and its shape. The charts
   // are the Library's own; clicking one opens the Library with that filter.
-  import { ArrowRight, Copy, Gauge, ShieldAlert, Tags, TriangleAlert } from '@lucide/svelte'
+  import { ArrowRight, ChartColumn, Copy, Gauge, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import GenreRings from '../components/charts/GenreRings.svelte'
   import GrowthChart from '../components/charts/GrowthChart.svelte'
@@ -14,7 +14,9 @@
   import { FORMAT_ORDER, formatColor, pct, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
   import { bins, bpmChange, byValue, energyChange, energyText, facets, loadFacets, yearChange } from '../lib/facets.svelte'
   import { bytes, longDuration, VERDICTS } from '../lib/format'
+  import { genreState, loadGenres } from '../lib/genres.svelte'
   import { whenJobFinishes } from '../lib/jobs.svelte'
+  import { showKey } from '../lib/keys'
   import { href, navigate } from '../lib/router.svelte'
 
   let s = $state<Stats | null>(null)
@@ -24,7 +26,7 @@
   async function load() {
     error = null
     try {
-      const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights'), loadFacets('', true)])
+      const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights'), loadFacets('', true), loadGenres()])
       s = a
       ins = b
     } catch (e) {
@@ -119,6 +121,24 @@
     const n = byValue(f?.quality)
     return QUALITY_ORDER.filter((q) => n[q]).map((q) => ({ value: q, label: VERDICTS[q]?.label ?? q, all: n[q], now: n[q], color: QUALITY_COLOR[q] }))
   })
+  /** The same charts as plain rows. */
+  let numbers = $state(false)
+  const tables = $derived.by(() => {
+    if (!f || !ins) return []
+    const rows = (x: { value: string | number; n: number }[], name: (v: string | number) => string = String): [string, number][] => x.map((d) => [name(d.value), d.n])
+    let sum = 0
+    return [
+      { title: 'Tempo', head: 'BPM', rows: rows(f.bpm) },
+      { title: 'Keys', head: 'Key', rows: rows(f.key, (k) => showKey(String(k))) },
+      { title: 'Energy', head: 'Energy', rows: rows(f.energy, (x) => energyText([Number(x), Number(x)])) },
+      { title: 'Year released', head: 'Year', rows: rows(f.year) },
+      { title: 'Genres', head: 'Genre', rows: f.genre.map((g): [string, number] => [genreState.byId.get(Number(g.value))?.name ?? String(g.value), g.n]) },
+      { title: 'How it grew', head: 'Month, tracks so far', rows: ins.added_by_month.map((m): [string, number] => [m.value, (sum += m.n)]) },
+      { title: 'Sound quality', head: 'Quality', rows: quality.map((q): [string, number] => [q.label, q.all]) },
+      { title: 'Formats', head: 'Format', rows: formats.map((q): [string, number] => [q.label, q.all]) },
+      { title: 'Labels', head: 'Label', rows: rows(ins.labels) },
+    ]
+  })
   const energies = Array.from({ length: 5 }, (_, i) => `var(--energy-${i + 1})`)
 </script>
 
@@ -166,7 +186,20 @@
       <header>
         <h2>The shape of your library</h2>
         <p>Every chart opens the tracks behind it. <a href={href('library')} onclick={() => localStorage.setItem('cratewise.library-view', 'explore')}>Explore them all together</a></p>
+        <button class="numbers" aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={14} /> Show charts{:else}<Table2 size={14} /> Show numbers{/if}</button>
       </header>
+      {#if numbers}
+        {#each tables as t (t.title)}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div class="table" role="region" aria-label={t.title} tabindex="0">
+            <h3>{t.title}</h3>
+            <table class="plain">
+              <thead><tr><th>{t.head}</th><th class="num">Tracks</th></tr></thead>
+              <tbody>{#each t.rows as [name, n] (name)}<tr><td>{name}</td><td class="num">{n.toLocaleString()}</td></tr>{/each}</tbody>
+            </table>
+          </div>
+        {/each}
+      {:else}
       <div class="tempo">
         <h3>Tempo, BPM</h3>
         <RangeBars data={bins(f.bpm, f.bpm)} onselect={(r) => open(bpmChange(r))} label="Tempo" name={(x) => `${x} BPM`} color={() => 'var(--wave-low)'} mirror height={150} />
@@ -191,7 +224,7 @@
       </div>
       <div class="growth">
         <h3>How it grew</h3>
-        {#if ins.added_by_month.length}<GrowthChart data={ins.added_by_month} height={190} />{:else}<p>No file dates.</p>{/if}
+        {#if ins.added_by_month.length > 1}<GrowthChart data={ins.added_by_month} height={190} />{:else}<p>All your files are from the same month. The curve appears once there are files from a second one.</p>{/if}
       </div>
       <div class="sound">
         <h3>Sound quality</h3>
@@ -205,6 +238,7 @@
         <h3>Labels you have most of</h3>
         {#if ins.labels.length}<RankedBars data={ins.labels.slice(0, 7)} {total} link={(label) => href('library', { label })} />{:else}<p>No label tags.</p>{/if}
       </div>
+      {/if}
     </section>
   {/if}
 </div>
@@ -308,6 +342,17 @@
     display: flex;
     align-items: baseline;
     gap: var(--s-6);
+  }
+  .numbers {
+    margin-left: auto;
+  }
+  .table {
+    grid-column: span 3;
+    max-height: 320px;
+    overflow: auto;
+  }
+  .num {
+    text-align: right;
   }
   .shape header h2 {
     margin: 0;

@@ -111,6 +111,8 @@
   }
   const energies = Array.from({ length: 5 }, (_, i) => `var(--energy-${i + 1})`)
   const f = $derived(facets.all && facets.now ? { all: facets.all, now: facets.now } : null)
+
+  const PROBLEMS = 'fake_lossless,low_bitrate,suspicious'
 </script>
 
 {#snippet between(a: string, b: string, unit: string, min: number, max: number)}
@@ -171,11 +173,11 @@
         <h2>Quality</h2>
         <PickBars
           label="Quality"
-          items={QUALITY_ORDER.map((v) => ({ value: v, label: VERDICTS[v].label, all: byValue(f.all.quality)[v] ?? 0, now: byValue(f.now.quality)[v] ?? 0, color: QUALITY_COLOR[v] }))}
+          items={QUALITY_ORDER.filter((v) => byValue(f.all.quality)[v]).map((v) => ({ value: v, label: VERDICTS[v].label, all: byValue(f.all.quality)[v] ?? 0, now: byValue(f.now.quality)[v] ?? 0, color: QUALITY_COLOR[v] }))}
           selected={list('verdict')}
           onpick={(v) => toggle('verdict', v)}
         />
-        <button class="small any" onclick={() => update({ verdict: 'fake_lossless,low_bitrate,suspicious' })}>Everything with a sound problem</button>
+        <label class="opt"><input type="checkbox" checked={list('verdict').toSorted().join() === PROBLEMS} onchange={(e) => update({ verdict: checked(e) ? PROBLEMS : null })} /> Everything with a sound problem</label>
         <h2>Format</h2>
         <PickBars
           label="Format"
@@ -318,9 +320,6 @@
     display: grid;
     grid-template-columns: 52px 1fr;
     align-items: center;
-  }
-  .any {
-    justify-self: start;
   }
   p {
     margin: 0;

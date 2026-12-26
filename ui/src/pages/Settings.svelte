@@ -304,8 +304,7 @@
 
 <style>
   .col {
-    max-width: 860px;
-    margin: 0 auto;
+    max-width: 960px;
   }
   section {
     padding: var(--s-7) 0;

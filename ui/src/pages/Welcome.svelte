@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Clock, FolderPlus, ShieldCheck } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import { navigate } from '../lib/router.svelte'
   import FolderPicker from '../components/FolderPicker.svelte'
@@ -25,46 +26,70 @@
       busy = false
     }
   }
+
+  // A waveform as the first picture.
+  const bars = Array.from({ length: 60 }, (_, i) => 6 + 60 * Math.abs(Math.sin(i * 0.9) * Math.sin(i / 19.1)))
 </script>
 
 <div class="page">
-  <div class="welcome card">
+  <div class="welcome">
+    <svg class="mark" viewBox="0 0 360 72" aria-hidden="true">
+      {#each bars as h, i (i)}<rect x={i * 6} y={36 - h / 2} width="3.5" height={h} rx="1.75" style:fill={i % 7 === 3 ? 'var(--wave-mid)' : 'var(--wave-low)'} />{/each}
+    </svg>
     <h1>Welcome to Cratewise</h1>
-    <p>
-      Pick the folder with your music. Cratewise reads the files to find BPM, key, quality and duplicates.
-      <strong>Nothing in the folder is changed, moved or deleted</strong> while it does that.
-    </p>
-    <label for="folder" class="muted">Music folder</label>
+    <p class="lead">Pick the folder with your music. Cratewise listens to every track and shows you what you own.</p>
+    <label for="folder">Music folder</label>
     <FolderPicker bind:value={path} />
     {#if error}<p class="error">{error}</p>{/if}
-    <div class="actions">
-      <button class="primary" disabled={!path.trim() || busy} onclick={start}>
-        {busy ? 'Starting…' : 'Start scan'}
-      </button>
-    </div>
-    <p class="muted small">
-      A first scan reads every file's tags quickly; the audio analysis (BPM, key, quality) then takes about 1–2
-      seconds per track and runs in the background. You can browse while it works. More folders can be added later
-      in Settings.
-    </p>
+    <button class="primary big" disabled={!path.trim() || busy} onclick={start}>{busy ? 'Starting…' : 'Start scan'}</button>
+    <ul>
+      <li><ShieldCheck size={16} /> Nothing in the folder is changed, moved or deleted.</li>
+      <li><Clock size={16} /> Listening takes 1–2 seconds per track. You can browse meanwhile.</li>
+      <li><FolderPlus size={16} /> More folders can be added later in Settings.</li>
+    </ul>
   </div>
 </div>
 
 <style>
   .welcome {
-    max-width: 640px;
+    max-width: 560px;
     margin: var(--s-9) auto;
-    padding: var(--s-7) var(--s-7);
+  }
+  .mark {
+    width: 100%;
+    margin-bottom: var(--s-7);
+  }
+  h1 {
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-8);
+  }
+  .lead {
+    margin: 0 0 var(--s-7);
+    font-size: var(--t-5);
+    color: var(--muted);
   }
   label {
     display: block;
-    margin: var(--s-5) 0 var(--s-2);
+    margin-bottom: var(--s-3);
+    font-weight: 600;
   }
-  .actions {
-    margin-top: var(--s-5);
+  .big {
+    margin: var(--s-6) 0 var(--s-7);
+    padding: 0 var(--s-7);
+    min-height: 40px;
+    font-size: var(--t-5);
   }
-  .small {
-    font-size: var(--t-2);
-    margin-top: var(--s-6);
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-3);
+    color: var(--muted);
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
   }
 </style>

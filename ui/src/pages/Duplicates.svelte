@@ -283,6 +283,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <section class={['card group', { current: i === cur }]} data-index={i} onclick={() => (cur = i)}>
     <header>
+      {#if same(g, ROWS[0])}<strong class="song">{g.members[0].artist ?? '?'} – {g.members[0].title ?? g.members[0].filename}{#if g.members[0].mix}{' '}<span class="muted">{g.members[0].mix}</span>{/if}</strong>{/if}
       <span class="badge kind" title={KIND_HELP[g.kind]}>
         {#if g.kind === 'exact'}<Files size={13} />{:else if g.kind === 'same_audio'}<AudioWaveform size={13} />{:else}<Tags
             size={13}
@@ -293,10 +294,10 @@
       {#if g.status === 'open' && g.reclaimable_bytes}<span class="muted small">· frees {f.bytes(g.reclaimable_bytes)}</span>{/if}
       <span class="spacer"></span>
       {#if g.status === 'open'}
-        <button class="small link" onclick={() => focusGroup(i + 1)} title="Decide later (J)">Skip</button>
-        <button class="small" onclick={() => setStatus(g, 'ignored')} title="These are different tracks (N)">Not duplicates</button>
+        <button class="small ghost" onclick={() => focusGroup(i + 1)} title="Decide later (J)">Skip</button>
+        <button class="small ghost" onclick={() => setStatus(g, 'ignored')} title="These are different tracks (N)">Not duplicates</button>
         <button class="small primary" onclick={() => resolve(g)} title="Keep the starred file, move the others to quarantine (Enter)"
-          >Resolve</button
+          >Keep starred, quarantine {g.members.length - 1}</button
         >
       {:else if g.status === 'ignored'}
         <button class="small" onclick={() => setStatus(g, 'open')}>They are duplicates after all</button>
@@ -311,10 +312,16 @@
         {@render copyHead(g, m, k, i, m.id === g.keeper_track_id)}
       {/each}
 
-      {#each ROWS as r (r.label)}
-        {@render row(g, r, same(g, r))}
+      {#each ROWS.filter((r) => !same(g, r)) as r (r.label)}
+        {@render row(g, r, false)}
       {/each}
     </div>
+    <p class="equal">
+      <span class="rowlabel">Same in {g.members.length === 2 ? 'both' : 'all'}</span>
+      {#each ROWS.filter((r) => r.label !== 'Track' && same(g, r)) as r (r.label)}
+        <span class="fact" title={r.help}><span class="muted">{r.label}</span> {@render value(r.label, g.members[0])}</span>
+      {/each}
+    </p>
   </section>
 {/snippet}
 
@@ -338,6 +345,7 @@
                 title="Listen"
                 aria-label="Listen"><PlayIcon playing={player.track?.id === m.id && player.playing} size={14} /></button
               >
+              {#if !keeper && g.status === 'open'}<span class="muted leaves">goes to quarantine</span>{/if}
             </div>
           </div>
           <div class="wave" style:width="{(100 * (m.duration_s ?? 0)) / longest(g)}%">
@@ -487,6 +495,23 @@
     flex-direction: column;
     align-items: stretch;
     padding-bottom: var(--s-3);
+  }
+  .equal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-6);
+    margin: 0;
+    padding: var(--s-4) var(--s-4) 0;
+    border-top: 1px solid var(--border);
+    font-size: var(--t-2);
+  }
+  .song {
+    font-size: var(--t-4);
+    margin-right: var(--s-3);
+  }
+  .leaves {
+    margin-left: var(--s-3);
+    font-size: var(--t-2);
   }
   .rowlabel {
     color: var(--muted);

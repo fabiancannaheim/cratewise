@@ -99,7 +99,7 @@
   >
     {#if items.length > 1}
       <button onclick={acceptPage} title="Accept every suggestion shown on this page"
-        ><CheckCheck size={15} /> Accept all {items.flatMap((i) => i.suggestions).length}</button
+        ><CheckCheck size={15} /> Accept all details ({items.flatMap((i) => i.suggestions).length})</button
       >
     {/if}
   </PageHeader>
