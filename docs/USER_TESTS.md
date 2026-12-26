@@ -55,3 +55,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 9. **Proof.** With headphones: Issues → Fake lossless, open a track → Sound → "Show the proof" →
    "Only above 16 kHz". Then the same with a track you bought as WAV. Is the difference clear? On
    Duplicates try "Hear the difference" with an MP3 and a WAV of the same song.
+10. **Own playlists.** Library: filter for a genre and a tempo, Ctrl+A, then P: make a playlist. Drag a
+    few tracks. Open a Spotify playlist → "Make my own". Then USB: are the right things ticked?
+11. **Tidy folders, on the test copy first.** Folders → "Show what would move". Does the year fit for
+    ten files you remember? Move, look at the folder in Explorer, then History → Undo.

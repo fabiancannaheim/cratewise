@@ -94,7 +94,7 @@
   function batchState(b: Batch): { text: string; tone: string } {
     if (b.busy) return { text: 'in progress', tone: 'tone-warn' }
     const parts = []
-    if (b.applied) parts.push(`${b.applied} in quarantine`)
+    if (b.applied) parts.push(`${b.applied} ${b.action === 'tidy' ? 'moved' : 'in quarantine'}`)
     if (b.undone) parts.push(`${b.undone} put back`)
     if (b.failed) parts.push(`${b.failed} failed`)
     return { text: parts.join(', '), tone: b.failed ? 'tone-warn' : b.applied ? '' : 'tone-muted' }
@@ -157,10 +157,11 @@
                       <td class="name">
                         <div>{file.artist ?? '?'} – {file.title ?? ''}{file.mix ? ` (${file.mix})` : ''}</div>
                         <div class="mono path" title={file.src_path}>{file.restored_path ?? file.src_path}</div>
+                        {#if b.action === 'tidy' && file.status === 'applied'}<div class="mono path" title={file.dst_path}>→ {file.dst_path}</div>{/if}
                         {#if file.error}<div class="small tone-warn">{file.error}</div>{/if}
                       </td>
                       <td class="nowrap">{f.bytes(file.size_bytes)}</td>
-                      <td class="nowrap">{FILE_STATUS[file.status] ?? file.status}</td>
+                      <td class="nowrap">{file.status === 'applied' && b.action === 'tidy' ? 'moved' : (FILE_STATUS[file.status] ?? file.status)}</td>
                       <td class="nowrap">
                         {#if file.status === 'applied'}
                           <button class="small" disabled={running} onclick={() => undo(b, [file.id])}>Restore</button>
@@ -179,7 +180,7 @@
     </tbody>
   </table>
   {:else if loaded}
-    <EmptyState icon={HistoryIcon} title="Nothing moved yet" text="Files you remove on Duplicates or Issues are listed here, and you can put them back at any time." />
+    <EmptyState icon={HistoryIcon} title="Nothing moved yet" text="Files you remove on Duplicates or Issues, or tidy on Folders, are listed here, and you can put them back at any time." />
   {/if}
 </div>
 

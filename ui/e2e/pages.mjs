@@ -45,6 +45,7 @@ export const PAGES = {
   duplicates: { hash: 'duplicates' },
   issues: { hash: 'issues' },
   review: { hash: 'review' },
+  tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
@@ -70,6 +71,12 @@ async function openAddTo(page) {
   await page.getByRole('grid').getByRole('gridcell').nth(3).click()
   await page.keyboard.press('p')
   await page.getByRole('dialog').getByText('Warm-up').waitFor()
+}
+
+/** @param {Page} page */
+async function openTidy(page) {
+  await page.getByRole('button', { name: 'Show what would move' }).click()
+  await page.getByRole('heading', { name: /would move/ }).waitFor()
 }
 
 /** @param {Page} page */

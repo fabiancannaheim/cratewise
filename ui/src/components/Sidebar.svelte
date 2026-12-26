@@ -2,7 +2,7 @@
   // The rail: every page with its name, what waits there, and the running job.
   import {
     Activity, Command, Copy, Download, History, Library, LayoutDashboard, ListChecks, ListMusic, Moon, Network, Settings, Sun,
-    TriangleAlert, Usb,
+    TriangleAlert, FolderTree, Usb,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
@@ -31,6 +31,7 @@
     { page: 'duplicates', label: 'Duplicates', icon: Copy, count: () => counts.duplicates, what: 'songs owned more than once' },
     { page: 'issues', label: 'Issues', icon: TriangleAlert, count: () => counts.issues, what: 'open issues' },
     { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review, what: 'suggestions to review' },
+    { page: 'tidy', label: 'Folders', icon: FolderTree },
     { page: 'history', label: 'History', icon: History },
   ]
 

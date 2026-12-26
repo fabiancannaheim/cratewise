@@ -1060,3 +1060,18 @@ Decision:
 - **The USB dialog became a page.** What the stick holds starts ticked, since the export removes the
   rest.
 Consequences: Spotify playlists stay read-only copies of Spotify.
+
+## D-053 Tidy folders: one main folder, by year, through the action system
+2026-12-26 · accepted (user: three messy folders with duplicates in and between them)
+Context: genre, mood and playlists live in Cratewise, so folders only need to be simple.
+Decision:
+- **One folder per year the file was got,** not per genre or artist: it never changes, needs no
+  tags, and new downloads just go into the current year. "All together" is the other choice.
+- **The year is the older of "created" and "changed"**: copying renews the first, tagging the second.
+- **Same moves, log, recovery and undo as the quarantine,** action `tidy`. No second mover.
+- **A main folder that contains a music folder is refused** (music folders never overlap); a new
+  folder beside them becomes a music folder after the user's yes.
+- **Tidied files live among the user's own,** unlike in the quarantine. So undo first checks that the
+  file is still that track, recovery removes an original only if a copy between drives was made, and
+  on Linux and macOS a move uses a second name instead of a rename, which could overwrite.
+Consequences: Rekordbox has to be pointed to the moved files once; the page says so.

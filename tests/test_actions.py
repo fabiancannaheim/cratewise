@@ -34,6 +34,10 @@ def conn(tmp_path: Path, music: Path) -> sqlite3.Connection:
     return c
 
 
+def no_links(*args: Any, **kwargs: Any) -> None:
+    raise PermissionError(1, "no hard links on this drive")
+
+
 def add_file(conn: sqlite3.Connection, music: Path, rel: str, content: bytes = b"x") -> int:
     path = write_file(music / rel, content)
     return insert_track(conn, 1, path, root=music)
@@ -267,6 +271,7 @@ def test_cross_drive_move_after_exdev(tmp_path: Path, monkeypatch: pytest.Monkey
         return real_rename(self, target)
 
     monkeypatch.setattr(Path, "rename", rename)
+    monkeypatch.setattr(os, "link", no_links)
     actions.move_file(src, tmp_path / "q" / "src.mp3", cross_volume=False)
     assert (tmp_path / "q" / "src.mp3").read_bytes() == b"data"
     assert not src.exists()
@@ -279,6 +284,18 @@ def test_bad_copy_keeps_the_original(tmp_path: Path, monkeypatch: pytest.MonkeyP
         actions.move_file(src, tmp_path / "q" / "src.mp3", cross_volume=True)
     assert src.read_bytes() == b"data"
     assert list((tmp_path / "q").iterdir()) == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows' rename never overwrites")
+def test_a_file_that_appears_at_the_last_moment_survives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = write_file(tmp_path / "a.mp3", b"a")
+    dst = write_file(tmp_path / "b.mp3", b"just synced")
+    monkeypatch.setattr(actions, "_exists", lambda p: False)
+    with pytest.raises(FileExistsError):
+        actions._rename_no_overwrite(src, dst)
+    assert (src.read_bytes(), dst.read_bytes()) == (b"a", b"just synced")
 
 
 def test_move_never_overwrites(tmp_path: Path) -> None:
@@ -526,6 +543,7 @@ def test_tries_again_while_windows_says_in_use(
         return real(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, name, busy)
+    monkeypatch.setattr(os, "link", no_links)
     monkeypatch.setattr(actions, "BUSY_STEP_S", 0.01)
     actions.move_file(src, dst, cross_volume=cross_volume)
     assert left == [0]
@@ -544,6 +562,7 @@ def test_a_missing_permission_is_not_waited_for(
         raise PermissionError(13, "Access is denied")
 
     monkeypatch.setattr(Path, "rename", denied)
+    monkeypatch.setattr(os, "link", no_links)
     with pytest.raises(PermissionError):
         actions.move_file(src, tmp_path / "b.mp3", cross_volume=False)
     assert len(tries) == 1 and src.read_bytes() == b"music"

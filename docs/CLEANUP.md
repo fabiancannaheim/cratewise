@@ -116,6 +116,15 @@ state.
 **Undo:** restore moves files from dst back to src (re-create folders as needed). If src
 is occupied by a new file, don't overwrite: restore next to it with a suffix and warn.
 
+**Tidy folders (M23, D-053):** the same plan → confirm → apply → undo flow with `action = 'tidy'`:
+music moves into one main folder, by the year the file was got (the older of "created" and
+"changed") or all together. `POST /api/actions/tidy/plan {target, layout, root_ids?}` lists every
+move. The track keeps its row, so its values and playlists stay. A name that is taken gets a
+number; places that quarantined files would return to count as taken. Only music moves; folders
+that end up empty are removed, the music folders themselves never. Undo moves a file back only
+if it is still that track and its old music folder is still one. Refused as main folder: a whole
+drive, the quarantine, a link into a music folder, and folders scans skip.
+
 **Resolving a duplicate group** = quarantine all non-keepers in one batch, mark group
 `resolved`.
 

@@ -339,3 +339,23 @@ test('copy an imported playlist into an own one', async ({ page }) => {
   expect(await page.locator('ol .title a').count()).toBeGreaterThan(5)
   await expect(page.getByText('not in your library any more')).toHaveCount(0)
 })
+
+test('tidy the folders by year, and undo it', async ({ page }) => {
+  await page.goto('/#/tidy')
+  await page.getByRole('button', { name: 'Show what would move' }).click()
+  await page.getByRole('button', { name: /^Move \d+ files/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Move files' }).click()
+  await expect(page.getByRole('heading', { name: 'All tidy' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show what would move' }).click()
+  await expect(page.getByRole('heading', { name: 'Nothing to move' })).toBeVisible()
+
+  await page.goto('/#/history')
+  const batch = page.getByRole('row', { name: /Tidied into/ })
+  await expect(batch).toContainText('moved')
+  await batch.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Put back' }).click()
+  await expect(batch).toContainText('put back')
+  await page.goto('/#/tidy')
+  await page.getByRole('button', { name: 'Show what would move' }).click()
+  await expect(page.getByRole('heading', { name: /would move/ })).toBeVisible()
+})

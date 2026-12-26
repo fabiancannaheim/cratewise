@@ -66,7 +66,7 @@ export const JOB_LABELS: Record<string, string> = {
   find_duplicates: 'Find duplicates',
   find_issues: 'Check for issues',
   spotify_import: 'Import from Spotify',
-  apply_actions: 'Move to quarantine',
+  apply_actions: 'Move files',
   undo_actions: 'Undo (put files back)',
   identify: 'Identify online',
   usb_export: 'Export to USB',

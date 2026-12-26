@@ -18,8 +18,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db, runner
-from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import actions, duplicates, issues
+from cratewise.config import AppPaths, ConfigError, LibraryConfig, load_config
+from cratewise.core import actions, duplicates, issues, tidy
 from cratewise.core.desktop import open_folder
 from cratewise.core.jobs import JobRunner, get_job
 
@@ -66,11 +66,15 @@ def plans(request: Request) -> PlanStore:
 Plans = Annotated[PlanStore, Depends(plans)]
 
 
-def _configured_quarantine(paths: AppPaths) -> str:
+def _library_config(paths: AppPaths) -> LibraryConfig:
     try:
-        return load_config(paths.config_file).library.quarantine_dir
+        return load_config(paths.config_file).library
     except ConfigError as e:
         raise HTTPException(400, f"config.toml has an error: {e}") from e
+
+
+def _configured_quarantine(paths: AppPaths) -> str:
+    return _library_config(paths).quarantine_dir
 
 
 def _plan_response(plan: actions.Plan, store: PlanStore) -> dict[str, Any]:
@@ -218,6 +222,30 @@ def actions_plan(
     return _plan_response(plan, store)
 
 
+class TidyPlanBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    target: str = Field(max_length=2000)
+    layout: Literal["year", "single"] = "year"
+    root_ids: list[int] | None = None  # None = every music folder
+
+
+@router.post("/actions/tidy/plan")
+def tidy_plan(body: TidyPlanBody, conn: Conn, paths: Paths, store: Plans) -> dict[str, Any]:
+    cfg = _library_config(paths)
+    try:
+        plan = tidy.plan_tidy(
+            conn,
+            body.target,
+            body.layout,
+            body.root_ids,
+            cfg.quarantine_dir,
+            cfg.exclude_globs,
+        )
+    except actions.ActionError as e:
+        raise HTTPException(400, str(e)) from e
+    return _plan_response(plan, store)
+
+
 class ApplyBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     plan_id: str
@@ -229,6 +257,8 @@ def actions_apply(body: ApplyBody, conn: Conn, jobs: Runner, store: Plans) -> di
     if plan is None:
         raise HTTPException(404, "This plan expired or was already used. Please start again.")
     try:
+        if plan.action == "tidy":
+            tidy.prepare(conn, plan)
         actions.record_plan(conn, plan)
     except actions.ActionError as e:
         raise HTTPException(409, str(e)) from e
@@ -265,7 +295,7 @@ def actions_undo(batch_id: str, body: UndoBody, conn: Conn, jobs: Runner) -> dic
     if batch["busy"]:
         raise HTTPException(409, "This batch is still being worked on. Try again in a moment.")
     if not batch["applied"]:
-        raise HTTPException(400, "Nothing in this batch is in quarantine any more.")
+        raise HTTPException(400, "There is nothing left to put back in this batch.")
     params: dict[str, Any] = {"batch_id": batch_id, "undo": True}
     if body.action_ids is not None:
         params["action_ids"] = body.action_ids
