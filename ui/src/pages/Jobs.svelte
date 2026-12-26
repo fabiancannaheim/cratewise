@@ -7,6 +7,8 @@
   import { date } from '../lib/format'
   import { ACTIVE, eta, jobState, JOB_LABELS } from '../lib/jobs.svelte'
 
+  const FEW = 20
+  let all = $state(false)
   let open = $state<number | null>(null)
   let errors = $state<{ items: JobError[]; total: number } | null>(null)
 
@@ -122,7 +124,7 @@
       <tr><th>#</th><th>Job</th><th>Status</th><th>Progress</th><th>Result</th><th>Started</th><th>Took</th><th><span class="sr-only">Actions</span></th></tr>
     </thead>
     <tbody>
-      {#each jobState.jobs as job (job.id)}
+      {#each all ? jobState.jobs : jobState.jobs.slice(0, FEW) as job (job.id)}
         <tr>
           <td class="muted">{job.id}</td>
           <td>{JOB_LABELS[job.kind] ?? job.kind}{job.params.track_ids ? ' (selected tracks)' : ''}{job.params
@@ -168,6 +170,7 @@
               {#if !errors}
                 <span class="muted">Loading…</span>
               {:else}
+                <div class="scroll">
                 <table class="plain errors">
                   <tbody>
                     {#each errors.items as e (e.id)}
@@ -179,6 +182,7 @@
                     {/each}
                   </tbody>
                 </table>
+                </div>
                 {#if errors.total > errors.items.length}
                   <p class="muted">… and {errors.total - errors.items.length} more.</p>
                 {/if}
@@ -194,6 +198,7 @@
       {/each}
     </tbody>
   </table>
+  {#if jobState.jobs.length > FEW}<button class="more" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show older ones (${jobState.jobs.length - FEW})`}</button>{/if}
   <p class="muted small">
     Pausing stops after the tracks in progress; resuming continues where it stopped. A cancelled or interrupted
     analysis keeps everything finished so far; “Analyze new &amp; outdated” picks up the rest.
@@ -213,6 +218,13 @@
   .ctl {
     white-space: nowrap;
     text-align: right;
+  }
+  .scroll {
+    max-height: 50vh;
+    overflow: auto;
+  }
+  .more {
+    margin-top: var(--s-4);
   }
   .errors td {
     padding: var(--s-1) var(--s-3);

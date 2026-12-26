@@ -34,6 +34,7 @@ export const PAGES = {
   overview: { hash: 'overview' },
   numbers: { hash: 'overview', ready: (page) => page.getByRole('button', { name: 'Show numbers' }).click() },
   playlists: { hash: 'playlists' },
+  compact: { hash: 'playlists', ready: (page) => page.getByRole('button', { name: 'List', exact: true }).click() },
   playlist: { hash: 'playlists?id=1' },
   ownlist: { hash: 'playlists?id=2' },
   clubcheck: { hash: 'playlists?id=1', ready: (page) => openClubCheck(page) },
@@ -46,11 +47,34 @@ export const PAGES = {
   duplicates: { hash: 'duplicates' },
   issues: { hash: 'issues' },
   review: { hash: 'review' },
+  reviewgenres: { hash: 'review?tab=genres' },
+  recordings: { hash: 'review?tab=recordings' },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
   advanced: { hash: 'settings', ready: (page) => page.getByRole('button', { name: /^Advanced/ }).click() },
+}
+
+/** Only in the big library (`npm run demo:big`): lists with hundreds of rows. */
+/** @type {typeof PAGES} */
+export const BIG_PAGES = {
+  bigreview: { hash: 'review' },
+  biggenres: { hash: 'review?tab=genres' },
+  bigrecordings: { hash: 'review?tab=recordings' },
+  bigplaylists: { hash: 'playlists' },
+  bigcompact: { hash: 'playlists', ready: (page) => page.getByRole('button', { name: 'List', exact: true }).click() },
+  biglist: { hash: 'playlists?id=3', ready: (page) => scrollDown(page) },
+  bigown: { hash: 'playlists?id=4', ready: (page) => scrollDown(page) },
+  bigusb: { hash: 'usb' },
+  bighistory: { hash: 'history' },
+  bigjobs: { hash: 'jobs' },
+}
+
+/** @param {Page} page */
+async function scrollDown(page) {
+  await page.locator('ol li').nth(20).waitFor()
+  await page.locator('.page').evaluate((el) => el.scrollTo(0, 3000))
 }
 
 /** @param {Page} page */
@@ -88,7 +112,7 @@ async function openClubCheck(page) {
 
 /** @param {Page} page */
 async function openUsb(page) {
-  await page.getByRole('checkbox', { name: /^Friday night/ }).check()
+  await page.getByRole('checkbox', { name: /^(Friday night|Warm-up Berlin 2018)/ }).first().check()
   await page.getByText(/to copy \(/).waitFor()
 }
 
@@ -111,7 +135,7 @@ export const THEMES = /** @type {const} */ (['dark', 'light'])
  * @param {Page} page @param {string} base @param {string} name @param {string} theme
  */
 export async function openPage(page, base, name, theme) {
-  const { hash, ready, view = 'split' } = PAGES[name]
+  const { hash, ready, view = 'split' } = PAGES[name] ?? BIG_PAGES[name]
   await page.addInitScript(
     ([t, v]) => {
       localStorage.setItem('cratewise.theme', t)
@@ -119,22 +143,37 @@ export async function openPage(page, base, name, theme) {
     },
     [theme, view],
   )
+  // Not "networkidle": the job stream stays open. Quiet = nothing under way for 400 ms.
+  const quiet = watch(page)
   await page.goto(`${base}/#/${hash}`)
-  // Not "networkidle": the job stream stays open. Quiet = no request for 400 ms.
-  await quiet(page)
+  await quiet()
   if (ready) {
     await ready(page)
-    await quiet(page)
+    await quiet()
   }
 }
 
 /** @param {Page} page */
-async function quiet(page) {
+function watch(page) {
   let last = Date.now()
-  const touch = () => (last = Date.now())
-  page.on('requestfinished', touch)
-  while (Date.now() - last < 400) await page.waitForTimeout(100)
-  page.off('requestfinished', touch)
+  const open = new Set()
+  page.on('request', (r) => {
+    if (r.resourceType() !== 'eventsource') open.add(r)
+    last = Date.now()
+  })
+  /** @param {import('@playwright/test').Request} r */
+  const done = (r) => {
+    open.delete(r)
+    last = Date.now()
+  }
+  page.on('requestfinished', done)
+  page.on('requestfailed', done)
+  return async () => {
+    const start = Date.now()
+    last = start
+    // Sound files may stay open while they play: don't wait for those forever.
+    while (Date.now() - last < 400 || (open.size && Date.now() - start < 15_000)) await page.waitForTimeout(100)
+  }
 }
 
 /** @param {Page} page */

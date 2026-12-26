@@ -2,6 +2,7 @@
   import { History as HistoryIcon } from '@lucide/svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import { ask } from '../lib/ask.svelte'
+  import Section from '../components/Section.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
@@ -14,6 +15,29 @@
   let open = $state<string | null>(null)
   let files = $state<BatchFile[]>([])
   let loaded = $state(false)
+  const STEP = 100
+  let shown = $state(STEP) // files of the open action
+
+  // One fold per month, the newest open; a filter by what was done.
+  const KINDS = [
+    { id: '', label: 'Everything' },
+    { id: 'quarantine', label: 'Quarantined' },
+    { id: 'tidy', label: 'Tidied' },
+  ]
+  let kind = $state('')
+  const kindOf = (b: Batch) => (b.action === 'tidy' ? 'tidy' : 'quarantine')
+  const months = $derived.by(() => {
+    const m = new Map<string, Batch[]>()
+    for (const b of batches) {
+      if (kind && kindOf(b) !== kind) continue
+      const day = new Date(b.created_at)
+      const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`
+      m.set(key, [...(m.get(key) ?? []), b])
+    }
+    return [...m].sort((a, b) => b[0].localeCompare(a[0]))
+  })
+  const monthName = (key: string) =>
+    new Date(`${key}-15T12:00:00`).toLocaleDateString('en', { month: 'long', year: 'numeric' })
 
   function say(text: string, error = false) {
     toast(text, { tone: error ? 'error' : 'ok' })
@@ -63,6 +87,7 @@
     }
     open = b.batch_id
     files = []
+    shown = STEP
     try {
       await loadFiles(b.batch_id)
     } catch (e) {
@@ -126,12 +151,19 @@
   </section>
 
   {#if batches.length}
+  <div class="tabs" role="tablist" aria-label="What was done">
+    {#each KINDS as k (k.id)}
+      <button role="tab" aria-selected={kind === k.id} onclick={() => (kind = k.id)}>{k.label} <span class="muted num">{f.count(k.id ? batches.filter((b) => kindOf(b) === k.id).length : batches.length)}</span></button>
+    {/each}
+  </div>
+  {#each months as [key, group], n (key)}
+  <Section id="history.{key}" title={monthName(key)} count={group.length} start={n === 0 || batches.length <= 15}>
   <table class="plain">
     <thead>
       <tr><th>When</th><th>What</th><th>Files</th><th>Size</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
     </thead>
     <tbody>
-      {#each batches as b (b.batch_id)}
+      {#each group as b (b.batch_id)}
         <tr>
           <td class="nowrap">{f.date(b.created_at)}</td>
           <td>
@@ -152,7 +184,7 @@
               <div class="mono small muted">{b.folder ? `${b.folder} › ` : ''}{b.batch_id}</div>
               <table class="plain inner">
                 <tbody>
-                  {#each files as file (file.id)}
+                  {#each files.slice(0, shown) as file (file.id)}
                     <tr>
                       <td class="name">
                         <div>{file.artist ?? '?'} – {file.title ?? ''}{file.mix ? ` (${file.mix})` : ''}</div>
@@ -173,12 +205,15 @@
                   {/each}
                 </tbody>
               </table>
+              {#if files.length > shown}<button class="small more" onclick={() => (shown += STEP * 5)}>Show more ({f.count(files.length - shown)} left)</button>{/if}
             </td>
           </tr>
         {/if}
       {/each}
     </tbody>
   </table>
+  </Section>
+  {:else}<p class="muted">Nothing of this kind yet.</p>{/each}
   {:else if loaded}
     <EmptyState icon={HistoryIcon} title="Nothing moved yet" text="Files you remove on Duplicates or Issues, or tidy on Folders, are listed here, and you can put them back at any time." />
   {/if}
@@ -194,6 +229,9 @@
   }
   .qfolder p {
     margin: var(--s-3) 0 0;
+  }
+  .more {
+    margin-top: var(--s-3);
   }
   .nowrap {
     white-space: nowrap;

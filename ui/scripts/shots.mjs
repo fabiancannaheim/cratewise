@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
-import { openPage, PAGES, THEMES } from '../e2e/pages.mjs'
+import { BIG_PAGES, openPage, PAGES, THEMES } from '../e2e/pages.mjs'
 import { channel, server } from '../e2e/servers.mjs'
 
 const { values } = parseArgs({
@@ -15,16 +15,17 @@ const { values } = parseArgs({
     themes: { type: 'string', default: THEMES.join(',') },
     sizes: { type: 'string', default: '1440x900' },
     out: { type: 'string', default: 'screenshots' },
+    big: { type: 'boolean', default: false }, // the big made-up library (npm run demo:big)
   },
 })
 const pages = values.pages.split(',')
-const unknown = pages.filter((p) => !(p in PAGES))
+const unknown = pages.filter((p) => !(p in PAGES || (values.big && p in BIG_PAGES)))
 if (unknown.length) {
   console.error(`Unknown page: ${unknown.join(', ')}. Known: ${Object.keys(PAGES).join(', ')}`)
   process.exit(1)
 }
 
-const s = server('shots')
+const s = server(values.big ? 'big' : 'shots')
 const [cmd, ...args] = s.command.split(' ')
 const app = spawn(cmd, args, { cwd: s.cwd, env: { ...process.env, ...s.env }, stdio: 'ignore' })
 function stopApp() {

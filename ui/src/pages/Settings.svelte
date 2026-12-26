@@ -19,6 +19,7 @@
   import { ask } from '../lib/ask.svelte'
   import { date } from '../lib/format'
   import { KEY_NOTATIONS, showKey } from '../lib/keys'
+  import { href } from '../lib/router.svelte'
   import { prefs, setKeyNotation } from '../lib/prefs.svelte'
   import { toast } from '../lib/toast.svelte'
   import { toggleTheme, ui } from '../lib/ui.svelte'
@@ -33,6 +34,35 @@
   let newRoot = $state('')
   let newPreferred = $state('')
   let advanced = $state(false)
+
+  // The page is long: a list of its parts stays beside it.
+  const PARTS = [
+    { id: 'folders', label: 'Music folders' },
+    { id: 'display', label: 'Display' },
+    { id: 'copies', label: 'Which copy to keep' },
+    { id: 'spotify', label: 'Spotify' },
+    { id: 'sound', label: 'Sound models' },
+    { id: 'labels', label: 'Moods and roles' },
+    { id: 'discogs', label: 'Discogs' },
+    { id: 'online', label: 'Online services' },
+    { id: 'ai', label: 'AI fact search' },
+    { id: 'edits', label: 'Edits and details' },
+    ...(inDesktopApp ? [{ id: 'updates-part', label: 'Updates' }] : []),
+    { id: 'advanced-part', label: 'Advanced' },
+  ]
+  let here = $state('folders')
+  function jump(id: string) {
+    if (id === 'advanced-part') advanced = true
+    here = id
+    document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }
+  /** The part at the top of the window is the marked one. */
+  function scrolled(e: Event) {
+    const page = e.currentTarget as HTMLElement
+    if (page.scrollTop + page.clientHeight >= page.scrollHeight - 4) return // the last ones never reach the top
+    const top = page.getBoundingClientRect().top + 120
+    here = PARTS.filter((p) => (document.getElementById(p.id)?.getBoundingClientRect().top ?? Infinity) <= top).at(-1)?.id ?? 'folders'
+  }
 
   // Editable copies of config values.
   let workers = $state(0)
@@ -246,7 +276,13 @@
   <input id="port" type="number" min="1" max="65535" bind:value={port} onchange={save} />
 {/snippet}
 
-<div class="page">
+<div class="page" onscroll={scrolled}>
+  <div class="both">
+  <nav aria-label="Settings">
+    {#each s ? PARTS : PARTS.slice(0, 2) as p (p.id)}
+      <a href={href('settings', { to: p.id })} class={{ on: here === p.id }} aria-current={here === p.id ? 'true' : undefined} onclick={(e) => (e.preventDefault(), jump(p.id))}>{p.label}</a>
+    {/each}
+  </nav>
   <div class="col">
     <PageHeader title="Settings" subtitle="Changes are saved right away." />
 
@@ -255,9 +291,8 @@
       <button onclick={load}>Try again</button>
     {/if}
 
-    <section>
-      <header><h2>Music folders</h2><button class="primary" disabled={!roots.length} onclick={scan}><ScanSearch size={14} /> Scan now</button>
-<button onclick={clubCheck} title="Dropouts, long silences and bass that disappears in mono. Reads every track once that was analyzed before this check existed, so it takes about as long as the first analysis.">Club check for all tracks</button></header>
+    <section id="folders">
+      <header><h2>Music folders</h2><span class="spacer"></span><button class="primary" disabled={!roots.length} onclick={scan}><ScanSearch size={14} /> Scan now</button> <button onclick={clubCheck} title="Dropouts, long silences and bass that disappears in mono. Reads every track once that was analyzed before this check existed, so it takes about as long as the first analysis.">Club check for all tracks</button></header>
       <p class="intro">Cratewise only reads these folders. It moves a file only from the cleanup pages, after you confirm.</p>
       <ul class="roots">
         {#each roots as r (r.id)}
@@ -271,14 +306,14 @@
       {@render row('Add a folder', 'A folder on this computer, a cloud folder or a network drive.', addFolder)}
     </section>
 
-    <section>
+    <section id="display">
       <h2>Display</h2>
       {@render row('Theme', null, themes)}
       {@render row('Key names', `A minor is shown as ${showKey('8A')}, C major as ${showKey('8B')}.`, notation)}
     </section>
 
     {#if s}
-      <section>
+      <section id="copies">
         <h2>Which copy to keep</h2>
         <p class="intro">
           When you own a song more than once, Cratewise suggests the copy with the best real sound. If two are equally
@@ -288,7 +323,7 @@
         {@render row('Favourite folders', 'Copies in these folders win, for example your Beatport downloads.', favourites)}
       </section>
 
-      <section>
+      <section id="spotify">
         <h2>Spotify</h2>
         <p class="intro">Compares your Spotify playlists with the files you own.</p>
         <SpotifyConnect />
@@ -320,21 +355,21 @@
         <AiFacts />
       </section>
 
-      <section>
+      <section id="edits">
         <h2>Your edits and found details</h2>
         <p class="intro">Details you changed or accepted, by where they come from. They are stored in Cratewise only.</p>
         <ValueSources />
       </section>
 
       {#if inDesktopApp}
-        <section>
+        <section id="updates-part">
           <h2>Updates</h2>
           {@render row('Look for new versions', 'Once a day, at GitHub. Nothing about you or your library is sent.', newVersions, 'updates')}
           {@render row('This version', updates.info?.current ?? null, updateNow)}
         </section>
       {/if}
 
-      <section>
+      <section id="advanced-part">
         <button class="fold" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>
           <h2>Advanced</h2>
           <span class="muted">Speed, quarantine folder, server, file locations</span>
@@ -361,9 +396,38 @@
       </section>
     {/if}
   </div>
+  </div>
 </div>
 
 <style>
+  .both {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: var(--s-7);
+  }
+  nav {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    align-self: start;
+    padding-top: var(--s-2);
+  }
+  nav a {
+    padding: var(--s-2) var(--s-4);
+    border-radius: var(--radius);
+    color: var(--muted);
+    text-decoration: none;
+  }
+  nav a:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  nav a.on {
+    background: var(--accent-row);
+    color: var(--text);
+  }
   .col {
     max-width: 960px;
   }
@@ -373,8 +437,11 @@
   }
   section > header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: var(--s-3);
+  }
+  .spacer {
+    flex: 1;
   }
   h2 {
     margin: 0 0 var(--s-4);

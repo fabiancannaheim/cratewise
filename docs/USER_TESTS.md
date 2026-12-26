@@ -64,3 +64,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     filled: do the numbers fit your impression?
 13. **Club check.** Open a playlist → Check for the club → Check now. Listen to every dropout it names
     ("Listen at …"): is it really a fault, or did the producer want it?
+14. **Long lists.** Review → Genres: pick a genre, tick a few (Shift+click ticks a range), "Yes to …".
+    Playlists: fold a group, switch to the list, search. Is any page still tiring to scroll?

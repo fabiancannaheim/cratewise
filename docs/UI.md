@@ -88,6 +88,17 @@ Library roots (add/remove/disable), quarantine folder, preferred formats order,
 preferred folders for keeper scoring, analysis workers, analyzed excerpt length,
 binary locations (ffmpeg/fpcalc, detected versions), DB/log locations, port.
 
+## Long lists (M25, D-056)
+
+Every page must work with thousands of rows. Check with `npm run demo:big`, then
+`npm run shots -- --big --pages bigreview,biggenres,bigplaylists`.
+
+- Different kinds of things: **tabs** with counts (Review: Details, Genres, Recordings; History).
+- Groups: **`Section.svelte`**, folds and remembers it (Playlists, USB, History per month, Set flow).
+- Many groups with many rows: a **list beside the rows** (Issues, Review → Genres, Settings).
+- More than about 10 entries: a search box. More than about 50 rows: "Show more".
+- Filters and bulk buttons don't scroll away.
+
 ## Implementation notes
 
 - Svelte 5 + Vite + TypeScript, no heavy component framework. A small CSS design system

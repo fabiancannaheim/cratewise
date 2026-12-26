@@ -278,6 +278,32 @@ def test_tempo_hint_suggests_slow_house(conn: sqlite3.Connection, music: Path) -
     assert genres.track_genres(conn, slow)["suggestions"] == []
 
 
+def test_suggestions_by_genre(conn: sqlite3.Connection, music: Path) -> None:
+    house, techno = gid(conn, "House"), gid(conn, "Techno")
+    tracks = [add(conn, music, None) for _ in range(5)]
+
+    def suggest(track: int, genre: int, source: str, sure: float) -> None:
+        conn.execute(
+            "INSERT INTO track_genres (track_id, genre_id, source, confidence, status, shown,"
+            " created_at) VALUES (?, ?, ?, ?, 'review', 0, 'now')",
+            (track, genre, source, sure),
+        )
+
+    for n, t in enumerate(tracks):
+        suggest(t, house, "model", 0.5 + n / 10)
+    suggest(tracks[0], house, "library", 0.95)  # a second hint for the same question
+    suggest(tracks[0], techno, "model", 0.6)
+    groups = [(g["name"], g["tracks"]) for g in genres.suggestion_groups(conn)]
+    assert groups == [("House", 5), ("Techno", 1)]
+    first = genres.suggestion_items(conn, house, limit=2)
+    assert [(i["track_id"], i["source"]) for i in first["items"]] == [
+        (tracks[0], "library"), (tracks[4], "model"),
+    ]  # fmt: skip
+    assert first["total"] == 5 and sorted(first["ids"]) == tracks
+    rest = genres.suggestion_items(conn, house, limit=10, offset=2)
+    assert [i["track_id"] for i in rest["items"]] == tracks[3:0:-1]
+
+
 # ---------------------------------------------------------------------- filters
 
 

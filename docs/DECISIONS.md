@@ -1111,3 +1111,15 @@ Result on the 178 test tracks without a real genre: a question for 153 instead o
 - **The check of a playlist uses the open issues,** so ignoring one counts there too.
 Limits: only 10 real tracks could be measured (none had a fault), so the limits rest on made-up
 faults. USER_TESTS 13 asks for the first real ones.
+
+## D-056 Pages for big libraries: one pattern for long lists
+2026-12-26 · accepted (the user: 1,000 suggestions hid the other categories; groups couldn't fold)
+- **The cause was our test data:** 99 demo tracks never show a long list. `scripts/make_big_library.py`
+  makes 8,100 (3 s, database only, no music files), and `ui/e2e/big.spec.ts` tests on it.
+- **Different kinds are tabs, never one below the other.** Tabs show their count and stay in view.
+- **Groups fold** (`Section.svelte`) and stay the way they were left, on this computer only.
+- **Lists show a first part** and "Show more" or "Show all". From about 10 entries there is a search.
+- **What you act with stays in view:** filter, bulk buttons, the USB stick beside its playlists.
+- **Answering 20 or more genre questions at once asks first.** "All" means all, not only the listed ones.
+- **Playlist matching runs once** for all who ask at the same moment and is kept until library, answers
+  or playlist change. Before, the sidebar and the page each worked it out (3 s each at 80 playlists).

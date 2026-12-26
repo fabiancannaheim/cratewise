@@ -22,6 +22,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from functools import lru_cache
 from typing import Any
 
 from cratewise.analyzers.titles import split_mix
@@ -290,10 +291,19 @@ def _artists(w: Want, t: LibTrack) -> str:
     return "overlap" if w.names & t.all else ""
 
 
+@lru_cache(maxsize=200_000)  # the same titles meet again on every visit to Playlists
 def _title_close(a: str, b: str) -> bool:
     if not a or not b:
         return False
-    return SequenceMatcher(None, a, b, autojunk=False).ratio() >= TITLE_CLOSE
+    if a == b:
+        return True
+    m = SequenceMatcher(None, a, b, autojunk=False)
+    # The first two are quick upper bounds of the real one: most titles stop there.
+    return (
+        m.real_quick_ratio() >= TITLE_CLOSE
+        and m.quick_ratio() >= TITLE_CLOSE
+        and m.ratio() >= TITLE_CLOSE
+    )
 
 
 @dataclass
@@ -456,31 +466,61 @@ def summarize(items: Iterable[dict[str, Any]]) -> dict[str, int]:
 
 COVERS = 4
 
+# The sidebar, Playlists, USB ... ask for the overviews at the same moment. One works them
+# out, the others wait for that answer; it holds until the library, the user's decisions or
+# the playlist itself change.
+_overview_lock = threading.Lock()
+_overview_cache: dict[int, tuple[Any, LibraryIndex, dict[str, Any]]] = {}
+
 
 def overviews(conn: sqlite3.Connection) -> dict[int, dict[str, Any]]:
     """Per imported playlist: counts per status, and up to four owned files with cover
     art in playlist order (a 2x2 mosaic for playlists without an image, U6)."""
-    idx = library_index(conn)
-    decisions = load_decisions(conn)
-    ids = [r[0] for r in conn.execute("SELECT id FROM playlists")]
-    out: dict[int, dict[str, Any]] = {}
-    for pid in ids:
-        statuses: list[dict[str, Any]] = []
-        covers: list[int] = []
-        for it in _items(conn, pid):
-            v = match_entry(it, idx, decisions)
-            statuses.append({"match": {"status": v.status}})
-            t = v.track
-            if (
-                len(covers) < COVERS
-                and t is not None
-                and v.status in ("owned", "owned_edit")
-                and t.has_artwork
-                and t.id not in covers
-            ):
-                covers.append(t.id)
-        out[pid] = {"counts": summarize(statuses), "covers": covers}
+    with _overview_lock:
+        idx = library_index(conn)
+        decisions = load_decisions(conn)
+        entries: dict[int, list[tuple[Any, ...]]] = {
+            r[0]: [(r[1],)] for r in conn.execute("SELECT id, source FROM playlists")
+        }
+        for r in conn.execute(
+            "SELECT playlist_id, position, external_id, artist, artists, title, mix, isrc,"
+            " duration_s, track_id FROM playlist_items ORDER BY playlist_id, position"
+        ):
+            entries[r[0]].append(tuple(r))
+        said = sorted(decisions.items())
+        out: dict[int, dict[str, Any]] = {}
+        for pid, rows in entries.items():
+            hit = _overview_cache.get(pid)
+            if hit is None or hit[1] is not idx or hit[0] != (said, rows):
+                hit = ((said, rows), idx, _overview(conn, pid, idx, decisions))
+                _overview_cache[pid] = hit
+            out[pid] = hit[2]
+        for gone in set(_overview_cache) - set(entries):
+            del _overview_cache[gone]
     return out
+
+
+def _overview(
+    conn: sqlite3.Connection,
+    pid: int,
+    idx: LibraryIndex,
+    decisions: dict[str, list[tuple[int, str]]],
+) -> dict[str, Any]:
+    statuses: list[dict[str, Any]] = []
+    covers: list[int] = []
+    for it in _items(conn, pid):
+        v = match_entry(it, idx, decisions)
+        statuses.append({"match": {"status": v.status}})
+        t = v.track
+        if (
+            len(covers) < COVERS
+            and t is not None
+            and v.status in ("owned", "owned_edit")
+            and t.has_artwork
+            and t.id not in covers
+        ):
+            covers.append(t.id)
+    return {"counts": summarize(statuses), "covers": covers}
 
 
 def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:

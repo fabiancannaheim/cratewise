@@ -25,18 +25,20 @@
     candidates: Cand[]
   }
 
-  let { count = $bindable(0) }: { count?: number } = $props()
+  let { onchanged }: { onchanged: () => void } = $props()
+
+  const STEP = 20
 
   let items = $state<Item[]>([])
   let total = $state(0)
+  let shown = $state(STEP)
   let busy = $state(false)
 
   async function load() {
     try {
-      const r = await api.get<{ items: Item[]; total: number }>('/api/identify/review', { limit: 200 })
+      const r = await api.get<{ items: Item[]; total: number }>('/api/identify/review', { limit: 500 })
       items = r.items
       total = r.total
-      count = r.total
     } catch {
       /* the rest of the page still works */
     }
@@ -65,6 +67,7 @@
       announceEdit()
       await load()
       refreshCounts()
+      onchanged()
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     } finally {
@@ -78,12 +81,11 @@
 
 {#if groups.length}
   <section class="ident">
-    <h2>Is this the right recording? <span class="muted small">{total.toLocaleString()} file{total === 1 ? '' : 's'}</span></h2>
     <p class="muted small">
-      Found online, but not certain enough to fill in by itself. Pick the right one, or say none fits (not asked again). Each
+      Is this the right recording? Found online, but not certain enough to fill in by itself. Pick the right one, or say none fits (not asked again). Each
       link opens MusicBrainz.
     </p>
-    {#each groups as g (g[0].track_id)}
+    {#each groups.slice(0, shown) as g (g[0].track_id)}
       <div class="card group">
         <ul class="files">
           {#each g as it (it.track_id)}
@@ -125,16 +127,13 @@
         </div>
       </div>
     {/each}
+    {#if groups.length > shown}<button onclick={() => (shown += STEP)}>Show more ({(groups.length - shown).toLocaleString()} left{total > items.length ? ', and more after those' : ''})</button>{/if}
   </section>
 {/if}
 
 <style>
   .ident {
     margin-bottom: var(--s-6);
-  }
-  h2 {
-    font-size: var(--t-3);
-    margin: 0 0 var(--s-1);
   }
   p {
     margin: 0 0 var(--s-4);

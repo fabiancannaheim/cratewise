@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 const repo = fileURLToPath(new URL('../..', import.meta.url))
 const run = fileURLToPath(new URL('../../.demo/run', import.meta.url))
 
-export const PORTS = { flows: 8801, view: 8802, first: 8803, shots: 8804 }
-const HOMES = { flows: 'home', view: 'home-view', first: 'home-first', shots: 'home-view' }
+export const PORTS = { flows: 8801, view: 8802, first: 8803, shots: 8804, big: 8805 }
+const HOMES = { flows: 'home', view: 'home-view', first: 'home-first', shots: 'home-view', big: 'home-big' }
 
 /** @param {keyof typeof PORTS} name */
 export function server(name) {
