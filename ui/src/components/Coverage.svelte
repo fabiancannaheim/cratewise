@@ -31,7 +31,7 @@
         aria-hidden={onpick ? undefined : 'true'}
         class={['seg', { dim: active && active !== s }]}
         style:flex-grow={counts[s]}
-        style:background={STATUS[s].color}
+        style:background={STATUS[s].fill}
         title="{counts[s]} {STATUS[s].label.toLowerCase()} ({Math.round((100 * counts[s]) / total)} %)"
         tabindex={onpick ? 0 : -1}
         disabled={!onpick}
@@ -46,9 +46,9 @@
 <style>
   .bar {
     display: flex;
-    gap: 2px;
+    gap: var(--s-1);
     width: 100%;
-    border-radius: 999px;
+    border-radius: var(--r-full);
     overflow: hidden;
     background: var(--surface-2);
   }
@@ -58,7 +58,7 @@
     border: none;
     border-radius: 0;
     padding: 0;
-    transition: opacity 0.15s;
+    transition: opacity var(--slow);
   }
   .seg:disabled {
     opacity: 1;

@@ -61,6 +61,8 @@ class TrackQuery:
     q: str = ""
     bpm_min: float | None = None
     bpm_max: float | None = None
+    energy_min: float | None = None  # 0-1, as stored
+    energy_max: float | None = None
     keys: list[str] = field(default_factory=list)
     # Camelot codes; adds each one's compatible keys: same, ±1, relative major/minor.
     compatible_with: list[str] = field(default_factory=list)
@@ -126,6 +128,12 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     if query.bpm_max is not None:
         where.append("t.bpm <= ?")
         args.append(query.bpm_max)
+    if query.energy_min is not None:
+        where.append("t.energy >= ?")
+        args.append(query.energy_min)
+    if query.energy_max is not None:
+        where.append("t.energy <= ?")
+        args.append(query.energy_max)
     keys = {_check_key(k) for k in query.keys}
     for base in map(_check_key, query.compatible_with):
         keys |= {k for k in ALL_KEYS if compatible(base, k)}

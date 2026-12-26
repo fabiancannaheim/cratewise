@@ -1,18 +1,9 @@
 <script lang="ts">
-  // The track drawer: cover, waveform, the numbers that matter at a glance, other copies
-  // of the song, playlists it's in, then the details (quality, file, tags, analysis).
-  import {
-    Archive,
-    ChevronRight,
-    Copy,
-    FolderOpen,
-    ListMusic,
-    RotateCw,
-    Star,
-    TriangleAlert,
-    X,
-  } from '@lucide/svelte'
-  import { api, errorText, type TrackDetail } from '../lib/api'
+  // The deck under the list: one track with its big waveform, the numbers that matter at a
+  // glance, and tabs for the rest. It is the player and the details in one, and it never
+  // narrows the list or the filters.
+  import { Archive, FolderOpen, RotateCw, Star, TriangleAlert, X } from '@lucide/svelte'
+  import { api, errorText, type Track, type TrackDetail, type TrackPage } from '../lib/api'
   import * as f from '../lib/format'
   import { MUSICAL, showKey } from '../lib/keys'
   import { STATUS } from '../lib/match'
@@ -27,6 +18,8 @@
   import PlayIcon from './PlayIcon.svelte'
   import QualityIcon from './QualityIcon.svelte'
   import Skeleton from './Skeleton.svelte'
+  import Transport from './Transport.svelte'
+  import Volume from './Volume.svelte'
   import Spectrum from './Spectrum.svelte'
   import TrackFields from './TrackFields.svelte'
   import TrackGenres from './TrackGenres.svelte'
@@ -42,6 +35,56 @@
   let t = $state<TrackDetail | null>(null)
   let error = $state<string | null>(null)
   let showSpectrum = $state(false)
+
+  const TABS = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'details', label: 'Details' },
+    { id: 'sound', label: 'Sound' },
+    { id: 'file', label: 'File' },
+  ] as const
+  type Tab = (typeof TABS)[number]['id']
+  const TAB_KEY = 'cratewise.deck-tab'
+  let tab = $state<Tab>((localStorage.getItem(TAB_KEY) as Tab | null) ?? 'overview')
+  function setTab(id: Tab) {
+    tab = id
+    localStorage.setItem(TAB_KEY, id)
+  }
+  function tabKey(e: KeyboardEvent) {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    e.stopPropagation()
+    const next = TABS[(TABS.findIndex((x) => x.id === tab) + step + TABS.length) % TABS.length].id
+    setTab(next)
+    document.getElementById(`tab-${next}`)?.focus()
+  }
+
+  // Tracks that mix with this one: a key next to it on the wheel and a tempo within 3 %.
+  // Closest energy first, so a set keeps its level.
+  let mixes = $state<Track[]>([])
+  $effect(() => {
+    const id = t?.id
+    const { bpm, key_camelot: key, energy } = t ?? {}
+    mixes = []
+    if (!id || !bpm || !key) return
+    api
+      .get<TrackPage>('/api/tracks', { compatible_with: key, bpm_min: bpm * 0.97, bpm_max: bpm * 1.03, limit: 200 })
+      .then((r) => {
+        if (id !== t?.id) return
+        const own = new Set([id, ...copies.map((c) => c.id)])
+        const off = (x: Track) => Math.abs((x.energy ?? 0.5) - (energy ?? 0.5)) + Math.abs((x.bpm ?? bpm) - bpm) / 20
+        // Each song once: several copies of it are no choice.
+        const song = (x: { artist: string | null; title: string | null }) => `${x.artist}|${x.title}`.toLowerCase()
+        const seen = new Set([song(t!)])
+        mixes = r.items
+          .filter((x) => !own.has(x.id))
+          .sort((x, y) => off(x) - off(y))
+          .filter((x) => !seen.has(song(x)) && seen.add(song(x)))
+          .slice(0, 5)
+      })
+      .catch(() => {})
+  })
+  const mixList = $derived(fromList(mixes))
 
   async function load(id: number) {
     error = null
@@ -69,7 +112,7 @@
   async function reanalyze() {
     try {
       await api.post('/api/jobs', { kind: 'analyze', params: { track_ids: [trackId], force: true } })
-      toast('Analysis queued: progress is shown in the sidebar.')
+      toast('Analysis queued: progress is shown on the left.')
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
@@ -113,43 +156,57 @@
   }
 </script>
 
-<aside>
+{#snippet small(x: Playing, list: ReturnType<typeof fromList>, facts: 'mix' | 'copy', m?: (typeof copies)[number])}
+  <li>
+    <button class="cover" aria-label="Play {x.title}" onclick={() => play(x, { list })}>
+      <Artwork trackId={x.id} size={30} seed={x.artist} radius="var(--radius-sm)" />
+      <span class={['over', { on: player.track?.id === x.id }]}><PlayIcon playing={player.track?.id === x.id && player.playing} size={12} /></span>
+    </button>
+    <button class="open" onclick={() => onopen?.(x.id)} title={m?.path ?? 'Show this track'}>
+      {#if facts === 'copy' && m}
+        <span class="clip"><FormatBadge ext={m.ext} lossless={m.is_lossless} /> <span class="num">{f.bitrate(m)}</span>
+          {#if m.keeper}<span class="keep"><Star size={11} fill="currentColor" /> best</span>{/if}</span>
+        <span class="clip sub">{folderOf(m.path)}</span>
+      {:else}
+        <span class="clip">{x.title}</span>
+        <span class="clip sub">{x.artist ?? 'Unknown artist'}</span>
+      {/if}
+    </button>
+    {#if m}<QualityIcon verdict={m.quality_verdict} size={14} />{:else}
+      <span class="num muted">{x.bpm?.toFixed(0)}</span><span class="k"><KeyChip code={x.key_camelot} size="sm" /></span>
+    {/if}
+  </li>
+{/snippet}
+
+<section class="deck" aria-label="Track">
+  <button class="icon close" onclick={onclose} title="Close (Esc)" aria-label="Close"><X size={16} /></button>
   {#if error}
-    <div class="pad">
-      <button class="icon close" onclick={onclose} title="Close (Esc)" aria-label="Close"><X size={17} /></button>
-      <p class="error">{error}</p>
+    <div class="failed">
+      <p>This track didn't load: {error}</p>
+      <button onclick={() => load(trackId)}>Try again</button>
     </div>
   {:else if !t}
-    <div class="pad loading">
-      <Skeleton width="132px" height="132px" radius="var(--radius-lg)" />
-      <Skeleton lines={3} />
-    </div>
+    <div class="left"><Skeleton width="208px" height="208px" radius="var(--radius)" /></div>
+    <div class="top"><Skeleton height="84px" /></div>
+    <div class="who"><Skeleton lines={3} /></div>
   {:else}
-    <section class="hero">
-      <img
-        class="backdrop"
-        src="/api/tracks/{t.id}/artwork?size=160"
-        alt=""
-        onerror={(e) => ((e.currentTarget as HTMLElement).style.display = 'none')}
-      />
-      <button class="icon close" onclick={onclose} title="Close (Esc)" aria-label="Close"><X size={17} /></button>
-      <div class="cover">
-        <Artwork trackId={t.id} size={132} seed={t.artist} radius="var(--radius-lg)" />
-        <button class="playbig" onclick={() => t && play(t)} title="Play" aria-label="Play">
-          <PlayIcon playing={isCurrent && player.playing} size={20} />
-        </button>
+    <div class="left">
+      <Artwork trackId={t.id} size={208} seed={t.artist} radius="var(--radius)" />
+      <div class="tools">
+        <button class="ghost small" onclick={reveal}><FolderOpen size={14} /> Show in folder</button>
+        <button class="icon" onclick={reanalyze} title="Analyze again" aria-label="Analyze again"><RotateCw size={14} /></button>
+        {#if t.status === 'present'}
+          <button class="icon" onclick={() => quarantineTracks([trackId], () => load(trackId))} title="Quarantine… (can be undone)" aria-label="Quarantine…"><Archive size={14} /></button>
+        {/if}
       </div>
-      <div class="names">
-        <div class="title">{t.title ?? t.filename}</div>
-        {#if t.mix}<div class="mixname">{t.mix}</div>{/if}
-        <div class="artist">{t.artist ?? 'Unknown artist'}</div>
-        <div class="meta">{[t.genre_names, t.label, t.year].filter(Boolean).join(' · ')}</div>
-      </div>
-    </section>
+    </div>
 
-    <div class="pad">
+    <div class="top">
       {#if t.status === 'present'}
-        <div class="wave">
+        <Transport big current={isCurrent} onplay={() => t && play(t)} />
+        {#if isCurrent && player.error}
+          <p class="error">{player.error}</p>
+        {:else}
           <Waveform
             trackId={t.id}
             duration={t.duration_s ?? 0}
@@ -157,560 +214,434 @@
             getPosition={currentTime}
             animate={isCurrent && player.playing}
             onseek={(s) => (isCurrent ? seek(s) : t && play(t, { startAt: s }))}
-            height={60}
+            height={92}
           />
+        {/if}
+        <div class="clock">
+          <strong class="num">{f.duration(isCurrent ? player.time : 0)}</strong>
+          <span class="num muted">{f.duration(t.duration_s)}</span>
+          <Volume />
         </div>
       {:else}
-        <p class="gone">
-          <TriangleAlert size={15} /> This file is {t.status} (last seen {f.date(t.last_seen_at as string)}).
-        </p>
+        <p class="gone"><TriangleAlert size={16} /> This file is {t.status} (last seen {f.date(t.last_seen_at as string)}).</p>
       {/if}
+    </div>
 
-      <div class="actions">
-        <button class="small" onclick={reveal}><FolderOpen size={14} /> Show in folder</button>
-        <button class="small" onclick={reanalyze}><RotateCw size={14} /> Analyze again</button>
-        {#if t.status === 'present'}
-          <button
-            class="small ghost danger"
-            onclick={() => quarantineTracks([trackId], () => load(trackId))}
-            title="Move to the quarantine folder (can be undone)"><Archive size={14} /> Quarantine…</button
-          >
-        {/if}
+    <div class="who">
+      <h2 title={t.title ?? t.filename}>{t.title ?? t.filename}</h2>
+      <p class="clip">{[t.artist ?? 'Unknown artist', t.mix].filter(Boolean).join(' · ')}</p>
+      <dl class="big">
+        <div title={t.tag_bpm ? `The tag says ${f.bpm(t.tag_bpm)}` : undefined}>
+          <dd class="num">{t.bpm?.toFixed(1) ?? '–'}</dd><dt class={{ warn: tagCompare.bpmDiffers }}>{tagCompare.bpmDiffers ? `tag ${f.bpm(t.tag_bpm)}` : 'BPM'}</dt>
+        </div>
+        <div title={t.key ? `${t.key}${t.tag_key ? `, the tag says ${t.tag_key}` : ''}` : undefined}>
+          <dd class="key"><KeyChip code={t.key_camelot} size="sm" />{#if !t.key_camelot}–{/if}</dd><dt class={{ warn: tagCompare.keyDiffers }}>{tagCompare.keyDiffers ? `tag ${t.tag_key}` : 'Key'}</dt>
+        </div>
+        <div><dd class="num">{f.energy(t.energy) || '–'}</dd><dt>Energy</dt></div>
+        <div><dd class="num">{f.num(t.lufs) || '–'}</dd><dt>Loudness</dt></div>
+      </dl>
+      <TrackGenres trackId={t.id} copies={copies.map((c) => c.id)} tag={false} />
+    </div>
+
+    <div class="more">
+      <div class="tabs own" role="tablist" aria-label="Track details" tabindex="-1" onkeydown={tabKey}>
+        {#each TABS as x (x.id)}
+          <button id="tab-{x.id}" role="tab" aria-selected={tab === x.id} aria-controls="tabpanel" tabindex={tab === x.id ? 0 : -1} onclick={() => setTab(x.id)}>{x.label}</button>
+        {/each}
       </div>
-
-      <div class="tiles">
-        <div class="tile">
-          <div class="label">BPM</div>
-          <div class="value num">{f.bpm(t.bpm) || '–'}</div>
-          <div class={['sub', { warn: tagCompare.bpmDiffers }]}>
-            {#if t.tag_bpm}tag {f.bpm(t.tag_bpm)}{tagCompare.bpmDiffers ? ' · differs' : ''}{:else}&nbsp;{/if}
-          </div>
-        </div>
-        <div class="tile">
-          <div class="label">Key</div>
-          <div class="value"><KeyChip code={t.key_camelot} />{#if !t.key_camelot}–{/if}</div>
-          <div class={['sub', { warn: tagCompare.keyDiffers }]}>
-            {#if t.key_camelot}{t.key ?? MUSICAL[t.key_camelot] ?? ''}{/if}{t.key_confidence !== null
-              ? ` · ${Math.round(t.key_confidence * 100)} % sure`
-              : ''}
-          </div>
-        </div>
-        <div class="tile">
-          <div class="label">Energy</div>
-          <div class="value"><EnergyMeter value={t.energy} size="md" />{#if t.energy === null}–{/if}</div>
-          <div class="sub num">{t.energy !== null ? `${f.energy(t.energy)} / 10` : ''}</div>
-        </div>
-        <div class="tile">
-          <div class="label">Loudness</div>
-          <div class="value num">{t.lufs !== null ? f.num(t.lufs) : '–'}<small>LUFS</small></div>
-          <div class={['sub', { warn: (t.clipping_ratio ?? 0) > 0.001 }]}>
-            {t.peak_db !== null ? `peak ${f.num(t.peak_db)} dB` : ''}{(t.clipping_ratio ?? 0) > 0.001 ? ' · clipping' : ''}
-          </div>
-        </div>
-        <div class="tile">
-          <div class="label">Quality</div>
-          <div class="value q"><QualityIcon verdict={t.quality_verdict} label size={17} />{#if !verdict}–{/if}</div>
-          <div class="sub">{t.cutoff_hz ? `sound up to ${(t.cutoff_hz / 1000).toFixed(1)} kHz` : ''}</div>
-        </div>
-        <div class="tile">
-          <div class="label">File</div>
-          <div class="value fmt">
-            <FormatBadge ext={t.ext} lossless={t.is_lossless} /> <span class="num">{f.bitrate(t)}</span>
-          </div>
-          <div class="sub num">{f.duration(t.duration_s)} · {f.bytes(t.size_bytes)}</div>
-        </div>
-      </div>
-
-      {#if copies.length}
-        <h2>
-          <Copy size={14} /> Other copies <span class="count">{copies.length}</span>
-          <a class="more" href={href('duplicates')}>Review <ChevronRight size={13} /></a>
-        </h2>
-        {#if isKeeper}<p class="hint">This file is the one Cratewise suggests keeping.</p>{/if}
-        <ul class="list">
-          {#each copies as m (m.id)}
-            <li>
-              <button
-                class="play"
-                aria-label="Play"
-                onclick={() => play(m as unknown as Playing, { list: copyList })}
-              >
-                <PlayIcon playing={player.track?.id === m.id && player.playing} size={11} />
-              </button>
-              <button class="row" onclick={() => onopen?.(m.id)} title={m.path}>
-                <span class="line1">
-                  <FormatBadge ext={m.ext} lossless={m.is_lossless} />
-                  <span class="num">{f.bitrate(m)}</span>
-                  <span class="faint num">{f.duration(m.duration_s)}</span>
-                  {#if m.keeper}<span class="keep" title="Suggested to keep"
-                      ><Star size={12} fill="currentColor" /> keep</span
-                    >{/if}
-                  <QualityIcon verdict={m.quality_verdict} size={13} />
-                </span>
-                <span class="line2">{folderOf(m.path)}</span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-
-      {#if t.playlists?.length}
-        <h2><ListMusic size={14} /> In playlists <span class="count">{t.playlists.length}</span></h2>
-        <ul class="list">
-          {#each t.playlists as p (p.id)}
-            <li>
-              <a class="row pl" href={href('playlists', { id: p.id })}>
-                <span class="dot" style:background={STATUS[p.status].color} title={STATUS[p.status].label}></span>
-                <span class="grow">{p.name}</span>
-                <span class="faint num">#{p.positions.map((x) => x + 1).join(', #')}</span>
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-
-      {#if t.issues.some((i) => i.status === 'open')}
-        <h2><TriangleAlert size={14} /> Issues</h2>
-        <ul class="issues">
-          {#each t.issues.filter((i) => i.status === 'open') as i (i.id)}
-            <li>{i.details?.text ?? i.kind}</li>
-          {/each}
-        </ul>
-      {/if}
-
-      <details open>
-        <summary>Details</summary>
-        <div class="genre-row">
-          <span class="glabel">Genre</span>
-          <div><TrackGenres trackId={t.id} copies={copies.map((c) => c.id)} /></div>
-        </div>
-        <TrackFields trackId={t.id} onchange={() => load(trackId)} />
-      </details>
-
-      <details>
-        <summary>Found online</summary>
-        <TrackIdentity trackId={t.id} onchange={() => load(trackId)} />
-      </details>
-
-      <details>
-        <summary>Sound quality</summary>
-        <dl class="facts">
-          <dt>Verdict</dt>
-          <dd>{#if verdict}{verdict.label} <div class="faint small">{verdict.help}</div>{:else}–{/if}</dd>
-          <dt>Cutoff</dt>
-          <dd>{t.cutoff_hz ? `${(t.cutoff_hz / 1000).toFixed(1)} kHz` : '–'}</dd>
-        </dl>
-        {#if showSpectrum}
-          <Spectrum trackId={t.id} />
-        {:else}
-          <button class="small" onclick={() => (showSpectrum = true)}>Show spectrum</button>
-        {/if}
-      </details>
-
-      <details>
-        <summary>Key &amp; tempo details</summary>
-        <dl class="facts">
-          <dt>Key</dt>
-          <dd>
-            {showKey(t.key_camelot) || '–'}{#if t.key}<span class="muted"> ({t.key})</span>{/if}
-            {#if t.tag_key}<span class="muted">· tag {t.tag_key}</span>{/if}
-          </dd>
-          {#if tagCompare.candidates.length > 1}
-            <dt>Other keys</dt>
-            <dd class="chips">
-              {#each tagCompare.candidates.slice(1) as [k] (k)}<KeyChip code={k} size="sm" />{/each}
-            </dd>
-          {/if}
-          <dt>Tempo certainty</dt>
-          <dd>{t.bpm_confidence !== null ? `${Math.round(t.bpm_confidence * 100)} %` : '–'}</dd>
-        </dl>
-      </details>
-
-      <details>
-        <summary>File</summary>
-        <dl class="facts">
-          <dt>Path</dt>
-          <dd class="mono">{t.path}</dd>
-          <dt>Format</dt>
-          <dd>
-            {(t.ext ?? '').toUpperCase()} · {t.codec ?? '?'}{t.sample_rate ? ` · ${t.sample_rate / 1000} kHz` : ''}{t.bit_depth
-              ? ` · ${t.bit_depth}-bit`
-              : ''}{t.bitrate_kbps ? ` · ${t.bitrate_kbps} kbps ${t.bitrate_mode ?? ''}` : ''}
-          </dd>
-          <dt>Size</dt>
-          <dd>{f.bytes(t.size_bytes)}</dd>
-          <dt>File date</dt>
-          <dd>{f.fileDate(t.mtime_ns)}</dd>
-        </dl>
-      </details>
-
-      <details>
-        <summary>More tags</summary>
-        <dl class="facts">
-          {#each [['Album artist', t.album_artist], ['Genre', t.genre_tag], ['Comment', t.comment]] as [name, value] (name)}
-            {#if value}
-              <dt>{name}</dt>
-              <dd>{value}</dd>
+      <div class={['panel', tab]} id="tabpanel" role="tabpanel" aria-labelledby="tab-{tab}" tabindex="0">
+        {#if tab === 'overview'}
+          <div>
+            <h3>Sound check</h3>
+            <ul class="checks">
+              <li><QualityIcon verdict={t.quality_verdict ?? 'unknown'} />
+                <span>{#if verdict}<strong>{t.quality_verdict === 'ok' ? 'As good as it claims' : verdict.label}</strong>{t.cutoff_hz ? `, sound up to ${(t.cutoff_hz / 1000).toFixed(1)} kHz` : ''}{:else}Not checked yet{/if}</span></li>
+              {#if t.peak_db !== null}
+                {@const clips = (t.clipping_ratio ?? 0) > 0.001}
+                <li><QualityIcon verdict={clips ? 'low_bitrate' : 'ok'} /><span><strong>{clips ? 'Clips in places' : 'No clipping'}</strong>, peak {f.num(t.peak_db)} dB</span></li>
+              {/if}
+              <li><QualityIcon verdict={copies.length && !isKeeper ? 'unknown' : 'ok'} />
+                <span><strong>{copies.length ? (isKeeper ? 'Best copy you own' : 'You own a better copy') : 'Only copy you own'}</strong>, {(t.ext ?? '').toUpperCase()} {f.bitrate(t)}</span></li>
+              {#each t.issues.filter((i) => i.status === 'open') as i (i.id)}
+                <li><span class="tone-warn"><TriangleAlert size={15} /></span><span>{i.details?.text ?? i.kind}</span></li>
+              {/each}
+            </ul>
+            {#if t.playlists?.length}
+              <h3>In playlists</h3>
+              <ul class="checks">
+                {#each t.playlists as p (p.id)}
+                  <li><i style:background={STATUS[p.status].fill} title={STATUS[p.status].label}></i><a class="clip" href={href('playlists', { id: p.id })}>{p.name}</a></li>
+                {/each}
+              </ul>
             {/if}
-          {/each}
-          <dt>Artwork</dt>
-          <dd>{t.has_artwork ? 'embedded' : 'none embedded'}</dd>
-        </dl>
-      </details>
-
-      <details>
-        <summary>Analysis runs</summary>
-        <table class="plain small">
-          <tbody>
-            {#each t.analysis_runs as r (r.analyzer)}
-              <tr>
-                <td>{r.analyzer}</td>
-                <td class="muted">v{r.version}</td>
-                <td class={{ 'tone-ok': r.status === 'ok', 'tone-bad': r.status === 'failed' }}>{r.status}</td>
-                <td class="muted num">{r.duration_ms !== null ? `${r.duration_ms} ms` : ''}</td>
-              </tr>
-              {#if r.error}<tr><td colspan="4" class="error">{r.error}</td></tr>{/if}
-            {:else}
-              <tr><td class="muted">Not analyzed yet.</td></tr>
+          </div>
+          <div>
+            {#if copies.length}
+              <h3>Other copies <a href={href('duplicates')}>Compare</a></h3>
+              <ul class="list">{#each copies as m (m.id)}{@render small(m as unknown as Playing, copyList, 'copy', m)}{/each}</ul>
+            {/if}
+            {#if mixes.length}
+              <h3>Mixes well with this</h3>
+              <ul class="list">{#each mixes as x (x.id)}{@render small(x, mixList, 'mix')}{/each}</ul>
+            {:else if !copies.length}
+              <h3>Mixes well with this</h3>
+              <p class="muted">{t.bpm && t.key_camelot ? 'Nothing in your library fits its key and tempo yet.' : 'Shown once tempo and key are known.'}</p>
+            {/if}
+          </div>
+        {:else if tab === 'details'}
+          <div><TrackFields trackId={t.id} onchange={() => load(trackId)} /></div>
+          <div>
+            <h3>Found online</h3>
+            <TrackIdentity trackId={t.id} onchange={() => load(trackId)} />
+          </div>
+        {:else if tab === 'sound'}
+          <div>
+            {#if showSpectrum}<Spectrum trackId={t.id} />{:else}
+              <p class="muted">The spectrum shows how high the sound reaches, and whether a lossless file was made from an MP3.</p>
+              <button onclick={() => (showSpectrum = true)}>Show spectrum</button>
+            {/if}
+          </div>
+          <dl class="facts">
+            <dt>Quality</dt>
+            <dd>{#if verdict}{verdict.label}<div class="faint">{verdict.help}</div>{:else}Not checked yet{/if}</dd>
+            <dt>Sound up to</dt>
+            <dd>{t.cutoff_hz ? `${(t.cutoff_hz / 1000).toFixed(1)} kHz` : '–'}</dd>
+            <dt>Key</dt>
+            <dd>
+              {showKey(t.key_camelot) || '–'}{#if t.key}<span class="muted"> ({t.key})</span>{/if}{t.key_confidence !== null ? `, ${Math.round(t.key_confidence * 100)} % sure` : ''}
+              {#if t.tag_key}<span class="muted">· tag {t.tag_key}</span>{/if}
+            </dd>
+            {#if tagCompare.candidates.length > 1}
+              <dt>Could also be</dt>
+              <dd class="keys">{#each tagCompare.candidates.slice(1) as [k] (k)}<KeyChip code={k} size="sm" />{/each}</dd>
+            {/if}
+            <dt>Tempo</dt>
+            <dd>{f.bpm(t.bpm) || '–'}{t.bpm_confidence !== null ? `, ${Math.round(t.bpm_confidence * 100)} % sure` : ''}{#if t.tag_bpm}<span class="muted"> · tag {f.bpm(t.tag_bpm)}</span>{/if}</dd>
+          </dl>
+        {:else}
+          <dl class="facts">
+            <dt>Path</dt>
+            <dd class="path">{t.path}</dd>
+            <dt>Format</dt>
+            <dd>
+              {(t.ext ?? '').toUpperCase()} · {t.codec ?? '?'}{t.sample_rate ? ` · ${t.sample_rate / 1000} kHz` : ''}{t.bit_depth
+                ? ` · ${t.bit_depth}-bit`
+                : ''}{t.bitrate_kbps ? ` · ${t.bitrate_kbps} kbps ${t.bitrate_mode ?? ''}` : ''}
+            </dd>
+            <dt>Size</dt>
+            <dd>{f.bytes(t.size_bytes)}</dd>
+            <dt>File date</dt>
+            <dd>{f.fileDate(t.mtime_ns)}</dd>
+            {#each [['Album artist', t.album_artist], ['Genre tag', t.genre_tag], ['Comment', t.comment]] as [name, value] (name)}
+              {#if value}<dt>{name}</dt><dd>{value}</dd>{/if}
             {/each}
-          </tbody>
-        </table>
-      </details>
+            <dt>Artwork</dt>
+            <dd>{t.has_artwork ? 'In the file' : 'None in the file'}</dd>
+          </dl>
+          <div>
+            <h3>Analysis</h3>
+            <table class="plain">
+              <tbody>
+                {#each t.analysis_runs as r (r.analyzer)}
+                  <tr>
+                    <td>{r.analyzer}</td>
+                    <td class="muted">v{r.version}</td>
+                    <td class={{ 'tone-bad': r.status === 'failed' }}>{r.status}</td>
+                    <td class="muted num">{r.duration_ms !== null ? `${r.duration_ms} ms` : ''}</td>
+                  </tr>
+                  {#if r.error}<tr><td colspan="4" class="error">{r.error}</td></tr>{/if}
+                {:else}
+                  <tr><td class="muted">Not analyzed yet.</td></tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      </div>
     </div>
   {/if}
-</aside>
+</section>
 
 <style>
-  aside {
+  .deck {
     position: relative;
-    height: 100%;
-    overflow: auto;
-    background: var(--surface);
-    border-left: 1px solid var(--border);
-  }
-  .pad {
-    padding: 0 1.1rem 2rem;
-  }
-  .loading {
-    display: flex;
-    gap: 1rem;
-    padding-top: 1.1rem;
+    flex: none;
+    display: grid;
+    grid-template-columns: 208px minmax(260px, 1fr) minmax(0, 2.1fr);
+    grid-template-rows: 92px minmax(0, 1fr);
+    gap: var(--s-5) var(--s-7);
+    height: 324px;
+    padding: var(--s-6) var(--s-6) 0;
+    background: var(--surface-2);
+    border-top: 1px solid var(--border-strong);
+    animation: cw-rise var(--slow) var(--ease);
   }
   .close {
     position: absolute;
-    top: 0.6rem;
-    right: 0.6rem;
+    top: var(--s-2);
+    right: var(--s-2);
     z-index: 2;
   }
-  /* hero: the cover over a blurred copy of itself */
-  .hero {
-    position: relative;
+  .left {
+    grid-row: 1 / 3;
+  }
+  .tools {
     display: flex;
-    gap: 1rem;
-    align-items: flex-end;
-    padding: 1.6rem 1.1rem 1.1rem;
+    align-items: center;
+    margin: var(--s-4) 0 0 calc(var(--s-4) * -1);
+  }
+  .tools button:first-child {
+    min-height: var(--control);
+    margin-right: auto;
+  }
+  .top {
+    grid-column: 2 / 4;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s-6);
+    padding-right: var(--s-6);
+  }
+  .clock {
+    width: 108px;
+    display: grid;
+    justify-items: end;
+    gap: var(--s-1);
+  }
+  .clock strong {
+    font-size: var(--t-6);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .gone {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    color: var(--warn);
+  }
+  .who {
+    min-width: 0;
+    overflow: auto;
+    scrollbar-width: none;
+    padding-bottom: var(--s-5);
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--t-7);
+    font-weight: 700;
+    letter-spacing: -0.012em;
+    line-height: 1.12;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    isolation: isolate;
+    overflow-wrap: anywhere;
   }
-  .backdrop {
-    position: absolute;
-    inset: -40px;
-    width: calc(100% + 80px);
-    height: calc(100% + 80px);
-    object-fit: cover;
-    filter: blur(36px) saturate(1.3);
-    opacity: 0.38;
-    z-index: -1;
+  .who p {
+    margin: var(--s-2) 0 0;
+    font-size: var(--t-4);
+    color: var(--muted);
   }
-  .hero::after {
+  .big {
+    display: flex;
+    gap: var(--s-7);
+    margin: var(--s-5) 0;
+  }
+  .big div {
+    display: flex;
+    flex-direction: column;
+  }
+  .big dd {
+    margin: 0;
+    font-size: var(--t-7);
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .big dt {
+    font-size: var(--t-2);
+    color: var(--faint);
+  }
+  .big .warn {
+    color: var(--warn);
+  }
+  .more {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .tabs {
+    flex: none;
+    display: flex;
+    gap: var(--s-6);
+    border-bottom: 1px solid var(--border);
+    outline: none;
+  }
+  .tabs button {
+    position: relative;
+    min-height: 26px;
+    padding: 0 0 var(--s-3);
+    background: none;
+    border-radius: 0;
+    color: var(--muted);
+  }
+  .tabs button:hover {
+    color: var(--text);
+  }
+  .tabs button[aria-selected='true'] {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .tabs button[aria-selected='true']::after {
     content: '';
     position: absolute;
-    inset: 0;
-    background: linear-gradient(to bottom, transparent 30%, var(--surface));
-    z-index: -1;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: var(--accent);
+  }
+  .panel {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    gap: var(--s-7);
+    padding: var(--s-5) 0;
+  }
+  .panel > * {
+    min-width: 0;
+  }
+  .details {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  h3 {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-2);
+    color: var(--faint);
+  }
+  h3 a {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul + h3 {
+    margin-top: var(--s-5);
+  }
+  .checks li {
+    display: grid;
+    grid-template-columns: 15px 1fr;
+    align-items: start;
+    gap: var(--s-4);
+    padding: var(--s-1) 0;
+    color: var(--muted);
+  }
+  .checks strong {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .checks i {
+    width: 8px;
+    height: 8px;
+    margin: var(--s-3) var(--s-1);
+    border-radius: 50%;
+  }
+  .list li {
+    display: grid;
+    grid-template-columns: 30px 1fr auto auto;
+    align-items: center;
+    gap: var(--s-4);
+    min-height: 36px;
   }
   .cover {
     position: relative;
-    flex: none;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow);
+    min-height: 0;
+    padding: 0;
+    background: none;
   }
-  .playbig {
+  .over {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--accent-text);
-    border: none;
-    box-shadow: var(--shadow-sm);
-  }
-  .playbig:hover:not(:disabled) {
-    background: var(--accent-hover);
-    border: none;
-    transform: scale(1.06);
-  }
-  .names {
-    min-width: 0;
-    padding-bottom: 0.2rem;
-  }
-  .title {
-    font-weight: 700;
-    font-size: 1.2rem;
-    letter-spacing: -0.015em;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-  }
-  .mixname {
-    color: var(--muted);
-    margin-top: 0.1rem;
-  }
-  .artist {
-    margin-top: 0.35rem;
-    font-weight: 550;
-  }
-  .meta {
-    color: var(--faint);
-    font-size: 0.82rem;
-    margin-top: 0.15rem;
-  }
-  .wave {
-    margin: 0.3rem 0 0.8rem;
-  }
-  .gone {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-    color: var(--warn);
-  }
-  .actions {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-  }
-  .tiles {
+    inset: 0;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
-    margin: 1rem 0 0.5rem;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--accent-text);
+    background: var(--accent);
+    opacity: 0;
   }
-  .tile {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 0.55rem 0.65rem;
+  .over.on,
+  .cover:hover .over,
+  .cover:focus-visible .over {
+    opacity: 1;
+  }
+  .open {
+    display: grid;
+    justify-content: stretch;
+    min-height: 0;
     min-width: 0;
-  }
-  .tile .label {
-    font-size: 0.68rem;
-    font-weight: 620;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--faint);
-  }
-  .tile .value {
-    font-size: 1.25rem;
-    font-weight: 680;
-    letter-spacing: -0.01em;
-    min-height: 1.9rem;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .tile .value small {
-    font-size: 0.7rem;
-    color: var(--muted);
-    font-weight: 560;
-    margin-left: 0.25rem;
-  }
-  .tile .value.q,
-  .tile .value.fmt {
-    font-size: 0.9rem;
-    font-weight: 600;
-  }
-  .tile .sub {
-    font-size: 0.74rem;
-    color: var(--faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .tile .sub.warn {
-    color: var(--warn);
-  }
-  h2 {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.85rem;
-    margin: 1.3rem 0 0.5rem;
-    color: var(--text);
-  }
-  h2 :global(svg) {
-    color: var(--muted);
-  }
-  .count {
-    font-size: 0.72rem;
-    color: var(--muted);
-    background: var(--surface-3);
-    border-radius: 999px;
-    padding: 0 0.4rem;
-  }
-  .more {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    font-size: 0.8rem;
-    font-weight: 500;
-  }
-  .hint {
-    margin: -0.2rem 0 0.4rem;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .list {
-    list-style: none;
-    margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-  }
-  .list li {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .play {
-    flex: none;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border-radius: 50%;
-    color: var(--muted);
-  }
-  .row {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.1rem;
     text-align: left;
-    padding: 0.35rem 0.55rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    font-weight: 450;
-    color: var(--text);
+    line-height: 1.25;
+    background: none;
   }
-  .row:hover {
-    text-decoration: none;
-    border-color: var(--border-strong);
+  .open:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
-  .line1 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.85rem;
+  .sub {
+    font-size: var(--t-2);
+    font-weight: 400;
+    color: var(--muted);
   }
-  .line2 {
-    font-size: 0.75rem;
-    color: var(--faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .k {
+    min-width: 28px;
   }
   .keep {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    color: var(--warn);
-    font-size: 0.75rem;
-    font-weight: 600;
+    color: var(--ok);
+    margin-left: var(--s-3);
   }
-  .pl {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.55rem;
+  .facts {
+    align-content: start;
   }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex: none;
-  }
-  .grow {
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .issues {
-    margin: 0;
-    padding-left: 1.1rem;
-    color: var(--warn);
-  }
-  details {
-    margin-top: 0.6rem;
-    border-top: 1px solid var(--border);
-    padding-top: 0.6rem;
-  }
-  details:first-of-type {
-    margin-top: 1.3rem;
-  }
-  summary {
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 0.85rem;
-    color: var(--muted);
-    list-style: none;
+  .keys {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    gap: var(--s-4);
   }
-  summary::-webkit-details-marker {
-    display: none;
+  .path {
+    user-select: all;
   }
-  summary::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(-45deg);
-    transition: transform var(--fast) var(--ease);
+  .panel p {
+    margin: 0 0 var(--s-4);
   }
-  details[open] summary::before {
-    transform: rotate(45deg);
-  }
-  summary:hover {
-    color: var(--text);
-  }
-  details > :global(:not(summary)) {
-    margin-top: 0.6rem;
-  }
-  .chips {
-    display: flex;
-    gap: 0.3rem;
-    flex-wrap: wrap;
-  }
-  .small {
-    font-size: 0.85rem;
-  }
-  .genre-row {
+  .failed {
+    grid-column: 1 / -1;
+    grid-row: 1 / 3;
     display: grid;
-    grid-template-columns: 7.5rem 1fr;
-    gap: 0.75rem;
-    margin-bottom: 0.5rem;
+    place-content: center;
+    justify-items: center;
   }
-  .glabel {
-    color: var(--muted);
-    font-size: 0.85rem;
-    padding-top: 0.2rem;
+  @media (max-width: 1240px) {
+    .deck {
+      grid-template-columns: 148px minmax(210px, 1fr) minmax(0, 1.7fr);
+      gap: var(--s-5) var(--s-6);
+    }
+    .left :global(.art) {
+      width: 148px !important;
+      height: 148px !important;
+    }
+    .big {
+      gap: var(--s-6);
+    }
+    .big dd {
+      font-size: var(--t-6);
+    }
   }
 </style>

@@ -71,21 +71,21 @@
     stroke-width: 1;
   }
   .area {
-    fill: color-mix(in srgb, var(--accent) 25%, transparent);
+    fill: color-mix(in srgb, var(--wave-low) 25%, transparent);
     stroke: none;
   }
   .line {
     fill: none;
-    stroke: var(--accent);
+    stroke: var(--wave-low);
     stroke-width: 1;
   }
   text {
     fill: var(--muted);
-    font-size: 8px;
+    font-size: var(--t-2);
     text-anchor: middle;
   }
   .small {
-    font-size: 0.8rem;
-    margin: 0.3rem 0 0;
+    font-size: var(--t-2);
+    margin: var(--s-2) 0 0;
   }
 </style>

@@ -12,32 +12,23 @@
 {/if}
 
 <style>
+  /* The key in its colour. In running lists only the text, elsewhere on a quiet ground. */
   .key {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.6em;
-    padding: 0 0.4em;
-    border-radius: 999px;
-    font-weight: 640;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    /* a touch lighter than the key colour: readable on selected (tinted) rows too */
-    color: color-mix(in oklab, var(--k) 82%, white);
-    background: color-mix(in oklab, var(--k) 16%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--k) 30%, transparent);
     white-space: nowrap;
+    color: color-mix(in oklab, var(--k) 88%, white);
   }
-  /* light theme: darker text, so yellow and green keys stay readable */
   :global([data-theme='light']) .key {
-    color: color-mix(in oklab, var(--k) 62%, black);
-    background: color-mix(in oklab, var(--k) 22%, transparent);
+    color: color-mix(in oklab, var(--k) 58%, black);
   }
   .md {
-    font-size: 0.8rem;
-    line-height: 1.55;
-  }
-  .sm {
-    font-size: 0.72rem;
-    line-height: 1.45;
+    display: inline-flex;
+    justify-content: center;
+    min-width: 34px;
+    padding: 0 var(--s-3);
+    line-height: 1.6;
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklab, var(--k) 16%, transparent);
   }
 </style>

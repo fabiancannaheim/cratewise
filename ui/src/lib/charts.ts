@@ -52,9 +52,9 @@ export function formatColor(ext: string): string {
 /** Quality verdicts in a fixed order, coloured by state. */
 export const QUALITY_ORDER = ['ok', 'low_bitrate', 'suspicious', 'fake_lossless', 'unknown']
 export const QUALITY_COLOR: Record<string, string> = {
-  ok: 'var(--ok)',
-  low_bitrate: 'var(--warn)',
+  ok: 'var(--ok-fill)',
+  low_bitrate: 'var(--warn-fill)',
   suspicious: 'var(--serious)',
-  fake_lossless: 'var(--bad)',
+  fake_lossless: 'var(--bad-fill)',
   unknown: 'var(--series-other)',
 }

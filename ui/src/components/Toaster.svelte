@@ -42,16 +42,16 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 0.5rem;
+    gap: var(--s-3);
     pointer-events: none;
   }
   .toast {
     pointer-events: auto;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--s-4);
     max-width: 460px;
-    padding: 0.55rem 0.55rem 0.55rem 0.8rem;
+    padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--surface-3) 92%, transparent);
     backdrop-filter: blur(12px);

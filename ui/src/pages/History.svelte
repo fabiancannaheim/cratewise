@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { History as HistoryIcon } from '@lucide/svelte'
+  import EmptyState from '../components/EmptyState.svelte'
+  import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
@@ -69,10 +72,10 @@
 
   async function undo(b: Batch, actionIds?: number[]) {
     const what = actionIds ? 'this file' : `${b.applied} file${b.applied === 1 ? '' : 's'}`
-    if (!actionIds && !confirm(`Put ${what} back where ${b.applied === 1 ? 'it was' : 'they were'}?`)) return
+    if (!actionIds && !(await ask({ title: `Put ${what} back?`, text: `${b.applied === 1 ? 'It returns' : 'They return'} to where ${b.applied === 1 ? 'it was' : 'they were'} before.`, action: 'Put back' }))) return
     try {
       await api.post(`/api/actions/batches/${encodeURIComponent(b.batch_id)}/undo`, actionIds ? { action_ids: actionIds } : {})
-      say('Restoring: see the status bar.')
+      say('Restoring: progress is shown on the left.')
     } catch (e) {
       say(errorText(e), true)
     }
@@ -122,6 +125,7 @@
     <button disabled={!folder?.exists} onclick={openFolder}>Open quarantine folder</button>
   </section>
 
+  {#if batches.length}
   <table class="plain">
     <thead>
       <tr><th>When</th><th>What</th><th>Files</th><th>Size</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
@@ -131,7 +135,7 @@
         <tr>
           <td class="nowrap">{f.date(b.created_at)}</td>
           <td>
-            <button class="link" onclick={() => toggle(b)}>{b.label ?? b.action} {open === b.batch_id ? '▴' : '▾'}</button>
+            <button class="link" onclick={() => toggle(b)}>{b.label ?? b.action}</button>
           </td>
           <td>{f.count(b.files)}</td>
           <td class="nowrap">{f.bytes(b.bytes)}</td>
@@ -171,29 +175,24 @@
             </td>
           </tr>
         {/if}
-      {:else}
-        {#if loaded}
-          <tr><td colspan="6" class="muted">Nothing moved yet. Files you remove on the Duplicates or Issues pages show up here.</td></tr>
-        {/if}
       {/each}
     </tbody>
   </table>
+  {:else if loaded}
+    <EmptyState icon={HistoryIcon} title="Nothing moved yet" text="Files you remove on Duplicates or Issues are listed here, and you can put them back at any time." />
+  {/if}
 </div>
 
 <style>
   .qfolder {
     display: flex;
-    gap: 1rem;
+    gap: var(--s-5);
     align-items: flex-start;
     justify-content: space-between;
-    margin-bottom: 1rem;
-    max-width: 980px;
+    margin-bottom: var(--s-5);
   }
   .qfolder p {
-    margin: 0.4rem 0 0;
-  }
-  .small {
-    font-size: 0.85rem;
+    margin: var(--s-3) 0 0;
   }
   .nowrap {
     white-space: nowrap;
@@ -203,7 +202,7 @@
   }
   .inner {
     width: 100%;
-    margin-top: 0.4rem;
+    margin-top: var(--s-3);
   }
   .name {
     max-width: 640px;
@@ -214,7 +213,7 @@
     white-space: nowrap;
   }
   .path {
-    font-size: 0.78rem;
+    font-size: var(--t-2);
     color: var(--muted);
   }
 </style>

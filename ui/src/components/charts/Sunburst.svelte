@@ -317,7 +317,7 @@
     stroke: var(--surface);
     stroke-width: 1.5;
     cursor: pointer;
-    transition: opacity 0.12s;
+    transition: opacity var(--fast);
   }
   .arc:hover,
   .arc:focus-visible {
@@ -354,17 +354,17 @@
   }
   .cname {
     fill: var(--text);
-    font-weight: 650;
-    font-size: 15px;
+    font-weight: 700;
+    font-size: var(--t-4);
   }
   .ccount,
   .chint {
     fill: var(--muted);
-    font-size: 12px;
+    font-size: var(--t-2);
   }
   .lbl {
-    fill: #0b0e14;
-    font-weight: 650;
+    fill: var(--on-series);
+    font-weight: 700;
     pointer-events: none;
   }
   .lbl.d2 {
@@ -378,8 +378,8 @@
   .tip {
     position: absolute;
     pointer-events: none;
-    padding: 0.4rem 0.6rem;
-    font-size: 0.8rem;
+    padding: var(--s-3) var(--s-4);
+    font-size: var(--t-1);
     max-width: 18rem;
     z-index: 5;
   }

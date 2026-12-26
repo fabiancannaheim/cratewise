@@ -10,6 +10,7 @@
     rows,
     head = ['', 'Tracks'],
     wide = false,
+    bare = false,
     children,
   }: {
     title: string
@@ -17,13 +18,15 @@
     rows: (string | number)[][]
     head?: string[]
     wide?: boolean
+    /** On the page itself, not in a card. */
+    bare?: boolean
     children: Snippet
   } = $props()
 
   let table = $state(false)
 </script>
 
-<section class={['card', 'chart', { wide }]}>
+<section class={['chart', { wide, bare, card: !bare }]}>
   <header>
     <div>
       <h2>{title}</h2>
@@ -59,8 +62,23 @@
   .chart {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--s-5);
     min-width: 0;
+  }
+  .bare {
+    position: relative;
+  }
+  .bare > header {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .bare > header > div {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .wide {
     grid-column: 1 / -1;
@@ -69,16 +87,16 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1rem;
+    gap: var(--s-5);
   }
   h2 {
     margin: 0;
-    font-size: 0.98rem;
+    font-size: var(--t-3);
   }
   .sub {
-    margin: 0.15rem 0 0;
+    margin: var(--s-1) 0 0;
     color: var(--muted);
-    font-size: 0.82rem;
+    font-size: var(--t-2);
   }
   .table {
     max-height: 260px;

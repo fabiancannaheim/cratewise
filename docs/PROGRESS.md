@@ -4,15 +4,16 @@ Update at the end of every work session.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 
-**Phase 0 is built, on branch `phase0/safety-net` (from `next`). Checkpoint 0 is answered.**
+**Phase 1 is built on branch `phase1/design`:** the "Deck" design (D-044) on every page. Two
+rounds with the design critic; no blockers open. Choices made while the user was away are in
+`QUESTIONS.md`. Next: Phase 2, starting with a Tauri 2 spike on Windows.
 Pull requests into `next` may be merged when only macOS jobs are missing for lack of GitHub
-machines (user, 2026-12-26); a real macOS failure is still fixed. Next: merge into `next`, then Phase 1 (three design
-directions for Library with the drawer open).
+machines (user, 2026-12-26); a real macOS failure is still fixed.
 
 | Phase | Status |
 |---|---|
-| 0 Questions and safety net | ◐ safety net built; waiting for CI and the merge |
-| 1 Design | ☐ |
+| 0 Questions and safety net | ☑ merged into `next` (2026-12-26) |
+| 1 Design | ◐ built; waiting for the user's look |
 | 2 Desktop app, 0.2.0 beta | ☐ |
 | 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ☐ |
 | 4 Hardening, 1.0.0 | ☐ |

@@ -142,7 +142,7 @@
     right: 0;
     top: calc(100% + 4px);
     margin: 0;
-    padding: 0.25rem;
+    padding: var(--s-2);
     list-style: none;
     max-height: 18rem;
     overflow: auto;
@@ -150,10 +150,10 @@
   }
   li {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: baseline;
-    padding: 0.35rem 0.5rem;
-    border-radius: 6px;
+    padding: var(--s-2) var(--s-3);
+    border-radius: var(--radius);
     cursor: pointer;
   }
   li.active {
@@ -161,9 +161,6 @@
   }
   .spacer {
     flex: 1;
-  }
-  .small {
-    font-size: 0.75rem;
   }
   .create {
     color: var(--accent);

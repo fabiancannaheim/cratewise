@@ -858,3 +858,27 @@ Decision:
 - Speed tests take the best of three runs; the limits stay.
 - `library_stats` reads the tracks once and counts in Python.
 Consequences: Edge/Chromium only; the web views of macOS and Linux are checked in Phase 2.
+
+## D-044 The "Deck" design: charts that filter, tokens, one component set
+2026-12-26 · accepted (direction A chosen by the user, with C's key wheel and all statistics)
+Context: the user wants DJ / studio software that invites them to explore visually.
+Decision:
+- **Charts are filters.** The Library has three views: List, Split (charts above the list) and
+  Explore (song map and all charts). `GET /api/tracks/facets` counts every chart without its own
+  filter, so a selection never empties the chart it was made in. `GET /api/tracks/map` gives
+  tempo, energy and key per track (at most 6,000 dots). The song map and the tempo chart share
+  one tempo axis. All charts work with the keyboard.
+- **The deck** replaces the side drawer: the loaded track sits below the list with cover,
+  waveform and tabs. The small player bar appears only when the deck shows another track.
+- **Tokens** in `ui/src/app.css`: 8 type sizes, 9 spacings, 3 radii, 2 durations, named colours.
+  `ui/scripts/check-design.mjs` (part of `npm run check`) refuses other values and native
+  selects, confirms and prompts.
+- **Accent** means primary action or current selection. Data has its own colours: lows blue,
+  mids orange, energy in five steps, keys around the wheel, genre families in fixed slots.
+- **Font:** Archivo (`@fontsource-variable/archivo`, SIL OFL, bundled) replaces Inter.
+- List waveforms come from stored data only (`GET /api/tracks/waveforms`): scrolling never
+  starts decoding.
+- The saved theme is applied before anything is drawn (charts drew dark colours in the light
+  theme after a reload).
+Consequences: saved column layouts are upgraded once (new waveform column, new widths). The old
+Histogram and StackedBar charts are gone. Supersedes the look described in D-025 to D-032.

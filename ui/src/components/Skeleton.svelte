@@ -23,7 +23,7 @@
   .stack {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--s-3);
   }
   .sk {
     background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);

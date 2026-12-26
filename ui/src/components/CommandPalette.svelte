@@ -13,7 +13,6 @@
     ListChecks,
     ListMusic,
     Moon,
-    PanelLeft,
     Play,
     ScanSearch,
     Search,
@@ -29,7 +28,7 @@
   import { play, player, toggle } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
-  import { toggleSidebar, toggleTheme, ui } from '../lib/ui.svelte'
+  import { toggleTheme, ui } from '../lib/ui.svelte'
 
   type Cmd = {
     id: string
@@ -87,7 +86,6 @@
       ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle }]
       : []),
     { id: 'a-theme', group: 'Actions', label: ui.light ? 'Dark theme' : 'Light theme', icon: ui.light ? Moon : Sun, words: 'colours mode', run: toggleTheme },
-    { id: 'a-side', group: 'Actions', label: ui.collapsed ? 'Show sidebar labels' : 'Sidebar: icons only', icon: PanelLeft, words: 'collapse menu', run: toggleSidebar },
     { id: 'a-keys', group: 'Actions', label: 'Keyboard shortcuts', icon: Keyboard, words: 'help keys', hint: '?', run: () => (ui.shortcuts = true) },
     // Every own genre, found by name or other name (only while typing).
     ...(genreState.tree?.nodes ?? []).map((g) => ({
@@ -259,7 +257,7 @@
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgb(0 0 0 / 0.45);
+    background: var(--scrim);
     display: flex;
     justify-content: center;
     align-items: flex-start;
@@ -273,13 +271,13 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
     overflow: hidden;
-    animation: rise 160ms var(--ease);
+    animation: rise var(--slow) var(--ease);
   }
   .search {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.7rem 0.9rem;
+    gap: var(--s-4);
+    padding: var(--s-4) var(--s-5);
     border-bottom: 1px solid var(--border);
     color: var(--muted);
   }
@@ -287,8 +285,8 @@
     flex: 1;
     border: none;
     background: none;
-    font-size: 1.05rem;
-    padding: 0.2rem 0;
+    font-size: var(--t-4);
+    padding: var(--s-1) 0;
     color: var(--text);
     box-shadow: none;
   }
@@ -298,20 +296,20 @@
   .list {
     max-height: 52vh;
     overflow-y: auto;
-    padding: 0.35rem;
+    padding: var(--s-2);
   }
   .group {
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
+    font-size: var(--t-2);
+
+
     color: var(--faint);
-    padding: 0.55rem 0.6rem 0.25rem;
+    padding: var(--s-4) var(--s-4) var(--s-2);
   }
   .item {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.45rem 0.6rem;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
     border-radius: var(--radius);
     color: var(--muted);
     cursor: pointer;
@@ -332,7 +330,7 @@
     color: var(--text);
   }
   .hint {
-    font-size: 0.8rem;
+    font-size: var(--t-2);
     font-variant-numeric: tabular-nums;
     color: var(--faint);
   }
@@ -344,14 +342,14 @@
     color: var(--muted);
   }
   .empty {
-    padding: 1rem 0.6rem;
+    padding: var(--s-5) var(--s-4);
   }
   .foot {
     display: flex;
-    gap: 1.1rem;
-    padding: 0.5rem 0.9rem;
+    gap: var(--s-6);
+    padding: var(--s-3) var(--s-5);
     border-top: 1px solid var(--border);
-    font-size: 0.78rem;
+    font-size: var(--t-2);
   }
   .foot span:last-child {
     margin-left: auto;

@@ -6,6 +6,7 @@
   import type { Column } from '../lib/columns'
   import { play, player, type Neighbours } from '../lib/player.svelte'
   import Artwork from './Artwork.svelte'
+  import MiniWave from './MiniWave.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
   import FormatBadge from './FormatBadge.svelte'
   import KeyChip from './KeyChip.svelte'
@@ -26,6 +27,7 @@
     onresize,
     ontotal,
     onmenu,
+    onreset,
   }: {
     query: string
     sort: string
@@ -41,12 +43,15 @@
     ontotal?: (n: number) => void
     /** Right-click on a row (after making sure it is selected). */
     onmenu?: (e: MouseEvent, t: Track) => void
+    onreset?: () => void
   } = $props()
 
-  const ROW = 32
+  const ROW = 28
+  /** More than the sort order narrows the list. */
+  const filtered = $derived([...new URLSearchParams(query).keys()].some((k) => k !== 'sort' && k !== 'order'))
   const PAGE = 200
   const OVERSCAN = 15
-  const PLAY_W = 34
+  const PLAY_W = 28
 
   let pages = new Map<number, Track[]>()
   let loading = new Set<number>()
@@ -60,8 +65,13 @@
   let anchor = -1 // for shift-click ranges
   let viewport: HTMLDivElement | undefined = $state()
 
+  let space = $state(0)
+  // Title takes the room that is left, until the user sets its width.
+  const spare = $derived(
+    widths.title ? 0 : Math.max(0, space - PLAY_W - columns.reduce((s, c) => s + (widths[c.id] ?? c.width), 0)),
+  )
   function width(c: Column): number {
-    return widths[c.id] ?? c.width
+    return (widths[c.id] ?? c.width) + (c.id === 'title' ? spare : 0)
   }
   const totalWidth = $derived(PLAY_W + columns.reduce((s, c) => s + width(c), 0))
 
@@ -222,10 +232,12 @@
   const w = (c: Column) => liveWidths[c.id] ?? width(c)
 </script>
 
+<div class="box">
 <div
   class="viewport"
   bind:this={viewport}
   bind:clientHeight={height}
+  bind:clientWidth={space}
   onscroll={(e) => (scrollTop = (e.target as HTMLElement).scrollTop)}
   tabindex="0"
   role="grid"
@@ -266,7 +278,7 @@
       <!-- Keyboard use is handled by the grid itself (arrows, Enter, Space). -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
       <div
-        class={['row', { odd: i % 2 === 1, sel: t && selected.has(t.id), cursor: i === cursor, active: t && t.id === activeId, gone: t && t.status !== 'present' }]}
+        class={['row', { now: t && player.track?.id === t.id, odd: i % 2 === 1, sel: t && selected.has(t.id), cursor: i === cursor, active: t && t.id === activeId, gone: t && t.status !== 'present' }]}
         style="transform: translateY({i * ROW}px)"
         role="row"
         aria-rowindex={i + 1}
@@ -285,13 +297,15 @@
           </div>
           {#each columns as c (c.id)}
             <div
-              class={['cell', { right: c.align === 'right', center: c.align === 'center' }]}
+              class={['cell', c.id, { right: c.align === 'right', center: c.align === 'center' }]}
               style="width: {w(c)}px"
               role="gridcell"
               title={c.kind ? undefined : c.value(t)}
             >
               {#if c.kind === 'art'}
-                <Artwork trackId={t.id} size={26} seed={t.artist} radius="4px" />
+                <Artwork trackId={t.id} size={22} seed={t.artist} radius="var(--radius-sm)" />
+              {:else if c.kind === 'wave'}
+                <MiniWave trackId={t.id} width={w(c) - 12} />
               {:else if c.kind === 'key'}
                 <KeyChip code={t.key_camelot} size="sm" />
               {:else if c.kind === 'energy'}
@@ -301,25 +315,38 @@
               {:else if c.kind === 'format'}
                 <FormatBadge ext={t.ext} lossless={t.is_lossless} />
               {:else}
-                {c.value(t)}
+                <span class="clip">{c.value(t)}</span>
               {/if}
             </div>
           {/each}
         {:else}
-          <div class="cell muted" role="gridcell">…</div>
+          <div class="cell ghost" role="gridcell" aria-label="Loading"><i></i></div>
         {/if}
       </div>
     {/each}
   </div>
-
+</div>
   {#if error}
     <div class="msg error">Couldn't load tracks: {error}</div>
   {:else if total === 0 && version > 0}
-    <div class="msg muted">No tracks match these filters.</div>
+    <div class="msg">
+      <p><strong>No tracks match these filters.</strong></p>
+      <p class="muted">Remove one of them above, or start over.</p>
+      {#if onreset && query}<button onclick={onreset}>Show the whole library</button>{/if}
+    </div>
+  {:else if onreset && filtered && total && (total + 4) * ROW < height}
+    <p class="end" style:top="{(total + 1.6) * ROW}px">
+      That's all {total.toLocaleString()} that match. <button class="link" onclick={onreset}>Show the whole library</button>
+    </p>
   {/if}
 </div>
 
 <style>
+  .box {
+    position: relative;
+    height: 100%;
+    min-height: 0;
+  }
   .viewport {
     position: relative;
     overflow: auto;
@@ -336,17 +363,15 @@
     top: 0;
     z-index: 2;
     display: flex;
-    height: 32px;
-    background: var(--surface);
+    height: 28px;
+    background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
   .th {
     position: relative;
     color: var(--faint);
-    font-size: 0.72rem;
-    font-weight: 620;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: var(--t-2);
+    font-weight: 500;
     user-select: none;
   }
   .sortbtn {
@@ -359,9 +384,9 @@
     color: var(--text);
   }
   .arrow {
-    margin-left: 0.25rem;
-    font-size: 0.7rem;
-    color: var(--accent);
+    margin-left: var(--s-2);
+    font-size: var(--t-1);
+    color: var(--text);
   }
   .grip {
     position: absolute;
@@ -381,23 +406,41 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 32px;
+    height: 28px;
     display: flex;
     align-items: center;
+    color: var(--muted);
     cursor: default;
     user-select: none;
   }
+  .row .title,
+  .row .bpm {
+    color: var(--text);
+  }
+  .row .title {
+    font-weight: 600;
+  }
+  .row.now .title {
+    color: var(--chart-hot);
+  }
+  .ghost i {
+    width: 220px;
+    height: 8px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
+  }
   .row.odd {
-    background: color-mix(in srgb, var(--surface) 45%, transparent);
+    background: var(--stripe);
   }
   .row:hover {
     background: var(--surface-2);
   }
   .row.sel {
-    background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+    background: var(--accent-row);
+    color: var(--text);
   }
   .row.sel:hover {
-    background: color-mix(in srgb, var(--accent) 24%, var(--bg));
+    background: var(--accent-row);
   }
   .row.active {
     box-shadow: inset 3px 0 0 var(--accent);
@@ -407,7 +450,7 @@
   }
   .cell {
     flex: none;
-    padding: 0 0.5rem;
+    padding: 0 var(--s-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -427,11 +470,12 @@
     justify-content: center;
   }
   .playbtn {
+    min-height: 0;
     border: none;
     background: none;
-    padding: 0 0.3rem;
+    padding: 0 var(--s-2);
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: var(--t-2);
     visibility: hidden;
   }
   .row:hover .playbtn,
@@ -439,9 +483,20 @@
   .playbtn.playing {
     visibility: visible;
   }
-  .playbtn:hover,
+  .playbtn:hover:not(:disabled) {
+    background: none;
+    color: var(--text);
+  }
   .playbtn.playing {
     color: var(--accent);
+  }
+  .end {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin: 0;
+    text-align: center;
+    color: var(--faint);
   }
   .msg {
     position: absolute;
@@ -449,5 +504,8 @@
     left: 0;
     right: 0;
     text-align: center;
+  }
+  .msg p {
+    margin: 0 0 var(--s-4);
   }
 </style>

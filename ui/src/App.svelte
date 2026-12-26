@@ -18,6 +18,7 @@
   import Playlists from './pages/Playlists.svelte'
   import Review from './pages/Review.svelte'
   import Genres from './pages/Genres.svelte'
+  import AskDialog from './components/AskDialog.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
   import ShortcutHelp from './components/ShortcutHelp.svelte'
@@ -36,8 +37,6 @@
     }
   }
 
-  const theme = localStorage.getItem('cratewise.theme')
-  if (theme) document.documentElement.dataset.theme = theme
 
   // Ctrl+K (⌘K) everywhere, even in a text field; "?" outside text fields.
   function keydown(e: KeyboardEvent) {
@@ -63,7 +62,7 @@
 <svelte:window onkeydown={keydown} />
 
 <a class="skip" href="#main" onclick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>Skip to content</a>
-<div class="shell" style:--side={ui.collapsed ? 'var(--sidebar-collapsed)' : 'var(--sidebar)'}>
+<div class="shell">
   <Sidebar />
   <main id="main" tabindex="-1">
     {#key route.page}
@@ -110,6 +109,7 @@
   <Player />
 </div>
 <QuarantineDialog />
+<AskDialog />
 <CommandPalette />
 <ShortcutHelp />
 <Toaster />
@@ -117,7 +117,7 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: var(--side) 1fr;
+    grid-template-columns: var(--rail) 1fr;
     grid-template-rows: 1fr auto;
     height: 100vh;
     min-width: 1024px;
@@ -126,23 +126,20 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    /* a faint teal glow in the corner: depth without noise */
-    background: radial-gradient(900px 500px at 0% 0%, var(--accent-soft), transparent 60%) no-repeat;
-    background-size: 100% 100%;
   }
   main:focus {
     outline: none;
   }
   .fade {
     height: 100%;
-    animation: cw-fade-in 160ms var(--ease);
+    animation: cw-fade-in var(--fast) var(--ease);
   }
   .skip {
     position: fixed;
     left: 0.75rem;
     top: -3rem;
     z-index: 80;
-    padding: 0.45rem 0.8rem;
+    padding: var(--s-3) var(--s-5);
     border-radius: var(--radius);
     background: var(--accent);
     color: var(--accent-text);
@@ -150,8 +147,5 @@
   }
   .skip:focus {
     top: 0.75rem;
-  }
-  :global([data-theme='light']) main {
-    background: none;
   }
 </style>

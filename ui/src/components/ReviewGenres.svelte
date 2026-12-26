@@ -70,7 +70,7 @@
     {#each groups as g (g.id)}
       <div class="card group">
         <div class="ghead">
-          <strong><a href={href('genres', { g: g.id })}>{g.name}?</a></strong>
+          <strong>Are these <a href={href('genres', { g: g.id })}>{g.name}</a>?</strong>
           <span class="muted small">{g.items.length} track{g.items.length === 1 ? '' : 's'}</span>
           <span class="spacer"></span>
           {#if g.items.length > 1}
@@ -79,7 +79,7 @@
           {/if}
         </div>
         <table class="plain">
-          <thead class="sr-only"><tr><th>Track</th><th>Genre now</th><th>BPM</th><th>Decide</th></tr></thead>
+          <thead><tr><th>Track</th><th>Genre now</th><th class="num">BPM</th><th><span class="sr-only">Decide</span></th></tr></thead>
           <tbody>
             {#each g.items as it (it.track_id)}
               <tr>
@@ -88,7 +88,7 @@
                 <td class="num">{it.bpm ? Math.round(it.bpm) : ''}</td>
                 <td class="act">
                   <button class="small" aria-label={`Yes, ${it.title ?? it.filename} is ${g.name}`} onclick={() => decide(g.id, g.name, [it.track_id], true)}><Check size={13} /> Yes</button>
-                  <button class="icon" aria-label={`No, ${it.title ?? it.filename} is not ${g.name}`} title="No" onclick={() => decide(g.id, g.name, [it.track_id], false)}><X size={14} /></button>
+                  <button class="small" aria-label={`No, ${it.title ?? it.filename} is not ${g.name}`} title="No" onclick={() => decide(g.id, g.name, [it.track_id], false)}><X size={13} /> No</button>
                 </td>
               </tr>
             {/each}
@@ -101,33 +101,40 @@
 
 <style>
   .genres {
-    margin-bottom: 1.25rem;
+    margin-bottom: var(--s-6);
   }
   h2 {
-    font-size: 1rem;
-    margin: 0 0 0.2rem;
+    font-size: var(--t-3);
+    margin: 0 0 var(--s-1);
   }
   p {
-    margin: 0 0 0.6rem;
+    margin: 0 0 var(--s-4);
   }
   .group {
-    padding: 0.75rem 1rem;
-    margin-bottom: 0.6rem;
+    padding: var(--s-5) var(--s-5);
+    margin-bottom: var(--s-4);
   }
   .ghead {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--s-3);
   }
   .spacer {
     flex: 1;
   }
   table {
+    table-layout: fixed;
     width: 100%;
   }
+  th:nth-child(2) {
+    width: 30%;
+  }
+  th:nth-child(4) {
+    width: 11rem;
+  }
   td {
-    padding: 0.25rem 0.4rem;
+    padding: var(--s-2) var(--s-3);
   }
   td a {
     color: var(--text);
@@ -142,8 +149,5 @@
     text-align: right;
     white-space: nowrap;
     width: 7rem;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

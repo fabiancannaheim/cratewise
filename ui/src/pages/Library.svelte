@@ -2,20 +2,27 @@
   import { toast } from '../lib/toast.svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
-  import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, LAYOUT_VERSION, type ColumnLayout } from '../lib/columns'
+  import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, LAYOUT_VERSION, upgradeLayout, type ColumnLayout } from '../lib/columns'
   import { whenJobFinishes } from '../lib/jobs.svelte'
-  import { overlayOpen } from '../lib/ui.svelte'
+  import { ask } from '../lib/ask.svelte'
+  import { facets, loadFacets } from '../lib/facets.svelte'
+  import { overlayOpen, ui } from '../lib/ui.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
+  import ExplorePanel from '../components/ExplorePanel.svelte'
   import FilterBar from '../components/FilterBar.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import TrackDetail from '../components/TrackDetail.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
+  import Popover from '../components/Popover.svelte'
   import EditDialog from '../components/EditDialog.svelte'
   import GenreDialog from '../components/GenreDialog.svelte'
   import { EDITED } from '../lib/values'
-  import { play } from '../lib/player.svelte'
-  import { Archive, ClipboardCopy, Columns3, FolderOpen, Network, PanelRight, Pencil, Play, RotateCw, Bookmark, ScanSearch } from '@lucide/svelte'
+  import { play, player } from '../lib/player.svelte'
+  import {
+    Archive, ArrowDown, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, FolderOpen, Network, PanelBottom,
+    PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Trash2, X,
+  } from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
 
@@ -24,7 +31,6 @@
   let selected = $state(new Set<number>())
   let total = $state(0)
   let reload = $state(0)
-  let chooserOpen = $state(false)
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let editIds = $state<number[] | null>(null)
   let genreIds = $state<number[] | null>(null)
@@ -39,6 +45,10 @@
     for (const k of ['sort', 'desc', 'track']) q.delete(k)
     return q.toString()
   })
+  // In the Explore view there is no list to count the tracks.
+  $effect(() => {
+    if (facets.now && !facets.loading) total = facets.now.total
+  })
   const columns = $derived(layout.visible.map((id) => COLUMN_BY_ID.get(id)).filter((c) => c !== undefined))
 
   onMount(() => {
@@ -47,12 +57,8 @@
       .then((s) => {
         const cols = s.library_columns as ColumnLayout | undefined
         if (cols?.visible?.length) {
-          layout = { visible: cols.visible, widths: cols.widths ?? {}, v: LAYOUT_VERSION }
-          // Layouts saved before the cover column existed get it once (the user can remove it).
-          if ((cols.v ?? 1) < 2 && !layout.visible.includes('art')) {
-            layout.visible = ['art', ...layout.visible]
-            saveLayout()
-          }
+          layout = upgradeLayout(cols)
+          if (cols.v !== LAYOUT_VERSION) saveLayout()
         }
         saved = (s.saved_filters as SavedView[] | undefined) ?? []
       })
@@ -65,6 +71,48 @@
       stop()
     }
   })
+
+  // The charts follow every filter change, and the library itself when it changes.
+  let seen = 0
+  $effect(() => {
+    const fresh = reload !== seen
+    seen = reload
+    void loadFacets(query, fresh)
+  })
+  // The deck follows the player: when the song it shows ends, it shows the next one.
+  let playing: number | undefined
+  $effect(() => {
+    const id = player.track?.id
+    if (id !== undefined && id !== playing && playing === detailId && playing !== undefined) openDetail({ id } as Track)
+    playing = id
+  })
+  $effect(() => {
+    ui.deck = detailId
+    return () => (ui.deck = null)
+  })
+
+  // How the page is split: only the list, charts above it, or only charts.
+  const VIEWS = [
+    { id: 'list', label: 'List', hint: 'Only the list', icon: Rows3 },
+    { id: 'split', label: 'Split', hint: 'Charts above the list', icon: PanelsTopLeft },
+    { id: 'explore', label: 'Explore', hint: 'Only the charts, with the song map', icon: ChartNoAxesCombined },
+  ] as const
+  type View = (typeof VIEWS)[number]['id']
+  const VIEW_KEY = 'cratewise.library-view'
+  let view = $state<View>((localStorage.getItem(VIEW_KEY) as View | null) ?? 'split')
+  function setView(v: View) {
+    view = v
+    localStorage.setItem(VIEW_KEY, v)
+  }
+
+  function change(changes: Record<string, string | null>) {
+    const next = new URLSearchParams(params)
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null || v === '') next.delete(k)
+      else next.set(k, v)
+    }
+    replaceParams(next)
+  }
 
   function setParams(next: URLSearchParams) {
     replaceParams(next)
@@ -116,18 +164,19 @@
     saveLayout()
   }
 
-  function saveView() {
-    const name = prompt('Name for this view (e.g. "Peak time 124–128")')?.trim()
+  async function saveView() {
+    const name = await ask({
+      title: 'Save this view',
+      text: 'Keeps the filters you have set now, to come back to later.',
+      action: 'Save view',
+      input: { label: 'Name', placeholder: 'Peak time 124–128' },
+    })
     if (!name) return
     saved = [...saved.filter((s) => s.name !== name), { name, query }]
     api.put('/api/ui-settings/saved_filters', saved).catch(() => {})
   }
 
-  function openView(e: Event) {
-    const sel = e.target as HTMLSelectElement
-    const view = saved.find((s) => s.name === sel.value)
-    sel.value = ''
-    if (!view) return
+  function openView(view: SavedView) {
     const next = new URLSearchParams(view.query)
     if (params.has('sort')) next.set('sort', sort)
     if (desc) next.set('desc', 'true')
@@ -202,7 +251,7 @@
       y: e.clientY,
       items: [
         { label: 'Play', icon: Play, hint: 'Space', onclick: () => play(t) },
-        { label: 'Show details', icon: PanelRight, hint: 'Enter', onclick: () => openDetail(t) },
+        { label: 'Show details', icon: PanelBottom, hint: 'Enter', onclick: () => openDetail(t) },
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
@@ -233,6 +282,9 @@
       e.preventDefault()
       genreIds = [...selected]
     }
+    if ((e.key === 'v' || e.key === 'V') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      setView(VIEWS[(VIEWS.findIndex((v) => v.id === view) + 1) % VIEWS.length].id)
+    }
     if (e.key === '/' && !typing) {
       e.preventDefault()
       document.getElementById('search')?.focus()
@@ -244,100 +296,89 @@
 <svelte:window onkeydown={keydown} />
 
 <h1 class="sr-only">Library</h1>
-<div class={['library', { 'with-detail': detailId !== null }]}>
-  <div class="filters">
+<div class={['library', view]}>
+  <header>
     <FilterBar {params} onchange={setParams} />
-  </div>
-
-  <div class="toolbar">
-    <span><strong>{total.toLocaleString()}</strong> tracks</span>
-    {#if selected.size}
-      <span class="muted">· {selected.size.toLocaleString()} selected</span>
-      <button class="small" onclick={() => (editIds = [...selected])} title="Set artist, label, year … for the selected tracks (E)"
-        ><Pencil size={13} /> Edit…</button
-      >
-      <button class="small" onclick={() => (genreIds = [...selected])} title="Add or rule out a genre for the selected tracks (G)"
-        ><Network size={13} /> Genre…</button
-      >
-      <button class="small" onclick={reanalyze}><RotateCw size={13} /> Re-analyze</button>
-      <button class="small" disabled={selected.size !== 1} onclick={revealFirst}><FolderOpen size={13} /> Show in folder</button>
-      <button class="small" onclick={copyPaths}><ClipboardCopy size={13} /> Copy paths</button>
-      <button class="small" onclick={() => quarantineTracks([...selected], () => reload++)} title="Move to the quarantine folder (can be undone)"
-        ><Archive size={13} /> Quarantine…</button
-      >
-      <button class="small link" onclick={() => (selected = new Set())}>Clear selection</button>
-    {/if}
-    <span class="spacer"></span>
-    {#if saved.length}
-      <select onchange={openView} aria-label="Saved views">
-        <option value="">Saved views…</option>
-        {#each saved as v (v.name)}<option value={v.name}>{v.name}</option>{/each}
-      </select>
-    {/if}
-    <button class="small" onclick={saveView} disabled={!query}><Bookmark size={13} /> Save view</button>
-    <div class="chooser-wrap">
-      <button class="small" onclick={() => (chooserOpen = !chooserOpen)}><Columns3 size={13} /> Columns</button>
-      {#if chooserOpen}
-        <div class="chooser card">
+    <span class="total"><strong class="num">{total.toLocaleString()}</strong> {total === 1 ? 'track' : 'tracks'}</span>
+    <div class="seg" role="group" aria-label="View">
+      {#each VIEWS as v (v.id)}
+        <button aria-pressed={view === v.id} title="{v.hint} (V)" aria-label={v.label} onclick={() => setView(v.id)}><v.icon size={15} /></button>
+      {/each}
+    </div>
+    <Popover label="Saved views" align="right" icon>
+      {#snippet face()}<span class="tool"><Bookmark size={15} /></span>{/snippet}
+      {#snippet children(close)}
+        <div class="pop">
+          {#each saved as v (v.name)}
+            <div class="line">
+              <button class="ghost" onclick={() => (openView(v), close())}>{v.name}</button>
+              <button class="icon" aria-label="Delete view {v.name}" title="Delete" onclick={() => deleteView(v.name)}><Trash2 size={14} /></button>
+            </div>
+          {:else}<p class="muted">Save a set of filters to come back to it with one click.</p>{/each}
+          <button onclick={() => (close(), saveView())} disabled={!query}>Save the current filters…</button>
+        </div>
+      {/snippet}
+    </Popover>
+    <Popover label="Columns" align="right" icon>
+      {#snippet face()}<span class="tool"><Columns3 size={15} /></span>{/snippet}
+      {#snippet children()}
+        <div class="pop">
           {#each layout.visible as id, i (id)}
-            <div class="col">
-              <label><input type="checkbox" checked onchange={() => toggleColumn(id)} /> {COLUMN_BY_ID.get(id)?.label}</label>
-              <span>
-                <button class="small" disabled={i === 0} onclick={() => moveColumn(id, -1)} aria-label="Move up">↑</button>
-                <button
-                  class="small"
-                  disabled={i === layout.visible.length - 1}
-                  onclick={() => moveColumn(id, 1)}
-                  aria-label="Move down">↓</button
-                >
-              </span>
+            {@const name = COLUMN_BY_ID.get(id)?.label}
+            <div class="line">
+              <label><input type="checkbox" checked onchange={() => toggleColumn(id)} /> {name}</label>
+              <button class="icon" disabled={i === 0} onclick={() => moveColumn(id, -1)} aria-label="Move {name} to the left"><ArrowUp size={13} /></button>
+              <button class="icon" disabled={i === layout.visible.length - 1} onclick={() => moveColumn(id, 1)} aria-label="Move {name} to the right"><ArrowDown size={13} /></button>
             </div>
           {/each}
-          <hr />
+          <h2>More columns</h2>
           {#each COLUMNS.filter((c) => !layout.visible.includes(c.id)) as c (c.id)}
-            <div class="col">
-              <label><input type="checkbox" onchange={() => toggleColumn(c.id)} /> {c.label}</label>
-            </div>
+            <div class="line"><label><input type="checkbox" onchange={() => toggleColumn(c.id)} /> {c.label}</label></div>
           {/each}
-          <hr />
-          {#if saved.length}
-            <div class="muted small">Saved views</div>
-            {#each saved as v (v.name)}
-              <div class="col">
-                <span>{v.name}</span>
-                <button class="small" onclick={() => deleteView(v.name)}>Delete</button>
-              </div>
-            {/each}
-            <hr />
-          {/if}
-          <button class="small" onclick={resetColumns}>Reset columns</button>
+          <button onclick={resetColumns}>Reset columns</button>
+        </div>
+      {/snippet}
+    </Popover>
+  </header>
+
+  {#if view !== 'list'}
+    <ExplorePanel {params} {query} {reload} full={view === 'explore'} update={change} onopen={(id) => openDetail({ id } as Track)} />
+  {/if}
+
+  {#if view !== 'explore'}
+    <div class="table">
+      <TrackTable
+        {query}
+        {sort}
+        {desc}
+        {columns}
+        widths={layout.widths}
+        bind:selected
+        {reload}
+        activeId={detailId}
+        {onsort}
+        onopen={openDetail}
+        {onresize}
+        ontotal={(n) => (total = n)}
+        onmenu={openMenu}
+        onreset={() => setParams(new URLSearchParams())}
+      />
+      {#if selected.size > 1}
+        <div class="actions float" role="toolbar" aria-label="Selected tracks">
+          <strong class="num">{selected.size.toLocaleString()} selected</strong>
+          <button class="ghost" onclick={() => (editIds = [...selected])} title="Set artist, label, year … (E)"><Pencil size={14} /> Edit…</button>
+          <button class="ghost" onclick={() => (genreIds = [...selected])} title="Add or rule out a genre (G)"><Network size={14} /> Genre…</button>
+          <button class="ghost" onclick={reanalyze}><RotateCw size={14} /> Analyze again</button>
+          <button class="ghost" onclick={copyPaths}><ClipboardCopy size={14} /> Copy paths</button>
+          <button class="ghost" onclick={() => quarantineTracks([...selected], () => reload++)} title="Move to the quarantine folder (can be undone)"><Archive size={14} /> Quarantine…</button>
+          <button class="icon" aria-label="Clear selection" title="Clear selection" onclick={() => (selected = new Set())}><X size={15} /></button>
         </div>
       {/if}
     </div>
-  </div>
-
-  <div class="table">
-    <TrackTable
-      {query}
-      {sort}
-      {desc}
-      {columns}
-      widths={layout.widths}
-      bind:selected
-      {reload}
-      activeId={detailId}
-      {onsort}
-      onopen={openDetail}
-      {onresize}
-      ontotal={(n) => (total = n)}
-      onmenu={openMenu}
-    />
-  </div>
+  {/if}
 
   {#if detailId !== null}
-    <div class="detail">
-      <TrackDetail trackId={detailId} onclose={() => openDetail(null)} onopen={(id) => openDetail({ id } as Track)} />
-    </div>
+    <TrackDetail trackId={detailId} onclose={() => openDetail(null)} onopen={(id) => openDetail({ id } as Track)} />
   {/if}
 </div>
 
@@ -347,83 +388,84 @@
 
 <style>
   .library {
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas: 'filters' 'toolbar' 'table';
     height: 100%;
+    display: flex;
+    flex-direction: column;
   }
-  .library.with-detail {
-    grid-template-columns: minmax(0, 1fr) 420px;
-    grid-template-areas: 'filters detail' 'toolbar detail' 'table detail';
-  }
-  .filters {
-    grid-area: filters;
-    padding: 0.75rem 1rem 0.5rem;
+  header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    height: var(--bar);
+    padding: 0 var(--s-5);
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
-  .toolbar {
-    grid-area: toolbar;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.5rem;
-    padding: 0.4rem 1rem;
-    min-height: 40px;
-    white-space: nowrap;
+  .total {
+    flex: none;
+    color: var(--muted);
   }
-  .spacer {
-    flex: 1;
+  .total strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .tool {
+    width: var(--control);
+    display: grid;
+    place-items: center;
   }
   .table {
-    grid-area: table;
-    min-height: 0;
-    min-width: 0;
-    border-top: 1px solid var(--border);
-  }
-  .detail {
-    grid-area: detail;
-    min-height: 0;
-    min-width: 0;
-    box-shadow: -12px 0 32px -16px rgb(0 0 0 / 0.5);
-    animation: slide-in var(--slow) var(--ease);
-  }
-  @keyframes slide-in {
-    from {
-      transform: translateX(24px);
-      opacity: 0;
-    }
-  }
-  .chooser-wrap {
     position: relative;
+    flex: 1;
+    min-height: 0;
   }
-  .chooser {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 4px);
-    z-index: 20;
-    width: 260px;
-    max-height: 70vh;
-    overflow: auto;
-    padding: 0.6rem 0.75rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  .explore :global(.explore) {
+    flex: 1;
+    min-height: 0;
   }
-  .col {
+  .split :global(.explore) {
+    flex: none;
+  }
+  .pop {
+    width: 250px;
+    display: grid;
+    gap: var(--s-2);
+  }
+  .pop p {
+    margin: 0 0 var(--s-4);
+  }
+  .pop h2 {
+    font-size: var(--t-2);
+    color: var(--muted);
+    margin: var(--s-4) 0 0;
+  }
+  .line {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 0.1rem 0;
   }
-  .col span {
+  .line label,
+  .line .ghost {
+    flex: 1;
+    justify-content: flex-start;
     display: flex;
-    gap: 0.2rem;
+    align-items: center;
+    gap: var(--s-4);
+    cursor: pointer;
   }
-  hr {
-    border: none;
-    border-top: 1px solid var(--border);
-    margin: 0.5rem 0;
+  .actions {
+    position: absolute;
+    left: 50%;
+    bottom: var(--s-6);
+    transform: translateX(-50%);
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: var(--s-1);
+    padding: var(--s-3) var(--s-3) var(--s-3) var(--s-6);
+    white-space: nowrap;
   }
-  .small {
-    font-size: 0.85rem;
+  .actions strong {
+    margin-right: var(--s-4);
   }
 </style>

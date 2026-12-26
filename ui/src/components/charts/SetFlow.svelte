@@ -22,7 +22,7 @@
   const RIGHT = 10
   const BPM_H = 150
   const EN_H = 70
-  const GAP = 18
+  const GAP = 28
   const AXIS = 20
   const H = BPM_H + GAP + EN_H + AXIS
   const plotW = $derived(Math.max(10, width - LEFT - RIGHT))
@@ -35,7 +35,7 @@
   const yB = (b: number) => 8 + (BPM_H - 16) * (1 - (b - lo) / Math.max(1, hi - lo))
   const yE = (e: number) => BPM_H + GAP + EN_H * (1 - e)
   const bpmTicks = $derived.by(() => {
-    const step = niceTicks(hi - lo, 3)[1] || 5
+    const step = niceTicks(hi - lo, 5)[1] || 5
     const out: number[] = []
     for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) out.push(t)
     return out
@@ -128,7 +128,7 @@
     <path class="line" d={bpmLine} />
     {#each clashes as c (c.i)}
       <g class="clash">
-        <line x1={(x(c.i) + x(c.i - 1)) / 2} x2={(x(c.i) + x(c.i - 1)) / 2} y1={4} y2={BPM_H - 4} />
+        <line x1={(x(c.i) + x(c.i - 1)) / 2} x2={(x(c.i) + x(c.i - 1)) / 2} y1={BPM_H - 14} y2={BPM_H - 2} />
       </g>
     {/each}
     {#each points as p, i (p.position)}
@@ -154,6 +154,8 @@
     {#each points as p, i (p.position)}
       {#if p.energy !== null}
         <circle class="edot" cx={x(i)} cy={yE(p.energy)} r={hover === i ? 4.5 : 3} />
+      {:else if p.trackId === null}
+        <path class="gone" d="M{x(i) - 4},{yB((lo + hi) / 2) - 4}l8,8m0,-8l-8,8" />
       {/if}
     {/each}
 
@@ -183,8 +185,9 @@
   {/if}
   <p class="legend muted">
     Dots in key colours · <span class="clash-key"></span>
-    {clashes.length ? `${clashes.length} key change${clashes.length === 1 ? '' : 's'} between neighbours that don't mix harmonically` : 'every key change between neighbours mixes harmonically'}
-    · click a track to play it
+    {clashes.length ? `keys clash between two tracks (${clashes.length}×)` : 'no two neighbours clash in key'}
+    {#if points.some((p) => p.trackId === null)}· × not in your library{/if}
+    · click a dot to play it
   </p>
 </div>
 
@@ -193,6 +196,12 @@
 {/snippet}
 
 <style>
+  .gone {
+    fill: none;
+    stroke: var(--missing);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
   .flow {
     position: relative;
     width: 100%;
@@ -201,7 +210,7 @@
     display: block;
     overflow: visible;
     cursor: pointer;
-    margin-top: 14px;
+    margin-top: var(--s-5);
   }
   svg:focus-visible {
     outline: 2px solid var(--accent);
@@ -215,12 +224,12 @@
   .xtick,
   .axis-name {
     fill: var(--faint);
-    font-size: 11px;
+    font-size: var(--t-1);
     font-variant-numeric: tabular-nums;
   }
   .axis-name {
     fill: var(--muted);
-    font-weight: 560;
+    font-weight: 500;
   }
   .ytick {
     text-anchor: end;
@@ -237,10 +246,10 @@
     stroke-linecap: round;
   }
   .line.en {
-    stroke: var(--accent);
+    stroke: var(--wave-mid);
   }
   .area {
-    fill: var(--accent);
+    fill: var(--wave-mid);
     opacity: 0.1;
   }
   .dot {
@@ -249,15 +258,14 @@
     transition: r var(--fast) var(--ease);
   }
   .edot {
-    fill: var(--accent);
+    fill: var(--wave-mid);
     stroke: var(--surface);
     stroke-width: 1.5;
   }
   .clash line {
     stroke: var(--warn);
-    stroke-width: 1.5;
-    stroke-dasharray: 3 3;
-    opacity: 0.8;
+    stroke-width: 3;
+    stroke-linecap: round;
   }
   .cross {
     stroke: var(--faint);
@@ -271,8 +279,8 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    padding: 0.35rem 0.6rem;
-    font-size: 0.8rem;
+    padding: var(--s-2) var(--s-4);
+    font-size: var(--t-1);
     pointer-events: none;
     z-index: 3;
     max-width: 320px;
@@ -284,20 +292,20 @@
     text-overflow: ellipsis;
   }
   .k {
-    font-weight: 650;
+    font-weight: 700;
   }
   .warn {
     color: var(--warn);
   }
   .legend {
-    font-size: 0.8rem;
-    margin: 0.4rem 0 0;
+    font-size: var(--t-2);
+    margin: var(--s-3) 0 0;
   }
   .clash-key {
     display: inline-block;
     width: 14px;
-    border-top: 2px dashed var(--warn);
+    border-top: 3px solid var(--warn);
     vertical-align: middle;
-    margin-right: 0.2rem;
+    margin-right: var(--s-1);
   }
 </style>

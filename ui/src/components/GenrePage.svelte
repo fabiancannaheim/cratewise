@@ -7,13 +7,13 @@
   import { fromList, play, player, type Playing } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import ChartCard from './charts/ChartCard.svelte'
-  import Histogram from './charts/Histogram.svelte'
+  import RangeBars from './charts/RangeBars.svelte'
   import RankedBars from './charts/RankedBars.svelte'
   import KeyWheel from './KeyWheel.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import KeyChip from './KeyChip.svelte'
   import { duration } from '../lib/format'
-  import { contiguous } from '../lib/charts'
+  import { bins } from '../lib/facets.svelte'
 
   let { id, onedit }: { id: number; onedit?: () => void } = $props()
 
@@ -93,13 +93,13 @@
     {#if detail.aliases.length}<p class="muted small">Also called: {detail.aliases.join(', ')}</p>{/if}
     {#if detail.description}<p>{detail.description}</p>{/if}
     <p class="counts">
-      <strong>{node.tracks.toLocaleString()}</strong> tracks in or below · <strong>{node.direct.toLocaleString()}</strong> directly
+      <strong>{node.tracks.toLocaleString()}</strong> tracks{#if node.direct !== node.tracks}, {node.direct.toLocaleString()} of them directly here{/if}
       {#if node.bpm_hint}<span class="muted"> · typical tempo {node.bpm_hint[0]}–{node.bpm_hint[1]} BPM</span>{/if}
     </p>
-    {#if sourceTotal}
+    {#if sourceTotal && Object.keys(detail.sources).length > 1}
       <div class="mix" role="img" aria-label={`Where the genre comes from: ${Object.entries(detail.sources).map(([s, n]) => `${SOURCE_NAMES[s] ?? s} ${n}`).join(', ')}`}>
         {#each Object.entries(detail.sources) as [s, n], i (s)}
-          <span class="seg" style:flex={n} style:background={`var(--series-${(i % 8) + 1})`}></span>
+          <span class="part" style:flex={n} style:background={`var(--series-${(i % 8) + 1})`}></span>
         {/each}
       </div>
       <p class="small muted legend">
@@ -115,7 +115,7 @@
     {#if children.length}
       <div class="kids">
         {#each children as c (c!.id)}
-          <a class="kid" href={href('genres', { g: c!.id })}>{c!.name} <span class="faint">{c!.tracks}</span></a>
+          <a class={['kid', { none: !c!.tracks }]} href={href('genres', { g: c!.id })}>{c!.name} <span class="faint">{c!.tracks}</span></a>
         {/each}
       </div>
     {/if}
@@ -127,10 +127,10 @@
   {#if stats && stats.tracks}
     <div class="charts">
       <ChartCard title="Tempo" subtitle="Tracks per BPM" rows={stats.bpm.map((b) => [b.value, b.n])} head={['BPM', 'Tracks']}>
-        <Histogram data={contiguous(stats.bpm)} ariaLabel="Tracks per BPM" height={160} onpick={(lo, hi) => navigate('library', { genre: String(id), bpm_min: String(lo), bpm_max: String(hi) })} />
+        <RangeBars data={bins(stats.bpm, stats.bpm)} label="Tempo" name={(x) => `${x} BPM`} color={() => 'var(--wave-low)'} mirror height={190} onselect={(r) => r && navigate('library', { genre: String(id), bpm_min: String(r[0] - 0.5), bpm_max: String(r[1] + 0.49) })} />
       </ChartCard>
       <ChartCard title="Keys" subtitle="Click a key to see those tracks" rows={stats.keys.map((k) => [k.value, k.n])} head={['Key', 'Tracks']}>
-        <div class="wheel"><KeyWheel counts={keyCounts} size={220} onpick={(code) => navigate('library', { genre: String(id), key: code })} /></div>
+        <div class="wheel"><KeyWheel counts={keyCounts} size={230} onpick={(code) => navigate('library', { genre: String(id), key: code })} /></div>
       </ChartCard>
       <ChartCard title="Top artists" rows={stats.artists.map((a) => [a.value, a.n])} head={['Artist', 'Tracks']}>
         <RankedBars data={stats.artists} total={stats.tracks} link={(v) => href('library', { genre: id, q: v })} />
@@ -173,12 +173,12 @@
   .head {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
-    margin-bottom: 1rem;
+    gap: var(--s-3);
+    margin-bottom: var(--s-5);
   }
   h1 {
     margin: 0;
-    font-size: 1.8rem;
+    font-size: var(--t-7);
   }
   .paths a {
     color: var(--muted);
@@ -188,16 +188,16 @@
   }
   .mix {
     display: flex;
-    gap: 2px;
+    gap: var(--s-1);
     height: 8px;
     max-width: 30rem;
   }
-  .seg {
-    border-radius: 4px;
+  .part {
+    border-radius: var(--radius-sm);
   }
   .legend {
     display: flex;
-    gap: 0.9rem;
+    gap: var(--s-5);
     flex-wrap: wrap;
   }
   .dot {
@@ -205,60 +205,64 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    margin-right: 0.3rem;
+    margin-right: var(--s-2);
   }
   .buttons {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-    margin-top: 0.3rem;
+    margin-top: var(--s-2);
   }
   .only {
     display: inline-flex;
-    gap: 0.35rem;
+    gap: var(--s-2);
     align-items: center;
-    margin-left: 0.5rem;
+    margin-left: var(--s-3);
   }
   .kids {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     flex-wrap: wrap;
   }
   .kid {
-    padding: 0.2rem 0.6rem;
-    border-radius: 999px;
+    padding: var(--s-1) var(--s-4);
+    border-radius: var(--r-full);
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text);
     text-decoration: none;
-    font-size: 0.85rem;
+    font-size: var(--t-2);
+  }
+  .none {
+    color: var(--faint);
+    background: none;
   }
   .kid:hover {
-    border-color: var(--accent);
+    background: var(--surface-3);
   }
   .charts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 0.9rem;
-    margin-bottom: 1rem;
+    grid-template-columns: repeat(2, minmax(320px, 1fr));
+    gap: var(--s-5);
+    margin-bottom: var(--s-5);
   }
   .wheel {
     display: grid;
     place-items: center;
   }
   .list {
-    padding: 1rem;
+    padding: var(--s-5);
   }
   .list h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1rem;
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-3);
   }
   table {
     width: 100%;
   }
   td {
-    padding: 0.3rem 0.5rem;
+    padding: var(--s-2) var(--s-3);
     vertical-align: middle;
   }
   td a {
@@ -271,8 +275,5 @@
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

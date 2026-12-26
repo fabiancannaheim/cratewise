@@ -2,9 +2,9 @@
   // Beside the genre universe: the song you picked (cover, play, details) and the
   // profile of the genre you're in: tempo, keys, decades, artists. Everything links on
   // to the Library with that filter.
-  import { Library, Pause, Play, Shuffle } from '@lucide/svelte'
+  import { Music, Library, Pause, Play, Shuffle } from '@lucide/svelte'
   import { api, type Counted } from '../lib/api'
-  import { contiguous } from '../lib/charts'
+
   import { duration } from '../lib/format'
   import { genreState, pathOf } from '../lib/genres.svelte'
   import { player } from '../lib/player.svelte'
@@ -12,7 +12,8 @@
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
   import KeyWheel from './KeyWheel.svelte'
-  import Histogram from './charts/Histogram.svelte'
+  import RangeBars from './charts/RangeBars.svelte'
+  import { bins } from '../lib/facets.svelte'
   import type { Star } from './charts/GenreUniverse.svelte'
 
   type Stats = {
@@ -84,7 +85,7 @@
         {#if star.art}
           <img src={`/api/tracks/${star.id}/artwork?size=256`} alt="" width="96" height="96" />
         {:else}
-          <div class="noart" aria-hidden="true">♪</div>
+          <div class="noart" aria-hidden="true"><Music size={32} /></div>
         {/if}
         <button class="playbtn" onclick={() => onplay(star)} aria-label={playingThis ? 'Pause' : `Play ${star.title}`}>
           {#if playingThis}<Pause size={18} />{:else}<Play size={18} />{/if}
@@ -123,11 +124,14 @@
       {#if stats && statsFor === g.id && stats.tracks}
         {#if stats.bpm.length}
           <h4>Tempo {#if bpmTop}<span class="muted small">· most at {bpmTop} BPM</span>{/if}</h4>
-          <Histogram
-            data={contiguous(stats.bpm)}
+          <RangeBars
+            data={bins(stats.bpm, stats.bpm)}
             height={110}
-            ariaLabel={`${g.name}: songs per BPM`}
-            onpick={(lo, hi) => navigate('library', { genre: String(g.id), bpm_min: String(lo), bpm_max: String(hi) })}
+            label="{g.name}: tempo"
+            name={(x) => `${x} BPM`}
+            color={() => 'var(--wave-low)'}
+            mirror
+            onselect={(r) => r && navigate('library', { genre: String(g.id), bpm_min: String(r[0] - 0.5), bpm_max: String(r[1] + 0.49) })}
           />
         {/if}
         {#if stats.keys.length}
@@ -180,13 +184,13 @@
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--s-5);
     min-width: 0;
   }
   .song {
     display: flex;
-    gap: 0.8rem;
-    padding: 0.75rem;
+    gap: var(--s-5);
+    padding: var(--s-5);
   }
   .art {
     position: relative;
@@ -198,7 +202,7 @@
   .noart {
     width: 96px;
     height: 96px;
-    border-radius: 8px;
+    border-radius: var(--radius-lg);
     object-fit: cover;
     display: block;
   }
@@ -207,7 +211,7 @@
     place-items: center;
     background: var(--surface-3);
     color: var(--muted);
-    font-size: 2rem;
+    font-size: var(--t-7);
   }
   .playbtn {
     position: absolute;
@@ -222,12 +226,12 @@
     background: var(--accent);
     color: var(--accent-text);
     border: 0;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+    box-shadow: var(--shadow-sm);
   }
   .meta {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: var(--s-1);
     min-width: 0;
   }
   .title {
@@ -235,29 +239,29 @@
   }
   .facts {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
   }
   .profile h3 {
-    margin: 0.1rem 0 0.3rem;
-    font-size: 1.25rem;
+    margin: var(--s-1) 0 var(--s-2);
+    font-size: var(--t-5);
   }
   .profile h4 {
-    margin: 1rem 0 0.35rem;
-    font-size: 0.85rem;
+    margin: var(--s-5) 0 var(--s-2);
+    font-size: var(--t-2);
   }
   .profile p {
-    margin: 0.25rem 0;
+    margin: var(--s-2) 0;
   }
   .crumb {
     margin: 0;
   }
   .btns {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     flex-wrap: wrap;
-    margin-top: 0.6rem;
+    margin-top: var(--s-4);
   }
   .wheel {
     display: flex;
@@ -268,25 +272,25 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.25rem;
+    gap: var(--s-2);
   }
   .decades li {
     display: grid;
     grid-template-columns: 3.2rem 1fr 2.5rem;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .bar {
     height: 8px;
     background: var(--surface-3);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
   }
   .bar span {
     display: block;
     height: 100%;
-    background: var(--accent);
-    border-radius: 0 4px 4px 0;
+    background: var(--wave-mid);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
   .num {
     text-align: right;
@@ -295,20 +299,17 @@
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: var(--s-2);
   }
   .chip {
-    font-size: 0.78rem;
-    padding: 0.15rem 0.55rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: var(--s-1) var(--s-4);
+    border-radius: var(--r-full);
     background: var(--surface-3);
     color: var(--text);
     text-decoration: none;
   }
   .chip:hover {
     background: var(--surface-4);
-  }
-  .small {
-    font-size: 0.82rem;
   }
 </style>

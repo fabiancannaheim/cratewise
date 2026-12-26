@@ -4,6 +4,8 @@
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { toast } from '../lib/toast.svelte'
+  import Dialog from './Dialog.svelte'
+  import Select from './Select.svelte'
   import { announceEdit, PLACEHOLDER, type FieldInfo } from '../lib/values'
 
   let { ids, onclose }: { ids: number[]; onclose: () => void } = $props()
@@ -15,7 +17,6 @@
   let copies = $state(true)
   let saving = $state(false)
   let error = $state<string | null>(null)
-  let first: HTMLSelectElement | undefined = $state()
 
   onMount(async () => {
     try {
@@ -23,7 +24,6 @@
     } catch (e) {
       error = errorText(e)
     }
-    first?.focus()
   })
 
   const info = $derived(fields.find((f) => f.field === field))
@@ -61,27 +61,14 @@
     }
   }
 
-  function keydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      onclose()
-    }
-  }
 </script>
 
-<svelte:window onkeydown={keydown} />
-
-<div class="backdrop">
-  <div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="ed-title">
-  <form onsubmit={save}>
-    <h2 id="ed-title">Edit {what}</h2>
-    <label class="field">
+<Dialog title="Edit {what}" {onclose}>
+  <form id="edit-many" onsubmit={save}>
+    <div class="field">
       <span>Detail</span>
-      <select bind:this={first} bind:value={field}>
-        {#each fields as f (f.field)}<option value={f.field}>{f.label}</option>{/each}
-      </select>
-    </label>
+      <Select wide label="Detail" value={field} options={fields.map((f) => ({ value: f.field, label: f.label }))} onchange={(v) => (field = v)} />
+    </div>
     <fieldset>
       <legend class="sr-only">What to do</legend>
       <label class="opt"><input type="radio" bind:group={mode} value="set" /> Set to</label>
@@ -94,44 +81,27 @@
     <label class="opt"><input type="checkbox" bind:checked={copies} /> Also for other copies of these songs</label>
     <p class="faint small">Saved in Cratewise only; the music files stay as they are.</p>
     {#if error}<p class="error small" role="alert">{error}</p>{/if}
-    <div class="buttons">
-      <button type="button" onclick={onclose}>Cancel</button>
-      <button type="submit" class="primary" disabled={saving || !fields.length}>{saving ? 'Saving…' : 'Save'}</button>
-    </div>
   </form>
-  </div>
-</div>
+  {#snippet buttons()}
+    <button type="button" onclick={onclose}>Cancel</button>
+    <button form="edit-many" type="submit" class="primary" disabled={saving || !fields.length}>{saving ? 'Saving…' : 'Save'}</button>
+  {/snippet}
+</Dialog>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgb(0 0 0 / 0.45);
-    display: grid;
-    place-items: center;
-    z-index: 50;
-  }
-  .dialog {
-    width: min(26rem, 92vw);
-    padding: 1.25rem;
-  }
   form {
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
-  }
-  h2 {
-    margin: 0;
-    font-size: 1.1rem;
+    gap: var(--s-5);
   }
   .field {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: var(--s-2);
   }
-  .field span {
+  .field > span {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: var(--t-2);
   }
   fieldset {
     border: 0;
@@ -139,23 +109,18 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--s-2);
   }
   .opt {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--s-3);
   }
   .value {
-    margin-left: 1.5rem;
+    margin-left: var(--s-7);
   }
   .small {
-    font-size: 0.8rem;
+    font-size: var(--t-2);
     margin: 0;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
   }
 </style>

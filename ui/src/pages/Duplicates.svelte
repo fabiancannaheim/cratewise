@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Select from '../components/Select.svelte'
+  import MiniWave from '../components/MiniWave.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { AudioWaveform, Files, Folder, RefreshCw, Sparkles, Star, Tags } from '@lucide/svelte'
   import Artwork from '../components/Artwork.svelte'
@@ -125,7 +127,7 @@
   async function findAgain() {
     try {
       await api.post('/api/jobs', { kind: 'find_duplicates' })
-      say('Searching for duplicates: see the status bar.')
+      say('Searching for duplicates: progress is shown on the left.')
     } catch (e) {
       say(errorText(e), true)
     }
@@ -200,12 +202,7 @@
   </PageHeader>
 
   {#if summary}
-    <section class="card progress-card">
-      <svg viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="{Math.round(progress * 100)} % reviewed">
-        <circle class="ring-bg" cx="32" cy="32" r="26" />
-        <circle class="ring" cx="32" cy="32" r="26" stroke-dasharray="{163.36 * progress} 163.36" transform="rotate(-90 32 32)" />
-        <text x="32" y="36">{Math.round(progress * 100)}%</text>
-      </svg>
+    <section class="progress-card">
       <div class="progress-text">
         <div class="big">
           <strong>{f.count(reviewed)}</strong> of {f.count(allGroups)} reviewed
@@ -219,6 +216,7 @@
             Nothing left to review.
           {/if}
         </div>
+        <div class="meter" role="img" aria-label="{Math.round(progress * 100)} % reviewed"><i style:width="{100 * progress}%"></i></div>
       </div>
       {#if status === 'open'}
         <div class="bulk">
@@ -234,7 +232,7 @@
   {/if}
 
   <div class="bar">
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" aria-label="Groups">
       {#each [['open', 'To review'], ['ignored', 'Not duplicates'], ['resolved', 'Resolved']] as [s, label] (s)}
         <button
           role="tab"
@@ -244,10 +242,12 @@
         >
       {/each}
     </div>
-    <select value={kind} onchange={(e) => setFilter({ kind: (e.target as HTMLSelectElement).value })} aria-label="Kind">
-      <option value="">All kinds</option>
-      {#each Object.entries(KIND_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
-    </select>
+    <Select
+      label="Kind"
+      value={kind}
+      options={[{ value: '', label: 'All kinds' }, ...Object.entries(KIND_LABELS).map(([k, label]) => ({ value: k, label }))]}
+      onchange={(v) => setFilter({ kind: v })}
+    />
     <span class="spacer"></span>
     {#if status === 'open' && groups.length}
       <span class="muted small keys">
@@ -283,6 +283,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <section class={['card group', { current: i === cur }]} data-index={i} onclick={() => (cur = i)}>
     <header>
+      {#if same(g, ROWS[0])}<strong class="song">{g.members[0].artist ?? '?'} – {g.members[0].title ?? g.members[0].filename}{#if g.members[0].mix}{' '}<span class="muted">{g.members[0].mix}</span>{/if}</strong>{/if}
       <span class="badge kind" title={KIND_HELP[g.kind]}>
         {#if g.kind === 'exact'}<Files size={13} />{:else if g.kind === 'same_audio'}<AudioWaveform size={13} />{:else}<Tags
             size={13}
@@ -293,10 +294,10 @@
       {#if g.status === 'open' && g.reclaimable_bytes}<span class="muted small">· frees {f.bytes(g.reclaimable_bytes)}</span>{/if}
       <span class="spacer"></span>
       {#if g.status === 'open'}
-        <button class="small link" onclick={() => focusGroup(i + 1)} title="Decide later (J)">Skip</button>
-        <button class="small" onclick={() => setStatus(g, 'ignored')} title="These are different tracks (N)">Not duplicates</button>
+        <button class="small ghost" onclick={() => focusGroup(i + 1)} title="Decide later (J)">Skip</button>
+        <button class="small ghost" onclick={() => setStatus(g, 'ignored')} title="These are different tracks (N)">Not duplicates</button>
         <button class="small primary" onclick={() => resolve(g)} title="Keep the starred file, move the others to quarantine (Enter)"
-          >Resolve</button
+          >Keep starred, quarantine {g.members.length - 1}</button
         >
       {:else if g.status === 'ignored'}
         <button class="small" onclick={() => setStatus(g, 'open')}>They are duplicates after all</button>
@@ -311,10 +312,16 @@
         {@render copyHead(g, m, k, i, m.id === g.keeper_track_id)}
       {/each}
 
-      {#each ROWS as r (r.label)}
-        {@render row(g, r, same(g, r))}
+      {#each ROWS.filter((r) => !same(g, r)) as r (r.label)}
+        {@render row(g, r, false)}
       {/each}
     </div>
+    <p class="equal">
+      <span class="rowlabel">Same in {g.members.length === 2 ? 'both' : 'all'}</span>
+      {#each ROWS.filter((r) => r.label !== 'Track' && same(g, r)) as r (r.label)}
+        <span class="fact" title={r.help}><span class="muted">{r.label}</span> {@render value(r.label, g.members[0])}</span>
+      {/each}
+    </p>
   </section>
 {/snippet}
 
@@ -338,13 +345,14 @@
                 title="Listen"
                 aria-label="Listen"><PlayIcon playing={player.track?.id === m.id && player.playing} size={14} /></button
               >
+              {#if !keeper && g.status === 'open'}<span class="muted leaves">goes to quarantine</span>{/if}
             </div>
           </div>
           <div class="wave" style:width="{(100 * (m.duration_s ?? 0)) / longest(g)}%">
             {#if i === cur && m.status === 'present'}
               <Waveform trackId={m.id} duration={m.duration_s ?? 0} height={26} />
             {:else}
-              <div class="wave-placeholder"></div>
+              <MiniWave trackId={m.id} width={400} height={26} fluid />
             {/if}
           </div>
           {#if keeper && m.reasons.some((r) => r.points > 0)}
@@ -401,71 +409,58 @@
   .progress-card {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 0.8rem 1.1rem;
-    margin-bottom: 0.9rem;
+    gap: var(--s-8);
+    margin-bottom: var(--s-6);
     flex-wrap: wrap;
   }
-  .ring-bg {
-    fill: none;
-    stroke: var(--surface-3);
-    stroke-width: 7;
+  .meter {
+    height: 6px;
+    margin-top: var(--s-4);
+    border-radius: var(--radius-sm);
+    background: var(--chart-rest);
   }
-  .ring {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 7;
-    stroke-linecap: round;
-    transition: stroke-dasharray 0.6s var(--ease);
+  .meter i {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--ok-fill);
+    transition: width var(--slow) var(--ease);
   }
-  .progress-card text {
-    fill: var(--text);
-    font-size: 14px;
-    font-weight: 680;
-    text-anchor: middle;
+  .bar .tabs {
+    margin: 0;
+    border: 0;
   }
   .progress-text {
     flex: 1;
     min-width: 260px;
   }
   .progress-text .big {
-    font-size: 1.05rem;
+    font-size: var(--t-4);
   }
   .bulk {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     flex-wrap: wrap;
   }
   .bar {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
     flex-wrap: wrap;
   }
   .spacer {
     flex: 1;
   }
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-  }
-  .tabs button.active {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .small {
-    font-size: 0.85rem;
-  }
   .list {
     overflow: auto;
     flex: 1;
     min-height: 0;
-    padding-bottom: 2rem;
+    padding-bottom: var(--s-7);
   }
   .group {
-    margin-bottom: 0.75rem;
-    padding: 0.75rem 0.9rem 0.6rem;
+    margin-bottom: var(--s-5);
+    padding: var(--s-5) var(--s-5) var(--s-4);
     transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
   }
   .group.current {
@@ -475,8 +470,8 @@
   header {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
   }
   .kind {
     color: var(--text);
@@ -485,10 +480,10 @@
     display: grid;
     grid-template-columns: 7rem repeat(var(--n), minmax(190px, 1fr));
     overflow-x: auto;
-    font-size: 0.88rem;
+    font-size: var(--t-2);
   }
   .compare > div {
-    padding: 0.28rem 0.6rem;
+    padding: var(--s-2) var(--s-4);
     border-top: 1px solid var(--border);
     min-width: 0;
     overflow: hidden;
@@ -499,11 +494,28 @@
     border-top: none;
     flex-direction: column;
     align-items: stretch;
-    padding-bottom: 0.5rem;
+    padding-bottom: var(--s-3);
+  }
+  .equal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-6);
+    margin: 0;
+    padding: var(--s-4) var(--s-4) 0;
+    border-top: 1px solid var(--border);
+    font-size: var(--t-2);
+  }
+  .song {
+    font-size: var(--t-4);
+    margin-right: var(--s-3);
+  }
+  .leaves {
+    margin-left: var(--s-3);
+    font-size: var(--t-2);
   }
   .rowlabel {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: var(--t-2);
   }
   /* equal for every copy: nothing to decide here */
   .rowlabel.eq,
@@ -511,7 +523,7 @@
     color: var(--faint);
   }
   .cell:not(.eq) {
-    font-weight: 560;
+    font-weight: 500;
   }
   .copy.keeper,
   .cell.keeper {
@@ -527,22 +539,22 @@
   .copy-top {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: var(--s-4);
   }
   .copy-actions {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--s-2);
   }
   .keep {
-    padding: 0.15rem 0.55rem;
-    font-size: 0.82rem;
+    padding: var(--s-1) var(--s-4);
+    font-size: var(--t-2);
     color: var(--muted);
   }
   .keep.on {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 600;
+    background: var(--accent-row);
   }
   .keep:disabled {
     opacity: 1;
@@ -551,19 +563,13 @@
     color: var(--accent);
   }
   .wave {
-    margin-top: 0.4rem;
+    margin-top: var(--s-3);
     min-width: 30px;
   }
-  .wave-placeholder {
-    height: 26px;
-    border-radius: 3px;
-    background: linear-gradient(90deg, var(--surface-3), var(--surface-2));
-    opacity: 0.6;
-  }
   .why {
-    font-size: 0.76rem;
-    color: var(--accent);
-    margin-top: 0.3rem;
+    font-size: var(--t-2);
+    color: var(--muted);
+    margin-top: var(--s-2);
     line-height: 1.3;
   }
   .ellipsis {
@@ -581,6 +587,6 @@
     vertical-align: -2px;
   }
   .mono {
-    font-size: 0.8rem;
+    font-size: var(--t-2);
   }
 </style>

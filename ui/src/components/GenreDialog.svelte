@@ -3,6 +3,7 @@
   // choice wins over tags and later sources, and survives rescans.
   import { api } from '../lib/api'
   import { genreChange, genreState, pathOf, type GenreNode } from '../lib/genres.svelte'
+  import Dialog from './Dialog.svelte'
   import GenrePicker from './GenrePicker.svelte'
 
   let { ids, onclose }: { ids: number[]; onclose: () => void } = $props()
@@ -28,21 +29,10 @@
     if (r !== undefined) onclose()
   }
 
-  function keydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      onclose()
-    }
-  }
 </script>
 
-<svelte:window onkeydown={keydown} />
-
-<div class="backdrop">
-  <div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="gd-title">
-    <form onsubmit={save}>
-      <h2 id="gd-title">Genre for {what}</h2>
+<Dialog title="Genre for {what}" width="28rem" {onclose}>
+  <form id="genre-many" onsubmit={save}>
       {#if genre}
         <div class="chosen">
           <strong>{genre.name}</strong>
@@ -59,39 +49,22 @@
         <label class="opt"><input type="radio" bind:group={mode} value="reset" /> Forget what I set (back to automatic)</label>
       </fieldset>
       <p class="faint small">A more specific genre replaces a broader one: adding Slow House to House tracks shows Slow House.</p>
-      <div class="buttons">
-        <button type="button" onclick={onclose}>Cancel</button>
-        <button type="submit" class="primary" disabled={saving || !genre}>{saving ? 'Saving…' : 'Save'}</button>
-      </div>
-    </form>
-  </div>
-</div>
+  </form>
+  {#snippet buttons()}
+    <button type="button" onclick={onclose}>Cancel</button>
+    <button form="genre-many" type="submit" class="primary" disabled={saving || !genre}>{saving ? 'Saving…' : 'Save'}</button>
+  {/snippet}
+</Dialog>
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgb(0 0 0 / 0.45);
-    display: grid;
-    place-items: center;
-    z-index: 50;
-  }
-  .dialog {
-    width: min(28rem, 92vw);
-    padding: 1.25rem;
-  }
   form {
     display: flex;
     flex-direction: column;
-    gap: 0.7rem;
-  }
-  h2 {
-    margin: 0;
-    font-size: 1.1rem;
+    gap: var(--s-5);
   }
   .chosen {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: baseline;
   }
   fieldset {
@@ -100,22 +73,14 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: var(--s-2);
   }
   .opt {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
   }
   p {
     margin: 0;
-  }
-  .small {
-    font-size: 0.8rem;
-  }
-  .buttons {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
   }
 </style>

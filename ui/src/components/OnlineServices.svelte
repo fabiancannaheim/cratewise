@@ -4,6 +4,7 @@
   // store, never shown again), identifying tracks, and the log of what was sent where.
   // A pasted key is saved as soon as the field is left (or Enter, or Save), and when
   // the page is left with a key still typed in: nothing typed is ever lost.
+  import { ask } from '../lib/ask.svelte'
   import { onMount } from 'svelte'
   import { Check, CircleAlert, KeyRound, LoaderCircle, ScanSearch, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
@@ -114,7 +115,7 @@
   }
 
   async function removeKey(name: string) {
-    if (!confirm('Remove this key from the password store?')) return
+    if (!(await ask({ title: 'Remove this key?', text: 'It is deleted from your system’s password store. You can enter it again later.', action: 'Remove key', danger: true }))) return
     try {
       await api.del(`/api/online/keys/${name}`)
       await load()
@@ -126,7 +127,7 @@
   async function identify(again = false) {
     try {
       await api.post('/api/jobs', { kind: 'identify', params: { again } })
-      toast('Identifying runs in the background: see the status bar. You can keep working.')
+      toast('Identifying runs in the background: progress is shown on the left. You can keep working.')
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
@@ -160,8 +161,8 @@
   <ul class="services">
     {#each st.services as s (s.name)}
       <li>
-        <label class="switch">
-          <input type="checkbox" checked={s.enabled} onchange={(e) => toggle(s.name, (e.target as HTMLInputElement).checked)} />
+        <label class="service">
+          <input type="checkbox" class="switch" checked={s.enabled} onchange={(e) => toggle(s.name, (e.target as HTMLInputElement).checked)} />
           <strong>{s.label}</strong>
         </label>
         <span class="small">{ABOUT[s.name].what}</span>
@@ -170,6 +171,7 @@
     {/each}
   </ul>
 
+  {#if on('acoustid')}
   <h3>AcoustID keys</h3>
   <div class="keys">
     {#each Object.entries(st.keys) as [name, k] (name)}
@@ -212,14 +214,16 @@
       </div>
     {/each}
   </div>
+  {/if}
 
   <h3>Identify tracks</h3>
-  <p class="small">
-    {identified.toLocaleString()} identified · {(idn.review ?? 0).toLocaleString()} to check
-    {#if idn.review}(<a href={href('review')}>Review</a>){/if}
-    · {((idn.none ?? 0) + (idn.rejected ?? 0)).toLocaleString()} not found or another version · {(idn.failed ?? 0).toLocaleString()}
-    failed · {(idn.not_tried ?? 0).toLocaleString()} not tried yet
-  </p>
+  <dl class="counts">
+    <div><dd>{identified.toLocaleString()}</dd><dt>identified</dt></div>
+    <div><dd>{(idn.review ?? 0).toLocaleString()}</dd><dt>{#if idn.review}<a href={href('review')}>to check</a>{:else}to check{/if}</dt></div>
+    <div><dd>{((idn.none ?? 0) + (idn.rejected ?? 0)).toLocaleString()}</dd><dt>not found</dt></div>
+    {#if idn.failed}<div><dd>{idn.failed.toLocaleString()}</dd><dt>failed</dt></div>{/if}
+    <div><dd>{(idn.not_tried ?? 0).toLocaleString()}</dd><dt>not tried yet</dt></div>
+  </dl>
   <p class="small muted">
     Found details only fill empty or junk tags; your tags and your own edits always win. A different remix or version is never
     accepted. About 3 seconds per track (the services' speed limits).
@@ -228,7 +232,7 @@
     <button class="primary" disabled={!ready} onclick={() => identify(false)}><ScanSearch size={15} /> Identify new tracks</button>
     <button disabled={!ready} onclick={() => identify(true)} title="Everything you haven't confirmed or rejected yourself">Look up all again</button>
     {#if keyMissing}<span class="small muted">Paste both AcoustID keys above first (or switch AcoustID off).</span>
-    {:else if !ready}<span class="small muted">Switch on MusicBrainz (and AcoustID for tracks without ISRC) first.</span>{/if}
+    {:else if !ready}<span class="small muted">Switch on MusicBrainz first. AcoustID also finds tracks by their sound.</span>{/if}
   </div>
 
   <details ontoggle={(e) => (e.target as HTMLDetailsElement).open && !log && loadLog()}>
@@ -257,42 +261,55 @@
 {/if}
 
 <style>
+  .counts {
+    display: flex;
+    gap: var(--s-7);
+    margin: 0;
+  }
+  .counts dd {
+    margin: 0;
+    font-size: var(--t-5);
+    font-weight: 600;
+  }
+  .counts dt {
+    color: var(--muted);
+  }
   .services {
     list-style: none;
-    margin: 0.5rem 0 1rem;
+    margin: var(--s-3) 0 var(--s-5);
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: var(--s-4);
   }
   .services li {
     display: grid;
     grid-template-columns: 200px 1fr;
-    gap: 0.1rem 1rem;
+    gap: var(--s-1) var(--s-5);
   }
   .services li .muted {
     grid-column: 2;
   }
-  .switch {
+  .service {
     display: inline-flex;
-    gap: 0.45rem;
+    gap: var(--s-3);
     align-items: center;
     grid-row: span 2;
     align-self: start;
   }
   h3 {
-    font-size: 0.95rem;
-    margin: 1.1rem 0 0.5rem;
+    font-size: var(--t-3);
+    margin: var(--s-6) 0 var(--s-3);
   }
   .keys {
     display: grid;
     grid-template-columns: 200px 1fr;
-    gap: 0.7rem 1rem;
+    gap: var(--s-4) var(--s-5);
     align-items: baseline;
   }
   .keyrow {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .keyrow input {
@@ -301,20 +318,20 @@
   }
   .check {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-    margin-top: 0.35rem;
+    margin-top: var(--s-2);
   }
   .check span,
   .tone-bad,
   .tone-ok {
     display: inline-flex;
-    gap: 0.3rem;
+    gap: var(--s-2);
     align-items: center;
   }
   :global(.spin) {
-    animation: spin 1s linear infinite;
+    animation: spin var(--slow) linear infinite;
   }
   @keyframes spin {
     to {
@@ -323,18 +340,18 @@
   }
   .btns {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
-    margin-bottom: 0.8rem;
+    margin-bottom: var(--s-5);
   }
   details table {
     width: 100%;
-    margin-top: 0.4rem;
+    margin-top: var(--s-3);
   }
   td,
   th {
-    padding: 0.2rem 0.4rem;
+    padding: var(--s-1) var(--s-3);
     text-align: left;
   }
   .num {
@@ -342,9 +359,6 @@
   }
   .muted a {
     text-decoration: underline;
-  }
-  .small {
-    font-size: 0.85rem;
   }
   @media (max-width: 700px) {
     .services li,

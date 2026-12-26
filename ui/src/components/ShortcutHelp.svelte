@@ -13,16 +13,17 @@
         [['Space'], 'Play / pause'],
         [['←', '→'], 'Jump 10 s back / forward'],
         [['Shift', '← →'], 'Jump 30 s'],
-        [['Esc'], 'Close a dialog or the track detail'],
+        [['Esc'], 'Close a dialog or the deck'],
       ],
     },
     {
       title: 'Library',
       keys: [
         [['/'], 'Search'],
+        [['V'], 'Switch view: list, split, explore'],
         [['↑', '↓'], 'Move through the list'],
         [['PgUp', 'PgDn'], 'A page up / down'],
-        [['Enter'], 'Open the track detail'],
+        [['Enter'], 'Open the track on the deck'],
         [['Space'], 'Play the selected track'],
         [['E'], 'Edit details of the selected tracks'],
         [['G'], 'Set a genre for the selected tracks'],
@@ -41,7 +42,8 @@
     {
       title: 'Charts and waveforms',
       keys: [
-        [['←', '→'], 'Move along (BPM, set flow, waveform)'],
+        [['←', '→'], 'Move along a chart or waveform'],
+        [['Shift', '← →'], 'Select a range in a chart'],
         [['Enter'], 'Open / play what is selected'],
       ],
     },
@@ -101,7 +103,7 @@
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgb(0 0 0 / 0.45);
+    background: var(--scrim);
     display: grid;
     place-items: center;
     animation: fade var(--fast) var(--ease);
@@ -114,7 +116,7 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
-    padding: 1rem 1.3rem 1.3rem;
+    padding: var(--s-5) var(--s-6) var(--s-6);
   }
   header {
     display: flex;
@@ -123,31 +125,29 @@
   }
   h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: var(--t-5);
   }
   .cols {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.6rem 2.2rem;
-    margin-top: 0.6rem;
+    gap: var(--s-4) var(--s-8);
+    margin-top: var(--s-4);
   }
   h3 {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
+    font-size: var(--t-2);
     color: var(--faint);
-    margin: 0.8rem 0 0.4rem;
+    margin: var(--s-5) 0 var(--s-3);
   }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 0.4rem 0.9rem;
+    gap: var(--s-3) var(--s-5);
     margin: 0;
     align-items: center;
   }
   dt {
     display: flex;
-    gap: 0.2rem;
+    gap: var(--s-1);
     justify-content: flex-end;
     align-items: center;
     white-space: nowrap;
@@ -155,7 +155,7 @@
   dd {
     margin: 0;
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: var(--t-2);
   }
   @keyframes fade {
     from {

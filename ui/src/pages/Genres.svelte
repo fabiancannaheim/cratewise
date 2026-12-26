@@ -126,7 +126,9 @@
   }
   const inside = $derived.by(() => {
     if (!tree) return []
-    const ids = centre === null ? tree.nodes.filter((n) => !n.parents.length).map((n) => n.id) : (genreState.byId.get(centre)?.children ?? [])
+    const tops = tree.nodes.filter((n) => !n.parents.length && n.tracks)
+    // One umbrella genre says nothing: list what is below it.
+    const ids = centre === null ? (tops.length === 1 ? tops[0].children : tops.map((n) => n.id)) : (genreState.byId.get(centre)?.children ?? [])
     return ids
       .map((i) => genreState.byId.get(i))
       .filter((n): n is GenreNode => !!n && n.tracks > 0)
@@ -186,7 +188,7 @@
   {#if genreId !== null}
     <GenrePage id={genreId} onedit={() => navigate('genres', { tab: 'tree' })} />
   {:else}
-    <PageHeader title="Genres" subtitle="Your own genre tree. Tags, and later Discogs, MusicBrainz and the sound model, are translated into it; your choices always win." />
+    <PageHeader title="Genres" subtitle="Your own genre tree. The tags in your files are translated into it, and your choices always win." />
     <div class="tabs" role="tablist" aria-label="Genre views">
       {#each TABS as t (t.id)}
         <button role="tab" aria-selected={tab === t.id} class={{ active: tab === t.id }} onclick={() => setTab(t.id)}>
@@ -200,12 +202,10 @@
     {:else if tab === 'map'}
       <ChartCard
         title="Genre map"
-        subtitle={view === 'universe'
-          ? 'Bubbles are your genres, sized by songs; dots are songs, brighter = more energy. Click to fly in, click a dot to play.'
-          : 'Rings are the levels of your tree; arc size is songs in or below. Click to zoom in, the centre to go back up. Hatched: songs with no more specific genre.'}
         head={['Genre', 'Songs in or below', 'Directly', 'Share']}
         {rows}
         wide
+        bare
       >
         <div class="viewbar">
           <nav class="crumbs small" aria-label="Where you are">
@@ -246,27 +246,34 @@
                   onplay={(s, sibs) => playStar(s, sibs)}
                 />
               </div>
-              {#if inside.length}
-                <nav class="inside" aria-label={centre === null ? 'Top-level genres' : `Inside ${sel?.name ?? ''}`}>
-                  {#each inside as n (n.id)}
-                    <button class="gchip" onclick={() => zoom(n.id)}>
-                      <span class="dot" style:background={swatch(n.id)}></span>{n.name} <span class="muted">{n.tracks.toLocaleString()}</span>
-                    </button>
-                  {/each}
-                  {#if centre === null && tree.no_genre}
-                    <button class="gchip" onclick={() => zoom(0)}><span class="dot none"></span>No genre <span class="muted">{tree.no_genre.toLocaleString()}</span></button>
-                  {/if}
-                </nav>
-              {/if}
               {#if universe?.sampled}
                 <p class="small muted">Showing {universe.stars.length.toLocaleString()} of {universe.total.toLocaleString()} songs as dots; bubble sizes count all.</p>
               {/if}
             </div>
-            <GenreExplorePanel focus={centre} {star} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
+            <div class="side">
+              <GenreExplorePanel focus={centre} {star} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
+              {#if inside.length}
+                <nav class="inside" aria-label={centre === null ? 'Top-level genres' : `Inside ${sel?.name ?? ''}`}>
+                  {#each inside as n (n.id)}
+                    <button class="ghost" onclick={() => zoom(n.id)}>
+                      <span>{n.name}</span><span class="muted">{n.tracks.toLocaleString()}</span>
+                      <i style:width="{(100 * n.tracks) / Math.max(1, ...inside.map((x) => x.tracks))}%" style:background={swatch(n.id)}></i>
+                    </button>
+                  {/each}
+                  {#if centre === null && tree.no_genre}
+                    <button class="ghost" onclick={() => zoom(0)}><span>No genre</span><span class="muted">{tree.no_genre.toLocaleString()}</span>
+                      <i style:width="{(100 * tree.no_genre) / Math.max(1, ...inside.map((x) => x.tracks))}%" style:background="var(--series-other)"></i></button>
+                  {/if}
+                </nav>
+              {/if}
+            </div>
           </div>
         {:else}
           <div class="mapwrap">
-            <Sunburst {tree} centre={centre === 0 ? null : centre} onzoom={zoom} onselect={(id) => (selected = id)} {selected} />
+            <div>
+              <Sunburst {tree} centre={centre === 0 ? null : centre} onzoom={zoom} onselect={(id) => (selected = id)} {selected} />
+              <p class="muted">Rings are the levels of your tree. Click to zoom in, the centre to go back up. Hatched: songs with no more specific genre.</p>
+            </div>
             <GenreExplorePanel focus={selected ?? centre} star={null} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
           </div>
         {/if}
@@ -280,41 +287,23 @@
 </div>
 
 <style>
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
-    margin-bottom: 0.9rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .tabs button {
-    background: none;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    padding: 0.5rem 0.8rem;
-    color: var(--muted);
-  }
-  .tabs button.active {
-    color: var(--text);
-    border-bottom-color: var(--accent);
-  }
   .count {
-    font-size: 0.72rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-full);
     background: color-mix(in srgb, var(--warn) 16%, transparent);
     color: var(--warn);
   }
   .mapwrap {
     display: grid;
     grid-template-columns: minmax(280px, 560px) minmax(240px, 1fr);
-    gap: 1.5rem;
+    gap: var(--s-7);
     align-items: start;
   }
   .explore {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
-    gap: 1.25rem;
+    gap: var(--s-6);
     align-items: start;
   }
   @media (max-width: 1000px) {
@@ -329,89 +318,52 @@
   .canvasbox {
     height: min(72vh, 760px);
     min-height: 380px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     overflow: hidden;
     box-shadow: inset 0 0 0 1px var(--border);
   }
   .viewbar {
+    padding-right: var(--s-8);
+    min-height: var(--control);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.6rem;
+    gap: var(--s-5);
+    margin-bottom: var(--s-4);
     flex-wrap: wrap;
   }
   .crumbs {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--s-2);
     flex-wrap: wrap;
     min-height: 1.8rem;
   }
   .upbtn {
-    padding: 0.15rem 0.3rem;
+    padding: var(--s-1) var(--s-2);
     display: inline-grid;
     place-items: center;
   }
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  .seg button {
-    border: 0;
-    border-radius: 0;
-    background: none;
-    padding: 0.3rem 0.7rem;
-    display: inline-flex;
-    gap: 0.35rem;
-    align-items: center;
-    color: var(--muted);
-    font-size: 0.82rem;
-  }
-  .seg button.on {
-    background: var(--surface-3);
-    color: var(--text);
-  }
   .inside {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: 0.7rem;
+    display: grid;
+    margin-top: var(--s-5);
   }
-  .gchip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.8rem;
-    padding: 0.2rem 0.6rem;
-    border-radius: 999px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
+  .inside button {
+    position: relative;
+    justify-content: space-between;
+    padding: 0 0 var(--s-2);
+    min-height: 34px;
+    font-weight: 400;
   }
-  .gchip:hover {
-    background: var(--surface-3);
-  }
-  .dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    flex: none;
-  }
-  .dot.none {
-    background: var(--series-other);
-  }
-  .explore {
-    --starlight: #becce8;
-  }
-  :global([data-theme='light']) .explore {
-    --starlight: #5c6c8a;
+  .inside i {
+    position: absolute;
+    left: 0;
+    bottom: 2px;
+    height: 3px;
+    border-radius: var(--radius-sm);
   }
   .pad {
-    padding: 1rem;
-  }
-  .small {
-    font-size: 0.8rem;
+    max-width: 1040px;
+    padding: var(--s-5);
   }
 </style>

@@ -6,20 +6,12 @@ width. Keyboard friendly.
 
 ## Navigation
 
-Left sidebar:
-1. **Library** (default)
-2. **Overview**
-3. **Cleanup** → Duplicates · Issues
-4. **History** (quarantine & undo)
-5. **Jobs**
-6. **Settings**
+A rail on the left: Library, Overview, Playlists, Genres · Duplicates, Issues, Review,
+History · Jobs, Settings, command palette, theme. Counts show what waits; a running job shows
+its progress there. Look, tokens and rules: `ui/src/app.css` and D-044.
 
-The sidebar shows icons and live counts (duplicates to review, open issues, playlist songs
-to check), the running job with progress and ETA, the theme switch, and can collapse to
-icons only. The bottom bar is the player: cover, track, BPM and key, previous / play /
-next (in the list the track was started from), a waveform to see and seek the position,
-volume. Keys: Space play / pause, ← / → 10 s (Shift: 30 s). Look and visualizations:
-docs/UI_PLAN.md.
+The player bar at the bottom appears while something is loaded and steps aside when the
+Library's deck shows the same track. Keys: Space play / pause, ← / → 10 s (Shift: 30 s).
 
 ## First run
 
@@ -29,33 +21,28 @@ with a server-side folder browser, since browsers can't pick folders by absolute
 
 ## Library
 
-- Virtualized table, server-side filtering, sorting, paging. 50k rows must feel instant.
-- Default columns: ▶ (preview) · Artist · Title · Mix · BPM · Key (Camelot) · Duration ·
-  Format · Bitrate/Bit depth · Quality badge · Year · Label · Genre (tag) · Added.
-- Column chooser; column order and widths persisted in `settings`.
-- Filter bar:
-  - text search (FTS over artist/title/mix/album/label/filename)
-  - BPM range (two inputs + quick chips: 118–122, 122–126, 126–130 …)
-  - key: Camelot wheel picker; "compatible with…" toggle (same, ±1, relative major/minor)
-  - format multi-select; lossless only; quality verdict
-  - has issues; in a duplicate group; not yet analyzed
-  - year range; label; genre tag
-- Filters are reflected in the URL so views can be bookmarked; "Save filter" stores named
-  filters in `settings`.
-- Multi-select rows → actions: "Quarantine…", "Re-analyze", "Open folder", "Copy paths".
-- Row double-click → track detail.
+- Three views, kept between visits (key V): **List**, **Split** (charts above the list, first
+  start) and **Explore** (song map and all charts on the whole page).
+- Every chart is a filter: tempo, year and energy (drag a range, click one bar, click the
+  selection to clear it), key wheel, genre rings and list, sound, formats. Each chart is counted
+  without its own filter; grey is the whole library, colour what matches now.
+- Song map: tempo across, energy up, colour is the key. Click a dot to play, drag to select.
+- One row of filters: search (`/`), Tempo, Key (with "also keys that mix"), Genre, Energy, Sound,
+  Year, More. Active ones become chips with a remove button. Filters live in the URL; saved views
+  keep them by name.
+- Virtualized table, 28 px rows, 50k tracks. Default columns: cover, artist, title, mix, waveform,
+  BPM, key, energy, length, format, quality, sound, year, label, genre, added; all fit at 1440 px.
+  More in the columns button. Several selected rows get a floating action bar.
+- Double-click or Enter loads a track on the deck.
 
-## Track detail
+## The deck (track detail)
 
-Panel or page:
-- header: artist – title (mix), artwork if present, play/pause, waveform-less simple
-  scrubber (waveform is a later nice-to-have)
-- sections: File · Tags · Analysis (BPM/key with confidence, LUFS, peak, energy) ·
-  Quality (cutoff, verdict, a small spectrum plot) · Duplicates (other members of its
-  group with a comparison) · Issues · Analysis runs (per analyzer: version, status, error)
-- buttons: Open containing folder (OS-specific), Re-analyze, Quarantine
+Below the list, so the filters never move: cover, play / previous / next, waveform with position,
+BPM, key, energy, loudness, genres. Tabs: Overview (sound check in plain words, tracks that mix
+well: compatible key within 3 % tempo), Details (editable tags, online identity), Sound
+(quality, spectrum), File (path, copies, playlists, issues, analysis runs).
 
-## Overview
+## Overview (first plan, see U4 below)
 
 Small dashboard, all clickable through to filtered Library views:
 - totals: tracks, total size, total duration, lossless %
@@ -112,21 +99,15 @@ binary locations (ffmpeg/fpcalc, detected versions), DB/log locations, port.
 - `npm run build` writes straight into `src/cratewise/static/` (git-ignored), which the
   Python server serves. Without a built UI, `/` shows a short "UI not built" page.
 
-## Library list and track drawer (U3, D-027)
+## Library list (U3, D-027; D-044)
 
-Columns: cover, artist, title, mix, BPM, key (coloured chip), energy (meter), time,
-format (badge), bitrate, quality (icon, word on hover), year, label, genre, added; more in
-"Columns". Right-click a row for play / details / show in folder / copy paths / analyze
-again / quarantine. Double-click or Enter opens the drawer on the right: cover, waveform,
-BPM / key / energy / loudness / quality / file tiles, other copies of the song, playlists
-the file is in, issues, and folded details.
+Right-click a row for play / details / show in folder / copy paths / analyze again / quarantine.
 
-## Overview (U4, D-028)
+## Overview (U4, D-028; D-044)
 
-Health card (score, three next steps with buttons, facts), then charts: tempo (drag to
-open a BPM range), keys (click a key), formats and quality (click a part), how the
-library grew, year released (drag to open years), top genres and labels. Hover any
-chart for exact values; the table button on each card shows the numbers as rows.
+Share of the library in good shape, what to do next, then the shape of the library: tempo, keys,
+energy, years, genres, growth, sound, formats, labels. A click opens the Library with that
+filter. "Show numbers" turns all charts into plain tables.
 
 ## Duplicates and Issues (U5, D-030)
 

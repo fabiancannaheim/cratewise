@@ -83,7 +83,7 @@
     position: fixed;
     z-index: 60;
     min-width: 210px;
-    padding: 0.3rem;
+    padding: var(--s-2);
     border-radius: var(--radius-lg);
     background: var(--surface-2);
     border: 1px solid var(--border-strong);
@@ -94,12 +94,12 @@
     display: flex;
     width: 100%;
     justify-content: flex-start;
-    gap: 0.6rem;
-    padding: 0.38rem 0.55rem;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
     border: none;
     background: none;
     border-radius: var(--radius);
-    font-weight: 480;
+    font-weight: 500;
   }
   button:hover:not(:disabled),
   button:focus-visible {
@@ -121,7 +121,7 @@
   }
   .sep {
     height: 1px;
-    margin: 0.3rem 0.4rem;
+    margin: var(--s-2) var(--s-3);
     background: var(--border);
   }
 </style>

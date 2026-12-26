@@ -4,13 +4,14 @@
   // instead. A change that would make a loop is refused with the path explained.
   import { ChevronDown, ChevronRight, GitMerge, Link2, Pencil, Plus, Trash2, X } from '@lucide/svelte'
   import { api } from '../lib/api'
-  import { genreChange, genreState, type GenreNode, type GenreTree } from '../lib/genres.svelte'
+  import { familySlots, genreChange, genreState, seriesColor, slotOf, type GenreNode, type GenreTree } from '../lib/genres.svelte'
   import { href } from '../lib/router.svelte'
   import GenrePicker from './GenrePicker.svelte'
 
   let { tree }: { tree: GenreTree } = $props()
 
-  let open = $state(new Set<number>())
+  // svelte-ignore state_referenced_locally
+  let open = $state(new Set<number>(tree.nodes.filter((n) => !n.parents.length && n.tracks).map((n) => n.id)))
   let editing = $state<number | null>(null)
   let draft = $state('')
   let panel = $state<{ id: number; kind: 'alias' | 'child' | 'parent' | 'merge' | 'delete' } | null>(null)
@@ -18,11 +19,18 @@
   let dragging = $state<{ id: number; from: number | null } | null>(null)
   let dropOn = $state<number | null>(null)
   let filter = $state('')
+  let used = $state(false) // only genres with songs
 
   const byId = $derived(genreState.byId)
   const rootNodes = $derived(
-    tree.nodes.filter((n) => !n.parents.length).sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name)),
+    tree.nodes.filter((n) => !n.parents.length && (!used || n.tracks > 0)).sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name)),
   )
+  const slots = $derived(familySlots(tree, byId))
+  const colour = (id: number) => {
+    const s = slotOf(id, slots, byId)
+    return s < 0 ? 'var(--series-other)' : seriesColor(s)
+  }
+  const most = $derived(Math.max(1, ...tree.nodes.map((n) => n.tracks)))
   const matches = $derived.by(() => {
     const q = filter.trim().toLowerCase()
     if (!q) return null
@@ -47,7 +55,7 @@
   function kids(n: GenreNode): GenreNode[] {
     return n.children
       .map((c) => byId.get(c))
-      .filter((c): c is GenreNode => !!c && (!visible || visible.has(c.id)))
+      .filter((c): c is GenreNode => !!c && (!visible || visible.has(c.id)) && (!used || !!visible || c.tracks > 0))
       .sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name))
   }
 
@@ -117,6 +125,7 @@
 
 <div class="bar">
   <input class="filter" bind:value={filter} placeholder="Filter genres…" aria-label="Filter genres" />
+  <label class="used"><input type="checkbox" class="switch" bind:checked={used} /> Only genres with songs</label>
   <button class="small" onclick={expandAll}>Expand all</button>
   <button class="small" onclick={() => (open = new Set())}>Collapse all</button>
   <span class="spacer"></span>
@@ -130,6 +139,7 @@
   <div class="toplevel" role="region" aria-label="Drop to make top-level" ondragover={(e) => e.preventDefault()} ondrop={makeTop}>Make it a top-level genre</div>
 {/if}
 
+<div class="row columns" aria-hidden="true"><span class="spacer"></span><span class="num">Songs</span><span class="num">Direct</span><span class="actspace"></span></div>
 <ul class="tree" role="tree" aria-label="Genre tree">
   {#each rootNodes.filter((n) => !visible || visible.has(n.id)) as n (n.id)}
     {@render node(n, null, 0)}
@@ -139,7 +149,7 @@
 {#snippet node(n: GenreNode, parent: GenreNode | null, depth: number)}
   <li role="treeitem" aria-expanded={n.children.length ? open.has(n.id) || !!visible : undefined} aria-selected="false">
     <div
-      class={['row', { drop: dropOn === n.id, hit: matches?.has(n.id) }]}
+      class={['row', { drop: dropOn === n.id, hit: matches?.has(n.id), none: !n.tracks }]}
       style:padding-left={`${depth * 1.25 + 0.25}rem`}
       draggable="true"
       role="group"
@@ -199,11 +209,13 @@
       {#if parent && n.redundant_parents.includes(parent.id)}
         <span class="warn small" title="This genre is already below it through another parent; this link changes nothing.">redundant</span>
       {/if}
-      {#each n.aliases.slice(0, 4) as a (a)}<span class="chip">{a}</span>{/each}
-      {#if n.aliases.length > 4}<span class="faint small">+{n.aliases.length - 4}</span>{/if}
+      {#each n.aliases.slice(0, 2) as a (a)}<span class="chip">{a}</span>{/each}
+      {#if n.aliases.length > 2}<span class="faint small" title={n.aliases.slice(2).join(', ')}>+{n.aliases.length - 2}</span>{/if}
       {#if n.bpm_hint}<span class="faint small">{n.bpm_hint[0]}–{n.bpm_hint[1]} BPM</span>{/if}
       <span class="spacer"></span>
-      <span class="num muted small" title="Tracks in or below · directly">{n.tracks.toLocaleString()}{#if n.direct !== n.tracks}{' '}<span class="faint">· {n.direct.toLocaleString()}</span>{/if}</span>
+      <span class="weight" aria-hidden="true"><i style:width="{(100 * n.tracks) / most}%" style:background={colour(n.id)}></i></span>
+      <span class="num muted" title="Songs in this genre or below it">{n.tracks.toLocaleString()}</span>
+      <span class="num faint" title="Songs directly in this genre">{n.direct.toLocaleString()}</span>
       <span class="acts">
         <button class="icon tiny" title="Rename" aria-label={`Rename ${n.name}`} onclick={() => ((editing = n.id), (draft = n.name))}><Pencil size={13} /></button>
         <button class="icon tiny" title="Add a genre below" aria-label={`Add a genre below ${n.name}`} onclick={() => (panel = { id: n.id, kind: 'child' })}><Plus size={14} /></button>
@@ -265,9 +277,15 @@
 <style>
   .bar {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
+  }
+  .used {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin: 0 var(--s-4);
   }
   .filter {
     width: 14rem;
@@ -279,15 +297,15 @@
     flex: 1;
   }
   .hint {
-    margin: 0.4rem 0;
+    margin: var(--s-3) 0;
   }
   .toplevel {
     border: 1px dashed var(--accent);
     border-radius: var(--radius);
-    padding: 0.5rem;
+    padding: var(--s-3);
     text-align: center;
     color: var(--accent);
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--s-3);
   }
   ul {
     list-style: none;
@@ -297,9 +315,9 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.2rem 0.4rem;
-    border-radius: 6px;
+    gap: var(--s-3);
+    padding: var(--s-1) var(--s-3);
+    border-radius: var(--radius);
     min-height: 2rem;
   }
   .row:hover {
@@ -312,9 +330,24 @@
   .row.hit .name {
     color: var(--accent);
   }
+  .none .name {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .columns {
+    min-height: 0;
+    color: var(--faint);
+  }
+  .columns:hover {
+    background: none;
+  }
+  .actspace {
+    width: 128px;
+    flex: none;
+  }
   .name {
     color: var(--text);
-    font-weight: 550;
+    font-weight: 500;
     text-decoration: none;
   }
   .name:hover {
@@ -332,32 +365,44 @@
     flex: none;
   }
   .chip {
-    font-size: 0.72rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: 0 var(--s-3);
+    border-radius: var(--r-full);
     background: var(--surface-3);
     color: var(--muted);
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: var(--s-1);
   }
   .also {
     display: inline-flex;
-    gap: 0.2rem;
+    gap: var(--s-1);
     align-items: center;
   }
   .warn {
     color: var(--warn);
   }
-  .small {
-    font-size: 0.78rem;
+  .weight {
+    width: 180px;
+    flex: none;
+  }
+  .weight i {
+    display: block;
+    height: 6px;
+    min-width: 0;
+    border-radius: var(--radius-sm);
   }
   .num {
+    width: 72px;
+    text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .acts {
+    width: 128px;
+    flex: none;
+    justify-content: flex-end;
     display: inline-flex;
-    gap: 0.1rem;
+    gap: var(--s-1);
     opacity: 0;
   }
   .row:hover .acts,
@@ -365,16 +410,16 @@
     opacity: 1;
   }
   .panel {
-    padding: 0.6rem 0.75rem;
-    margin: 0.2rem 0 0.4rem;
+    padding: var(--s-4) var(--s-5);
+    margin: var(--s-1) 0 var(--s-3);
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--s-3);
     max-width: 42rem;
   }
   .line {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
   }
