@@ -141,7 +141,7 @@
           <button aria-pressed={mapBy === 'tempo'} onclick={() => arrange('tempo')}>Tempo and energy</button>
           <button aria-pressed={mapBy === 'sound'} onclick={() => arrange('sound')}>Sound</button>
         </div>
-        <small>{mapBy === 'sound' ? 'Songs that sound alike sit together, colour is the genre.' : 'Tempo across, energy up, colour is the key.'} Click to play, drag to select.</small>
+        <small>{mapBy === 'sound' ? 'Songs that sound alike sit together, colour is the genre they have or sound like.' : 'Tempo across, energy up, colour is the key.'} Click to play, drag to select.</small>
       </div>
       <div class="mapbox">
         <SongMap

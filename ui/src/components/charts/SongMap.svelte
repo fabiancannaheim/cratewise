@@ -1,19 +1,20 @@
 <script lang="ts">
   // Every track as a dot, in one of two arrangements; switching lets the dots fly over.
   // By tempo: tempo from left to right, energy from bottom to top, colour = key.
-  // By sound (M13): tracks that sound alike sit together, colour = genre family, and the
-  // genres are named where most of their tracks are.
+  // By sound (M13): tracks that sound alike sit together, colour = the most common genres, and the
+  // genres are named where most of their tracks are. A tag like "Electronic" says little, so
+  // a finer genre the sound models heard counts first here.
   // Click a dot to play it, drag a box to select. What's playing pulses.
   import { onMount, untrack } from 'svelte'
   import { cubicInOut } from 'svelte/easing'
   import { api } from '../../lib/api'
   import { ui } from '../../lib/ui.svelte'
-  import { familySlots, genreState, seriesColor, slotOf } from '../../lib/genres.svelte'
+  import { seriesColor } from '../../lib/genres.svelte'
   import { keyHue, showKey } from '../../lib/keys'
   import { fromList, play, player, type Playing } from '../../lib/player.svelte'
   import Artwork from '../Artwork.svelte'
 
-  export type Dot = Playing & { bpm: number; energy: number; key_camelot: string | null; genre: string | null; x: number | null; y: number | null }
+  export type Dot = Playing & { bpm: number; energy: number; key_camelot: string | null; genre: string | null; sounds_like: string | null; x: number | null; y: number | null }
   export type Area = [number, number, number, number]
 
   let {
@@ -73,11 +74,12 @@
     const q = rest
     void reload
     api
-      .get<{ dots: Dot[]; total: number }>(`/api/tracks/map?${q}`)
+      .get<{ dots: Dot[]; total: number; kinds: string[] }>(`/api/tracks/map?${q}`)
       .then((r) => {
         if (q !== rest) return
         dots = r.dots
         total = r.total
+        kinds = r.kinds
         heard = r.dots.filter((d) => d.x !== null).length
         loaded = true
         failed = false
@@ -128,22 +130,32 @@
   const py = (d: Dot) => (fly === 0 || d.y === null ? Y(d.energy) : Y(d.energy) + (sy(d.y) - Y(d.energy)) * fly)
   const there = (d: Dot) => by === 'tempo' || d.x !== null
   const shown = $derived(dots.filter(there))
+  const kind = (d: Dot) => d.sounds_like ?? d.genre
 
-  const slots = $derived(genreState.tree ? familySlots(genreState.tree, genreState.byId) : new Map<number, number>())
-  const slotByName = $derived(new Map([...genreState.byId.values()].map((g) => [g.name, slotOf(g.id, slots, genreState.byId)])))
+  let kinds = $state.raw<string[]>([])
+  const slotByName = $derived(new Map(kinds.map((name, i) => [name, i])))
   /** Genre names where most of their tracks sit: the biggest first, none on top of another. */
   const places = $derived.by(() => {
     if (by !== 'sound' || !width) return []
     const groups = new Map<string, Dot[]>()
-    for (const d of shown) if (d.genre) groups.set(d.genre, [...(groups.get(d.genre) ?? []), d])
+    for (const d of shown) {
+      const k = kind(d)
+      if (k) groups.set(k, [...(groups.get(k) ?? []), d])
+    }
     const out: { name: string; x: number; y: number; w: number; n: number }[] = []
     const mid = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)]
     for (const [name, list] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
       if (list.length < Math.max(3, shown.length * 0.01) || out.length === 12) break
-      const w = name.length * 7.5 + 16
-      const x = Math.max(LEFT + w / 2, Math.min(width - RIGHT - w / 2, sx(mid(list.map((d) => d.x!)))))
-      const y = Math.max(TOP + 12, sy(mid(list.map((d) => d.y!))) - 22) // above the dots, not on them
-      if (out.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < 24)) continue
+      const w = name.length * 7.5 + 32
+      const mx = mid(list.map((d) => d.x!))
+      const my = mid(list.map((d) => d.y!))
+      // In the middle of its tracks; if that's taken, by the nearest of them that's free.
+      const spots = [{ x: mx, y: my }, ...list.map((d) => ({ x: d.x!, y: d.y! })).sort((a, b) => Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my))]
+        .slice(0, 1 + list.length / 2)
+        .map((s) => ({ x: Math.max(LEFT + w / 2, Math.min(width - RIGHT - w / 2, sx(s.x))), y: Math.max(TOP + 12, sy(s.y) - 22) })) // above the dots, not on them
+      const free = spots.find((s) => !out.some((o) => Math.abs(o.x - s.x) < (o.w + w) / 2 && Math.abs(o.y - s.y) < 24))
+      if (!free) continue
+      const { x, y } = free
       out.push({ name, x, y, w, n: list.length })
     }
     return out
@@ -176,8 +188,8 @@
     const family = Array.from({ length: 9 }, (_, i) => v(seriesColor(i).slice(4, -1)))
     const colour = (d: Dot) => {
       if (fly > 0.5) {
-        const s = d.genre ? slotByName.get(d.genre) : undefined
-        return s === undefined ? other : s < 0 ? v('--muted') : (family[s] ?? other)
+        const s = slotByName.get(kind(d) ?? '')
+        return s === undefined ? other : family[s]
       }
       const h = d.key_camelot ? keyHue(d.key_camelot) : null
       return h === null ? other : `oklch(${d.key_camelot!.endsWith('A') ? la : lb} ${ch} ${h})`
@@ -189,9 +201,11 @@
     }
     g.globalAlpha = 1
     const halo = r * 3.8
-    for (const d of front) g.drawImage(glow(colour(d)), px(d) - halo, py(d) - halo, halo * 2, halo * 2)
+    // By sound, a dot without a known genre has no light of its own.
+    const known = (d: Dot) => fly < 0.5 || slotByName.has(kind(d) ?? '')
+    for (const d of front) if (known(d)) g.drawImage(glow(colour(d)), px(d) - halo, py(d) - halo, halo * 2, halo * 2)
     g.globalAlpha = 0.95
-    for (const d of front) dot(g, d, r, colour(d))
+    for (const d of front) dot(g, d, known(d) ? r : r * 0.75, colour(d))
     g.globalAlpha = 1
     const now = shown.find((d) => d.id === player.track?.id)
     if (now) {
@@ -332,7 +346,7 @@
   {#each ticks as t (t)}<span class="tick num" style:left="{X(t)}px" style:bottom="0">{t}</span>{/each}
   {#each [0, 5, 10] as e (e)}<span class="tick y num" style:top="{Y(e / 10)}px">{e}</span>{/each}
   {/if}
-  {#each places as p (p.name)}<span class={["place", { quiet: hover && hover.genre !== p.name }]} style:left="{p.x}px" style:top="{p.y}px" style:opacity={Math.max(0, fly * 2 - 1)}>{p.name}</span>{/each}
+  {#each places as p (p.name)}<span class={["place", { quiet: hover && kind(hover) !== p.name }]} style:left="{p.x}px" style:top="{p.y}px" style:opacity={Math.max(0, fly * 2 - 1)}><i style:background={seriesColor(slotByName.get(p.name) ?? 8)}></i>{p.name}</span>{/each}
   {#if sel}<div class="sel" style:left="{sel.x}px" style:top="{sel.y}px" style:width="{sel.w}px" style:height="{sel.h}px"></div>{/if}
   {#if failed}<p class="msg">The song map didn't load. Change a filter to try again.</p>
   {:else if loaded && !dots.length}<p class="msg">No analyzed tracks match these filters.</p>{/if}
@@ -343,7 +357,7 @@
       <div class="clip">
         <strong class="clip">{hover.title}</strong>
         <span class="clip">{hover.artist ?? 'Unknown artist'}</span>
-        {#if by === 'sound' && hover.genre}<span class="clip">{hover.genre}</span>{/if}
+        {#if by === 'sound' && kind(hover)}<span class="clip">{hover.sounds_like ? 'sounds like ' : ''}{kind(hover)}</span>{/if}
         <span class="num">{hover.bpm} BPM · {showKey(hover.key_camelot)} · energy {(hover.energy * 10).toFixed(1)}</span>
       </div>
     </div>
@@ -387,6 +401,13 @@
     white-space: nowrap;
     pointer-events: none;
     transition: color var(--fast);
+  }
+  .place i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--s-2);
+    border-radius: 50%;
   }
   .quiet {
     color: var(--faint);

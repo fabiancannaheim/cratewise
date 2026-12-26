@@ -394,6 +394,12 @@ bassline" search). They would need the same ONNX, preprocessing and license chec
 - **M13 acceptance:** report how arousal correlates with energy on the test library. If
   a combined "intensity" is wanted later, it gets a new name and its own decision entry.
 
+**Measured in M13 (2026-12-26, 450 random tracks of the test copy):** arousal and our energy
+rank tracks almost independently (rank correlation 0.12; "aggressive" 0.23, "relaxed" -0.26,
+BPM 0.15). So arousal isn't a better energy, it says something else (how agitated the music feels,
+not how loud and dense it is). Both stay, side by side, never mixed. Of the 450 tracks 327 are
+only tagged "Electronic"; the models suggest a finer genre for 290.
+
 ## 10. LLM gap filler (M16)
 
 ### 10.1 Interface (provider-neutral)

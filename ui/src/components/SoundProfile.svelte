@@ -27,9 +27,9 @@
   {#each SCALES.filter((s) => heard.values[s.id]) as s (s.id)}
     {@const v = heard.values[s.id]}
     <li title={more(v.rank, s.high)}>
-      <span class={{ on: v.rank < 0.4 }}>{s.low}</span>
-      <div class="line" role="img" aria-label={more(v.rank, s.high)}><i style:left="{v.rank * 100}%"></i></div>
-      <span class={{ on: v.rank > 0.6 }}>{s.high}</span>
+      <span class={{ on: v.rank < 0.5 }}>{s.low}</span>
+      <div class="line" role="img" aria-label={more(v.rank, s.high)}><i style:left="{Math.min(v.rank, 0.5) * 100}%" style:width="{Math.max(0.02, Math.abs(v.rank - 0.5)) * 100}%"></i></div>
+      <span class={{ on: v.rank > 0.5 }}>{s.high}</span>
     </li>
   {/each}
 </ul>
@@ -68,20 +68,26 @@
   }
   .line {
     position: relative;
-    height: 4px;
+    height: 6px;
     margin: 0 var(--s-3);
     border-radius: var(--radius-sm);
     background: var(--chart-rest);
   }
   i {
     position: absolute;
-    top: 50%;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
+    height: 100%;
+    border-radius: var(--radius-sm);
     background: var(--accent);
-    box-shadow: 0 0 0 2px var(--surface-2);
+  }
+  /* The middle: half of the library is on either side. */
+  .line::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -3px;
+    bottom: -3px;
+    width: 1px;
+    background: var(--border-strong);
   }
   p {
     margin: 0 0 var(--s-5);

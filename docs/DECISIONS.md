@@ -948,10 +948,13 @@ Decision:
   linear triangles of equal area, `log10(1 + 10000 x)`) and the fade-out of its resampler
   (7.0-7.75 kHz). It agrees with the values in Essentia's own test to 0.012
   (`scripts/check_sound_mel.py`). Answers Q5; no Linux run needed.
-- **Pieces don't overlap** (Essentia's do). 1.2 s instead of 4 s per track; the embedding stays
+- **Pieces don't overlap** (Essentia's do). 1.2 s instead of 4 s per track (3.2 s when four
+  tracks run at once on a laptop); the embedding stays
   0.9996 alike, arousal and valence move by 0.06 and 0.04 on average (scale 1-9).
 - **A style only ever asks** ("Tech House?" on Review), from 30 % sure, when the track has no genre
   or the style is a finer one below its genre. It never sets a genre.
+- **Colours on the sound map** are the 8 most common genres of the whole library, and a finer genre
+  the models heard counts before a tag like "Electronic" (shown as "sounds like").
 - **The sound map** is our own small layout (nearest neighbours, after UMAP) in numpy instead of
   `umap-learn`, which would bring numba and LLVM (over 100 MB). 2 s for 2,500 tracks, 25 s for
   30,000. New tracks slot in beside the ones they sound like; the map is only drawn again when

@@ -39,7 +39,6 @@ router = APIRouter(prefix="/api", tags=["tracks"])
 Conn = Annotated[sqlite3.Connection, Depends(db)]
 Paths = Annotated[AppPaths, Depends(app_paths)]
 CsvList = Annotated[list[str], Query()]
-LIKE_LIMIT = 100  # "sounds like" in the Library: the closest tracks
 
 
 def _split(values: list[str]) -> list[str]:
@@ -127,7 +126,7 @@ def track_filters(
         genres_not=_genre_ids(genre_not),
         genre_none=genre_none,
         root_id=root_id,
-        like=None if like is None else [i for i, _ in similar(conn, like, LIKE_LIMIT)],
+        like=None if like is None else [i for i, _ in similar(conn, like)],
         sound_box=_box(sound_box),
         ids=_ids(ids),
         statuses=_split(status) or ["present"],

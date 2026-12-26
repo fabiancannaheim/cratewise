@@ -62,9 +62,14 @@ def embeddings(conn: sqlite3.Connection) -> tuple[NDArray[np.int64], Floats]:
     return found, matrix
 
 
-def similar(conn: sqlite3.Connection, track_id: int, limit: int = 50) -> list[tuple[int, float]]:
-    """The tracks that sound most like this one, closest first. Each song once."""
+def similar(
+    conn: sqlite3.Connection, track_id: int, limit: int | None = None
+) -> list[tuple[int, float]]:
+    """The tracks that sound most like this one, closest first. Each song once. Without a
+    limit: the closest 5 % of the library, 20 to 100 tracks."""
     ids, vectors = embeddings(conn)
+    if limit is None:
+        limit = min(100, max(20, len(ids) // 20))
     at = np.flatnonzero(ids == track_id)
     if len(at) == 0:
         return []

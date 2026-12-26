@@ -532,7 +532,9 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-content: start;
     gap: var(--s-7);
-    padding: var(--s-5) 0;
+    padding: var(--s-5) 0 var(--s-6);
+    /* Fades out at the bottom: there may be more to scroll to. */
+    mask-image: linear-gradient(black calc(100% - var(--s-6)), transparent);
   }
   .panel > * {
     min-width: 0;

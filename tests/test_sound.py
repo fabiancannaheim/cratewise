@@ -332,6 +332,12 @@ def test_styles_become_questions_never_answers(conn: sqlite3.Connection) -> None
     assert asked(1) == [(tech, "review")]  # no genre yet
     assert asked(2) == [(tech, "review")]  # finer than House
     assert asked(3) == []  # another direction: the user's tag wins
+    conn.execute("UPDATE tracks SET sound_x = 0.5, sound_y = 0.5")
+    drawn = song_map(conn, TrackQuery(q="Song 3"))
+    assert drawn["kinds"] == ["Ambient", "Tech House"]  # fixed, whatever is filtered
+    assert [d["sounds_like"] for d in song_map(conn, TrackQuery())["dots"]] == [
+        "Tech House", "Tech House", None,
+    ]  # fmt: skip
     assert conn.execute("SELECT genre_names FROM tracks WHERE id = 1").fetchone()[0] is None
     assert conn.execute("SELECT genre_names FROM tracks WHERE id = 2").fetchone()[0] == "House"
     genres.set_track_genre(conn, [1], house, "rejected")
