@@ -16,7 +16,7 @@ machines (user, 2026-12-26); a real macOS failure is still fixed.
 | 0 Questions and safety net | ☑ merged into `next` (2026-12-26) |
 | 1 Design | ◐ merged into `next` (2026-12-26); waiting for the user's look |
 | 2 Desktop app, 0.2.0 beta | ◐ merged into `next` (2026-12-26, D-045); waiting for Checkpoint 2 |
-| 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ◐ M18 built (D-046), M13 merged (D-047), M14 merged (D-048), M17 built (D-049), M16 built (D-050) |
+| 3 Milestones M18, M13, M14, M17, M16, quick win, M19, M20, M21 | ◐ M18 built (D-046), M13 merged (D-047), M14 merged (D-048), M17 built (D-049), M16 merged (D-050), quick win and M19 built (D-051) |
 | 4 Hardening, 1.0.0 | ☐ |
 
 **Checkpoint 0 answers** (user, 2026-12-26):
@@ -51,7 +51,8 @@ M14 — Discogs (D-048): merged. Full pass: 34 minutes, 256 of 427 test tracks f
 M17 — moods, time of day, set role (D-049): built.
 M16 — AI fact search (D-050): built, tested with recorded answers only. 
 Quick win — issues `truncated` and `quiet`: built. Of 200 test tracks none is cut off and none is
-6 LU below the middle (the quietest: 5.4). Next: M19 (PLAN_UPGRADE.md 3).
+6 LU below the middle (the quietest: 5.4). 
+M19 — Proof: built (D-051). Next: M20 (PLAN_UPGRADE.md 4).
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).

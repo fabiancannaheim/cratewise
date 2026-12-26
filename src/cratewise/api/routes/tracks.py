@@ -12,11 +12,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 
-from cratewise.analyzers.quality import band_spectrum
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
+from cratewise.core import proof
 from cratewise.core.artwork import thumbnail, thumbnail_of_file
-from cratewise.core.audio import DecodeError, decode
+from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
 from cratewise.core.explore import facets, song_map
 from cratewise.core.playlist_match import playlists_with_track
@@ -238,25 +238,55 @@ def track_audio(track_id: int, conn: Conn, paths: Paths) -> FileResponse:
     return FileResponse(preview, media_type="audio/flac")
 
 
-@router.get("/tracks/{track_id}/spectrum")
-def track_spectrum(track_id: int, conn: Conn) -> dict[str, Any]:
-    """Average frequency spectrum (100 Hz bands, dB relative to the 2-10 kHz level) for
-    the Quality section's plot. Computed on demand: decoding takes a second or two."""
-    row = conn.execute("SELECT path, cutoff_hz FROM tracks WHERE id = ?", (track_id,)).fetchone()
+def _proof(conn: sqlite3.Connection, paths: AppPaths, track_id: int) -> tuple[dict[str, Any], Path]:
+    row = conn.execute(
+        "SELECT path, mtime_ns, quality_verdict, cutoff_hz, bitrate_kbps FROM tracks WHERE id = ?",
+        (track_id,),
+    ).fetchone()
     if row is None:
         raise HTTPException(404, f"No track {track_id}.")
     try:
-        audio = decode(long_path(Path(row["path"])))
+        return proof.proof(
+            Path(row["path"]), paths.data_dir / "proof-cache", track_id,
+            int(row["mtime_ns"] or 0), row["quality_verdict"], row["cutoff_hz"],
+            row["bitrate_kbps"],
+        )  # fmt: skip
     except DecodeError as e:
         raise HTTPException(422, f"Can't read the audio: {e}") from e
-    centres, level = band_spectrum(audio.samples, audio.sample_rate)
-    mid = (centres >= 2000) & (centres <= 10000)
-    ref = float(level[mid].mean()) if mid.any() else 0.0
-    return {
-        "hz": [int(c) for c in centres],
-        "db": [round(max(float(v) - ref, -100.0), 1) for v in level],
-        "cutoff_hz": row["cutoff_hz"],
-    }
+
+
+@router.get("/tracks/{track_id}/proof")
+def track_proof(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
+    """Why the quality verdict is what it is (M19): the spectrum, how sure it is, and where
+    to listen. Computed on demand: a few seconds the first time."""
+    return _proof(conn, paths, track_id)[0]
+
+
+@router.get("/tracks/{track_id}/spectrogram.png")
+def track_spectrogram(track_id: int, conn: Conn, paths: Paths) -> FileResponse:
+    return FileResponse(
+        _proof(conn, paths, track_id)[1],
+        media_type="image/png",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@router.get("/tracks/{track_id}/proof.wav")
+def track_proof_audio(
+    track_id: int,
+    conn: Conn,
+    start: Annotated[float, Query(ge=0, le=100_000)] = 0,
+    above: Annotated[int | None, Query(ge=1000, le=21_000)] = None,
+) -> Response:
+    """20 seconds as WAV; with `above`, only the sound above that frequency, louder."""
+    row = conn.execute("SELECT path FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"No track {track_id}.")
+    try:
+        data = proof.excerpt_wav(Path(row["path"]), start, above)
+    except DecodeError as e:
+        raise HTTPException(422, f"Can't read the audio: {e}") from e
+    return Response(data, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 ART_CACHE = "private, max-age=3600"

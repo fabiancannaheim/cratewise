@@ -115,3 +115,9 @@ is waiting. Tell me the number and what you prefer if you want one changed.
 
 No paid question was asked while building. To try it: Settings → AI fact search, your own Anthropic
 key, then select about 10 tracks in the library → right-click → Ask AI. That costs about 20 cents.
+
+## 19. Proof: worked out when you open it, or for every track in advance?
+
+- **a) When you open it (chosen).** A few seconds of waiting, but nothing to analyze again.
+- b) For every track. Then the list could be filtered by "how sure", at the price of decoding the
+  whole library once more.

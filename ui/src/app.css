@@ -21,6 +21,10 @@
   --muted: #adb4b7;
   --faint: #929a9e; /* ≥ 4.5:1 up to surface-3 */
   /* accent: primary action, current selection, focus */
+  /* The sound picture (Proof): dark in both themes. */
+  --picture: #0a0c10;
+  --picture-text: #e8edf2;
+  --picture-line: #efb84f;
   --accent: #45d6c4;
   --accent-hover: #74e6d8;
   --accent-soft: rgb(69 214 196 / 0.16);

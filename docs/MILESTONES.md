@@ -256,6 +256,20 @@ criteria are written here when each milestone starts.
 - Labels and genres the user set survive a duplicate cleanup, and undo takes the copies back.
 - 30,000 tracks are guessed in under 30 seconds; the charts stay under half a second at 50,000.
 
+### M19 — Proof (built 2026-12-26, D-051)
+
+Acceptance:
+- [x] Every track with a verdict shows how sure it is: clear, likely, or unsure. Tried on 12
+      real lossless tracks: all 12 copies made from a 128 kbps MP3 were called fake (11 clear,
+      1 unsure), and none of the 12 originals was.
+- [x] A picture of the whole track with the cutoff line, and "Only above …": 20 seconds as WAV with
+      everything below filtered out, made louder, never above a safe peak. Test: the highs of a
+      real file are more than 20 times louder than those of a fake.
+- [x] A/B with the full sound, and between the copies of a duplicate (same seconds, same filter).
+- [x] Duplicates' keys do nothing while the comparison is open (browser test).
+- [x] The music file is only read; the results are cached in the app's own folder.
+- [ ] The user has listened and trusts it.
+
 ## M16 — AI fact search (docs/PLAN_ENRICH.md section 10, D-050)
 
 - Off by default. Runs only for tracks the user picked, after showing the price.

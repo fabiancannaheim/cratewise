@@ -309,14 +309,14 @@ def test_aiff_is_converted_for_the_browser(
 
 
 @pytest.mark.skipif(find_tool("ffmpeg") is None, reason="ffmpeg not available")
-def test_spectrum_shows_the_cutoff(client: TestClient, paths: AppPaths, fixtures_dir: Path) -> None:
+def test_proof_of_a_fake(client: TestClient, paths: AppPaths, fixtures_dir: Path) -> None:
     src = fixtures_dir / "formats" / "same_song_fake_lossless.wav"
     track_id = _track_for(paths, src, "wav", "pcm_s16le")
-    data = client.get(f"/api/tracks/{track_id}/spectrum").json()
+    data = client.get(f"/api/tracks/{track_id}/proof").json()
     assert len(data["hz"]) == len(data["db"]) > 200
     db = dict(zip(data["hz"], data["db"], strict=True))
     assert db[19050] < db[5050] - 30  # nothing above the fake file's ~16 kHz cutoff
-    assert client.get("/api/tracks/9999/spectrum").status_code == 404
+    assert client.get("/api/tracks/9999/proof").status_code == 404
 
 
 def test_audio_of_missing_file_is_404(client: TestClient, paths: AppPaths, tmp_path: Path) -> None:

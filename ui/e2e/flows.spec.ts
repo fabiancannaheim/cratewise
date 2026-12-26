@@ -77,6 +77,26 @@ test('edit a detail, and go back to the tag', async ({ page }) => {
   await expect(page.locator('dd').getByText('Test Pressing')).toHaveCount(0)
 })
 
+test('hear the difference between copies, with the page keys off', async ({ page }) => {
+  const before = await present(page)
+  await page.goto('/#/duplicates')
+  await page.getByRole('button', { name: 'Hear the difference' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Hear the difference' })
+  const high = dialog.getByRole('button', { name: /^Only above/ })
+  await expect(high).toHaveCount(2, { timeout: 40_000 })
+  await high.first().click()
+  await expect(high.first()).toHaveAttribute('aria-pressed', 'true')
+  await high.last().click()
+  await expect(high.first()).toHaveAttribute('aria-pressed', 'false')
+  await dialog.getByRole('heading', { name: 'Hear the difference' }).click() // focus off the buttons
+  await page.keyboard.press('Enter') // would resolve the group behind the dialog
+  await page.keyboard.press('n')
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  expect(await present(page)).toBe(before)
+})
+
 test('resolve a duplicate, then undo it', async ({ page }) => {
   const before = await present(page)
   await page.goto('/#/duplicates')

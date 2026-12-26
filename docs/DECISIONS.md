@@ -1025,3 +1025,20 @@ Decision:
   three systems). It handles retries and new API versions; our own client would have to follow.
 Consequences: OpenAI and Google can be added behind `GapFiller`. Whether the answers are good is
 unknown until the user tries it with their own key.
+
+## D-051 Proof: worked out when opened, played beside the normal player
+2026-12-26 · accepted (default picked while the user was away; QUESTIONS 19)
+Context: M19 (PLAN_UPGRADE.md section 3).
+Decision:
+- **On demand, not in the analysis.** The confidence, picture and spectrum cost one decode (a few
+  seconds) when opened, then come from `proof-cache` (400 tracks). Nothing has to be analyzed again
+  and there is no new column; M21 can store the confidence when it needs it for many tracks.
+- **Confidence** (0-100): is the cliff in every sixth of the track (60 %), how far the music stands
+  above the empty part (20 %), how steep the edge is (20 %). "As good as it claims" is only clear if
+  no part shows a cliff and there is sound at 19 kHz at all: a dark track can't prove it.
+- **The filter works on the spectrum of the excerpt** (numpy), not ffmpeg's `highpass`: nothing from
+  below leaks through and sounds like "air". Boost +20 dB, less if the peak would pass 0.8.
+- **Its own small player** in the proof, not the player bar: it stops the bar and the bar stops it,
+  so an excerpt can't be mistaken for the track.
+- `GET /api/tracks/{id}/spectrum` became `/proof`; new `/spectrogram.png` and `/proof.wav`.
+Consequences: a few seconds of waiting the first time per track.
