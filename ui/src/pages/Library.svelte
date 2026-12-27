@@ -8,7 +8,7 @@
   import { facets, loadFacets } from '../lib/facets.svelte'
   import { overlayOpen, ui } from '../lib/ui.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
-  import { replaceParams, route } from '../lib/router.svelte'
+  import { navigate, replaceParams, route } from '../lib/router.svelte'
   import ExplorePanel from '../components/ExplorePanel.svelte'
   import FilterBar from '../components/FilterBar.svelte'
   import TrackTable from '../components/TrackTable.svelte'
@@ -24,7 +24,7 @@
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Ellipsis, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
+    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
     PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
   } from '@lucide/svelte'
 
@@ -327,6 +327,7 @@
       items: [
         { label: 'Play', icon: Play, hint: 'Space', onclick: () => play(t) },
         { label: 'Show details', icon: PanelRight, hint: 'Enter', onclick: () => toPanel(t) },
+        { label: 'Open the album', icon: Disc3, disabled: n !== 1 || !t.album, onclick: () => navigate('album', { of: String(t.id) }) },
         { label: `Select all ${total.toLocaleString()}`, icon: ListChecks, hint: 'Ctrl A', disabled: n >= total, onclick: selectAll },
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',

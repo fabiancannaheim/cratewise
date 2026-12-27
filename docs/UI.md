@@ -259,3 +259,9 @@ One question at a time, by ear and by key. A question is often for many songs wi
 - What the web search couldn't confirm is only asked song by song, with its page and quote.
 - **Links:** `#/review?kind=genre|detail|recording`, `?field=label`, `?track=12`.
 - Code: `lib/review.svelte.ts` (questions, answers in order, undo), `components/review/`, `core/review.py`.
+
+## Dividers and the album page (D-071)
+
+`Splitter.svelte` stands between two parts in a page's grid; widths are kept in `lib/panes.svelte.ts`.
+`#/album?of=<track id>` shows the album of that song: cover, Play, Add to playlist, songs in album order. Opened
+from the album name in the song panel or with a right click on a song.

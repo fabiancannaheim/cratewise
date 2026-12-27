@@ -1,7 +1,7 @@
 <script lang="ts">
   // Beside the Library's list: the song it stands on. Listen and understand first; everything
   // technical is folded away below. It is the player and the details in one.
-  import { ChevronRight, SkipBack, SkipForward, Star, TriangleAlert, X } from '@lucide/svelte'
+  import { ChevronRight, Disc3, SkipBack, SkipForward, Star, TriangleAlert, X } from '@lucide/svelte'
   import type { Snippet } from 'svelte'
   import { api, errorText, type Track, type TrackDetail, type TrackPage } from '../lib/api'
   import * as f from '../lib/format'
@@ -350,7 +350,7 @@
     </dl>
 
     <div class="genre">{#if t}<TrackGenres {trackId} copies={copies.map((c) => c.id)} tag={false} />{/if}</div>
-    <p class="muted">{#if about}{about}<br />{/if}{file}</p>
+    <p class="muted">{#if s.album}<a href={href('album', { of: s.id })} title="Every song you own from this album"><Disc3 size={14} /> {s.album}</a><br />{/if}{#if about}{about}<br />{/if}{file}</p>
     {#each open as i (i.id)}<p class="gone"><TriangleAlert size={16} /> {i.details?.text ?? i.kind}</p>{/each}
     <div class="actions">{@render actions(s)}</div>
 

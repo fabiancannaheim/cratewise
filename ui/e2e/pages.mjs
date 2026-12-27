@@ -55,6 +55,7 @@ export const PAGES = {
   reviewask: { hash: 'review?kind=genre' },
   reviewwall: { hash: 'review?kind=genre', ready: (page) => page.getByRole('button', { name: /^Take some out/ }).click() },
   reviewdetail: { hash: 'review?kind=detail' },
+  album: { hash: 'library', ready: (page) => openAlbum(page) },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },
@@ -225,4 +226,11 @@ async function openProof(page) {
 async function openCompare(page) {
   await page.getByRole('button', { name: 'Hear the difference' }).first().click()
   await page.getByRole('button', { name: /^Only above/ }).nth(1).waitFor({ timeout: 40_000 })
+}
+
+/** The demo's one real album, found the way a user finds it. @param {Page} page */
+export async function openAlbum(page) {
+  await page.locator('#search').fill('Night Ferry')
+  await page.getByRole('region', { name: 'Track' }).getByRole('link', { name: 'Night Ferry' }).click()
+  await page.getByRole('heading', { level: 1, name: 'Night Ferry' }).waitFor()
 }

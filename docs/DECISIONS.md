@@ -1312,3 +1312,13 @@ Decision:
 - Friends' songs live in tables of their own, so nothing about my own library can include them by mistake.
 - Artist and title read from a file name are not shared: that would be part of the file name.
 - A shopping list that lasts is new; so far it was worked out per playlist.
+
+## D-071 Movable dividers and a page for an album
+2026-12-27 · accepted (both asked for by the user)
+- **Dividers** size the song panel, the lists on Duplicates and Issues, and the menu. By mouse, by arrow keys,
+  back to normal with a double click. Kept on this computer. The other side always keeps enough room.
+- **An album is found from one of its songs,** as there is no table of albums and names repeat ("Remixes").
+  Songs belong together by album artist; where the tags have none, by a shared artist or folder.
+- **Its order needs track numbers,** which were not read so far: the tags analyzer (version 3) notes them in
+  `extra`. Tags are read once more for every file with the next analysis; the sound is not analyzed again.
+- A song owned twice is one row with "2 copies". Only owned songs are listed; what is missing isn't known.

@@ -19,6 +19,7 @@
   import Issues from './pages/Issues.svelte'
   import History from './pages/History.svelte'
   import Playlists from './pages/Playlists.svelte'
+  import Album from './pages/Album.svelte'
   import Review from './pages/Review.svelte'
   import Genres from './pages/Genres.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
@@ -104,6 +105,8 @@
       <Review />
     {:else if route.page === 'history'}
       <History />
+    {:else if route.page === 'album'}
+      <Album />
     {:else if route.page === 'playlists'}
       <Playlists />
     {:else if route.page === 'tidy'}

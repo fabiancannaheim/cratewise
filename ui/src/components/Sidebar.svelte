@@ -64,7 +64,8 @@
 
 {#snippet link(item: Item)}
   {@const open = inside(item)}
-  {@const here = !item.parts && route.page === item.page}
+  {@const at = route.page === 'album' ? 'library' : route.page}
+  {@const here = !item.parts && at === item.page}
   <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
     {#if item === ACTIVITY && job}
       <svg viewBox="0 0 20 20" width="20" height="20" class={['ring', { wait: !job.total }]} aria-hidden="true">

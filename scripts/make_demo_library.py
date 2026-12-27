@@ -66,6 +66,7 @@ class Song:
     year: int
     label: str
     album: str
+    track: str = ""
     ext: str = "mp3"
     kbps: int = 320
     seed: int = 0
@@ -128,7 +129,9 @@ def songs() -> list[Song]:
                 genre=genre,
                 year=int(rng.integers(2004, 2027)),
                 label=LABELS[i % len(LABELS)],
-                album=f"{first} {second} EP",
+                # The first artist has a real album, numbered from the back.
+                album="Night Ferry" if i % 16 == 0 else f"{first} {second} EP",
+                track=str(5 - i // 16) if i % 16 == 0 else "",
                 ext=ext,
                 kbps=kbps,
                 seed=i,
@@ -337,7 +340,8 @@ def make_music(out: Path) -> None:
 
     def tags_of(s: Song) -> dict[str, str]:
         return {"artist": s.artist, "title": s.full_title, "album": s.album, "genre": s.genre,
-                "date": str(s.year), "publisher": s.label}  # fmt: skip
+                "date": str(s.year), "publisher": s.label,
+                **({"track": s.track} if s.track else {})}  # fmt: skip
 
     def one(s: Song) -> Path:
         wav = tmp / f"{s.seed}.wav"

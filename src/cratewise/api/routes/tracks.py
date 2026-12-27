@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
-from cratewise.core import proof
+from cratewise.core import albums, proof
 from cratewise.core.artwork import thumbnail, thumbnail_of_file
 from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
@@ -210,6 +210,15 @@ def track_get(track_id: int, conn: Conn) -> dict[str, Any]:
     track = _track_or_404(conn, track_id)
     track["playlists"] = playlists_with_track(conn, track_id)
     return track
+
+
+@router.get("/tracks/{track_id}/album")
+def track_album(track_id: int, conn: Conn) -> dict[str, Any]:
+    """The album this track is on, with every song of it in the library, in its order."""
+    album = albums.of_track(conn, track_id)
+    if album is None:
+        raise HTTPException(404, "This song names no album.")
+    return album
 
 
 @router.get("/tracks/{track_id}/sound")

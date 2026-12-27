@@ -2,7 +2,7 @@
 // and move demo files, so they run one after another on their own copy.
 import { cpSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { openFilter, openPart } from './pages.mjs'
+import { openAlbum, openFilter, openPart } from './pages.mjs'
 
 const rows = (page: Page) => page.getByRole('grid')
 const total = async (page: Page) => Number(await rows(page).getAttribute('aria-rowcount'))
@@ -632,4 +632,19 @@ test('the song panel, the lists and the menu take the width I drag them to', asy
     await page.keyboard.press('ArrowRight')
     await expect(list).toHaveAttribute('aria-valuenow', String(was + 24))
   }
+})
+
+test('an album shows its songs in order and plays from the first', async ({ page }) => {
+  await openLibrary(page)
+  await openAlbum(page)
+  const songs = page.getByRole('list', { name: 'Songs of Night Ferry' }).getByRole('listitem')
+  await expect(songs).toHaveCount(4) // the fifth is a WAV, which names no album
+  const numbers = (await songs.locator('.num:first-child').allTextContents()).map(Number)
+  expect(numbers[0]).toBeGreaterThan(0)
+  expect(numbers).toEqual([...numbers].sort((a, b) => a - b))
+  await expect(songs.filter({ hasText: 'Paper Lanterns' })).toContainText('2 copies')
+  await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(songs.first()).toHaveClass(/sounds/)
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(rows(page)).toBeVisible()
 })
