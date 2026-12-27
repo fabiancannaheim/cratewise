@@ -747,6 +747,7 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   await expect(page.getByRole('button', { name: /shopping list$/ })).toHaveCount(0)
   await group('Only they').click()
   const add = songs.getByRole('row').nth(1).getByRole('button', { name: /shopping list$/ })
+  await expect(add).toBeVisible() // before, the row still shows a song of the other group
   const title = (await songs.getByRole('row').nth(1).locator('b').textContent())!
   await add.click()
   await expect(add).toHaveAttribute('aria-pressed', 'true')
