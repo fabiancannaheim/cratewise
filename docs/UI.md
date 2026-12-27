@@ -280,3 +280,5 @@ are tokens (`--cue-*`), the same in both themes, with dark letters on them.
   genre, playlist, sort; all of it in the address. Nothing to play, select or edit.
 - **Share** (`#/share`): left the name, genres, playlists (none ticked), "Save the file"; right "In the file" and "Left
   out", with every field and a search.
+- **Shared folder:** on Share, "In a shared folder" instead of "As a file"; then the folder, its state and "Stop sharing…". On Friends:
+  "New in the shared folder" with Add, a line under a friend whose file is damaged or gone, "Look now".

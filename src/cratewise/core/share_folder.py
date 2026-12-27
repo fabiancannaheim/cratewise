@@ -14,7 +14,6 @@ import sqlite3
 import stat
 import threading
 import time
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -282,8 +281,18 @@ def status(conn: sqlite3.Connection) -> dict[str, Any]:
 # ---------------------------------------------------------------------- in the background
 
 
-def rounds(db_file: Path, stopping: threading.Event, busy: Callable[[], bool]) -> None:
-    """Runs while the app is open. `busy`: a scan or analysis is changing the library."""
+def _busy(conn: sqlite3.Connection) -> bool:
+    """A scan or analysis is changing the library: my file waits for the result."""
+    return bool(
+        conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM jobs WHERE kind IN ('scan', 'switch', 'analyze')"
+            " AND status IN ('queued', 'running', 'paused'))"
+        ).fetchone()[0]
+    )
+
+
+def rounds(db_file: Path, stopping: threading.Event) -> None:
+    """Runs while the app is open."""
     conn = connect(db_file)
     try:
         written, version = -WRITE_S, -1
@@ -291,7 +300,7 @@ def rounds(db_file: Path, stopping: threading.Event, busy: Callable[[], bool]) -
             try:
                 look(conn)
                 now = conn.execute("PRAGMA data_version").fetchone()[0]
-                if now != version and time.monotonic() - written >= WRITE_S and not busy():
+                if now != version and time.monotonic() - written >= WRITE_S and not _busy(conn):
                     update(conn)
                     written, version = time.monotonic(), now
             except Exception:  # never the end of the app: the next round tries again

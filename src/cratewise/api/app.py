@@ -29,7 +29,7 @@ from cratewise.api.routes import (
 from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
 from cratewise.config import AppPaths, load_config
-from cratewise.core import backup, genres, labels
+from cratewise.core import backup, genres, labels, share_folder
 from cratewise.core.instance import AlreadyRunning
 from cratewise.core.jobs import JobRunner
 from cratewise.db import open_database
@@ -104,6 +104,8 @@ def create_app(
         runner = JobRunner(app_paths.db_file, lambda: load_config(app_paths.config_file))
         app.state.runner = runner
         saving: threading.Thread | None = None
+        stopping = threading.Event()
+        sharing: threading.Thread | None = None
         if start_jobs:
             try:
                 runner.start()
@@ -114,12 +116,22 @@ def create_app(
                 target=backup.daily, args=(app_paths.db_file,), name="cw-backup", daemon=True
             )
             saving.start()
+            sharing = threading.Thread(
+                target=share_folder.rounds,
+                args=(app_paths.db_file, stopping),
+                name="cw-share",
+                daemon=True,
+            )
+            sharing.start()
         try:
             yield
         finally:
+            stopping.set()
             runner.stop()
             if saving is not None:
                 saving.join(10)
+            if sharing is not None:
+                sharing.join(10)
 
     app = FastAPI(title="Cratewise", version=__version__, lifespan=lifespan)
     app.state.paths = app_paths

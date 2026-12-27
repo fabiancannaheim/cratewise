@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths
-from cratewise.core import friends, share
+from cratewise.core import friends, share, share_folder
 from cratewise.core.jobs import JobRunner
 from cratewise.core.matching import fold
 from cratewise.core.tracks import QueryError
@@ -129,10 +129,10 @@ class Export(BaseModel):
 
 # The last preview. The file is made from it, so it holds exactly what was shown.
 _lock = threading.Lock()
-_last: dict[str, share.Shared] = {}
+_last: dict[str, tuple[share.Shared, Choice]] = {}
 
 
-def _shown(token: str) -> share.Shared:
+def _shown(token: str) -> tuple[share.Shared, Choice]:
     with _lock:
         found = _last.get(token)
     if found is None:
@@ -142,7 +142,52 @@ def _shown(token: str) -> share.Shared:
 
 @share_router.get("")
 def share_state(conn: Conn) -> dict[str, Any]:
-    return {"name": friends.my_name(conn)}
+    return {"name": friends.my_name(conn), **share_folder.status(conn)}
+
+
+class Folder(Export):
+    folder: str = Field(min_length=1, max_length=2000)
+
+
+@share_router.post("/folder")
+def share_in_folder(body: Folder, conn: Conn, paths: Paths) -> dict[str, Any]:
+    """From now on keep my file in this folder, first with exactly what the preview showed."""
+    got, choice = _shown(body.preview)
+    name = _name(body.name)
+    try:
+        share_folder.start(
+            conn, Path(body.folder.strip()), paths.data_dir, got, name, file_name(name),
+            choice.genres, choice.playlists,
+        )  # fmt: skip
+    except share.ShareError as e:
+        raise HTTPException(400, str(e)) from e
+    return share_state(conn)
+
+
+@share_router.delete("/folder")
+def share_stop(conn: Conn) -> dict[str, Any]:
+    """`file`: removed, later (the folder can't be reached) or kept (it isn't mine)."""
+    return {"was": share_folder.stop(conn), **share_state(conn)}
+
+
+@share_router.post("/look")
+def share_look(conn: Conn) -> dict[str, Any]:
+    share_folder.look(conn)
+    return share_state(conn)
+
+
+class Found(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    file: str = Field(max_length=500)
+
+
+@share_router.post("/add")
+def share_add(body: Found, conn: Conn) -> dict[str, Any]:
+    """Take a friend whose file was found in the folder."""
+    try:
+        return {"friend": share_folder.add(conn, body.file)["friend"]}
+    except share.ShareError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @share_router.post("/preview")
@@ -155,7 +200,7 @@ def share_preview(body: Choice, conn: Conn) -> dict[str, Any]:
     token = uuid.uuid4().hex
     with _lock:
         _last.clear()
-        _last[token] = got
+        _last[token] = (got, body)
     return {
         "preview": token,
         "songs": len(got.songs),
@@ -173,7 +218,7 @@ def share_preview_songs(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
     """The songs of the preview, every field as it would be in the file; or those left out."""
-    got = _shown(token)
+    got, _choice = _shown(token)
     rows = got.left_out if left_out else got.songs
     if words := fold(q).split():
         rows = [r for r in rows if _has(r, words)]
@@ -190,10 +235,8 @@ def _has(row: dict[str, Any], words: list[str]) -> bool:
 @share_router.post("/file")
 def share_file(body: Export, conn: Conn) -> Response:
     """The file itself, made from the preview."""
-    got = _shown(body.preview)
-    name = share.text(body.name, 80)
-    if not name:
-        raise HTTPException(400, "Choose a name your friends will know you by.")
+    got, _choice = _shown(body.preview)
+    name = _name(body.name)
     try:
         data = share.pack(got, friends.next_header(conn, name))
     except share.ShareError as e:
@@ -203,6 +246,13 @@ def share_file(body: Export, conn: Conn) -> Response:
         media_type="application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{file_name(name)}"'},
     )
+
+
+def _name(typed: str) -> str:
+    name = share.text(typed, 80)
+    if not name:
+        raise HTTPException(400, "Choose a name your friends will know you by.")
+    return name
 
 
 def file_name(name: str) -> str:

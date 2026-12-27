@@ -1,6 +1,6 @@
 // The things a DJ does all the time, on the demo library. These change Cratewise's data
 // and move demo files, so they run one after another on their own copy.
-import { cpSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
@@ -738,6 +738,45 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   await expect(songs).toHaveAttribute('aria-rowcount', '401')
   expect((await (await page.request.get('/api/tracks?limit=1')).json()).total).toBe(mine.total)
 
+  await page.goto('/#/friends')
+  await page.getByRole('button', { name: 'Remove Oru' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'See what your friends play' })).toBeVisible()
+})
+
+test('a shared folder: start, find a friend, stop', async ({ page }) => {
+  const folder = `${FIRST_MUSIC}/../cloud`
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder)
+  cpSync(`${FIRST_MUSIC}/../Oru.cratewise-share`, `${folder}/Oru.cratewise-share`)
+  await page.goto('/#/share')
+  await page.getByLabel('Your name').fill('Test DJ')
+  await page.getByRole('button', { name: 'In a shared folder' }).click()
+  const start = page.getByRole('button', { name: 'Start sharing here' })
+  await expect(start).toBeDisabled()
+  await page.getByRole('textbox', { name: 'Folder' }).fill(`${folder}/nowhere`)
+  await start.click()
+  await expect(page.getByRole('alert')).toHaveText("This folder can't be found.")
+  expect(existsSync(`${folder}/test dj.cratewise-share`)).toBe(false)
+  await page.getByRole('textbox', { name: 'Folder' }).fill(folder)
+  await start.click()
+  await expect(page.getByText('Your library is in the folder.')).toBeVisible()
+  expect(existsSync(`${folder}/test dj.cratewise-share`)).toBe(true)
+
+  await page.goto('/#/friends')
+  await page.getByRole('region', { name: 'New in the shared folder' }).getByRole('button', { name: 'Add Oru' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Oru' })).toBeVisible()
+  await page.goto('/#/friends')
+  await expect(page.getByRole('list', { name: 'Friends' }).getByText('Oru', { exact: true })).toBeVisible()
+  rmSync(`${folder}/Oru.cratewise-share`)
+  await page.getByRole('button', { name: 'Look now' }).click()
+  await expect(page.getByText('No longer shared in the folder')).toBeVisible()
+
+  await page.goto('/#/share')
+  await page.getByRole('button', { name: 'Stop sharing…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Stop sharing' }).click()
+  await expect(page.getByText('Your file is removed from the folder')).toBeVisible()
+  expect(existsSync(`${folder}/test dj.cratewise-share`)).toBe(false)
   await page.goto('/#/friends')
   await page.getByRole('button', { name: 'Remove Oru' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
