@@ -64,7 +64,7 @@
 
 {#snippet link(item: Item)}
   {@const open = inside(item)}
-  {@const at = route.page === 'album' ? 'library' : route.page}
+  {@const at = route.page === 'album' || route.page === 'cues' ? 'library' : route.page}
   {@const here = !item.parts && at === item.page}
   <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
     {#if item === ACTIVITY && job}

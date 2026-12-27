@@ -8,6 +8,7 @@
   import { facets, loadFacets } from '../lib/facets.svelte'
   import { overlayOpen, ui } from '../lib/ui.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
+  import { openCues } from '../lib/cues.svelte'
   import { navigate, replaceParams, route } from '../lib/router.svelte'
   import ExplorePanel from '../components/ExplorePanel.svelte'
   import FilterBar from '../components/FilterBar.svelte'
@@ -24,7 +25,7 @@
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
+    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, MapPin, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
     PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
   } from '@lucide/svelte'
 
@@ -332,6 +333,7 @@
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',
         { label: `Add to playlist…${many}`, icon: ListPlus, hint: 'P', onclick: () => (listIds = [...selected]) },
+        { label: `Set cues${many}`, icon: MapPin, hint: 'C', onclick: () => openCues(t.id, [...selected]) },
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
         { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
@@ -378,6 +380,10 @@
     if ((e.key === 'g' || e.key === 'G') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       genreIds = [...selected]
+    }
+    if (e.key.toLowerCase() === 'c' && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      openCues([...selected][0], [...selected])
     }
     if ((e.key === 'p' || e.key === 'P') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
@@ -510,6 +516,7 @@
         {#snippet actions(t)}
           <button onclick={() => (listIds = [t.id])} title="P"><ListPlus size={16} /> Add to playlist</button>
           <button onclick={() => (editIds = [t.id])} title="E"><Pencil size={16} /> Edit</button>
+          <button onclick={() => openCues(t.id)} title="C"><MapPin size={16} /> Set cues</button>
           <button class="icon" aria-label="More for this song" title="More" onclick={(e) => ((selected = new Set([t.id])), openMenu({ x: e.clientX, y: e.clientY }, t))}><Ellipsis size={18} /></button>
         {/snippet}
       </TrackDetail>

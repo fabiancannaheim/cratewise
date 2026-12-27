@@ -3,7 +3,7 @@
   // it back. It stands between the two in the page's grid and sizes the one named by `sizes`.
   import { keepPanes, setPane } from '../lib/panes.svelte'
 
-  let { name, label, sizes, min, rest }: {
+  let { name, label, sizes, min, rest, alone = false }: {
     name: string
     /** What gets wider or narrower, for screen readers. */
     label: string
@@ -11,6 +11,8 @@
     min: number
     /** How much the other side always keeps, in px. */
     rest: number
+    /** It stands outside every named area of the page (the menu's), so it gets its own. */
+    alone?: boolean
   } = $props()
 
   const STEP = 24
@@ -19,18 +21,19 @@
   let most = $state(0)
   let from: { x: number; width: number } | null = $state(null)
 
-  const pane = () => (sizes === 'before' ? el.previousElementSibling : el.nextElementSibling) as HTMLElement
+  const spot = () => (alone ? el.parentElement! : el)
+  const pane = () => (sizes === 'before' ? spot().previousElementSibling : spot().nextElementSibling) as HTMLElement
   const toward = $derived(sizes === 'before' ? 1 : -1)
 
   function measure() {
-    if (!el?.parentElement) return
+    if (!el || !spot().parentElement) return
     now = Math.round(pane()?.getBoundingClientRect().width ?? 0)
-    most = Math.max(min, Math.round(el.parentElement.clientWidth - rest))
+    most = Math.max(min, Math.round(spot().parentElement!.clientWidth - rest))
   }
   $effect(() => {
     const watch = new ResizeObserver(measure)
     watch.observe(pane())
-    watch.observe(el.parentElement!)
+    watch.observe(spot().parentElement!)
     return () => watch.disconnect()
   })
 
@@ -68,6 +71,9 @@
   }
 </script>
 
+{#if alone}<section class="alone" aria-label={label}>{@render line()}</section>{:else}{@render line()}{/if}
+
+{#snippet line()}
 <!-- A separator that can be moved is a control (ARIA: window splitter). -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div
@@ -88,8 +94,12 @@
   ondblclick={reset}
   onkeydown={keydown}
 ></div>
+{/snippet}
 
 <style>
+  .alone {
+    display: contents;
+  }
   .splitter {
     position: relative;
     z-index: 5;

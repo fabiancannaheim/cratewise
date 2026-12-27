@@ -35,6 +35,7 @@ PARTS = 6
 SAME_CUT_HZ = 700  # a real cliff sits at the same place in every part of the track
 EXCERPT_S = 20.0
 ABOVE_HZ = 16000
+FULL_HZ = 20500  # sound up to here or higher isn't cut off
 BOOST_DB = 20.0  # the air up there is quiet
 PEAK = 0.8  # ... but never louder than this
 WIDTH, HEIGHT = 900, 256
@@ -123,7 +124,11 @@ def loudest(x: Signal, rate: int, seconds: float = EXCERPT_S) -> float:
 
 
 def above_hz(cutoff: int | None) -> int:
-    return ABOVE_HZ if cutoff is None or cutoff <= ABOVE_HZ + 1000 else cutoff - 1000
+    """From where to listen: just below a cutoff. Without a real one (sound up to the top)
+    the usual place, as nobody hears what lies above 20 kHz."""
+    if cutoff is None or not ABOVE_HZ + 1000 < cutoff <= FULL_HZ:
+        return ABOVE_HZ
+    return cutoff - 1000
 
 
 def excerpt_wav(path: Path, start: float, above: int | None) -> bytes:
@@ -223,7 +228,7 @@ def proof(
         if picture.is_file() and numbers.is_file():
             data = json.loads(numbers.read_text(encoding="utf-8"))
             if data.get("for") == [verdict, cutoff, kbps]:
-                return data, picture
+                return {**data, "above_hz": above_hz(cutoff)}, picture
         audio = decode(long_path(path))
         x, rate = audio.samples, audio.sample_rate
         centres, level = band_spectrum(x, rate)

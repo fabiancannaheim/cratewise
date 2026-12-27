@@ -56,6 +56,16 @@
   --series-8: #eb6263;
   --series-other: #565d61;
   --on-series: #0d0e0f;
+  /* cues: the same in both themes, dark letters on them */
+  --cue-green: #3fd07a;
+  --cue-aqua: #2fd0d8;
+  --cue-blue: #62a4ff;
+  --cue-purple: #b795ff;
+  --cue-pink: #ff86c2;
+  --cue-red: #ff7470;
+  --cue-orange: #ff9f45;
+  --cue-yellow: #ecd13f;
+  --on-cue: #0d0e0f;
   /* energy, low to high */
   --energy-1: #5d8dff;
   --energy-2: #3ec7c0;

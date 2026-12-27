@@ -56,6 +56,7 @@ export const PAGES = {
   reviewwall: { hash: 'review?kind=genre', ready: (page) => page.getByRole('button', { name: /^Take some out/ }).click() },
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
+  cues: { hash: 'library', ready: (page) => openCues(page) },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },
@@ -233,4 +234,12 @@ export async function openAlbum(page) {
   await page.locator('#search').fill('Night Ferry')
   await page.getByRole('region', { name: 'Track' }).getByRole('link', { name: 'Night Ferry' }).click()
   await page.getByRole('heading', { level: 1, name: 'Night Ferry' }).waitFor()
+}
+
+/** The cue page of the first song, with a hot cue A. @param {Page} page */
+export async function openCues(page) {
+  await page.getByRole('region', { name: 'Track' }).getByRole('button', { name: 'Set cues' }).click()
+  await page.getByRole('region', { name: 'Hot cues' }).waitFor({ timeout: 30000 })
+  const a = page.getByRole('button', { name: 'A Set hot cue here' })
+  if (await a.isVisible()) await a.click()
 }

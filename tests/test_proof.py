@@ -79,6 +79,12 @@ def test_listening_starts_just_below_the_cutoff() -> None:
     assert [proof.above_hz(c) for c in (None, 12000, 16000, 19000)] == [16000, 16000, 16000, 18000]
 
 
+@pytest.mark.parametrize("cutoff", [None, *range(8000, 24001, 250)])
+def test_every_place_to_listen_can_be_heard_and_is_allowed(cutoff: int | None) -> None:
+    """A copy with sound up to 22 kHz asked for more than the API allows: "can't be played"."""
+    assert 16000 <= proof.above_hz(cutoff) <= 19500
+
+
 def _samples(data: bytes) -> np.ndarray:
     with wave.open(io.BytesIO(data)) as w:
         assert (w.getframerate(), w.getsampwidth()) == (RATE, 2)

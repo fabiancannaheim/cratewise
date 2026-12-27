@@ -101,6 +101,28 @@ export function play(track: Playing, opts: { startAt?: number; list?: Neighbours
   updateNeighbours()
 }
 
+/** Put a song in the player without starting it, as audio that can jump to an exact moment. */
+export function load(track: Playing): void {
+  audio.pause()
+  neighbours = null
+  player.track = track
+  player.error = null
+  player.loading = false
+  player.playing = false
+  player.time = 0
+  player.duration = track.duration_s ?? 0
+  audio.src = `/api/tracks/${track.id}/audio?exact=true`
+  updateNeighbours()
+}
+
+export function pause(): void {
+  audio.pause()
+}
+
+export function resume(): void {
+  if (player.track) audio.play().catch(() => {})
+}
+
 export function toggle(): void {
   if (!player.track) return
   if (audio.paused) void audio.play()

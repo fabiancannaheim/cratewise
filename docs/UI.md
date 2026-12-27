@@ -265,3 +265,9 @@ One question at a time, by ear and by key. A question is often for many songs wi
 `Splitter.svelte` stands between two parts in a page's grid; widths are kept in `lib/panes.svelte.ts`.
 `#/album?of=<track id>` shows the album of that song: cover, Play, Add to playlist, songs in album order. Opened
 from the album name in the song panel or with a right click on a song.
+
+## Set cues (D-072)
+
+`pages/Cues.svelte` with `components/cues/BigWave.svelte` and `lib/cues.svelte.ts`. Opened from the song panel, the
+right-click menu or C, and from a playlist's "…". Every change is saved at once and can be undone (Z). Cue colours
+are tokens (`--cue-*`), the same in both themes, with dark letters on them.

@@ -1,6 +1,6 @@
 # Plan: share my library with friends (M35)
 
-Status: **proposed** (2026-12-27, D-070), waiting for the user's look. No code yet. Asked for by the user.
+Status: **accepted** (2026-12-27, D-070). No code yet; it comes after the hot cues (M34). Asked for by the user.
 Only facts about songs are shared, never audio.
 
 ## 1. What the user gets
@@ -130,7 +130,7 @@ One pull request per step or two; F4 is the first that is useful to the user.
 - **Speed:** the existing 50,000-song test, repeated on a friend's library.
 - **User test:** a real exchange with a friend over kDrive.
 
-## 9. Open for the user
+## 9. Decided by the user (2026-12-27): all three as proposed
 
 1. **ISRC.** It is the public number of a recording, printed in shops and databases. With it, "we both have it"
    is right more often. It wasn't on the user's list. Proposal: share it.

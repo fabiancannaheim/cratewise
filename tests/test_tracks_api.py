@@ -461,3 +461,10 @@ def test_folder_picker(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/fs/folders", params={"path": "relative"}).status_code == 400
     missing = {"path": str(tmp_path / "nope")}
     assert client.get("/api/fs/folders", params=missing).status_code == 404
+
+
+def test_only_estimated_formats_are_converted_for_cues() -> None:
+    assert not preview.seeks_exactly("mp3", "mp3")
+    assert not preview.seeks_exactly(None, "mp3")
+    assert preview.seeks_exactly("flac", "flac")
+    assert preview.seeks_exactly("wav", "wav")

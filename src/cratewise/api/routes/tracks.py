@@ -21,7 +21,12 @@ from cratewise.core.desktop import reveal
 from cratewise.core.explore import facets, song_map
 from cratewise.core.playlist_match import playlists_with_track
 from cratewise.core.plugins import AnalyzerError
-from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
+from cratewise.core.preview import (
+    PreviewError,
+    converted_preview,
+    direct_media_type,
+    seeks_exactly,
+)
 from cratewise.core.sound_map import similar, track_sound
 from cratewise.core.stats import library_filled, library_insights, library_stats
 from cratewise.core.tracks import (
@@ -235,8 +240,9 @@ def track_sound_get(track_id: int, conn: Conn) -> dict[str, Any]:
 
 
 @router.get("/tracks/{track_id}/audio", response_model=None)
-def track_audio(track_id: int, conn: Conn, paths: Paths) -> FileResponse:
-    """The track's audio for the preview player. Supports seeking (HTTP range requests)."""
+def track_audio(track_id: int, conn: Conn, paths: Paths, exact: bool = False) -> FileResponse:
+    """The track's audio for the preview player. Supports seeking (HTTP range requests).
+    `exact`: seeking must land on the very moment, for setting cues."""
     row = conn.execute(
         "SELECT path, ext, codec, container, mtime_ns FROM tracks WHERE id = ?", (track_id,)
     ).fetchone()
@@ -246,7 +252,7 @@ def track_audio(track_id: int, conn: Conn, paths: Paths) -> FileResponse:
     if not long_path(source).is_file():
         raise HTTPException(404, f"The file isn't there any more: {source}")
     media_type = direct_media_type(row["container"], row["codec"], row["ext"])
-    if media_type is not None:
+    if media_type is not None and (not exact or seeks_exactly(row["container"], row["ext"])):
         return FileResponse(long_path(source), media_type=media_type)
     try:
         preview = converted_preview(

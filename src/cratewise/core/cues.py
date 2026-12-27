@@ -32,7 +32,7 @@ FIELDS = ("kind", "slot", "time_ms", "end_ms", "beats", "color", "name")
 
 PER_SECOND = 150  # columns of the large waveform, as many as a player shows
 MIN_CONFIDENCE = 0.6  # as in the export: below, snapping to the beat starts switched off
-VERSION = 1  # part of the cache name: raise it when the picture or the grid change
+VERSION = 2  # part of the cache name: raise it when the picture or the grid change
 KEEP_PREPARED = 200
 
 

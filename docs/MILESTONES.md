@@ -276,7 +276,7 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 
 - [x] Genre, mood, time of day and set role as "My Tag"; a switch on the USB page, off by default.
 - [x] Checked before writing; same bytes as real files where we have them.
-- [ ] The XDJ-1000MK2 loads the stick and filters by tag (USER_TESTS 17), after the stick without tags works.
+- [x] The XDJ-1000MK2 loads the stick and filters by tag (USER_TESTS 17, 2026-12-27).
 
 ## M34 — Hot cues, memory points and loops (planned, docs/PLAN_CUES.md, D-065; asked for by the user on 2026-12-27)
 
@@ -286,7 +286,7 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [ ] The cue lists on the stick are the same bytes Rekordbox writes for the same cues.
 - [ ] XDJ-1000MK2: A to H jump to the right beat with colour and name, loops run. Only after USER_TESTS 2 passed.
 
-## M35 — Share my library with friends (proposed, docs/PLAN_SHARE.md, D-070; asked for by the user on 2026-12-27)
+## M35 — Share my library with friends (accepted, docs/PLAN_SHARE.md, D-070; asked for by the user on 2026-12-27)
 
 - [ ] Two separate installs exchange libraries both ways, by file and by shared folder.
 - [ ] A test proves that no private field is ever exported, also for columns added later.

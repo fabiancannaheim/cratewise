@@ -19,7 +19,7 @@
 
   function keydown(e: KeyboardEvent) {
     if (!player.track || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-    if (quarantine.stage !== 'closed' || overlayOpen()) return
+    if (quarantine.stage !== 'closed' || overlayOpen() || route.page === 'cues') return // that page has its own keys
     const target = e.target as HTMLElement
     if (target.closest('input, textarea, [contenteditable]')) return
     if (e.key === ' ') {

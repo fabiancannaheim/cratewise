@@ -45,6 +45,8 @@ FINE_HZ = 1000.0
 # An attack counts when it enters the analysis window, before the attack itself. Measured
 # against Rekordbox's grids of WAV files.
 FINE_LAG_S = 0.015
+# A file cut right on its first beat: measured a hair before 0, that beat still counts.
+EARLY_S = 0.02
 FIRST_BEAT_BONUS = 0.2  # weight of "the first audible beat is a one"
 MP3_DECODER_DELAY = 529  # samples every MP3 decoder adds
 
@@ -55,7 +57,7 @@ Floats = NDArray[np.float64]
 @dataclass(frozen=True)
 class Grid:
     bpm: float
-    first_beat_s: float  # the first beat at or after 0 s
+    first_beat_s: float  # the first beat; a little below 0 if the file starts right on it
     first_number: int  # its position in the bar (1..4)
     confidence: float
 
@@ -63,7 +65,7 @@ class Grid:
         period = 60.0 / self.bpm
         n = int((seconds - self.first_beat_s) / period) + 1
         return [
-            Beat(round(self.first_beat_s + i * period, 4), self.bpm,
+            Beat(max(0.0, round(self.first_beat_s + i * period, 4)), self.bpm,
                  (self.first_number - 1 + i) % 4 + 1)
             for i in range(max(0, n))
         ]  # fmt: skip
@@ -190,6 +192,8 @@ def find(samples: Signal, rate: int, bpm: float) -> Grid | None:
     confidence = conf(best(top_bpm, steps, main)[0], main)
     attacks = _phase_scores(_attacks(x), RATE / FINE_HOP, top_bpm, steps)
     first = (int(np.argmax(attacks)) * period_s / steps + FINE_LAG_S) % period_s
+    if period_s - first <= EARLY_S:
+        first -= period_s
 
     # 3. which beat is the one
     one = _downbeat(x, first, period_s)

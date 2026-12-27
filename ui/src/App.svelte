@@ -20,6 +20,7 @@
   import History from './pages/History.svelte'
   import Playlists from './pages/Playlists.svelte'
   import Album from './pages/Album.svelte'
+  import Cues from './pages/Cues.svelte'
   import Review from './pages/Review.svelte'
   import Genres from './pages/Genres.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
@@ -73,7 +74,7 @@
 <a class="skip" href="#main" onclick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>Skip to content</a>
 <div class="shell" style:--menu={paneWidth('menu', 'var(--rail)', 170, 800)}>
   <Sidebar />
-  <Splitter name="menu" label="Width of the menu" sizes="before" min={170} rest={800} />
+  <Splitter name="menu" label="Width of the menu" sizes="before" min={170} rest={800} alone />
   <main id="main" tabindex="-1">
     {#key route.page}
     <div class="fade">
@@ -105,6 +106,8 @@
       <Review />
     {:else if route.page === 'history'}
       <History />
+    {:else if route.page === 'cues'}
+      <Cues />
     {:else if route.page === 'album'}
       <Album />
     {:else if route.page === 'playlists'}

@@ -41,7 +41,7 @@ export interface UsbResult {
 
 const TAGS_KEY = 'cratewise.usb.tags'
 
-export const usb = $state({ picked: [] as number[], tags: localStorage.getItem(TAGS_KEY) === '1' })
+export const usb = $state({ picked: [] as number[], tags: localStorage.getItem(TAGS_KEY) !== '0' })
 
 export function setTags(on: boolean): void {
   usb.tags = on
