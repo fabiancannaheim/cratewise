@@ -6,6 +6,7 @@ import { openPage, PAGES, THEMES } from './pages.mjs'
 for (const theme of THEMES)
   for (const name of Object.keys(PAGES))
     test(`${name} (${theme})`, async ({ page }) => {
+      test.setTimeout(60_000) // long lists on GitHub's slowest machines
       const errors: string[] = []
       page.on('pageerror', (e) => errors.push(e.message))
       await page.emulateMedia({ reducedMotion: 'reduce' })

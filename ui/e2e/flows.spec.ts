@@ -745,9 +745,16 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   await group('Only I').click()
   await expect(page.getByRole('table', { name: "My songs that Oru doesn't have" }).getByRole('row').nth(1)).toBeVisible()
   await expect(page.getByRole('button', { name: /shopping list$/ })).toHaveCount(0)
+  // While the other list is on its way, my songs are gone: a click on one would add a wrong song.
+  let answer = () => {}
+  const held = new Promise<void>((done) => (answer = done))
+  await page.route(/\/api\/friends\/\d+\/tracks/, async (r) => (await held, await r.continue()))
   await group('Only they').click()
+  await expect(group('Only they')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /shopping list$/ })).toHaveCount(0)
+  answer()
   const add = songs.getByRole('row').nth(1).getByRole('button', { name: /shopping list$/ })
-  await expect(add).toBeVisible() // before, the row still shows a song of the other group
+  await expect(add).toBeVisible()
   const title = (await songs.getByRole('row').nth(1).locator('b').textContent())!
   await add.click()
   await expect(add).toHaveAttribute('aria-pressed', 'true')
@@ -817,9 +824,11 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   await page.getByLabel('Length, minutes').fill('10')
   await page.getByLabel('Per song, minutes').fill('1')
   await expect.poll(async () => (await names()).length).toBeGreaterThan(8)
+  const rise = page.waitForResponse((r) => r.url().endsWith('/api/sets/build') && r.request().postDataJSON().shape === 'build')
   await page.getByRole('radio', { name: /^Rise/ }).check()
+  const drawn = (await (await rise).json()).songs.map((s: { track: { title: string } }) => s.track.title)
+  await expect.poll(names).toEqual(drawn)
   await expect(page.locator('.result')).toHaveAttribute('aria-busy', 'false')
-  await page.waitForTimeout(600) // the draft for the last setting
   const first = await names()
 
   // What is kept stays in every other draft.
