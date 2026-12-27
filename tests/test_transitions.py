@@ -144,6 +144,8 @@ def test_the_beats_lie_on_each_other(
         q = client.get(f"/api/transitions/{first}/{second}", params={"bars": 8}).json()
         assert q["a"]["by"] == "cue" and q["a"]["at_s"] == pytest.approx(48, abs=0.3)
 
+        # The same song twice, both read at the same time.
+        assert client.get(f"/api/transitions/{second}/{second}").json()["bars"] == 16
         assert client.get(f"/api/transitions/{first}/999").status_code == 404
         assert client.get("/api/tracks/999/clip?start_s=0&seconds=1").status_code == 404
         past = client.get(f"/api/tracks/{first}/clip?start_s=500&seconds=5")

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import base64
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from cratewise.api.deps import app_paths, db
-from cratewise.api.routes.cues import beats_get
+from cratewise.api.routes.cues import beats_of
 from cratewise.config import AppPaths
 from cratewise.core import cues, transitions
 from cratewise.core.preview import PreviewError, clip, converted_preview, seeks_exactly
@@ -22,8 +23,7 @@ Paths = Annotated[AppPaths, Depends(app_paths)]
 Shift = Annotated[int, Query(ge=-2000, le=2000)]
 
 
-def _side(conn: sqlite3.Connection, paths: AppPaths, track_id: int, cue: str) -> transitions.Side:
-    d = beats_get(track_id, conn, paths)
+def _side(conn: sqlite3.Connection, track_id: int, cue: str, d: dict[str, Any]) -> transitions.Side:
     row = conn.execute("SELECT duration_s FROM tracks WHERE id = ?", (track_id,)).fetchone()
     seconds = max(float(row["duration_s"] or 0), d["seconds"]) if d["capped"] else d["seconds"]
     first, last = transitions.sounding(base64.b64decode(d["data"])[: d["points"]], d["per_second"])
@@ -44,7 +44,10 @@ def transition_get(
     bars: Annotated[int, Query(ge=0, le=64)] = 16, shift_a: Shift = 0, shift_b: Shift = 0,
 ) -> dict[str, Any]:  # fmt: skip
     """How the first song goes over into the second. A few seconds for songs not seen before."""
-    a, b = _side(conn, paths, first, "outro"), _side(conn, paths, second, "intro")
+    both = [beats_of(first, conn, paths), beats_of(second, conn, paths)]
+    with ThreadPoolExecutor(2, thread_name_prefix="cw-beats") as pool:
+        x, y = pool.map(lambda prepare: prepare(), both)
+    a, b = _side(conn, first, "outro", x), _side(conn, second, "intro", y)
     return transitions.plan(a, b, bars, shift_a, shift_b)
 
 

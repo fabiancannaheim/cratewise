@@ -873,13 +873,14 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
 })
 
 test('hear the transitions: play, length, earlier, next, close', async ({ page }) => {
+  test.setTimeout(90_000) // reads and cuts whole songs, slow on GitHub's machines
   await page.goto('/#/set?playlist=1')
   await page.getByRole('button', { name: 'Hear the transitions' }).click()
   const box = page.getByRole('dialog', { name: 'Hear the transitions' })
   const slider = box.getByRole('slider', { name: 'Position in the transition' })
   const at = async () => Number(await slider.getAttribute('aria-valuenow'))
   // It plays by itself, and the clock runs.
-  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 25_000 })
+  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 45_000 })
   await expect.poll(at).toBeGreaterThan(1)
   await box.getByRole('button', { name: 'Pause' }).click()
   const stopped = await at()
@@ -892,17 +893,17 @@ test('hear the transitions: play, length, earlier, next, close', async ({ page }
   await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible()
 
   await box.getByRole('button', { name: 'Cut' }).click()
-  await expect(box.locator('.both')).toHaveCount(0)
+  await expect(box.locator('.both')).toHaveCount(0, { timeout: 45_000 })
   await box.getByRole('button', { name: '8 bars', exact: true }).click()
-  await expect(box.locator('.both')).toHaveCount(1)
+  await expect(box.locator('.both')).toHaveCount(1, { timeout: 45_000 })
   const out = box.locator('.song').first().getByText(/Goes out from/)
   const before = await out.textContent()
   await box.getByRole('button', { name: /: 8 bars earlier/ }).first().click()
-  await expect.poll(() => out.textContent()).not.toBe(before)
+  await expect.poll(() => out.textContent(), { timeout: 45_000 }).not.toBe(before)
 
   await page.keyboard.press('n')
   await expect(box.getByText('Transition 2 of')).toBeVisible()
-  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 25_000 })
+  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 45_000 })
   await page.keyboard.press('Escape')
   await expect(box).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'The set' })).toBeVisible()

@@ -1405,6 +1405,8 @@ Decision:
   (ffmpeg `atempo`). The browser starts both on one clock. Test: kicks within 15 ms of each other over 16 bars at 125 and 129 BPM.
 - **A simple blend:** the bass changes over in the middle. It is an impression, not a DJ.
 - More than 8 % apart, or beats that aren't clear: a straight cut, and the page says why.
+- Finding the beats takes 4 to 5 seconds per full-length song, once. Both songs are read at the same time, and the next pair while
+  one plays.
 - Nothing is saved and no file is changed. MP3s are read from the converted copy in the app's cache, as for cues.
 
 ## D-079 Ideas around the sound wave, also for producing
