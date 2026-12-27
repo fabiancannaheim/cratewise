@@ -3,6 +3,7 @@
   // One row per song. What your file is gets said only where it differs or something is to do.
   import Loading from './Loading.svelte'
   import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, Usb } from '@lucide/svelte'
+  import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
   import { onMount } from 'svelte'
   import { toast } from '../lib/toast.svelte'
@@ -343,7 +344,7 @@
           {:else}<span class="hole"></span>{/if}
           <div class="want">
             <div class="t">
-              {#if t}<a href={href('library', { track: t.id })} title={t.path}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if}
+              {#if t}<a href={href('library', { track: t.id })} title={t.path}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if} <HasCues id={t?.id} />
             </div>
             <div class="a">{it.artist}</div>
           </div>

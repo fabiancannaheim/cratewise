@@ -65,6 +65,17 @@ export function loopEnd(d: Beats, ms: number, n: number): number {
   return Math.round(ms + (n * 60000) / (d.bpm || 120))
 }
 
+/** How many cues each prepared song has, for the marks in lists. */
+export const counts = $state<{ of: Record<number, number> }>({ of: {} })
+
+export async function loadCounts(): Promise<void> {
+  counts.of = await api.get<Record<number, number>>('/api/cues/counts').catch(() => counts.of)
+}
+
+export async function cuesOf(id: number): Promise<Cue[]> {
+  return (await api.get<{ cues: Cue[] }>(`/api/tracks/${id}/cues`)).cues
+}
+
 const QUEUE = 'cratewise.cue-list'
 
 /** The songs to prepare in one go. Kept until the program closes. */

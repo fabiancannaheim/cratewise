@@ -14,6 +14,7 @@
   import Transport from './Transport.svelte'
   import Volume from './Volume.svelte'
   import Waveform from './Waveform.svelte'
+  import CueMarks from './cues/CueMarks.svelte'
 
   const t = $derived(player.track)
 
@@ -57,7 +58,9 @@
     {#if player.error}
       <p class="error clip" title={player.error}>{player.error}</p>
     {:else}
-      <Waveform trackId={t.id} duration={player.duration} position={player.time} getPosition={currentTime} animate={player.playing} onseek={seek} height={46} />
+      <CueMarks trackId={t.id} duration={player.duration}>
+        <Waveform trackId={t.id} duration={player.duration} position={player.time} getPosition={currentTime} animate={player.playing} onseek={seek} height={46} />
+      </CueMarks>
     {/if}
     <span class="time num muted">{duration(player.duration)}</span>
     <div class="facts">

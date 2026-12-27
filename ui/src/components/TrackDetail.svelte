@@ -8,7 +8,7 @@
   import { MUSICAL, showKey } from '../lib/keys'
   import { STATUS } from '../lib/match'
   import { remember, remembered } from '../lib/folds.svelte'
-  import { currentTime, fromList, play, player, seek, type Neighbours, type Playing } from '../lib/player.svelte'
+  import { currentTime, fromList, play, player, resume, seek, type Neighbours, type Playing } from '../lib/player.svelte'
   import { href } from '../lib/router.svelte'
   import Artwork from './Artwork.svelte'
   import FormatBadge from './FormatBadge.svelte'
@@ -24,6 +24,7 @@
   import TrackGenres from './TrackGenres.svelte'
   import TrackIdentity from './TrackIdentity.svelte'
   import Waveform from './Waveform.svelte'
+  import CueMarks from './cues/CueMarks.svelte'
 
   let { trackId, row, reload = 0, neighbours, actions, onclose, onopen, onstep, onmixes }: {
     trackId: number
@@ -159,6 +160,15 @@
   function folderOf(path: string): string {
     const parts = path.split(/[\\/]/)
     return parts.slice(-3, -1).join(' / ')
+  }
+
+  function goTo(at: number) {
+    if (isCurrent) seek(at)
+    else if (s) play(s, { startAt: at, list: neighbours })
+  }
+  function playFrom(at: number) {
+    goTo(at)
+    if (isCurrent) resume()
   }
 </script>
 
@@ -319,15 +329,17 @@
 
     {#if s.status === 'present'}
       {#if isCurrent && player.error}<p class="error">{player.error}</p>{/if}
+      <CueMarks {trackId} duration={s.duration_s ?? 0} onplay={playFrom}>
       <Waveform
         {trackId}
         duration={s.duration_s ?? 0}
         position={isCurrent ? player.time : null}
         getPosition={currentTime}
         animate={isCurrent && player.playing}
-        onseek={(at) => (isCurrent ? seek(at) : s && play(s, { startAt: at, list: neighbours }))}
+        onseek={goTo}
         height={68}
       />
+      </CueMarks>
       <div class="transport">
         <button class="icon" aria-label="Previous" title="Previous song" disabled={!onstep} onclick={() => onstep?.(-1)}><SkipBack size={18} fill="currentColor" /></button>
         <button class="primary go" aria-label={isCurrent && player.playing ? 'Pause' : 'Play'} title="Play / pause (Space)" onclick={() => s && play(s, { list: neighbours })}><PlayIcon playing={isCurrent && player.playing} size={22} /></button>

@@ -468,3 +468,21 @@ def test_only_estimated_formats_are_converted_for_cues() -> None:
     assert not preview.seeks_exactly(None, "mp3")
     assert preview.seeks_exactly("flac", "flac")
     assert preview.seeks_exactly("wav", "wav")
+
+
+def test_songs_with_and_without_cues(client: TestClient, library: list[int]) -> None:
+    ids = {t["title"]: t["id"] for t in client.get("/api/tracks").json()["items"]}
+    assert client.get("/api/cues/counts").json() == {}
+    cue = {"kind": "hot", "slot": 0, "time_ms": 5, "color": "green"}
+    more = [cue, {**cue, "slot": 1, "time_ms": 9}]
+    client.put(
+        f"/api/tracks/{ids['Jóga']}/cues", json={"cues": [cue]}, headers={"X-Cratewise": "1"}
+    ).raise_for_status()
+    client.put(
+        f"/api/tracks/{ids['Other']}/cues", json={"cues": more}, headers={"X-Cratewise": "1"}
+    ).raise_for_status()
+    assert titles(client, has_cues=True) == ["Other", "Jóga"]
+    assert titles(client, has_cues=False) == ["Guru", "No Analysis"]
+    assert titles(client, sort="cues")[:2] == ["Jóga", "Other"]
+    assert titles(client, sort="cues", desc=True)[:2] == ["Other", "Jóga"]
+    assert client.get("/api/cues/counts").json() == {str(ids["Jóga"]): 1, str(ids["Other"]): 2}

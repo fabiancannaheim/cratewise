@@ -684,6 +684,14 @@ test('cues are set, moved, named, looped and undone with the keyboard, and are s
     .toEqual(['Drop'])
   await page.reload()
   await expect(b).toHaveAttribute('aria-label', /Drop/)
+  // The marks elsewhere: the song panel, and the filter for songs that still need cues.
+  await page.goto(`/#/library?track=${id}`)
+  await page.getByRole('group', { name: 'Cues of this song' }).getByRole('button', { name: 'B Drop' }).click()
+  await expect(page.getByRole('region', { name: 'Track' }).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await page.getByRole('button', { name: 'Without cues' }).click()
+  await expect(page).toHaveURL(/has_cues=false/)
+  await page.goto(`/#/cues?of=${id}`)
+  await expect(b).toBeVisible()
   await page.keyboard.press('Digit2') // set already: plays from there
   await expect(page.getByRole('main').getByRole('button', { name: 'Pause' })).toBeVisible()
   await page.keyboard.press('Shift+Digit2')

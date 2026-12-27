@@ -160,6 +160,7 @@ def create_app(
     app.include_router(online.router)
     app.include_router(usb.router)
     app.include_router(cues.router)
+    app.include_router(cues.all_router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():

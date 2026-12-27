@@ -85,6 +85,14 @@ def _clean(cue: dict[str, Any]) -> dict[str, Any]:
     return c
 
 
+def counts(conn: sqlite3.Connection) -> dict[int, int]:
+    """How many cues each prepared song has. Only those: a short list in any library."""
+    return {
+        int(r[0]): int(r[1])
+        for r in conn.execute("SELECT track_id, count(*) FROM cues GROUP BY track_id")
+    }
+
+
 def save(
     conn: sqlite3.Connection,
     track_id: int,

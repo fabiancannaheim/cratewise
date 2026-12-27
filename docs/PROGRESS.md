@@ -118,9 +118,10 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M26 Switch the music folder | ◐ built (D-057); USER_TESTS 15 |
 | M32 Suggested order | ◐ built (D-061); USER_TESTS 16 |
 | M33 Tags on the USB stick | ☑ user: the tags appear and filter on the XDJ (2026-12-27) |
-| M34 Hot cues | ◐ C1 and C2 built (storage, page; D-072); next C3, marks in the lists, and C4, the stick (needs a stick with cues from Rekordbox); USER_TESTS 26 |
+| M34 Hot cues | ◐ C1 to C3 built (storage, page, marks; D-072, D-073); next C4, the stick (needs a stick with cues from Rekordbox); USER_TESTS 26 |
 | Dividers, album page (D-071) | ◐ built 2026-12-27; USER_TESTS 25 |
 | M35 Share with friends | ☐ plan accepted, after M34 (docs/PLAN_SHARE.md) |
+| M36 to M38 DJ sets | ☐ planned, after M35 (docs/PLAN_SETS.md) |
 | M21 Upgrade loop | ☐ |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 

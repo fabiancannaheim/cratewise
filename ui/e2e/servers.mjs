@@ -10,7 +10,8 @@ const HOMES = { flows: 'home', view: 'home-view', first: 'home-first', shots: 'h
 /** @param {keyof typeof PORTS} name */
 export function server(name) {
   return {
-    command: `uv run cratewise serve --no-open --port ${PORTS[name]}`,
+    // --no-sync: "npm run demo" did that; four at once get in each other's way on Windows.
+    command: `uv run --no-sync cratewise serve --no-open --port ${PORTS[name]}`,
     url: `http://127.0.0.1:${PORTS[name]}`,
     cwd: repo,
     env: {

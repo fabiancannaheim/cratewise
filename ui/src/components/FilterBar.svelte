@@ -31,6 +31,7 @@
     { name: 'Peak time', hint: 'Intense songs from 122 BPM', set: { bpm_min: '122', energy_min: '0.7' } },
     { name: 'New releases', hint: 'Released this year or last year', set: { year_min: String(new Date().getFullYear() - 1) } },
     { name: 'Without a genre', hint: 'No genre yet', set: { genre_none: 'true' } },
+    { name: 'Without cues', hint: 'Not prepared yet', set: { has_cues: 'false' } },
     { name: 'Needs a better copy', hint: 'The sound is worse than it should be', set: { verdict: 'fake_lossless,low_bitrate,suspicious' } },
   ]
   // One tempo-and-energy idea replaces the other.
@@ -119,6 +120,7 @@
       ...(params.has('label') ? [params.get('label')!] : []),
       ...(params.has('has_issues') ? ['With issues'] : []),
       ...(params.has('in_duplicates') ? ['Duplicates'] : []),
+      ...(params.has('has_cues') ? [params.get('has_cues') === 'true' ? 'With cues' : 'Without cues'] : []),
       ...(params.has('not_analyzed') ? ['Not analyzed'] : []),
       ...(params.has('status') ? [STATUS.find((s) => s.value === params.get('status'))?.label ?? 'Files'] : []),
     ]),
@@ -266,7 +268,7 @@
   <Popover
     label="More"
     value={moreText}
-    onclear={() => update({ label: null, has_issues: null, in_duplicates: null, not_analyzed: null, status: null })}
+    onclear={() => update({ label: null, has_issues: null, in_duplicates: null, not_analyzed: null, has_cues: null, status: null })}
   >
     <div class="body">
       <div class="field"><span class="muted">Label</span>
@@ -284,6 +286,7 @@
       {#each [['has_issues', 'With open issues'], ['in_duplicates', 'Owned more than once'], ['not_analyzed', 'Not analyzed yet']] as [name, what] (name)}
         <label class="opt"><input type="checkbox" checked={params.get(name) === 'true'} onchange={(e) => flag(name, checked(e))} /> {what}</label>
       {/each}
+      <label class="opt"><input type="checkbox" checked={params.get('has_cues') === 'true'} onchange={(e) => flag('has_cues', checked(e))} /> With cues</label>
     </div>
   </Popover>
 

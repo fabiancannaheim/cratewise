@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { api, type Root } from './lib/api'
   import { connectJobs, whenJobFinishes } from './lib/jobs.svelte'
+  import { loadCounts } from './lib/cues.svelte'
   import { loadPrefs } from './lib/prefs.svelte'
   import { route } from './lib/router.svelte'
   import Sidebar from './components/Sidebar.svelte'
@@ -63,6 +64,7 @@
   onMount(() => {
     loadRoots()
     loadPrefs()
+    void loadCounts()
     connectJobs()
     const stops = [whenJobFinishes(loadRoots), watchForUpdates()]
     return () => stops.forEach((stop) => stop())

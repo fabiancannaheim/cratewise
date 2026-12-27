@@ -1334,3 +1334,10 @@ Decision:
   for such songs until they are exported again.
 - **"Hear the difference" failed for copies with sound up to 22 kHz**: it asked for "above 21.05 kHz", more than the
   API allows. Such files are now heard above 16 kHz, and the moment is one that the shortest copy has too.
+
+## D-073 DJ sets: three milestones after cues and sharing
+2026-12-27 · accepted by the user (docs/PLAN_SETS.md)
+- Order: choosing songs for a set (M36), hearing transitions (M37), a page for sets with the player's history (M38).
+  They come after M34 and M35.
+- **Marks for cues come from one short list** (`/api/cues/counts`, only prepared songs), not from every library
+  row, so the list stays as fast as it was. Column "Cues" (off by default), the question "Without cues".

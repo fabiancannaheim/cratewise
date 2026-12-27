@@ -17,6 +17,7 @@ from cratewise.core.plugins import AnalyzerError
 from cratewise.core.usb import rekordbox
 
 router = APIRouter(prefix="/api/tracks/{track_id}", tags=["cues"])
+all_router = APIRouter(prefix="/api/cues", tags=["cues"])
 Conn = Annotated[sqlite3.Connection, Depends(db)]
 Paths = Annotated[AppPaths, Depends(app_paths)]
 
@@ -46,6 +47,11 @@ def _track(conn: sqlite3.Connection, track_id: int) -> sqlite3.Row:
     if row is None:
         raise HTTPException(404, f"No track {track_id}.")
     return row
+
+
+@all_router.get("/counts")
+def cues_counts(conn: Conn) -> dict[int, int]:
+    return cues.counts(conn)
 
 
 @router.get("/cues")

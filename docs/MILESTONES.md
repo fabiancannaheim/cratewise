@@ -295,6 +295,20 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [ ] Friends' songs are read-only and in no number, duplicate search, genre or export of my own library.
 - [ ] A friend's library with 50,000 songs is as smooth as my own.
 
+## M36 — Pick and order a set (planned, docs/PLAN_SETS.md, D-073; asked for by the user on 2026-12-27)
+
+- [ ] A length, a tempo range and a course in; a list of songs out, with pins, bans and swapping.
+- [ ] Says what it left out and why. The source playlist is unchanged.
+
+## M37 — Hear the transitions (planned, docs/PLAN_SETS.md, D-073)
+
+- [ ] The end of one song into the start of the next, from the cues or the grid.
+
+## M38 — The Sets page and what was really played (planned, docs/PLAN_SETS.md, D-073)
+
+- [ ] Sets with date, place, notes and recording, apart from the songs.
+- [ ] The player's history on the stick becomes a set (needs a check with the user's XDJ).
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

@@ -4,7 +4,7 @@
   import { ArrowLeft, ChevronLeft, ChevronRight, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, ApiError, errorText, type TrackDetail } from '../lib/api'
-  import { COLORS, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, type Beats, type Color, type Cue } from '../lib/cues.svelte'
+  import { COLORS, counts, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, type Beats, type Color, type Cue } from '../lib/cues.svelte'
   import { currentTime, load as loadSong, pause, player, resume, seek, toggle, type Playing } from '../lib/player.svelte'
   import { navigate, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -19,7 +19,7 @@
 
   const of = $derived(Number(route.params.get('of')) || 0)
   let song = $state<TrackDetail | null>(null)
-  let data = $state<Beats | null>(null)
+  let data = $state.raw<Beats | null>(null)
   let cues = $state.raw<Cue[]>([])
   let chosen = $state.raw<Cue | null>(null)
   let error = $state<string | null>(null)
@@ -90,6 +90,7 @@
       try {
         const r = await api.put<{ cues: Cue[] }>(`/api/tracks/${id}/cues`, { cues: want, was: base.cues })
         base.cues = r.cues
+        counts.of[id] = r.cues.length
       } catch (e) {
         toast(e instanceof ApiError ? e.message : errorText(e), { tone: 'error' })
         if (base === server) {
