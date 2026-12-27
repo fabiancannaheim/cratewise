@@ -16,14 +16,22 @@ import numpy as np
 
 from cratewise.config import Config
 from cratewise.core import artwork, keys, playlist_match, playlists
+from cratewise.core.cues import of_track as cues_of
+from cratewise.core.usb import anlz, grid, history, rekordbox, sticks
 from cratewise.core.usb import export as usb
-from cratewise.core.usb import grid, rekordbox, sticks
 from cratewise.core.usb.export import Analysis, ExportError, ExportTrack
 from cratewise.paths import long_path
 
 # Part of every track's analysis key: raise it when grids or waveforms change, so the
 # next export makes them again.
-ANALYSIS_VERSION = 1
+ANALYSIS_VERSION = 2  # 2: a beat at the very start counts (D-072)
+# The colours of the cue page as the nearest ones in Rekordbox's palette: number, r, g, b.
+CUE_COLORS = {
+    "green": (0x16, 0x28, 0xE2, 0x14), "aqua": (0x09, 0x00, 0xE0, 0xFF),
+    "blue": (0x01, 0x30, 0x5A, 0xFF), "purple": (0x38, 0xB4, 0x32, 0xFF),
+    "pink": (0x2D, 0xFF, 0x12, 0x7B), "red": (0x2A, 0xE6, 0x28, 0x28),
+    "orange": (0x26, 0xE0, 0x64, 0x1B), "yellow": (0x20, 0xC3, 0xAF, 0x04),
+}  # fmt: skip
 MIN_GRID_CONFIDENCE = 0.6  # below: no grid is better than one that's off
 
 __all__ = ["ExportError", "find_stick", "gather", "preview", "protected_folders", "run"]
@@ -95,6 +103,7 @@ def gather(
     uncertain: bool,
     analyser: Callable[[sqlite3.Row], Callable[[], Analysis]] | None = None,
     cache_dir: Path | None = None,
+    cues: bool = False,
 ) -> Selection:
     """The files of these playlists, each once, in playlist order."""
     sel = Selection()
@@ -120,7 +129,7 @@ def gather(
             if tid not in index:
                 index[tid] = len(sel.tracks)
                 sel.ids.append(tid)
-                sel.tracks.append(_track(conn, tid, analyser, cache_dir))
+                sel.tracks.append(_track(conn, tid, analyser, cache_dir, cues))
             members.append(index[tid])
         sel.playlists.append((p["name"], members))
     return sel
@@ -135,6 +144,7 @@ def _track(
     track_id: int,
     analyser: Callable[[sqlite3.Row], Callable[[], Analysis]] | None,
     cache_dir: Path | None,
+    with_cues: bool = False,
 ) -> ExportTrack:
     t = conn.execute("SELECT * FROM tracks WHERE id = ?", (track_id,)).fetchone()
     genre = conn.execute(
@@ -174,7 +184,27 @@ def _track(
         analysis_key=f"{ANALYSIS_VERSION}/{bpm:.2f}",
         cover=cover,
         tags=_tags(conn, track_id),
+        cues=_cues(conn, track_id, source, seconds) if with_cues else (),
     )
+
+
+def _cues(conn: sqlite3.Connection, track_id: int, source: Path, seconds: float) -> list[anlz.Cue]:
+    found = cues_of(conn, track_id)
+    if not found:
+        return []
+    try:
+        late = round(grid.mp3_offset_s(source) * 1000)  # as for the beats
+    except OSError:
+        return []  # the file isn't there: the export says so
+    return [
+        anlz.Cue(
+            time_ms=c["time_ms"] + late, slot=c["slot"],
+            end_ms=None if c["end_ms"] is None else c["end_ms"] + late, beats=c["beats"],
+            name=c["name"], color=(0, 0, 0, 0) if c["slot"] is None else CUE_COLORS[c["color"]],
+        )
+        for c in found
+        if not seconds or c["time_ms"] < seconds * 1000
+    ]  # fmt: skip
 
 
 def tag_columns(conn: sqlite3.Connection) -> list[str]:
@@ -269,7 +299,10 @@ def run(
         bool(params.get("uncertain")),
         analyser,
         data_dir / "artwork-cache",
+        cues=bool(params.get("cues")),
     )
+    usb.check_stick(Path(stick.path), protected_folders(conn, data_dir))
+    kept = history.keep(conn, Path(stick.path), stick.id)  # the export replaces the list
 
     def step(done: int, total: int, name: str) -> None:
         if name:
@@ -286,6 +319,7 @@ def run(
     return {
         "stick": stick.name, "playlists": len(sel.playlists), "tracks": r.tracks,
         "copied": r.copied, "already_there": r.skipped_same, "removed": r.removed,
+        "with_cues": r.with_cues, "history": kept,
         "grids_rekordbox": r.grids_rekordbox, "grids_own": r.grids_own,
         "without_grid": r.without_grid, "unplayable": r.unplayable, "too_big": r.too_big,
         "swapped": sel.swapped, "failed": len(r.failed), "missing": sel.missing,

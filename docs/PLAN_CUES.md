@@ -84,7 +84,7 @@ byte with what we would write.
 - `PCPT`: status 0, then 0x00010000, both order fields 0xffff, type 1, 0x03e8, time, 0xffffffff for "no loop".
 - `PCP2` without a name is 0x58 bytes: colour code 0 with the colour itself as red, green, blue (A ff0017, B 00c4ff).
 - Both lie on the grid Rekordbox wrote for the song to the millisecond.
-- Not seen yet: D to H, a name, a memory point, a loop. They follow the published description until a stick shows them.
+- Later the same day with D to H, names, a 4-beat loop and a memory point: see D-075. Our bytes are the same as Rekordbox's.
 
 ## 6. Steps
 
@@ -93,7 +93,7 @@ byte with what we would write.
 | C1 | Storage, API, undo, tests | cues survive a rescan, a new analysis, a move and a restored backup |
 | C2 | The page: waveforms, setting, moving, colours, names, loops, keys | 10 songs prepared without reading instructions; a cue on a beat is within 1 ms of our grid |
 | C3 | Marks in the song panel, player and playlists; column "Cues" and a filter "without cues" | shown everywhere without slowing the list |
-| C4 | Reference stick from Rekordbox, writing the cue lists, check before the export | same bytes as Rekordbox for the same cues |
+| C4 ☑ | Reference stick from Rekordbox, writing the cue lists, check before the export | same bytes as Rekordbox for the same cues |
 | C5 | Test on the XDJ-1000MK2 (USER_TESTS) | A to H jump to the right beat, colours and names right, loops run |
 
 The stick without cues works on the player (2026-12-27), so nothing waits any more. C4 needs a stick from the user

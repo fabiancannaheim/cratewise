@@ -30,9 +30,10 @@ import json
 import os
 import re
 import shutil
+import struct
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import astuple, dataclass, field, replace
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -49,6 +50,7 @@ PLAYABLE = {".mp3", ".m4a", ".aac", ".wav", ".aif", ".aiff"}  # XDJ-1000MK2: no 
 OWN_FOLDERS = ("/Contents/", "/PIONEER/USBANLZ/", "/PIONEER/Artwork/")
 COPY_CHUNK = 4 * 1024 * 1024
 PART = ".cratewise-part"
+REKORDBOX_COPIES = ("exportLibrary.db", "exportSyncCore.db")
 PROBE = 64 * 1024  # bytes looked at from both ends of a file
 EXTRA_PER_TRACK = 512 * 1024  # analysis and cover, generously
 EXTRA_FIXED = 16 * 1024 * 1024
@@ -93,6 +95,7 @@ class ExportTrack:
     analysis_key: str = ""
     cover: Callable[[int], bytes | None] | None = None  # JPEG with sides of n pixels
     tags: Sequence[tags.Tag] = ()  # for the player's Track Filter
+    cues: Sequence[anlz.Cue] = ()
 
     @property
     def name(self) -> str:
@@ -107,6 +110,7 @@ class Report:
     removed: int = 0
     grids_rekordbox: int = 0
     grids_own: int = 0
+    with_cues: int = 0
     without_grid: list[str] = field(default_factory=list)
     unplayable: list[str] = field(default_factory=list)
     too_big: list[str] = field(default_factory=list)
@@ -127,17 +131,19 @@ def check_stick(root: Path, protected: Iterable[Path] = ()) -> None:
     if not database.exists():
         return
     # Players add their history to the database, so it may differ from what was written.
-    # But tracks that Cratewise didn't put there, or the files only Rekordbox writes,
-    # mean that Rekordbox exported to it.
-    theirs = (
-        not (root / "PIONEER" / MARKER).exists()
-        or (database / "exportLibrary.db").exists()
-        or ((database / tags.FILE).exists() and not tags.is_ours(database / tags.FILE))
+    # But tracks or playlists that Cratewise didn't put there mean that Rekordbox exported
+    # to it. Its own databases alone don't: it makes those as soon as it sees a stick (D-075).
+    theirs = not (root / "PIONEER" / MARKER).exists() or (
+        (database / tags.FILE).exists() and not tags.is_ours(database / tags.FILE)
     )
     if not theirs and (database / "export.pdb").exists():
-        ours = {f.casefold() for f in _read_marker(root).files}
+        marker = _read_marker(root)
+        ours = {f.casefold() for f in marker.files}
         try:
             theirs = any(p.casefold() not in ours for p in _database_paths(root))
+            if not theirs and marker.playlists:
+                lists = pdb.playlist_names((database / "export.pdb").read_bytes())
+                theirs = not lists <= set(marker.playlists)
         except Exception:  # damaged, or written by something else
             theirs = True
     if theirs:
@@ -186,10 +192,12 @@ class _Entry:
     analysis_key: str = ""
     bpm: float = 0.0
     grid: str = ""
+    cues: str = ""  # which cues the analysis files hold (`_cues_key`)
 
 
 @dataclass
 class _Marker:
+    playlists: list[str] = field(default_factory=list)  # empty while an export is under way
     entries: dict[str, _Entry] = field(default_factory=dict)  # source id -> entry
     # Everything Cratewise put on the stick or was about to: path -> what may be in it
     # (`_content_id`; two of them while a file is being replaced). Empty for analysis
@@ -221,9 +229,14 @@ def _is_ours(root: Path, path: str, marker: _Marker) -> bool:
         return False
 
 
-def _source_id(source: Path) -> str:
+def source_id(source: Path) -> str:
     """Names the source without writing the computer's folders onto the stick."""
     return hashlib.sha256(str(source).encode("utf-8", "surrogatepass")).hexdigest()[:24]
+
+
+def sources(root: Path) -> dict[str, str]:
+    """`source_id` of the library file -> its path on the stick, for all Cratewise put there."""
+    return {i.split("/")[0]: e.on_stick for i, e in _read_marker(root).entries.items()}
 
 
 def _is_own_path(path: object) -> bool:
@@ -239,11 +252,13 @@ def _read_marker(root: Path) -> _Marker:
     m = _Marker()
     try:
         data = json.loads((root / "PIONEER" / MARKER).read_text(encoding="utf-8"))
+        m.playlists = [str(p) for p in data.get("playlists", [])]
         for t in data.get("tracks", []):
             if _is_own_path(t.get("on_stick")) and t.get("id"):
                 m.entries[str(t["id"])] = _Entry(
                     t["on_stick"], int(t.get("size", -1)), int(t.get("mtime_ns", -1)),
                     str(t.get("analysis_key", "")), float(t.get("bpm", 0)), str(t.get("grid", "")),
+                    str(t.get("cues", "")),
                 )  # fmt: skip
         m.files = {
             f: [str(c) for c in content]
@@ -305,6 +320,40 @@ def _copy(src: Path, dest: Path, checkpoint: Callable[[], None]) -> int:
         out.flush()
         os.fsync(out.fileno())
     return done
+
+
+def _cues_key(t: ExportTrack) -> str:
+    if not t.cues:
+        return ""
+    return hashlib.sha256(repr([astuple(c) for c in t.cues]).encode()).hexdigest()[:16]
+
+
+def _checked(t: ExportTrack) -> Sequence[anlz.Cue]:
+    """The cues, after reading back what would be written: a player doesn't complain about a
+    wrong list, it freezes."""
+    empty = anlz.AnalysisFiles(*(anlz.only_cues(tags) for tags in anlz.cue_tags(t.cues)))
+    found = anlz.read_cues(empty.dat, empty.ext)
+    if [(c.slot, c.time_ms, c.end_ms) for c in found] != [
+        (c.slot, c.time_ms, c.end_ms)
+        for c in sorted(t.cues, key=lambda c: (c.slot is None, c.slot or 0, c.time_ms))
+    ]:
+        raise _SourceError("its cues can't be written")
+    return t.cues
+
+
+def _swap_cues(root: Path, dat: str, ext: str, t: ExportTrack, entry: _Entry) -> bool:
+    """Other cues in the files on the stick, without analysing the song again. False: the
+    files aren't as expected and have to be made anew."""
+    now = anlz.AnalysisFiles(*(_on_stick(root, f).read_bytes() for f in (dat, ext)))
+    try:
+        made = anlz.with_cues(now, _checked(t))
+    except (ValueError, struct.error):
+        return False
+    entry.analysis_key = ""  # stopped between the two files: made anew next time
+    _write_atomic(_on_stick(root, dat), made.dat)
+    _write_atomic(_on_stick(root, ext), made.ext)
+    entry.analysis_key, entry.cues = t.analysis_key, _cues_key(t)
+    return True
 
 
 class _SourceError(Exception):
@@ -391,7 +440,7 @@ def _plan(
         if t.source.suffix.lower() not in PLAYABLE:
             report.unplayable.append(t.name)
             continue
-        sid = _source_id(t.source)
+        sid = source_id(t.source)
         before = old.entries.get(sid)
         try:
             st = long_path(t.source).stat()
@@ -558,7 +607,8 @@ def _export(
             "covers": covers if finished else {**old.covers, **covers},
             "tracks": [
                 {"id": i, "on_stick": e.on_stick, "size": e.size, "mtime_ns": e.mtime_ns,
-                 "analysis_key": e.analysis_key, "bpm": e.bpm, "grid": e.grid}
+                 "analysis_key": e.analysis_key, "bpm": e.bpm, "grid": e.grid,
+                 "cues": e.cues}
                 for i, e in listed.items()
             ],
         }  # fmt: skip
@@ -591,17 +641,22 @@ def _export(
                         raise _SourceError("the file changed while it was copied")
                     entry.size, entry.mtime_ns, entry.analysis_key = p.size, p.mtime_ns, ""
                 have = all(_on_stick(root, f).is_file() for f in (dat, ext))
-                if not (have and t.analysis_key and entry.analysis_key == t.analysis_key):
+                fresh = have and t.analysis_key and entry.analysis_key == t.analysis_key
+                if fresh and entry.cues != _cues_key(t):  # only the cues are new
+                    fresh = _swap_cues(root, dat, ext, t, entry)
+                if not fresh:
                     try:
                         a = t.analyse() if t.analyse else Analysis(np.zeros(1, np.float32), 44100)
                     except Exception as e:
                         raise _SourceError(str(e) or type(e).__name__) from e
-                    made = anlz.build(p.path, a.samples, a.rate, a.beats, t.total_samples)
+                    made = anlz.build(
+                        p.path, a.samples, a.rate, a.beats, t.total_samples, _checked(t)
+                    )
                     entry.bpm, entry.grid = a.bpm or t.bpm, a.grid if a.beats else ""
                     del a
                     _write_atomic(_on_stick(root, dat), made.dat)
                     _write_atomic(_on_stick(root, ext), made.ext)
-                    entry.analysis_key = t.analysis_key
+                    entry.analysis_key, entry.cues = t.analysis_key, _cues_key(t)
             except _SourceError as e:
                 report.failed.append(f"{t.name}: {e}")
                 entries.pop(p.id)
@@ -617,6 +672,7 @@ def _export(
             else:
                 report.without_grid.append(t.name)
 
+            report.with_cues += bool(t.cues)
             tid = len(written) + 1
             written[p.index] = tid
             a_id, al_id = artists.get(t.artist), albums.get(t.album)
@@ -691,6 +747,7 @@ def _export(
     _write_atomic(pioneer / "rekordbox" / "export.pdb", database)
     if tagged:
         _write_atomic(pioneer / "rekordbox" / tags.FILE, tagged)
+    _set_aside(pioneer / "rekordbox")
 
     # The new database is in place: now what it no longer mentions can go.
     # Files of tracks that couldn't be read this time stay: maybe they can next time.
@@ -702,6 +759,15 @@ def _export(
     if progress:
         progress(len(plan), len(plan), "")
     return report
+
+
+def _set_aside(folder: Path) -> None:
+    """Rekordbox's own copies of the list, made when it saw the stick, are now out of date, and
+    newer players would show them. Renamed, not deleted; Rekordbox makes them again."""
+    for name in REKORDBOX_COPIES:
+        with contextlib.suppress(OSError):
+            if (folder / name).is_file():
+                (folder / name).replace(folder / f"{name}.old")
 
 
 def _cover_files(number: int) -> tuple[str, str]:

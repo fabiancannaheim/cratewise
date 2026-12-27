@@ -9,7 +9,7 @@
   import Mosaic from '../components/Mosaic.svelte'
   import { ListMusic } from '@lucide/svelte'
   import { ACTIVE, eta, jobState } from '../lib/jobs.svelte'
-  import { setTags, usb, usbSummary, type Stick, type UsbPreview, type UsbResult } from '../lib/usb.svelte'
+  import { setCues, setTags, usb, usbSummary, type Stick, type UsbPreview, type UsbResult } from '../lib/usb.svelte'
   import ClubCheck from '../components/ClubCheck.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import PageHeader from '../components/PageHeader.svelte'
@@ -96,7 +96,7 @@
     try {
       const j = await api.post<Job>('/api/jobs', {
         kind: 'usb_export',
-        params: { stick: stick.path, stick_id: stick.id, playlists: usb.picked, tags: usb.tags },
+        params: { stick: stick.path, stick_id: stick.id, playlists: usb.picked, tags: usb.tags, cues: usb.cues },
       })
       jobId = j.id
     } catch (e) {
@@ -296,6 +296,10 @@
             {@render names(`${plural(preview.without_bpm.length, 'song')} not analyzed yet: no beat grid`, preview.without_bpm)}
           {/if}
           {#if usb.picked.length}<ClubCheck playlists={usb.picked} />{/if}
+          <label class="tags">
+            <input type="checkbox" checked={usb.cues} onchange={(e) => setCues(e.currentTarget.checked)} />
+            <span>With cues <span class="muted small">Your hot cues A to H, loops and memory points. New: try it on the player at home before you rely on it.</span></span>
+          </label>
           <label class="tags">
             <input type="checkbox" checked={usb.tags} onchange={(e) => setTags(e.currentTarget.checked)} />
             <span>With tags <span class="muted small">Genre, mood, time of day and set role. On the player, open a list of songs and hold TRACK FILTER for over a second to choose. (TAG LIST is something else: songs you mark on the player itself.)</span></span>

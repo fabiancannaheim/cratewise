@@ -471,6 +471,32 @@ def read_rows(data: bytes) -> dict[int, list[tuple[int, bytes]]]:
     return out
 
 
+def playlist_names(data: bytes) -> set[str]:
+    return {read_dsql(r, 0x14) for _pos, r in read_rows(data).get(PLAYLIST_TREE, [])}
+
+
+def read_history(data: bytes) -> list[tuple[str, list[dict[str, object]]]]:
+    """What a player has noted: (its name for the list, the tracks in the order played)."""
+    rows = read_rows(data)
+    tracks = {struct.unpack_from("<I", r, 0x48)[0]: r for _pos, r in rows.get(TRACKS, [])}
+    played: dict[int, list[tuple[int, int]]] = {}
+    for _pos, r in rows.get(HISTORY_ENTRIES, []):
+        track, listed, place = struct.unpack_from("<III", r)
+        played.setdefault(listed, []).append((place, track))
+    out = []
+    for _pos, r in rows.get(HISTORY_PLAYLISTS, []):
+        songs = [
+            read_track(tracks[t]) for _n, t in sorted(played.get(_first_u32(r), [])) if t in tracks
+        ]
+        if songs:
+            out.append((read_dsql(r, 4), songs))
+    return out
+
+
+def _first_u32(row: bytes) -> int:
+    return int(struct.unpack_from("<I", row)[0])
+
+
 def _strings_at(table: int, row: bytes) -> tuple[int, ...]:
     """Where a row's strings start."""
     if table == TRACKS:
