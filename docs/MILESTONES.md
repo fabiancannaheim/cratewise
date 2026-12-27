@@ -258,6 +258,14 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [x] Browser tests on a made-up library of 8,000 tracks.
 - [ ] The user has looked at it with the real library.
 
+## M26 — Switch the music folder (D-057; asked for by the user on 2026-12-27)
+
+- [x] Settings → Music folders → "Switch…": one or more folders take the place of an old one.
+- [x] The same files keep answers, edits and analysis, also when renamed or in another subfolder.
+- [x] All or nothing: a stopped or failed switch leaves the database as it was (tested).
+- [x] Music files are only read (tested: contents and dates unchanged). Switching back works.
+- [ ] The user has switched from the test copy to the real library.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

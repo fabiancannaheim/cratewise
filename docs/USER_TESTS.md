@@ -66,3 +66,6 @@ is built and tested. Tick them off or just tell Claude what happened.
     ("Listen at …"): is it really a fault, or did the producer want it?
 14. **Long lists.** Review → Genres: pick a genre, tick a few (Shift+click ticks a range), "Yes to …".
     Playlists: fold a group, switch to the list, search. Is any page still tiring to scroll?
+15. **Switch to the real library**, when you are ready: Settings → Music folders → "Switch…" beside the
+    test copy, choose your real folders. The message says how many tracks kept their answers. Look at
+    one track you answered on the test copy: is its genre still there?

@@ -213,3 +213,5 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
 - **Review page** (sidebar, blue count): one card per track with the suggestions (now →
   suggested, from where), Accept / reject, Accept all.
 - **Settings → Your edits and found details:** values per source, Forget / Remove all.
+- **Settings → Music folders → "Switch…":** other folders take the place of one; says what comes along
+  before it starts, and how many tracks kept their answers afterwards (D-057).

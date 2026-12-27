@@ -20,6 +20,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **Made for big libraries:** Review has a tab for each kind of question, and genre questions are answered
   for many tracks at once. Playlists fold, can be searched and sorted, and come as tiles or as a list.
   Long pages keep their filters in view, and Playlists opens much faster.
+- **Switch the music folder:** start with a small copy, then switch to your real library in Settings. The
+  same files keep your answers, edits and analysis.
 - **Tidy folders:** gather your music in one main folder, sorted by the year you got it. You see every
   move first, nothing is overwritten, and one click undoes it.
 - **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them

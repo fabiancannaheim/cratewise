@@ -37,7 +37,7 @@ The only place library roots are stored (D-013); not duplicated in config.toml.
 | path | TEXT NOT NULL | exact OS path |
 | path_key | TEXT NOT NULL UNIQUE | comparison key (see ARCHITECTURE.md) |
 | added_at | TEXT | |
-| enabled | INTEGER DEFAULT 1 | |
+| enabled | INTEGER DEFAULT 1 | 0 = left out of scans; also the old folder after a switch (D-057) |
 
 ### tracks
 One row per **audio file** (not per song). Duplicates are separate rows, linked via
