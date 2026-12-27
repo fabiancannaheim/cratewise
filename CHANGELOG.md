@@ -11,6 +11,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **The deck:** the loaded track sits below the list, with its waveform and tracks that mix well.
 - **Your own playlists:** make them from the Library (select, then P), drag tracks into order, or copy
   the songs you own out of a Spotify playlist. After a duplicate cleanup they use the copy you kept.
+- **Suggest an order:** Cratewise puts a playlist of yours in an order that mixes well: tempo, key, energy,
+  sound. Choose a rise, a peak or a wind-down, compare before and after, undo with one click.
 - **Select everything a filter shows** with Ctrl+A.
 - **Better genres:** for tracks that are only "Electronic", Cratewise compares the album, artist, label
   and sound with the rest of your library and asks on Review.
@@ -29,6 +31,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
   it has them. Exporting again copies only what's new. Sticks written by an earlier test version can
   freeze the player: export to them again before you use them. Long file names are shortened on the stick,
   as Rekordbox does.
+- **Tags on the stick** (a switch, not yet tried on a player): genre, mood, time of day and set role for the
+  player's Track Filter.
 - **Safer clean-up:** other copies are only removed while the copy to keep is really there. History shows
   every action, however old, so all of them can be undone.
 - **Daily backup:** Cratewise copies its database (your genres, edits, playlists and decisions) once a

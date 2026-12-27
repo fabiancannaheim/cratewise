@@ -16,8 +16,9 @@ from fastapi.testclient import TestClient
 
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
+from cratewise.core import labels
 from cratewise.core.library import add_root
-from cratewise.core.usb import anlz, grid, pdb, rekordbox, sticks
+from cratewise.core.usb import anlz, grid, pdb, rekordbox, sticks, tags
 from cratewise.db import open_database, utc_now
 from tests.cleanup_helpers import insert_track
 
@@ -196,6 +197,9 @@ def test_export_through_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     conn.executemany(
         "INSERT INTO duplicate_members (group_id, track_id) VALUES (1, ?)", [(lossless,), (copy,)]
     )
+    labels.ensure_seeded(conn)
+    dark = conn.execute("SELECT id FROM labels WHERE name = 'Dark'").fetchone()[0]
+    labels.set_label(conn, [copy], dark, "accepted")
     conn.close()
     before = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in music.iterdir()}
 
@@ -232,6 +236,12 @@ def test_export_through_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         assert isinstance(result, dict)
         assert (result["tracks"], result["copied"], result["grids_rekordbox"]) == (2, 2, 1)
         data = (stick / "PIONEER" / "rekordbox" / "export.pdb").read_bytes()
+        assert not (stick / "PIONEER" / "rekordbox" / tags.FILE).exists()
+        r = start({**body, "stick_id": found["id"], "tags": True})
+        assert _wait(client, r.json()["id"])["status"] == "completed"
+        names, links = tags.read((stick / "PIONEER" / "rekordbox" / tags.FILE).read_bytes())
+        assert [names[n][1] for n in (1, 2, 3, 4)] == ["Genre", "Mood", "Time of day", "Set role"]
+        assert [(t, names[g][1]) for t, g in links] == [(2, "Dark")]
         rows = pdb.read_rows(data)
         first, second = (pdb.read_track(row) for _p, row in rows[pdb.TRACKS])
         assert (

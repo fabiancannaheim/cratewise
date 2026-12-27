@@ -1211,3 +1211,29 @@ Decision:
   only removes a difference. Tracks with a longer name on a stick are copied again once.
 - Covers carry no comment from the original picture any more, for the same reason.
 - Rehearsed on a copy of the stick that froze: 27 files renamed, 37 kept, nothing left over, no fault.
+
+## D-061 A suggested order for playlists
+2026-12-27 · accepted (asked for by the user)
+- **Where:** a button on own playlists. A Spotify playlist becomes an own one first ("Make my own").
+- **How it works:** every step between two tracks has a cost: tempo in percent (half and double tempo count
+  as the same, with a small charge), key on the wheel, energy, sound if the sound models ran, and the
+  same artist twice in a row. The search changes the order bit by bit and keeps what gets cheaper. It starts
+  from the order the user has as well, so the result is never worse by this measure.
+- **Shapes:** Smooth (only the steps count), Rise, Peak (up to three quarters, then half way down) and Wind
+  down. Energy is compared inside the playlist. For Peak the set roles count too: an opener goes first.
+- **The user decides:** the first and last track can stay, the page shows the numbers before and after, and
+  nothing is saved before "Use this order". Then there is an undo.
+- The same playlist gets the same answer. Up to 1,000 tracks.
+- The weights are our judgement, not measured. Whether it is a good set, only a DJ can say.
+
+## D-062 Tags on the USB stick for the Track Filter
+2026-12-27 · accepted, off by default (hardware test open)
+- The XDJ-1000MK2 filters tracks by Rekordbox's "My Tag". Those are in a second file on the stick,
+  `exportExt.pdb`, with four columns. Ours are Genre, Mood, Time of day and Set role: only tags that a track
+  on the stick has.
+- The file is checked like the main one before it is written. Written from the contents of a real one it is
+  the same byte for byte, but for write counters. No export we have holds a *tagged* track, so that table
+  follows rbxport's comparison with one (pull request 320), whose published bytes we match. We found no
+  report of anyone trying a home-made one on this player.
+- So it is a switch, off at first. First the stick has to work without tags.
+- The file carries a mark of ours, so a stick Rekordbox wrote to is still recognised and refused.

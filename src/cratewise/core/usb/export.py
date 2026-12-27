@@ -40,7 +40,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from cratewise.core.usb import anlz, pdb
+from cratewise.core.usb import anlz, pdb, tags
 from cratewise.core.usb.sticks import MARKER, library_problem, same_or_inside
 from cratewise.paths import long_path
 
@@ -92,6 +92,7 @@ class ExportTrack:
     # Changes whenever `analyse` would give another result; "" = always analyse again.
     analysis_key: str = ""
     cover: Callable[[int], bytes | None] | None = None  # JPEG with sides of n pixels
+    tags: Sequence[tags.Tag] = ()  # for the player's Track Filter
 
     @property
     def name(self) -> str:
@@ -128,8 +129,10 @@ def check_stick(root: Path, protected: Iterable[Path] = ()) -> None:
     # Players add their history to the database, so it may differ from what was written.
     # But tracks that Cratewise didn't put there, or the files only Rekordbox writes,
     # mean that Rekordbox exported to it.
-    theirs = not (root / "PIONEER" / MARKER).exists() or any(
-        (database / n).exists() for n in ("exportExt.pdb", "exportLibrary.db")
+    theirs = (
+        not (root / "PIONEER" / MARKER).exists()
+        or (database / "exportLibrary.db").exists()
+        or ((database / tags.FILE).exists() and not tags.is_ours(database / tags.FILE))
     )
     if not theirs and (database / "export.pdb").exists():
         ours = {f.casefold() for f in _read_marker(root).files}
@@ -480,6 +483,7 @@ def export(
     tracks: Sequence[ExportTrack],
     playlists: Sequence[tuple[str, Sequence[int]]],
     *,
+    tag_columns: Sequence[str] = (),
     protected: Iterable[Path] = (),
     today: date | None = None,
     progress: Callable[[int, int, str], None] | None = None,
@@ -487,12 +491,14 @@ def export(
 ) -> Report:
     """Write `tracks` and `playlists` (name, indexes into `tracks`) to the stick `root`.
 
+    With `tag_columns` the tracks' tags go on it too, in these columns.
+
     `checkpoint` is called often and may raise to stop: the stick then keeps its earlier
     database, and the next export goes on where this one stopped.
     """
     check_stick(root, protected)
     try:
-        return _export(root, tracks, playlists, today or date.today(), progress,
+        return _export(root, tracks, playlists, tag_columns, today or date.today(), progress,
                        checkpoint or (lambda: None))  # fmt: skip
     except OSError as e:
         if not root.is_dir():
@@ -507,6 +513,7 @@ def _export(
     root: Path,
     tracks: Sequence[ExportTrack],
     playlists: Sequence[tuple[str, Sequence[int]]],
+    tag_columns: Sequence[str],
     day: date,
     progress: Callable[[int, int, str], None] | None,
     checkpoint: Callable[[], None],
@@ -671,7 +678,19 @@ def _export(
             "Cratewise made a faulty list for the player and didn't put it on the stick: "
             f"{wrong[0]}. Please report this."
         )
+    tagged = b""
+    if tag_columns:
+        tagged = tags.build(tag_columns, {written[i]: tracks[i].tags for i in written})
+        if wrong := tags.problems(tagged, set(written.values())):
+            raise ExportError(
+                "Cratewise made a faulty tag list for the player and changed nothing: "
+                f"{wrong[0]}. Please report this, and export without tags."
+            )
+    # Tags name tracks by number: never leave old ones beside a new list of tracks.
+    (pioneer / "rekordbox" / tags.FILE).unlink(missing_ok=True)
     _write_atomic(pioneer / "rekordbox" / "export.pdb", database)
+    if tagged:
+        _write_atomic(pioneer / "rekordbox" / tags.FILE, tagged)
 
     # The new database is in place: now what it no longer mentions can go.
     # Files of tracks that couldn't be read this time stay: maybe they can next time.

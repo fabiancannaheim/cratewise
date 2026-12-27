@@ -173,7 +173,26 @@ def _track(
         analyse=analyser(t) if analyser else None,
         analysis_key=f"{ANALYSIS_VERSION}/{bpm:.2f}",
         cover=cover,
+        tags=_tags(conn, track_id),
     )
+
+
+def tag_columns(conn: sqlite3.Connection) -> list[str]:
+    """Genre and the label lists: the four columns a player has."""
+    names = [r[0] for r in conn.execute("SELECT name FROM label_sets ORDER BY id LIMIT 3")]
+    return ["Genre", *names]
+
+
+def _tags(conn: sqlite3.Connection, track_id: int) -> list[tuple[str, str]]:
+    return [
+        *(("Genre", r[0]) for r in conn.execute(
+            "SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
+            " WHERE tg.track_id = ? AND tg.shown = 1", (track_id,))),
+        *((r[0], r[1]) for r in conn.execute(
+            "SELECT s.name, l.name FROM track_labels tl JOIN labels l ON l.id = tl.label_id"
+            " JOIN label_sets s ON s.id = l.set_id WHERE tl.track_id = ? AND tl.shown = 1",
+            (track_id,))),
+    ]  # fmt: skip
 
 
 def _make_analyser(
@@ -259,6 +278,7 @@ def run(
 
     r = usb.export(
         Path(stick.path), sel.tracks, sel.playlists,
+        tag_columns=tag_columns(conn) if params.get("tags") else (),
         protected=protected_folders(conn, data_dir), progress=step, checkpoint=checkpoint,
     )  # fmt: skip
     for text in r.failed:
