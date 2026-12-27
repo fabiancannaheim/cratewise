@@ -118,6 +118,8 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M26 Switch the music folder | ◐ built (D-057); USER_TESTS 15 |
 | M32 Suggested order | ◐ built (D-061); USER_TESTS 16 |
 | M33 Tags on the USB stick | ◐ built, off by default (D-062); USER_TESTS 17 is next, the stick without tags works |
+| M34 Hot cues | ◐ started 2026-12-27 (docs/PLAN_CUES.md) |
+| M35 Share with friends | ☐ plan waiting for the user (docs/PLAN_SHARE.md) |
 | M21 Upgrade loop | ☐ |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 

@@ -1305,3 +1305,10 @@ Decision:
 - The server sent no rule for keeping files, so the window reused the start page of the version before, and that
   names the old scripts. Now the start page is asked for every time; files in `assets/` may be kept for good.
 - The desktop window opens the page under a new address at every start, which also gets past pages kept already.
+
+## D-070 Sharing with friends: a checked text file with a fixed list of fields
+2026-12-27 · proposed (docs/PLAN_SHARE.md, waiting for the user)
+- Compressed JSON lines with a checksum at the end, not a database file: easy to check, and half a file is noticed.
+- Friends' songs live in tables of their own, so nothing about my own library can include them by mistake.
+- Artist and title read from a file name are not shared: that would be part of the file name.
+- A shopping list that lasts is new; so far it was worked out per playlist.
