@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.types import Scope
 
 from cratewise import __version__
 from cratewise.api.routes import (
@@ -66,6 +67,20 @@ def _host_name(host_header: str) -> str:
     if host_header.startswith("["):
         return host_header.split("]", 1)[0] + "]"
     return host_header.rsplit(":", 1)[0] if host_header.count(":") == 1 else host_header
+
+
+class UiFiles(StaticFiles):
+    """The built UI. A browser may keep the files in assets/ (their names change with their
+    content) but must ask for the start page every time: kept, it shows the old program
+    after an update."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        asset = Path(path).parts[:1] == ("assets",) and response.status_code == 200
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if asset else "no-cache"
+        )
+        return response
 
 
 def create_app(
@@ -146,7 +161,7 @@ def create_app(
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():
-        app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
+        app.mount("/", UiFiles(directory=ui_dir, html=True), name="ui")
     else:
 
         @app.get("/", response_class=HTMLResponse)

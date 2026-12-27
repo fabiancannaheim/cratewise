@@ -47,6 +47,19 @@ def test_health(client: TestClient) -> None:
     assert resp.json() == {"status": "ok", "app": "cratewise", "version": __version__}
 
 
+def test_an_update_is_seen_at_once(tmp_path: Path) -> None:
+    """The start page is asked for every time; the files it names may be kept."""
+    (tmp_path / "index.html").write_text("new", encoding="utf-8")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "index-abc.js").write_text("x", encoding="utf-8")
+    client = TestClient(create_app(static_dir=tmp_path), base_url=BASE)
+    first = client.get("/?start=1")
+    assert first.headers["cache-control"] == "no-cache"
+    again = client.get("/", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+    assert "immutable" in client.get("/assets/index-abc.js").headers["cache-control"]
+
+
 def test_placeholder_page_without_built_ui(tmp_path: Path) -> None:
     client = TestClient(create_app(static_dir=tmp_path), base_url=BASE)
     resp = client.get("/")
