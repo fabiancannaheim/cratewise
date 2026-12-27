@@ -230,11 +230,19 @@ def test_overviews_covers_and_flow_fields(conn: Any) -> None:
     (info,) = pm.overviews(conn).values()
     assert info["covers"] == [IDS["strobe"]]
     assert info["counts"]["owned"] == 1
+    assert (info["shape"], info["seconds"]) == ([0.7], 637)
     pid = conn.execute("SELECT id FROM playlists").fetchone()[0]
     pub = pm.match_playlist(conn, pid)[0]["match"]["track"]
     assert (pub["bpm"], pub["key_camelot"], pub["energy"], pub["has_artwork"]) == (
         128.0, "8A", 0.7, 1,
     )  # fmt: skip
+
+
+def test_shape_of_a_playlist() -> None:
+    assert pm.shape([]) == []
+    assert pm.shape([0.1, 0.9]) == [0.1, 0.9]
+    assert pm.shape([0.0, 0.2, 0.8, 1.0], parts=2) == [0.1, 0.9]
+    assert len(pm.shape([0.5] * 900)) == pm.SHAPE
 
 
 def test_overviews_are_kept_until_something_changes(

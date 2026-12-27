@@ -6,7 +6,7 @@
   import { keysMix } from '../lib/keys'
   import Dialog from './Dialog.svelte'
   import KeyChip from './KeyChip.svelte'
-  import SetFlow from './charts/SetFlow.svelte'
+  import SetFlow, { flowOf } from './charts/SetFlow.svelte'
 
   let { detail, onuse, onclose }: { detail: PlaylistDetail; onuse: (positions: number[]) => void; onclose: () => void } = $props()
 
@@ -37,19 +37,7 @@
 
   const items = $derived(result ? result.positions.map((p) => detail.items[p]) : [])
   const same = $derived(!!result && result.positions.every((p, i) => p === i))
-  const points = $derived(
-    items.map((it, i) => {
-      const t = it.match.track
-      return {
-        position: i,
-        label: `${it.artist ?? '?'} – ${it.title ?? ''}`,
-        trackId: t?.id ?? null,
-        bpm: t?.bpm ?? null,
-        key: t?.key_camelot ?? null,
-        energy: t?.energy ?? null,
-      }
-    }),
-  )
+  const points = $derived(flowOf(items))
   const noEnergy = $derived(!detail.items.some((it) => it.match.track?.energy != null))
   const title = (n: number) => detail.items[n]?.title ?? ''
 
@@ -57,7 +45,7 @@
     { key: 'key_clashes', name: 'Keys that clash', show: String },
     { key: 'tempo_jumps', name: 'Tempo jumps over 6 %', show: String },
     { key: 'artist_repeats', name: 'Same artist twice in a row', show: String },
-    { key: 'energy_step', name: 'Energy step between tracks', show: (v) => (v * 10).toFixed(1) },
+    { key: 'energy_step', name: 'Energy step between songs', show: (v) => (v * 10).toFixed(1) },
   ]
 
   /** What stands out in the step from the track before. */
@@ -93,7 +81,7 @@
     <p class="error" role="alert">{error}</p>
   {:else if result}
     <div class={{ stale: busy }} aria-busy={busy}>
-      {#if noEnergy && shape !== 'smooth'}<p class="muted">These tracks have no energy values yet, so only tempo, key and sound count. Analyze them in the Library first.</p>{/if}
+      {#if noEnergy && shape !== 'smooth'}<p class="muted">These songs have no energy values yet, so only tempo, key and sound count. Analyze them in the Library first.</p>{/if}
       <table>
         <thead><tr><th scope="col">In this playlist</th><th scope="col" class="num">Now</th><th scope="col" class="num">Suggested</th></tr></thead>
         <tbody>

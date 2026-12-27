@@ -46,8 +46,9 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 
 **UI round 2, second look (2026-12-27, D-066).** The user likes the Library ("Let's keep it"). Built on their
 notes: columns are dragged, Overview first in the menu and redrawn, Duplicates and Issues in the new
-design, loading and error states everywhere. Branch `feat/ui-polish`. Waiting for the user's look.
-Next: Folders (rest of U12), then U13 Playlists and USB. New in the plan: hot cues (M34, docs/PLAN_CUES.md, D-065).
+design, loading and error states everywhere. Branch `feat/ui-polish`.
+Then U13: Playlists, one playlist and the USB page (D-067), branch `feat/ui-playlists`. Waiting for the user's look.
+Next: Folders (rest of U12), U14 Genres, U16 Activity and Settings. New in the plan: hot cues (M34, docs/PLAN_CUES.md, D-065).
 
 **UI round 2 (2026-12-27):** the audit is in docs/UI_AUDIT.md, three working prototypes of Review and
 Library in `ui/prototypes/`. **The user chose** (D-063): steps U8 to U16 in docs/UI_PLAN.md. U8 (text sizes,

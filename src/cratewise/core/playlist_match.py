@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from functools import lru_cache
+from itertools import pairwise
 from typing import Any
 
 from cratewise.analyzers.titles import split_mix
@@ -465,6 +466,7 @@ def summarize(items: Iterable[dict[str, Any]]) -> dict[str, int]:
 
 
 COVERS = 4
+SHAPE = 24
 
 # The sidebar, Playlists, USB ... ask for the overviews at the same moment. One works them
 # out, the others wait for that answer; it holds until the library, the user's decisions or
@@ -508,10 +510,16 @@ def _overview(
 ) -> dict[str, Any]:
     statuses: list[dict[str, Any]] = []
     covers: list[int] = []
+    energies: list[float] = []
+    seconds = 0.0
     for it in _items(conn, pid):
         v = match_entry(it, idx, decisions)
         statuses.append({"match": {"status": v.status}})
         t = v.track
+        if t is not None and v.status in ("owned", "owned_edit"):
+            seconds += t.duration_s or 0
+            if t.energy is not None:
+                energies.append(t.energy)
         if (
             len(covers) < COVERS
             and t is not None
@@ -520,7 +528,19 @@ def _overview(
             and t.id not in covers
         ):
             covers.append(t.id)
-    return {"counts": summarize(statuses), "covers": covers}
+    return {
+        "counts": summarize(statuses),
+        "covers": covers,
+        "shape": shape(energies),
+        "seconds": round(seconds),
+    }
+
+
+def shape(energies: list[float], parts: int = SHAPE) -> list[float]:
+    """How the energy runs through a playlist, in at most `parts` steps (the mean of each)."""
+    n = min(parts, len(energies))
+    cuts = [round(i * len(energies) / n) for i in range(n + 1)] if n else []
+    return [round(sum(energies[a:b]) / (b - a), 2) for a, b in pairwise(cuts)]
 
 
 def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:

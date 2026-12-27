@@ -1,6 +1,6 @@
 <script lang="ts">
   import Loading from '../components/Loading.svelte'
-  import { FileSpreadsheet, Heart, LayoutGrid, List, ListMusic, Plus, X } from '@lucide/svelte'
+  import { ArrowLeft, Ellipsis, FileSpreadsheet, FolderOpen, Heart, Import, LayoutGrid, List, ListMusic, Play, Plus, Trash2, Usb } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -20,10 +20,15 @@
   import { remember, remembered } from '../lib/folds.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import { ownedShare } from '../lib/match'
-  import { askNewPlaylist, tracks } from '../lib/playlists'
+  import { askNewPlaylist, playPlaylist, tracks } from '../lib/playlists'
   import Coverage from '../components/Coverage.svelte'
   import EmptyState from '../components/EmptyState.svelte'
+  import Menu, { below, type MenuItem } from '../components/Menu.svelte'
   import Mosaic from '../components/Mosaic.svelte'
+  import PlayCover from '../components/PlayCover.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
+  import EnergyShape from '../components/charts/EnergyShape.svelte'
+  import { exportToUsb } from '../lib/usb.svelte'
   import Section from '../components/Section.svelte'
   import Select from '../components/Select.svelte'
   import PlaylistView from '../components/PlaylistView.svelte'
@@ -42,7 +47,7 @@
   const ORDERS = [
     { value: 'name', label: 'By name' },
     { value: 'new', label: 'Newest first' },
-    { value: 'size', label: 'Most tracks first' },
+    { value: 'size', label: 'Most songs first' },
     { value: 'missing', label: 'Most missing first' },
   ]
   const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
@@ -67,6 +72,37 @@
   let filter = $state('')
 
   const openId = $derived(Number(route.params.get('id')) || null)
+  const importing = $derived(route.params.has('import'))
+  function showImport(on: boolean) {
+    const p = new URLSearchParams(route.params)
+    if (on) p.set('import', '1')
+    else p.delete('import')
+    replaceParams(p)
+  }
+
+  let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
+  function more(at: { x: number; y: number }, p: Playlist) {
+    const own = p.source === 'own'
+    menu = {
+      ...at,
+      items: [
+        { label: 'Open', icon: FolderOpen, onclick: () => open(p.id) },
+        { label: 'Play', icon: Play, onclick: () => playPlaylist(p.id), disabled: !mine(p) },
+        { label: 'Export to USB…', icon: Usb, onclick: () => exportToUsb([p.id]), disabled: !mine(p) },
+        'separator',
+        { label: own ? 'Delete this playlist' : 'Forget this playlist', icon: Trash2, onclick: () => forget(p), danger: true },
+      ],
+    }
+  }
+  const mine = (p: Playlist) => (p.counts ? p.counts.owned + p.counts.owned_edit : 0)
+  /** "12 of 14 songs", and what is to do. */
+  function facts(p: Playlist): string {
+    if (p.source === 'own') return `${tracks(p.track_count)}${p.seconds ? `, ${f.duration(p.seconds)}` : ''}`
+    const c = p.counts
+    if (!c) return tracks(p.track_count)
+    if (!c.missing && !c.uncertain) return `${tracks(p.track_count)}, complete`
+    return `${f.count(mine(p))} of ${tracks(p.track_count)}${c.uncertain ? `, ${f.count(c.uncertain)} to check` : ''}`
+  }
 
   function say(text: string, error = false) {
     toast(text, { tone: error ? 'error' : 'ok' })
@@ -108,6 +144,7 @@
     if (connected) say(`Connected to Spotify as ${connected}. Pick the playlists to import.`)
     if (failed) say(failed, true)
     if (connected || failed) {
+      p.set('import', '1')
       p.delete('connected')
       p.delete('spotify_error')
       replaceParams(p)
@@ -132,8 +169,8 @@
   function importSummary(r: ImportResult | null): string {
     const parts: string[] = []
     for (const p of r?.imported ?? []) {
-      if (p.added === undefined) parts.push(`Imported ${p.name} (${p.tracks} tracks)`)
-      else if (!p.added && !p.removed) parts.push(`${p.name}: same tracks, new order or details`)
+      if (p.added === undefined) parts.push(`Imported ${p.name} (${tracks(p.tracks)})`)
+      else if (!p.added && !p.removed) parts.push(`${p.name}: same songs, new order or details`)
       else parts.push(`${p.name}: ${p.added} new, ${p.removed} removed`)
     }
     const same = r?.unchanged?.length ?? 0
@@ -175,6 +212,7 @@
         params: { playlists: ids.filter((i) => i !== 'liked'), liked },
       })
       picked = new Set()
+      showImport(false)
       say('Importing: progress is shown on the left.')
     } catch (e) {
       say(errorText(e), true)
@@ -188,10 +226,11 @@
       const text = await file.text()
       const name = csvName.trim() || file.name.replace(/\.csv$/i, '')
       const p = await api.post<Playlist>('/api/playlists/import-csv', { name, text })
-      say(`Imported "${p.name}" with ${p.track_count} tracks.`)
+      say(`Imported "${p.name}" with ${tracks(p.track_count)}.`)
       csvName = ''
       if (csvInput) csvInput.value = ''
       await loadImported()
+      showImport(false)
     } catch (e) {
       say(errorText(e), true)
     }
@@ -222,51 +261,43 @@
     loadImported() // decisions may have changed the counts
   }
 
-  const sourceLabel: Record<string, string> = { own: 'Yours', spotify: 'Spotify', spotify_liked: 'Spotify', csv: 'CSV file' }
   const shown = $derived((remote ?? []).filter((p) => has(p.name, filter)))
 </script>
 
+{#snippet cover(p: Playlist, size: number | 'fill')}
+  {#if p.image_url}<img class="img" src={p.image_url} alt="" loading="lazy" />
+  {:else if p.covers?.length}<Mosaic ids={p.covers} {size} radius={size === 'fill' ? 'var(--radius-lg)' : 'var(--radius-sm)'} />
+  {:else}<span class="img none">{#if p.source === 'spotify_liked'}<Heart size={size === 'fill' ? 44 : 18} strokeWidth={1.5} />{:else}<ListMusic size={size === 'fill' ? 44 : 18} strokeWidth={1.5} />{/if}</span>{/if}
+{/snippet}
+
 {#snippet card(p: Playlist)}
-  <div class="card pl">
-    <button class="open" onclick={() => open(p.id)}>
-      {#if p.image_url}
-        <img src={p.image_url} alt="" />
-      {:else if p.covers?.length}
-        <Mosaic ids={p.covers} size={64} />
-      {:else}
-        <div class="art">{#if p.source === 'spotify_liked'}<Heart size={22} />{:else}<ListMusic size={22} />{/if}</div>
-      {/if}
-      <div class="body">
-        <div class="name">{p.name}</div>
-        <div class="muted small">{p.source === 'own' ? '' : `${sourceLabel[p.source]} · `}{tracks(p.track_count)}</div>
-        {#if p.counts && p.source !== 'own'}
-          <div class="cov">
-            <Coverage counts={p.counts} height={6} />
-            <span class="share">{Math.round(ownedShare(p.counts) * 100)} %</span>
-          </div>
-          <div class="muted tiny">
-            {p.counts.missing ? `${p.counts.missing} missing` : 'complete'}{p.counts.uncertain
-              ? ` · ${p.counts.uncertain} to check`
-              : ''}
-          </div>
-        {/if}
-      </div>
-    </button>
-    <button class="icon forget" onclick={() => forget(p)} title={p.source === 'own' ? 'Delete this playlist' : 'Forget this playlist'} aria-label="{p.source === 'own' ? 'Delete' : 'Forget'} {p.name}"><X size={14} /></button>
-  </div>
+  <li class="pl">
+    <div class="cover">
+      {@render cover(p, 'fill')}
+      {#if mine(p)}<button class="listen" title="Play" aria-label="Listen to {p.name}" onclick={() => playPlaylist(p.id)}><PlayIcon size={20} /></button>{/if}
+    </div>
+    <div class="shape">{#if p.shape?.length}<EnergyShape values={p.shape} />{/if}</div>
+    <div class="body">
+      <button class="open" title={p.name} onclick={() => open(p.id)}>{p.name}</button>
+      <button class="icon" aria-haspopup="menu" title="More" aria-label="More for {p.name}" onclick={(e) => more(below(e), p)}><Ellipsis size={17} /></button>
+    </div>
+    <div class="facts">{facts(p)}</div>
+    {#if p.source !== 'own' && p.counts && mine(p) < p.track_count}<Coverage counts={p.counts} height={4} />{/if}
+  </li>
 {/snippet}
 
 {#snippet line(p: Playlist)}
   <tr>
-    <td class="clip"><button class="link" onclick={() => open(p.id)}>{p.name}</button></td>
+    <td><span class="who"><span class="mini">{#if mine(p)}<PlayCover name={p.name} size={32} onclick={() => playPlaylist(p.id)}>{@render cover(p, 32)}</PlayCover>{:else}{@render cover(p, 32)}{/if}</span><button class="link open-row" onclick={() => open(p.id)}>{p.name}</button></span></td>
     <td class="num">{f.count(p.track_count)}</td>
+    <td>{#if p.shape?.length}<EnergyShape values={p.shape} height={20} />{/if}</td>
     <td class="when muted">{new Date(p.imported_at).toLocaleDateString()}</td>
     {#if p.source !== 'own'}
       <td>{#if p.counts}<Coverage counts={p.counts} height={6} />{/if}</td>
       <td class="num muted">{p.counts?.missing ? f.count(p.counts.missing) : ''}</td>
       <td class="num muted">{p.counts?.uncertain ? f.count(p.counts.uncertain) : ''}</td>
     {/if}
-    <td class="end"><button class="icon" onclick={() => forget(p)} title={p.source === 'own' ? 'Delete this playlist' : 'Forget this playlist'} aria-label="{p.source === 'own' ? 'Delete' : 'Forget'} {p.name}"><X size={14} /></button></td>
+    <td class="end"><button class="icon" aria-haspopup="menu" title="More" aria-label="More for {p.name}" onclick={(e) => more(below(e), p)}><Ellipsis size={17} /></button></td>
   </tr>
 {/snippet}
 
@@ -274,27 +305,93 @@
   {#if compact}
     <table class="plain lines">
       <thead>
-        <tr><th>Playlist</th><th class="num">Tracks</th><th class="when">{id === 'own' ? 'Made' : 'Imported'}</th>{#if id !== 'own'}<th class="cover">You own</th><th class="num">Missing</th><th class="num">To check</th>{/if}<th class="end"><span class="sr-only">Delete</span></th></tr>
+        <tr><th>Playlist</th><th class="num">Songs</th><th class="en">Energy</th><th class="when">{id === 'own' ? 'Made' : 'Imported'}</th>{#if id !== 'own'}<th class="cover">You own</th><th class="num">Missing</th><th class="num">To check</th>{/if}<th class="end"><span class="sr-only">More</span></th></tr>
       </thead>
       <tbody>{#each items as p (p.id)}{@render line(p)}{/each}</tbody>
     </table>
   {:else}
     {@const all = whole[id] || !!search.trim() || items.length <= FEW + 3}
-    <div class="cards">{#each all ? items : items.slice(0, FEW) as p (p.id)}{@render card(p)}{/each}</div>
+    <ul class="cards">{#each all ? items : items.slice(0, FEW) as p (p.id)}{@render card(p)}{/each}</ul>
     {#if !all}<button class="more" onclick={() => (whole[id] = true)}>Show all {items.length}</button>
     {:else if whole[id] && !search.trim() && items.length > FEW + 3}<button class="more" onclick={() => (whole[id] = false)}>Show fewer</button>{/if}
   {/if}
+{/snippet}
+
+{#snippet imports()}
+  <section>
+    <h2>From Spotify</h2>
+      <SpotifyConnect onchange={onStatus} />
+      {#if status?.connected}
+        <div class="toolbar">
+          <input type="search" placeholder="Find a playlist…" aria-label="Find a playlist on Spotify" bind:value={filter} />
+          <button class="small" disabled={loadingRemote} onclick={loadRemote}>{loadingRemote ? 'Loading…' : 'Reload'}</button>
+          <span class="spacer"></span>
+          <button class="primary" disabled={!picked.size} onclick={importPicked}>
+            Import {picked.size ? picked.size : ''} selected
+          </button>
+        </div>
+        {#if remoteError}<p class="error">{remoteError}</p>{/if}
+        {#if remote}
+          <div class="remote">
+          <table class="plain">
+            <thead><tr><th><span class="sr-only">Cover</span></th><th>Playlist</th><th>By</th><th class="num">Songs</th><th>In Cratewise</th></tr></thead>
+            <tbody>
+              {#each shown as p (p.id)}
+                <tr class={{ sel: picked.has(p.id) }}>
+                  <td><input type="checkbox" checked={picked.has(p.id)} onchange={() => toggle(p.id)} aria-label="Select {p.name}" /></td>
+                  <td>
+                    {p.name}
+                    {#if p.url}<a class="small muted" href={p.url} target="_blank" rel="noreferrer" aria-label="Open {p.name} in Spotify">↗</a>{/if}
+                  </td>
+                  <td class="muted">{p.owner ?? ''}</td>
+                  <td class="num">{f.count(p.tracks)}</td>
+                  <td>
+                    {#if p.imported_id}
+                      <button class="link small" onclick={() => open(p.imported_id!)}>imported</button>
+                      {#if p.changed}<span class="badge tone-warn" title="Changed on Spotify since the import: import again"
+                          >changed</span
+                        >{/if}
+                    {:else}<span class="muted small">–</span>{/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          </div>
+        {/if}
+      {/if}
+  </section>
+  <section>
+    <h2>From a CSV file</h2>
+      <p class="muted">
+        For playlists Spotify doesn't let personal apps read (Discover Weekly and other Spotify-made playlists), or
+        lists from elsewhere: a CSV file with artist and title columns, e.g. made with
+        <a href="https://exportify.app" target="_blank" rel="noreferrer">Exportify</a>.
+      </p>
+      <div class="toolbar">
+        <input class="sr-only" type="file" aria-label="CSV file" tabindex="-1" accept=".csv,text/csv" bind:this={csvInput}
+          onchange={() => (csvFile = csvInput?.files?.[0]?.name ?? '')} />
+        <button onclick={() => csvInput?.click()}><FileSpreadsheet size={14} /> {csvFile || 'Choose a CSV file…'}</button>
+        <input placeholder="Playlist name (optional)" aria-label="Playlist name" bind:value={csvName} />
+        <button onclick={importCsv} disabled={!csvFile}>Import</button>
+      </div>
+  </section>
 {/snippet}
 
 <div class="page playlists">
   {#if openId}
     <PlaylistView id={openId} onback={close} />
   {:else}
-    <PageHeader
-      title="Playlists"
-      subtitle="Your own on top. Imported ones show which songs you already have and which are missing."
-    >
-      <button class="primary" onclick={askNewPlaylist}><Plus size={14} /> New playlist</button>
+    {#if importing}
+      <button class="ghost back" onclick={() => showImport(false)}><ArrowLeft size={14} /> All playlists</button>
+      <PageHeader title="Import playlists" subtitle="Cratewise looks which of the songs you already have, and which are missing." />
+      <div class="ways">
+        {@render imports()}
+      </div>
+    {:else}
+    <PageHeader title="Playlists">
+      <button onclick={() => showImport(true)}><Import size={16} /> Import…</button>
+      <button class="primary" onclick={askNewPlaylist}><Plus size={16} /> New playlist</button>
     </PageHeader>
 
     {#if all?.length}
@@ -317,7 +414,9 @@
         <Section id="playlists.own" title="Your playlists" count={own.length} force={!!search.trim()}>
           {#if own.length}{@render group('own', own)}
           {:else}
-            <EmptyState icon={ListMusic} title="No playlists of your own yet" text="Make one here, or select tracks in the Library and press P. An imported playlist can be copied into your own, too." />
+            <EmptyState icon={ListMusic} title="No playlists of your own yet" text="Make one here, or select songs in the Library and press P. An imported playlist can be copied into your own, too.">
+              {#if !imported.length}<button class="primary" onclick={askNewPlaylist}><Plus size={16} /> New playlist</button><button onclick={() => showImport(true)}><Import size={16} /> Import from Spotify or a file…</button>{/if}
+            </EmptyState>
           {/if}
         </Section>
       {/if}
@@ -333,71 +432,11 @@
       {/if}
     {/if}
 
-    {#if all}
-    <Section id="playlists.spotify" title="Import from Spotify" start={!imported.length} note={status?.connected ? 'connected' : null}>
-      <div class="card">
-      <SpotifyConnect onchange={onStatus} />
-      {#if status?.connected}
-        <div class="toolbar">
-          <input placeholder="Find a playlist…" bind:value={filter} />
-          <button class="small" disabled={loadingRemote} onclick={loadRemote}>{loadingRemote ? 'Loading…' : 'Reload'}</button>
-          <span class="spacer"></span>
-          <button class="primary" disabled={!picked.size} onclick={importPicked}>
-            Import {picked.size ? picked.size : ''} selected
-          </button>
-        </div>
-        {#if remoteError}<p class="error">{remoteError}</p>{/if}
-        {#if remote}
-          <div class="remote">
-          <table class="plain">
-            <thead><tr><th><span class="sr-only">Cover</span></th><th>Playlist</th><th>By</th><th class="num">Tracks</th><th>In Cratewise</th></tr></thead>
-            <tbody>
-              {#each shown as p (p.id)}
-                <tr class={{ sel: picked.has(p.id) }}>
-                  <td><input type="checkbox" checked={picked.has(p.id)} onchange={() => toggle(p.id)} aria-label="Select {p.name}" /></td>
-                  <td>
-                    {p.name}
-                    {#if p.url}<a class="small muted" href={p.url} target="_blank" rel="noreferrer">↗</a>{/if}
-                  </td>
-                  <td class="muted">{p.owner ?? ''}</td>
-                  <td class="num">{f.count(p.tracks)}</td>
-                  <td>
-                    {#if p.imported_id}
-                      <button class="link small" onclick={() => open(p.imported_id!)}>imported</button>
-                      {#if p.changed}<span class="badge tone-warn" title="Changed on Spotify since the import: import again"
-                          >changed</span
-                        >{/if}
-                    {:else}<span class="muted small">–</span>{/if}
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          </div>
-        {/if}
-      {/if}
-      </div>
-    </Section>
-
-    <Section id="playlists.csv" title="Import a CSV file" start={!imported.length}>
-      <div class="card">
-      <p class="muted small">
-        For playlists Spotify doesn't let personal apps read (Discover Weekly and other Spotify-made playlists), or
-        lists from elsewhere: a CSV file with artist and title columns, e.g. made with
-        <a href="https://exportify.app" target="_blank" rel="noreferrer">Exportify</a>.
-      </p>
-      <div class="toolbar">
-        <input class="sr-only" type="file" aria-label="CSV file" tabindex="-1" accept=".csv,text/csv" bind:this={csvInput}
-          onchange={() => (csvFile = csvInput?.files?.[0]?.name ?? '')} />
-        <button onclick={() => csvInput?.click()}><FileSpreadsheet size={14} /> {csvFile || 'Choose a CSV file…'}</button>
-        <input placeholder="Playlist name (optional)" aria-label="Playlist name" bind:value={csvName} />
-        <button onclick={importCsv} disabled={!csvFile}>Import</button>
-      </div>
-      </div>
-    </Section>
-    {:else}<Loading error={listError} onretry={loadImported} height="92px" rows={5} />{/if}
+    {#if !all}<Loading error={listError} onretry={loadImported} height="92px" rows={5} />{/if}
+    {/if}
   {/if}
 </div>
+{#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 
 <style>
   .bar {
@@ -418,7 +457,7 @@
     color: var(--text);
   }
   .more {
-    margin-top: var(--s-4);
+    margin-top: var(--s-6);
   }
   .lines {
     table-layout: fixed;
@@ -448,8 +487,8 @@
     width: 3.5rem;
     text-align: right;
   }
-  .clip,
-  .clip button {
+  .who .link {
+    min-width: 0;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -459,82 +498,155 @@
     max-height: 60vh;
     overflow: auto;
   }
+  .back {
+    margin: 0 0 var(--s-5) calc(var(--s-5) * -1);
+  }
+  .ways {
+    display: grid;
+    gap: var(--s-9);
+    max-width: 860px;
+  }
+  .ways h2 {
+    margin: 0 0 var(--s-5);
+    font-size: var(--t-4);
+  }
   .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: var(--s-4);
+    grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+    gap: var(--s-7) var(--s-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
+  /* The whole tile opens the playlist: the name's button is stretched over it. The play and
+     "more" buttons lie above that. */
   .pl {
     position: relative;
-    padding: 0;
-    overflow: hidden;
-  }
-  .pl:hover {
-    background: var(--surface-2);
-  }
-  .open {
-    display: flex;
-    gap: var(--s-5);
-    width: 100%;
-    padding: var(--s-4);
-    background: none;
-    border: none;
-    text-align: left;
-    white-space: normal;
-  }
-  .open img,
-  .art {
-    width: 64px;
-    height: 64px;
-    border-radius: var(--radius);
-    object-fit: cover;
-    flex-shrink: 0;
-  }
-  .art {
-    display: grid;
-    place-items: center;
-    font-size: var(--t-4);
-    color: var(--muted);
-    background: var(--surface-4);
-  }
-  .body {
-    flex: 1;
     min-width: 0;
   }
-  .name {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding-right: var(--s-5);
+  .open::after,
+  .open-row::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
   }
-  .cov {
+  .open:focus-visible,
+  .open-row:focus-visible {
+    outline: none;
+  }
+  .open:focus-visible::after,
+  .open-row:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .lines tbody tr {
+    position: relative;
+    cursor: pointer;
+  }
+  .open-row:focus-visible::after {
+    outline-offset: -2px;
+  }
+  .mini,
+  .lines .end button,
+  .body .icon {
+    position: relative;
+    z-index: 1;
+  }
+  .cover {
+    position: relative;
+  }
+  .listen {
+    position: absolute;
+    left: var(--s-4);
+    bottom: var(--s-4);
+    z-index: 1;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 0;
+    transition:
+      opacity var(--fast) var(--ease),
+      background var(--fast) var(--ease);
+  }
+  .listen:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .pl:hover .listen,
+  .pl:focus-within .listen {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .listen {
+      opacity: 1;
+    }
+  }
+  .pl:hover .open {
+    text-decoration: underline;
+  }
+  .img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+  }
+  .none {
+    display: grid;
+    place-items: center;
+    color: var(--faint);
+    background: var(--surface-2);
+  }
+  .shape {
+    height: 28px;
+    margin: var(--s-4) 0 var(--s-1);
+  }
+  .body {
     display: flex;
     align-items: center;
-    gap: var(--s-3);
-    margin-top: var(--s-3);
   }
-  .share {
-    font-size: var(--t-2);
-    font-variant-numeric: tabular-nums;
-    color: var(--ok);
-    min-width: 2.6rem;
-    text-align: right;
+  .open {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+    font-size: var(--t-3);
+    font-weight: 600;
+    text-align: left;
+    text-overflow: ellipsis;
   }
-  .tiny {
-    font-size: var(--t-2);
-    margin-top: var(--s-1);
+  .open:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
   }
-  .forget {
-    position: absolute;
-    top: var(--s-2);
-    right: var(--s-2);
+  .facts {
+    margin-bottom: var(--s-3);
+    overflow: hidden;
     color: var(--muted);
-    opacity: 0;
+    font-size: var(--t-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .pl:hover .forget,
-  .forget:focus-visible {
-    opacity: 1;
+  .who {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+  }
+  .mini {
+    flex: none;
+    width: 32px;
+  }
+  .mini .img {
+    border-radius: var(--radius-sm);
+  }
+  .lines .en {
+    width: 9rem;
   }
   .toolbar {
     display: flex;
