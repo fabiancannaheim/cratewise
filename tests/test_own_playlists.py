@@ -210,3 +210,42 @@ def test_select_all_gives_every_filtered_track_in_list_order(
     listed = [t["id"] for t in client.get("/api/tracks", params=query).json()["items"]]
     assert client.get("/api/tracks/ids", params=query).json() == listed == ids[:0:-1]
     assert client.get("/api/tracks/ids", params={"sort": "nonsense"}).status_code == 400
+
+
+# ---------------------------------------------------------------------- suggested order (M32)
+
+
+def test_suggested_order(client: TestClient, conn: sqlite3.Connection, ids: list[int]) -> None:
+    for tid, bpm, key, energy in zip(
+        ids, (120, 126, 122, 124), ("1A", "4A", "2A", "3A"), (0.1, 0.9, 0.3, 0.6), strict=True
+    ):
+        conn.execute(
+            "UPDATE tracks SET bpm = ?, key_camelot = ?, energy = ? WHERE id = ?",
+            (bpm, key, energy, tid),
+        )
+    conn.commit()
+    pid = client.post("/api/playlists", json={"name": "Set", "track_ids": ids}).json()["id"]
+    r = client.post(f"/api/playlists/{pid}/suggest-order", json={"shape": "build"}).json()
+    assert r["positions"] == [0, 2, 3, 1]
+    assert (r["before"]["key_clashes"], r["after"]["key_clashes"]) == (2, 0)
+    assert files(client, pid) == ids  # only a suggestion
+
+    body = {"positions": r["positions"], "expected": 4}
+    assert client.put(f"/api/playlists/{pid}/tracks", json=body).status_code == 200
+    assert files(client, pid) == [ids[0], ids[2], ids[3], ids[1]]
+
+    conn.execute("UPDATE tracks SET status = 'missing' WHERE id = ?", (ids[0],))
+    conn.commit()
+    r = client.post(f"/api/playlists/{pid}/suggest-order", json={}).json()
+    assert r["positions"][-1] == 0  # nothing known about it any more
+
+    assert (
+        client.post(f"/api/playlists/{pid}/suggest-order", json={"shape": "x"}).status_code == 422
+    )
+    assert client.post("/api/playlists/999/suggest-order", json={}).status_code == 400
+
+
+def test_no_order_for_imported_playlists(client: TestClient, conn: sqlite3.Connection) -> None:
+    pid = playlists.import_csv(conn, "Theirs", "Track Name,Artist Name(s)\nAlpha,Nora\n")
+    r = client.post(f"/api/playlists/{pid}/suggest-order", json={})
+    assert r.status_code == 400 and "Make your own copy" in r.json()["detail"]

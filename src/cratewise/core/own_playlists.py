@@ -9,9 +9,12 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import asdict
 from typing import Any
 
+from cratewise.core import set_order
 from cratewise.core.playlists import PlaylistError
+from cratewise.core.sound_map import embeddings
 from cratewise.db import transaction, utc_now
 
 OWN = "own"
@@ -132,6 +135,45 @@ def arrange(
             [(playlist_id, n, *rows[p][1:]) for n, p in enumerate(positions)],
         )
         _count(conn, playlist_id)
+
+
+def suggest_order(
+    conn: sqlite3.Connection, playlist_id: int, shape: set_order.Shape,
+    keep_first: bool = False, keep_last: bool = False,
+) -> dict[str, Any]:  # fmt: skip
+    """A better order (M32). Changes nothing: the page shows it, and `arrange` applies it.
+    Entries whose file is gone can't be compared; they go to the end."""
+    _check_own(conn, playlist_id)
+    rows = conn.execute(
+        "SELECT i.position, t.id, t.status, t.bpm, t.key_camelot, t.energy, t.artist,"
+        " (SELECT l.rule FROM track_labels tl JOIN labels l ON l.id = tl.label_id"
+        "  WHERE tl.track_id = t.id AND tl.shown = 1 AND l.rule LIKE 'role:%'"
+        "  ORDER BY tl.source = 'user' DESC, tl.confidence DESC LIMIT 1) AS role"
+        " FROM playlist_items i LEFT JOIN tracks t ON t.id = i.track_id"
+        " WHERE i.playlist_id = ? ORDER BY i.position",
+        (playlist_id,),
+    ).fetchall()
+    here = [r for r in rows if r["status"] == "present"]
+    gone = [int(r["position"]) for r in rows if r["status"] != "present"]
+    if len(here) > set_order.MAX_SONGS:
+        raise PlaylistError(
+            f"An order can be suggested for {set_order.MAX_SONGS:,} tracks at most."
+        )
+    ids, vectors = embeddings(conn)
+    at = {int(tid): n for n, tid in enumerate(ids)}
+    songs = [
+        set_order.Song(
+            r["bpm"], r["key_camelot"], r["energy"], r["artist"] or "", r["role"] or "",
+            vectors[at[r["id"]]] if r["id"] in at else None,
+        )
+        for r in here
+    ]  # fmt: skip
+    order = set_order.suggest(songs, shape, keep_first, keep_last)
+    return {
+        "positions": [int(here[i]["position"]) for i in order] + gone,
+        "before": asdict(set_order.quality(songs)),
+        "after": asdict(set_order.quality([songs[i] for i in order])),
+    }
 
 
 def _count(conn: sqlite3.Connection, playlist_id: int) -> None:

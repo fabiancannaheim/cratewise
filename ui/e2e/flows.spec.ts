@@ -331,6 +331,26 @@ test('make a playlist, order it, take a track out and back', async ({ page }) =>
   await expect(page.getByText('Sunday morning')).toHaveCount(0)
 })
 
+test('suggest an order for a playlist, use it, and undo it', async ({ page }) => {
+  await page.goto('/#/playlists?id=2')
+  const names = () => page.locator('ol .title a').allTextContents()
+  await expect.poll(async () => (await names()).length).toBeGreaterThan(3)
+  const before = await names()
+  await page.getByRole('button', { name: 'Suggest an order…' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: /^Wind down/ }).check()
+  await dialog.getByRole('checkbox', { name: /^Start with/ }).check()
+  await expect(dialog.getByRole('cell').first()).toBeVisible()
+  await dialog.getByRole('button', { name: 'Use this order' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(names).not.toEqual(before)
+  const after = await names()
+  expect(after[0]).toBe(before[0])
+  expect([...after].sort()).toEqual([...before].sort())
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(names).toEqual(before)
+})
+
 test('copy an imported playlist into an own one', async ({ page }) => {
   await page.goto('/#/playlists?id=1')
   await page.getByRole('button', { name: 'Make my own…' }).click()

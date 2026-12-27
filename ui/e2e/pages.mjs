@@ -37,6 +37,7 @@ export const PAGES = {
   compact: { hash: 'playlists', ready: (page) => page.getByRole('button', { name: 'List', exact: true }).click() },
   playlist: { hash: 'playlists?id=1' },
   ownlist: { hash: 'playlists?id=2' },
+  suggestorder: { hash: 'playlists?id=2', ready: (page) => openSuggestOrder(page) },
   clubcheck: { hash: 'playlists?id=1', ready: (page) => openClubCheck(page) },
   addto: { hash: 'library', ready: (page) => openAddTo(page) },
   usb: { hash: 'usb', ready: (page) => openUsb(page) },
@@ -55,6 +56,12 @@ export const PAGES = {
   settings: { hash: 'settings' },
   switchfolder: { hash: 'settings', ready: (page) => page.getByRole('button', { name: 'Switch…' }).first().click() },
   advanced: { hash: 'settings', ready: (page) => page.getByRole('button', { name: /^Advanced/ }).click() },
+}
+
+/** @param {Page} page */
+async function openSuggestOrder(page) {
+  await page.getByRole('button', { name: 'Suggest an order…' }).click()
+  await page.getByRole('list', { name: 'Suggested order' }).waitFor()
 }
 
 /** Only in the big library (`npm run demo:big`): lists with hundreds of rows. */
