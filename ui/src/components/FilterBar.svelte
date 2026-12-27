@@ -1,9 +1,10 @@
 <script lang="ts">
-  // The Library's filters in one row. The state is the page address (same names as the API's
+  // The Library's search, a few questions in plain words, and the exact filters behind
+  // a button. The state is the page address (same names as the API's
   // parameters). Each filter opens the matching chart, and shows what is set as a chip with
   // a remove button.
-  import { Search, X } from '@lucide/svelte'
-  import { onMount } from 'svelte'
+  import { Search, SlidersHorizontal, X } from '@lucide/svelte'
+  import { onMount, type Snippet } from 'svelte'
   import { api, type Counted } from '../lib/api'
   import { formatColor, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
   import {
@@ -20,7 +21,26 @@
   import PickBars from './charts/PickBars.svelte'
   import RangeBars from './charts/RangeBars.svelte'
 
-  let { params, onchange }: { params: URLSearchParams; onchange: (p: URLSearchParams) => void } = $props()
+  import { remember, remembered } from '../lib/folds.svelte'
+
+  let { params, onchange, tools }: { params: URLSearchParams; onchange: (p: URLSearchParams) => void; tools: Snippet } = $props()
+
+  // Questions a DJ asks. Each one sets ordinary filters, so they can be changed afterwards.
+  const IDEAS: { name: string; hint: string; set: Record<string, string> }[] = [
+    { name: 'Warm-up', hint: 'Calm songs up to 122 BPM', set: { bpm_max: '122', energy_max: '0.49999' } },
+    { name: 'Peak time', hint: 'Intense songs from 122 BPM', set: { bpm_min: '122', energy_min: '0.7' } },
+    { name: 'New releases', hint: 'Released this year or last year', set: { year_min: String(new Date().getFullYear() - 1) } },
+    { name: 'Without a genre', hint: 'No genre yet', set: { genre_none: 'true' } },
+    { name: 'Needs a better copy', hint: 'The sound is worse than it should be', set: { verdict: 'fake_lossless,low_bitrate,suspicious' } },
+  ]
+  // One tempo-and-energy idea replaces the other.
+  const TOGETHER = ['bpm_min', 'bpm_max', 'energy_min', 'energy_max']
+  const isOn = (i: (typeof IDEAS)[number]) => Object.entries(i.set).every(([k, v]) => params.get(k) === v) && TOGETHER.every((k) => !('bpm_min' in i.set || 'bpm_max' in i.set) || (params.get(k) ?? undefined) === i.set[k])
+  function pick(i: (typeof IDEAS)[number]) {
+    if (isOn(i)) return update(Object.fromEntries(Object.keys(i.set).map((k) => [k, null])))
+    const clear = TOGETHER.some((k) => k in i.set) ? Object.fromEntries(TOGETHER.map((k) => [k, null])) : {}
+    update({ ...clear, ...i.set })
+  }
 
   const PRESETS: [number, number][] = [[100, 118], [118, 122], [122, 126], [126, 130], [130, 135], [135, 150]]
   const STATUS = [
@@ -113,6 +133,9 @@
       .then((t) => (likeTitle = t.title ?? t.filename))
       .catch(() => (likeTitle = 'a track'))
   })
+  // Filters no question stands for have to be seen, or the list would be a riddle.
+  const own = $derived([...params.keys()].some((k) => !['sort', 'desc', 'track', 'q'].includes(k) && !IDEAS.some((i) => isOn(i) && k in i.set)))
+  const shown = $derived(own || remembered('library-filters', false))
   const anyFilter = $derived([...params.keys()].some((k) => !['sort', 'desc', 'track'].includes(k)))
 
   function reset() {
@@ -124,7 +147,7 @@
   const energies = Array.from({ length: 5 }, (_, i) => `var(--energy-${i + 1})`)
   const f = $derived(facets.all && facets.now ? { all: facets.all, now: facets.now } : null)
 
-  const PROBLEMS = 'fake_lossless,low_bitrate,suspicious'
+  const PROBLEMS = IDEAS[4].set.verdict
 </script>
 
 {#snippet between(a: string, b: string, unit: string, min: number, max: number)}
@@ -136,16 +159,30 @@
   </div>
 {/snippet}
 
+<div class="bar">
 <div class="search">
-  <Search size={14} />
+  <Search size={18} />
   <input id="search" type="search" placeholder="Search the library" aria-label="Search the library" bind:value={q} oninput={onSearch} />
   {#if q}
     <button class="icon" aria-label="Clear search" onclick={() => ((q = ''), update({ q: null }))}><X size={13} /></button>
   {:else}<kbd>/</kbd>{/if}
 </div>
+{@render tools()}
+</div>
 
+<div class="ideas" role="group" aria-label="Questions">
+  {#each IDEAS as i (i.name)}
+    <button class="pill" aria-pressed={isOn(i)} title={i.hint} onclick={() => pick(i)}>{i.name}{#if isOn(i)}<X size={14} />{/if}</button>
+  {/each}
+  {#if !own}<button class="ghost" aria-expanded={shown} onclick={() => remember('library-filters', !shown)}><SlidersHorizontal size={16} /> Filters</button>{/if}
+  {#if anyFilter}
+    <button class="ghost" onclick={reset} title="Remove the search and all filters">Reset filters</button>
+  {/if}
+</div>
+
+{#if shown}
 <div class="filters" role="group" aria-label="Filters">
-  <Popover label="Tempo" value={bpmText} onclear={() => update(bpmChange(null))}>
+  <Popover label="Tempo" empty="Any tempo" value={bpmText} onclear={() => update(bpmChange(null))}>
     <div class="body">
       {#if f}
         <RangeBars data={bins(f.all.bpm, f.now.bpm)} selected={bpmRange(params)} onselect={(r) => update(bpmChange(r))} label="Tempo" name={(x) => `${x} BPM`} color={() => 'var(--wave-low)'} mirror height={110} />
@@ -159,19 +196,19 @@
     </div>
   </Popover>
 
-  <Popover label="Key" value={keyText} onclear={() => update({ key: null, compatible_with: null })}>
+  <Popover label="Key" empty="Any key" value={keyText} onclear={() => update({ key: null, compatible_with: null })}>
     <div class="body keys">
       <KeyWheel selected={keys} counts={f ? byValue(f.now.key) : null} size={280} onpick={(k) => toggle(compat ? 'compatible_with' : 'key', k)} />
       <label class="opt"><input type="checkbox" checked={compat} disabled={!keys.length} onchange={(e) => setCompat(checked(e))} /> Also keys that mix with these</label>
     </div>
   </Popover>
 
-  <Popover label="Genre" value={genreText} onclear={() => update({ genre: null, genre_only: null, genre_not: null, genre_none: null, genre_tag: null })}>
+  <Popover label="Genre" empty="Any genre" value={genreText} onclear={() => update({ genre: null, genre_only: null, genre_not: null, genre_none: null, genre_tag: null })}>
     <GenreFilter {params} {update} />
   </Popover>
 
   {#if labelState.lists.some((s) => s.labels.some((l) => l.tracks)) || feelText}
-    <Popover label="Mood" value={feelText} onclear={() => update({ feel: null })}>
+    <Popover label="Mood" empty="Any mood" value={feelText} onclear={() => update({ feel: null })}>
       <div class="body">
         {#each labelState.lists as s (s.key)}
           <h2>{s.name}</h2>
@@ -185,7 +222,7 @@
     </Popover>
   {/if}
 
-  <Popover label="Energy" value={energyText(energyRange(params))} onclear={() => update(energyChange(null))}>
+  <Popover label="Energy" empty="Any energy" value={energyText(energyRange(params))} onclear={() => update(energyChange(null))}>
     <div class="body">
       {#if f}
         <RangeBars data={bins(f.all.energy, f.now.energy, 0, 9)} selected={energyRange(params)} onselect={(r) => update(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={110} />
@@ -194,7 +231,7 @@
     </div>
   </Popover>
 
-  <Popover label="Sound" value={soundText} onclear={() => update({ format: null, lossless: null, verdict: null })}>
+  <Popover label="Sound" empty="Any sound" value={soundText} onclear={() => update({ format: null, lossless: null, verdict: null })}>
     <div class="body">
       {#if f}
         <h2>Quality</h2>
@@ -217,7 +254,7 @@
     </div>
   </Popover>
 
-  <Popover label="Year" value={rangeText(yearRange(params))} onclear={() => update(yearChange(null))}>
+  <Popover label="Year" empty="Any year" value={rangeText(yearRange(params))} onclear={() => update(yearChange(null))}>
     <div class="body">
       {#if f?.all.year.length}
         <RangeBars data={bins(f.all.year, f.now.year)} selected={yearRange(params)} onselect={(r) => update(yearChange(r))} label="Year released" color={() => 'var(--wave-mid)'} height={110} />
@@ -257,10 +294,8 @@
     <button class="chip" onclick={() => update({ sound_box: null })} title="Remove this filter">Part of the sound map <X size={13} /></button>
   {/if}
 
-  {#if anyFilter}
-    <button class="ghost reset" onclick={reset} title="Remove all filters">Reset filters</button>
-  {/if}
 </div>
+{/if}
 
 <style>
   .chip {
@@ -269,56 +304,65 @@
     overflow: hidden;
     white-space: nowrap;
   }
+  .bar,
+  .ideas,
+  .filters {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--s-6);
+  }
+  .bar {
+    gap: var(--s-4);
+    padding-top: var(--s-6);
+  }
+  .ideas {
+    flex-wrap: wrap;
+    gap: var(--s-3);
+    padding-block: var(--s-5) var(--s-4);
+  }
+  .filters {
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-2);
+    padding-inline: var(--s-5);
+    padding-bottom: var(--s-4);
+  }
+  .pill {
+    border-radius: var(--r-full);
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    color: var(--muted);
+  }
+  .pill[aria-pressed='true'] {
+    background: var(--accent-row);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    color: var(--text);
+  }
   .search {
     position: relative;
-    flex: 0 1 224px;
-    min-width: 130px;
+    flex: 1;
+    max-width: 520px;
+    min-width: 160px;
+    margin-right: auto;
     display: flex;
     align-items: center;
     color: var(--faint);
   }
-  @media (max-width: 1180px) {
-    .search {
-      flex-basis: 150px;
-    }
-    .search kbd {
-      display: none;
-    }
-  }
   .search > :global(svg) {
     position: absolute;
-    left: 9px;
+    left: var(--s-5);
     pointer-events: none;
   }
   .search input {
     width: 100%;
-    padding-left: var(--s-8);
-    padding-right: var(--s-7);
-    border-color: transparent;
+    min-height: var(--control-l);
+    padding-left: calc(var(--s-8) + var(--s-4));
+    padding-right: var(--s-8);
+    font-size: var(--t-3);
   }
   .search kbd,
   .search button {
     position: absolute;
-    right: var(--s-3);
-  }
-  .search .icon {
-    width: 20px;
-    height: 20px;
-    min-height: 0;
-  }
-  .filters {
-    flex: 1 1 0;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--s-1);
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: var(--s-2) 0;
-  }
-  .reset {
-    flex: none;
-    padding: 0 var(--s-4);
+    right: var(--s-4);
   }
   .body {
     width: 330px;

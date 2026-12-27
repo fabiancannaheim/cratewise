@@ -367,6 +367,12 @@ export type Insights = {
   genres: Counted[]
   labels: Counted[]
   added_by_month: Counted[]
+  /** [BPM, energy step 0-4 or null, tracks] */
+  tempo_energy: [number, number | null, number][]
+  /** [genre id (0 = none), BPM, tracks]: each track once, for its strongest genre */
+  tempo_genre: [number, number, number][]
+  /** [genre id (0 = none), year, tracks] */
+  year_genre: [number, number, number][]
 }
 
 /** One detail over the whole library (GET /api/stats/filled). */

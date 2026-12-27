@@ -16,7 +16,7 @@ Look, tokens and rules: `ui/src/app.css` and D-044. **Seven text sizes** (13 to 
 (52 / 42 / 32 px) and click targets (36 / 32 / 28 px) everywhere; `ui.density` in `lib/ui.svelte.ts`.
 
 The player bar at the bottom appears while something is loaded and steps aside when the
-Library's deck shows the same track. Keys: Space play / pause, ← / → 10 s (Shift: 30 s).
+Library's song panel shows the same song. Keys: Space play / pause, ← / → 10 s (Shift: 30 s).
 
 ## First run
 
@@ -26,26 +26,30 @@ with a server-side folder browser, since browsers can't pick folders by absolute
 
 ## Library
 
-- Three views, kept between visits (key V): **List**, **Split** (charts above the list, first
-  start) and **Explore** (song map and all charts on the whole page).
-- Every chart is a filter: tempo, year and energy (drag a range, click one bar, click the
-  selection to clear it), key wheel, genre rings and list, sound, formats. Each chart is counted
-  without its own filter; grey is the whole library, colour what matches now.
-- Song map: tempo across, energy up, colour is the key. Click a dot to play, drag to select.
-- One row of filters: search (`/`), Tempo, Key (with "also keys that mix"), Genre, Energy, Sound,
-  Year, More. Active ones become chips with a remove button. Filters live in the URL; saved views
-  keep them by name.
-- Virtualized table, 28 px rows, 50k tracks. Default columns: cover, artist, title, mix, waveform,
-  BPM, key, energy, length, format, quality, sound, year, label, genre, added; all fit at 1440 px.
-  More in the columns button. Several selected rows get a floating action bar.
-- Double-click or Enter loads a track on the deck.
+(U10, D-064) A list, and beside it a panel for the song the list stands on.
 
-## The deck (track detail)
+- **Row:** cover (it is the play button), title with the artist below, BPM, key, energy, genre, length. More
+  columns under "Columns"; who had chosen their own keeps them. Hover: add to a playlist, more.
+- **Search and questions:** Warm-up, Peak time, New releases, Without a genre, Needs a better copy. Each one
+  sets ordinary filters. **Filters** shows the exact ones ("Any tempo", "Any key" …); they stay visible
+  while one is set that no question stands for.
+- **Views:** List, Split (charts above), Explore (only charts). Saved views and columns beside them.
+- **Several songs:** Ctrl+click, Shift+click, Shift+arrows, Ctrl+Space, Ctrl+A. The panel then says how many
+  and offers what can be done for all: playlist, edit, genre, quarantine, analyze, identify, AI, copy paths.
+- **Keys:** see `ShortcutHelp.svelte`. Double click plays. Right click, Shift+F10 or "…" open the menu.
+- Filters live in the address, so a view can be linked, and the back button works.
+- When the library changes, the list keeps its place and selection.
 
-Below the list, so the filters never move: cover, play / previous / next, waveform with position,
-BPM, key, energy, loudness, genres. Tabs: Overview (sound check in plain words, tracks that mix
-well: compatible key within 3 % tempo), Details (editable tags, online identity), Sound
-(quality, spectrum), File (path, copies, playlists, issues, analysis runs).
+## The song panel (track detail)
+
+(U10, D-064; replaces the deck.) First to hear and to understand: cover, name, waveform, play, tempo, key,
+energy, genre, file and sound in one sentence. Folded below, each remembered: other copies, mixes well with,
+sounds like this, playlists, mood and moment, details, sound quality (with the proof), file.
+
+- It is the player while it shows the song that plays; otherwise the player bar at the bottom does. Moving
+  through the list doesn't stop the music.
+- I hides and shows it. Where there is little height, the cover moves beside the name.
+- Code: `TrackDetail.svelte`. The row's data is shown at once, the rest 140 ms after the list rests.
 
 ## Overview (first plan, see U4 below)
 
@@ -121,9 +125,11 @@ Right-click a row for play / details / show in folder / copy paths / analyze aga
 
 ## Overview (U4, D-028; D-044)
 
-Share of the library in good shape, what to do next, then the shape of the library: tempo, keys,
-energy, years, genres, growth, sound, formats, labels. A click opens the Library with that
-filter. "Show numbers" turns all charts into plain tables.
+First page of the menu (D-066). On top the whole library by tempo, drawn like a waveform: calm songs
+outside, intense ones inside. Then the share in good shape with what to do next, the latest songs to
+play, genres and where each sits in tempo, keys, years in the colours of the genres, energy, sound,
+formats, labels, growth. A click opens the Library with that filter. "Show numbers" turns all charts
+into plain tables.
 
 What got filled (M24, D-054): per detail the share in the files, the share now, who added it, what
 is missing and how much of that waits on Review.
@@ -133,12 +139,22 @@ is missing and how much of that waits on Review.
 On a playlist a button, on the USB page by itself: how many tracks are ready, which to look at and
 why, "Listen at 1:05" three seconds before the fault, and "Check now" for tracks not checked yet.
 
-## Duplicates and Issues (U5, D-030)
+## Duplicates and Issues (U11, U12, D-066)
 
-Duplicates: comparison cards (copies side by side, differences highlighted, mini
-waveforms, keep / resolve / not duplicates) and a progress ring. Issues: problem groups
-with an explanation, a suggested fix and fitting bulk actions (shopping list, quarantine,
-ignore); missing tags get suggestions from another copy or a Beatport link.
+Duplicates: the songs to settle on the left, the chosen one large beside them. Each copy shows its
+format, cover, waveform and only what differs; the one to keep has a frame and says why. Keys: J/K
+move, 1 to 9 keep another copy, Enter settles, N not duplicates (with undo), H hear the difference,
+Space plays. "Settle many at once" does all exact or all sure ones after a preview.
+
+Issues: the kinds of problem on the left, the most serious first and opened by itself. Beside it what
+it means, what to do, one main action, and the songs with cover and play. Where the fault has a place
+in the song, the waveform shows it and a click plays from there. Ignoring can be undone. Missing tags
+get suggestions from another copy or a Beatport link.
+
+## Loading and errors (D-066)
+
+`components/Loading.svelte` stands wherever a list or page will be: grey rows while loading, and what
+went wrong with "Try again" when it failed. "Nothing here" is only said when that is known.
 
 ## Playlists (U6, D-031)
 

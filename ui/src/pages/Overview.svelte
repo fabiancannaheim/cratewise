@@ -9,20 +9,25 @@
   import PickBars from '../components/charts/PickBars.svelte'
   import RangeBars from '../components/charts/RangeBars.svelte'
   import RankedBars from '../components/charts/RankedBars.svelte'
+  import TempoByGenre from '../components/charts/TempoByGenre.svelte'
+  import Artwork from '../components/Artwork.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
   import KeyWheel from '../components/KeyWheel.svelte'
   import Skeleton from '../components/Skeleton.svelte'
-  import { api, errorText, type Insights, type Stats } from '../lib/api'
+  import { api, errorText, type Insights, type Stats, type Track, type TrackPage } from '../lib/api'
   import { FORMAT_ORDER, formatColor, pct, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
   import { bins, bpmChange, byValue, energyChange, energyText, facets, loadFacets, yearChange } from '../lib/facets.svelte'
   import { bytes, longDuration, VERDICTS } from '../lib/format'
-  import { genreState, loadGenres } from '../lib/genres.svelte'
+  import { familySlots, genreState, loadGenres, seriesColor, slotOf } from '../lib/genres.svelte'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { showKey } from '../lib/keys'
+  import { fromList, play, player } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
 
   let s = $state<Stats | null>(null)
   let ins = $state<Insights | null>(null)
   let error = $state<string | null>(null)
+  let fresh = $state<Track[]>([])
 
   async function load() {
     error = null
@@ -30,6 +35,7 @@
       const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights'), loadFacets('', true), loadGenres()])
       s = a
       ins = b
+      fresh = (await api.get<TrackPage>('/api/tracks?sort=added&desc=true&limit=16')).items
     } catch (e) {
       error = errorText(e)
     }
@@ -57,7 +63,7 @@
         n: p.duplicate_groups,
         text: `${p.duplicate_groups.toLocaleString()} songs you have more than once`,
         detail: p.reclaimable_bytes ? `${bytes(p.reclaimable_bytes)} to free` : 'extra copies',
-        action: 'Review',
+        action: 'Clean up',
         icon: Copy,
         tone: 'warn',
         go: () => navigate('duplicates'),
@@ -140,6 +146,35 @@
       { title: 'Labels', head: 'Label', rows: rows(ins.labels) },
     ]
   })
+  /** Tempo by energy: calm outside, intense in the middle, like the colours of a waveform. */
+  const byEnergy = $derived.by(() => {
+    const out = new Map<number, { n: number; color: string }[]>()
+    for (const [bpm, step, n] of ins?.tempo_energy ?? []) {
+      const list = out.get(bpm) ?? []
+      list.push({ n, color: step === null ? 'var(--chart-rest)' : energies[step] })
+      out.set(bpm, list)
+    }
+    return out
+  })
+  /** Years by genre family, in the colours of the genre rings. */
+  const byFamily = $derived.by(() => {
+    const out = new Map<number, { n: number; color: string }[]>()
+    const tree = genreState.tree
+    if (!tree) return out
+    const slots = familySlots(tree, genreState.byId)
+    for (const [genre, year, n] of ins?.year_genre ?? []) {
+      const slot = genre ? slotOf(genre, slots, genreState.byId) : 8
+      const color = slot < 0 ? 'var(--series-other)' : seriesColor(slot)
+      const list = out.get(year) ?? []
+      const same = list.find((x) => x.color === color)
+      if (same) same.n += n
+      else list.push({ n, color })
+      out.set(year, list)
+    }
+    for (const list of out.values()) list.sort((a, b) => a.color.localeCompare(b.color))
+    return out
+  })
+  const RING = 2 * Math.PI * 54
   const energies = Array.from({ length: 5 }, (_, i) => `var(--energy-${i + 1})`)
 </script>
 
@@ -150,166 +185,245 @@
     <button onclick={load}>Try again</button>
   {:else if !s || !ins || !f}
     <h1>Overview</h1>
-    <Skeleton height="190px" radius="var(--radius-lg)" />
-    <div class="gap"></div>
-    <Skeleton height="220px" radius="var(--radius-lg)" />
+    <div class="wait" aria-busy="true"><Skeleton height="220px" radius="var(--radius-lg)" /><Skeleton height="240px" radius="var(--radius-lg)" /></div>
   {:else}
-    <section class="top">
-      <div class="score">
-        <h1>
-          <span class="n">{score} %</span> of your library is in good shape
-        </h1>
-        <div class="meter" role="img" aria-label="{score} % in good shape"><i style:width="{score}%"></i></div>
-        <p>
-          {ins.health.clean.toLocaleString()} of {ins.health.tracks.toLocaleString()} tracks are analyzed, sound as good
-          as their format, have an artist and a title, and are no extra copy.
-        </p>
-        <dl>
-          <div><dd>{total.toLocaleString()}</dd><dt>tracks</dt></div>
-          <div><dd>{longDuration(s.totals.duration_s)}</dd><dt>of music</dt></div>
-          <div><dd>{bytes(s.totals.size_bytes)}</dd><dt>on disk</dt></div>
-          <div><dd>{pct(s.totals.lossless, total)}</dd><dt>lossless</dt></div>
-        </dl>
+    <header class="top">
+      <div>
+        <h1>Your library</h1>
+        <p><b>{total.toLocaleString()}</b> songs, <b>{longDuration(s.totals.duration_s)}</b> of music, <b>{bytes(s.totals.size_bytes)}</b> on disk, <b>{pct(s.totals.lossless, total)}</b> lossless</p>
+      </div>
+      <button aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={16} /> Show charts{:else}<Table2 size={16} /> Show numbers{/if}</button>
+    </header>
+
+    {#if !numbers && f.bpm.length}
+      <section class="hero">
+        <RangeBars data={bins(f.bpm, f.bpm)} onselect={(r) => open(bpmChange(r))} label="Tempo" name={(x) => `${x} BPM`} parts={(x) => byEnergy.get(x) ?? []} thick={11} mirror height={210} />
+        <div class="line">
+          <h2>Tempo and energy</h2>
+          <span class="scale"><span>calm</span>{#each energies as c (c)}<i style:background={c}></i>{/each}<span>intense</span></span>
+          <p>Drag over the tempos you want to play, and the Library shows those songs.</p>
+        </div>
+      </section>
+    {/if}
+
+    <section class="health">
+      <div class="shape">
+        <svg viewBox="0 0 128 128" width="148" height="148" role="img" aria-label="{score} % in good shape">
+          <circle cx="64" cy="64" r="54" />
+          <circle cx="64" cy="64" r="54" class="done" style:stroke-dasharray="{(RING * score) / 100} {RING}" />
+          <text x="64" y="66" dy="0.32em">{score} %</text>
+        </svg>
+        <div>
+          <h2>in good shape</h2>
+          <p>{ins.health.clean.toLocaleString()} of {ins.health.tracks.toLocaleString()} songs are analyzed, sound as good as their format, have an artist and a title, and are no extra copy.</p>
+        </div>
       </div>
       <div class="next">
-        <h2>What to do next</h2>
-        {#each steps as st (st.text)}
-          <button onclick={st.go}>
-            <span class="tone-{st.tone}"><st.icon size={17} /></span>
+        <h2>{steps.length ? 'What to do next' : 'Nothing to do'}</h2>
+        {#each steps as st, i (st.text)}
+          <button class={{ first: !i }} onclick={st.go}>
+            <span class="tone-{st.tone}"><st.icon size={20} /></span>
             <span class="what"><strong>{st.text}</strong><span>{st.detail}</span></span>
-            <span class="go">{st.action} <ArrowRight size={14} /></span>
+            <span class="go">{st.action} <ArrowRight size={16} /></span>
           </button>
-        {:else}<p>Nothing. Your library is in great shape.</p>{/each}
+        {:else}<p>Your library is in great shape.</p>{/each}
       </div>
     </section>
 
-    <Filled />
+    {#if fresh.length}
+      <section>
+        <div class="line"><h2>Latest in your library</h2><a href={href('library', { sort: 'added', desc: 'true' })}>Show all, newest first</a></div>
+        <ul class="covers">
+          {#each fresh as t (t.id)}
+            {@const on = player.track?.id === t.id && player.playing}
+            <li>
+              <button class={{ on }} aria-label="{on ? 'Pause' : 'Listen to'} {t.title ?? t.filename}" onclick={() => play(t, { list: fromList(fresh) })}>
+                <Artwork trackId={t.id} size="fill" seed={t.artist} radius="var(--radius)" /><span class="disc"><PlayIcon playing={on} size={20} /></span>
+              </button>
+              <a class="clip" href={href('library', { track: t.id })} title={t.title ?? t.filename}>{t.title ?? t.filename}</a>
+              <span class="clip">{t.artist ?? 'Unknown artist'}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
-    <section class="shape">
-      <header>
-        <h2>The shape of your library</h2>
-        <p>Every chart opens the tracks behind it. <a href={href('library')} onclick={() => localStorage.setItem('cratewise.library-view', 'explore')}>Explore them all together</a></p>
-        <button class="numbers" aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={14} /> Show charts{:else}<Table2 size={14} /> Show numbers{/if}</button>
-      </header>
-      {#if numbers}
+    {#if numbers}
+      <section class="tables">
         {#each tables as t (t.title)}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div class="table" role="region" aria-label={t.title} tabindex="0">
-            <h3>{t.title}</h3>
+            <h2>{t.title}</h2>
             <table class="plain">
-              <thead><tr><th>{t.head}</th><th class="num">Tracks</th></tr></thead>
+              <thead><tr><th>{t.head}</th><th class="num">Songs</th></tr></thead>
               <tbody>{#each t.rows as [name, n] (name)}<tr><td>{name}</td><td class="num">{n.toLocaleString()}</td></tr>{/each}</tbody>
             </table>
           </div>
         {/each}
-      {:else}
-      <div class="tempo">
-        <h3>Tempo, BPM</h3>
-        <RangeBars data={bins(f.bpm, f.bpm)} onselect={(r) => open(bpmChange(r))} label="Tempo" name={(x) => `${x} BPM`} color={() => 'var(--wave-low)'} mirror height={150} />
-      </div>
-      <div class="keys">
-        <h3>Keys</h3>
-        <KeyWheel counts={byValue(f.key)} size={296} onpick={(key) => open({ key })} />
-      </div>
-      <div class="energy">
-        <h3>Energy</h3>
-        <RangeBars data={bins(f.energy, f.energy, 0, 9)} onselect={(r) => open(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={104} />
-      </div>
-      <div class="years">
-        <h3>Year released</h3>
-        {#if f.year.length}
-          <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--wave-mid)'} height={104} every={f.year.length > 40 ? 10 : 5} />
-        {:else}<p>No year tags.</p>{/if}
-      </div>
-      <div class="genres">
-        <h3>Genres <a href={href('genres')}>Genre map</a></h3>
-        <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={196} rows={6} />
-      </div>
-      {#if ins.added_by_month.length > 1}
-        <div class="growth">
-          <h3>How it grew</h3>
-          <GrowthChart data={ins.added_by_month} height={190} />
+      </section>
+    {:else}
+      <section class="two">
+        <div>
+          <div class="line"><h2>Genres</h2><a href={href('genres')}>Genre map</a></div>
+          <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={264} rows={8} />
         </div>
+        <div>
+          <div class="line"><h2>Where each genre sits in tempo</h2></div>
+          <TempoByGenre data={ins.tempo_genre} />
+        </div>
+      </section>
+      <section class="two keys">
+        <div>
+          <h2>Keys</h2>
+          <div class="wheel"><KeyWheel counts={byValue(f.key)} size={300} onpick={(key) => open({ key })} /></div>
+        </div>
+        <div class="stack">
+          <div>
+            <div class="line"><h2>Year released</h2><p>in the colours of the genres</p></div>
+            {#if f.year.length}
+              <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--series-other)'} parts={(x) => byFamily.get(x) ?? []} height={150} every={f.year.length > 40 ? 10 : 5} />
+            {:else}<p>No year tags.</p>{/if}
+          </div>
+          <div>
+            <h2>Energy</h2>
+            <RangeBars data={bins(f.energy, f.energy, 0, 9)} onselect={(r) => open(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} thick={120} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={110} />
+          </div>
+        </div>
+      </section>
+      <section class="three">
+        <div>
+          <h2>Sound quality</h2>
+          <PickBars items={quality} onpick={(verdict) => open({ verdict })} label="Sound quality" />
+        </div>
+        <div>
+          <h2>Formats</h2>
+          <PickBars items={formats} onpick={(format) => open({ format })} label="Formats" />
+        </div>
+        <div>
+          <h2>Labels you have most of</h2>
+          {#if ins.labels.length}<RankedBars data={ins.labels.slice(0, 7)} {total} link={(label) => href('library', { label })} />{:else}<p>No label tags.</p>{/if}
+        </div>
+      </section>
+      {#if ins.added_by_month.length > 1}
+        <section>
+          <h2>How it grew</h2>
+          <GrowthChart data={ins.added_by_month} height={200} />
+        </section>
       {/if}
-      <div class="sound">
-        <h3>Sound quality</h3>
-        <PickBars items={quality} onpick={(verdict) => open({ verdict })} label="Sound quality" />
-      </div>
-      <div class="files">
-        <h3>Formats</h3>
-        <PickBars items={formats} onpick={(format) => open({ format })} label="Formats" />
-      </div>
-      <div class="labels">
-        <h3>Labels you have most of</h3>
-        {#if ins.labels.length}<RankedBars data={ins.labels.slice(0, 7)} {total} link={(label) => href('library', { label })} />{:else}<p>No label tags.</p>{/if}
-      </div>
-      {/if}
-    </section>
+    {/if}
+
+    <Filled />
   {/if}
 </div>
 
 <style>
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-9);
+  }
+  .page > :global(*) {
+    flex: none;
+    min-width: 0;
+  }
   p {
     margin: 0;
     color: var(--muted);
   }
-  .gap {
-    height: var(--s-7);
-  }
-  .top {
-    display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: var(--s-9);
-    padding-bottom: var(--s-6);
-  }
   h1 {
     margin: 0;
-    font-size: var(--t-4);
-    font-weight: 600;
-  }
-  .n {
-    display: block;
     font-size: var(--t-6);
-    font-weight: 700;
-    letter-spacing: -0.015em;
-  }
-  .meter {
-    height: 10px;
-    margin: var(--s-5) 0;
-    border-radius: var(--radius-sm);
-    background: var(--chart-rest);
-  }
-  .meter i {
-    display: block;
-    height: 100%;
-    border-radius: var(--radius-sm);
-    background: var(--ok-fill);
-  }
-  dl {
-    display: flex;
-    gap: var(--s-8);
-    margin: var(--s-6) 0 0;
-  }
-  dl div {
-    display: flex;
-    flex-direction: column;
-  }
-  dd {
-    margin: 0;
-    font-size: var(--t-4);
-    font-weight: 600;
-  }
-  dt {
-    color: var(--faint);
   }
   h2 {
-    margin: 0 0 var(--s-3);
+    margin: 0 0 var(--s-5);
+    font-size: var(--t-4);
+  }
+  .wait {
+    display: grid;
+    gap: var(--s-7);
+  }
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s-6);
+  }
+  .top b {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-6);
+    margin-bottom: var(--s-5);
+  }
+  .line h2 {
+    margin: 0;
+  }
+  .hero {
+    margin-top: calc(var(--s-6) * -1);
+  }
+  .hero .line {
+    margin: var(--s-4) 0 0;
+  }
+  .scale {
+    display: flex;
+    align-items: center;
+    gap: var(--s-1);
+    font-size: var(--t-2);
+    color: var(--muted);
+  }
+  .scale i {
+    width: 22px;
+    height: 10px;
+  }
+  .scale span:first-child {
+    margin-right: var(--s-3);
+  }
+  .scale span:last-child {
+    margin-left: var(--s-3);
+  }
+  .health {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    gap: var(--s-9);
+  }
+  .shape {
+    display: flex;
+    align-items: center;
+    gap: var(--s-7);
+  }
+  .shape svg {
+    flex: none;
+  }
+  .shape h2 {
+    margin-bottom: var(--s-3);
+    font-size: var(--t-5);
+  }
+  circle {
+    fill: none;
+    stroke: var(--chart-rest);
+    stroke-width: 9;
+  }
+  circle.done {
+    stroke: var(--ok-fill);
+    transform: rotate(-90deg);
+    transform-origin: center;
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--t-5);
+    font-weight: 700;
+    text-anchor: middle;
   }
   .next button {
+    display: flex;
     width: 100%;
-    min-height: 36px;
-    padding: 0 var(--s-4);
-    margin-left: calc(var(--s-4) * -1);
+    min-height: var(--control-l);
+    padding: 0 var(--s-5);
+    margin-left: calc(var(--s-5) * -1);
     gap: var(--s-5);
     background: none;
     font-weight: 400;
@@ -317,89 +431,128 @@
   .next button:hover {
     background: var(--surface-2);
   }
-  .what {
-    flex: 1;
-    display: flex;
-    gap: var(--s-4);
-    text-align: left;
-  }
-  .what span,
-  .go {
-    color: var(--muted);
-  }
-  .what strong {
-    font-weight: 600;
-  }
   .next button > span {
     display: inline-flex;
     align-items: center;
     gap: var(--s-3);
   }
-  .shape {
+  .next .what {
+    flex: 1;
+    min-width: 0;
+    gap: var(--s-4);
+    text-align: left;
+  }
+  .what strong {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .what span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .what span,
+  .go {
+    color: var(--muted);
+  }
+  .next .first .go {
+    min-height: var(--control);
+    padding: 0 var(--s-5);
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .covers {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: var(--s-7) var(--s-8);
-    padding-top: var(--s-6);
-    border-top: 1px solid var(--border);
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: 0;
+    gap: 0 var(--s-6);
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .shape header {
-    grid-column: 1 / -1;
+  .covers li {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    overflow: hidden;
+    padding: var(--s-2);
+    font-size: var(--t-2);
+    color: var(--muted);
+  }
+  .covers button {
+    position: relative;
+    padding: 0;
+    margin-bottom: var(--s-3);
+    background: none;
+    border-radius: var(--radius);
+  }
+  .covers a {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .covers a:hover {
+    text-decoration: underline;
+  }
+  .disc {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+  .covers button:hover .disc,
+  .covers button:focus-visible .disc,
+  .on .disc {
+    opacity: 0.92;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-9);
+  }
+  .keys {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+  .wheel {
     display: flex;
-    align-items: baseline;
-    gap: var(--s-6);
   }
-  .numbers {
-    margin-left: auto;
+  .stack {
+    display: grid;
+    align-content: space-between;
+    gap: var(--s-7);
+  }
+  .three {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-9);
+  }
+  .tables {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: var(--s-7) var(--s-8);
   }
   .table {
-    grid-column: span 3;
     max-height: 320px;
     overflow: auto;
   }
   .num {
     text-align: right;
   }
-  .shape header h2 {
-    margin: 0;
-    font-size: var(--t-4);
-  }
-  h3 {
-    margin: 0 0 var(--s-4);
-    color: var(--muted);
-    display: flex;
-    gap: var(--s-5);
-  }
-  h3 a {
-    font-weight: 400;
-    font-size: var(--t-3);
-  }
-  .tempo {
-    grid-column: 1 / 9;
-  }
-  .keys {
-    grid-column: 9 / 13;
-    grid-row: 2 / 4;
-  }
-  .energy {
-    grid-column: 1 / 4;
-  }
-  .years {
-    grid-column: 4 / 9;
-  }
-  .genres {
-    grid-column: 1 / 9;
-  }
-  .genres:not(:has(+ .growth)) {
-    grid-column: 1 / -1;
-  }
-  .growth {
-    grid-column: 9 / 13;
-  }
-  .sound,
-  .files {
-    grid-column: span 4;
-  }
-  .labels {
-    grid-column: span 4;
+  @media (max-width: 1240px) {
+    .two:not(.keys) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

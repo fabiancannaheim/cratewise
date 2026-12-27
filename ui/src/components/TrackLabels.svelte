@@ -75,7 +75,7 @@
     overflow: hidden;
   }
   .chip button {
-    min-height: 24px;
+    min-height: 28px;
     padding: 0 var(--s-4);
     border: 0;
     border-radius: var(--r-full);

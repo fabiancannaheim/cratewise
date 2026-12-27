@@ -1,6 +1,6 @@
 <script lang="ts">
   import { toast } from '../lib/toast.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
   import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, LAYOUT_VERSION, upgradeLayout, type ColumnLayout } from '../lib/columns'
   import { whenJobFinishes } from '../lib/jobs.svelte'
@@ -22,8 +22,8 @@
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, FolderOpen, ListChecks, ListPlus, Network, PanelBottom,
-    PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2, X,
+    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Ellipsis, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
+    PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
   } from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
@@ -32,6 +32,7 @@
   let saved = $state<SavedView[]>([])
   let selected = $state(new Set<number>())
   let total = $state(0)
+  let counted = $state(false) // the number is known
   let reload = $state(0)
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let editIds = $state<number[] | null>(null)
@@ -49,7 +50,7 @@
     for (const k of ['sort', 'desc', 'track']) q.delete(k)
     return q.toString()
   })
-  // In the Explore view there is no list to count the tracks.
+  // In the Explore view there is no list to count the songs.
   $effect(() => {
     if (facets.now && !facets.loading) total = facets.now.total
   })
@@ -87,11 +88,11 @@
   let playing: number | undefined
   $effect(() => {
     const id = player.track?.id
-    if (id !== undefined && id !== playing && playing === detailId && playing !== undefined) openDetail({ id } as Track)
+    if (id !== undefined && id !== playing && playing === detailId && playing !== undefined) showSong(id)
     playing = id
   })
   $effect(() => {
-    ui.deck = detailId
+    ui.deck = panel && !many ? shownId : null
     return () => (ui.deck = null)
   })
 
@@ -103,7 +104,36 @@
   ] as const
   type View = (typeof VIEWS)[number]['id']
   const VIEW_KEY = 'cratewise.library-view'
-  let view = $state<View>((localStorage.getItem(VIEW_KEY) as View | null) ?? 'split')
+  let view = $state<View>((localStorage.getItem(VIEW_KEY) as View | null) ?? 'list')
+  // The song panel: the song the list stands on, or the first one.
+  let table = $state<TrackTable>()
+  let first = $state<Track | undefined>()
+  let current = $state<Track | undefined>()
+  const PANEL_KEY = 'cratewise.library-panel'
+  let panel = $state(localStorage.getItem(PANEL_KEY) !== 'off')
+  function setPanel(on: boolean) {
+    panel = on
+    localStorage.setItem(PANEL_KEY, on ? 'on' : 'off')
+    if (!on) table?.focus()
+  }
+  const shownId = $derived(detailId ?? (view === 'explore' ? null : (first?.id ?? null)))
+  const many = $derived(selected.size > 1 && view !== 'explore')
+  const beside = $derived(many || (panel && shownId !== null))
+  function step(by: 1 | -1) {
+    const was = player.playing && player.track?.id === shownId
+    const t = table?.step(by)
+    if (t && was && player.track?.id !== t.id) play(t, { list: table?.neighbours })
+  }
+  function toPanel(t: Track) {
+    openDetail(t)
+    setPanel(true)
+    void tick().then(() => document.querySelector<HTMLElement>('.side h2')?.focus())
+  }
+  function mixesWith(t: Track) {
+    if (!t.bpm || !t.key_camelot) return
+    const next = new URLSearchParams({ compatible_with: t.key_camelot, bpm_min: (t.bpm * 0.97).toFixed(1), bpm_max: (t.bpm * 1.03).toFixed(1), track: String(t.id) })
+    setParams(next)
+  }
   function setView(v: View) {
     view = v
     localStorage.setItem(VIEW_KEY, v)
@@ -134,17 +164,25 @@
 
   function openDetail(t: Track | null) {
     const next = new URLSearchParams(params)
+    current = t ?? undefined
     if (t) next.set('track', String(t.id))
     else next.delete('track')
-    replaceParams(next)
+    if (next.toString() !== params.toString()) replaceParams(next)
+  }
+
+  /** Only the number is known: the panel loads the rest. */
+  function showSong(id: number) {
+    openDetail({ id } as Track)
+    current = undefined
   }
 
   function saveLayout() {
     api.put('/api/ui-settings/library_columns', layout).catch(() => {})
   }
 
-  function onresize(id: string, width: number) {
-    layout.widths = { ...layout.widths, [id]: Math.round(width) }
+  function onresize(id: string, width?: number) {
+    const { [id]: _, ...rest } = layout.widths
+    layout.widths = width ? { ...rest, [id]: Math.round(width) } : rest
     saveLayout()
   }
 
@@ -161,6 +199,27 @@
     ;[v[i], v[j]] = [v[j], v[i]]
     layout.visible = v
     saveLayout()
+  }
+
+  /** The table shows only the columns it knows; the others keep their place at the end. */
+  function onmove(ids: string[]) {
+    layout.visible = [...ids, ...layout.visible.filter((id) => !ids.includes(id))]
+    saveLayout()
+  }
+
+  let headMenu = $state.raw<{ x: number; y: number; items: MenuItem[] } | null>(null)
+  function columnMenu(at: { x: number; y: number }, id: string) {
+    const i = layout.visible.indexOf(id)
+    headMenu = {
+      ...at,
+      items: [
+        { label: 'Move to the left', icon: ArrowLeft, onclick: () => moveColumn(id, -1), disabled: i === 0 },
+        { label: 'Move to the right', icon: ArrowRight, onclick: () => moveColumn(id, 1), disabled: i === layout.visible.length - 1 },
+        { label: 'Hide this column', icon: EyeOff, onclick: () => toggleColumn(id), disabled: layout.visible.length === 1 },
+        'separator',
+        { label: 'Usual width', icon: Columns3, onclick: () => onresize(id) },
+      ],
+    }
   }
 
   function resetColumns() {
@@ -258,15 +317,14 @@
     }
   }
 
-  function openMenu(e: MouseEvent, t: Track) {
+  function openMenu(at: { x: number; y: number }, t: Track) {
     const n = selected.size
     const many = n > 1 ? ` (${n.toLocaleString()})` : ''
     menu = {
-      x: e.clientX,
-      y: e.clientY,
+      ...at,
       items: [
         { label: 'Play', icon: Play, hint: 'Space', onclick: () => play(t) },
-        { label: 'Show details', icon: PanelBottom, hint: 'Enter', onclick: () => openDetail(t) },
+        { label: 'Show details', icon: PanelRight, hint: 'Enter', onclick: () => toPanel(t) },
         { label: `Select all ${total.toLocaleString()}`, icon: ListChecks, hint: 'Ctrl A', disabled: n >= total, onclick: selectAll },
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',
@@ -282,16 +340,34 @@
           label: `Move to quarantine…${many}`,
           icon: Archive,
           danger: true,
-          onclick: () => quarantineTracks([...selected], () => reload++),
+          onclick: () => quarantineTracks([...selected], gone),
         },
       ],
     }
   }
 
+  /** After a move to quarantine: those songs are not in the list any more. */
+  function gone() {
+    selected = new Set()
+    reload++
+  }
+
   function keydown(e: KeyboardEvent) {
     if (overlayOpen() || editIds || genreIds || aiIds || listIds) return
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
-    if (e.key === 'Escape' && detailId !== null && !typing) openDetail(null)
+    const inside = !!(e.target as HTMLElement).closest('.side')
+    if (e.key === 'Escape' && !typing && (selected.size > 1 || inside)) {
+      if (selected.size > 1) selected = new Set(detailId ? [detailId] : [])
+      table?.focus()
+    }
+    if (e.key.toLowerCase() === 'i' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) setPanel(!panel)
+    // Space plays the song in the panel (the list and buttons handle it themselves).
+    if (e.key === ' ' && !typing && beside && !many && !e.defaultPrevented && !(e.target as HTMLElement).closest('button, a, [role="slider"], [role="grid"]')) {
+      e.preventDefault()
+      const t = current?.id === shownId ? current : first?.id === shownId ? first : undefined
+      if (t) play(t, { list: table?.neighbours })
+      else document.querySelector<HTMLElement>('.side .go')?.click()
+    }
     if ((e.key === 'e' || e.key === 'E') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       editIds = [...selected]
@@ -319,16 +395,19 @@
 
 </script>
 
-<svelte:window onkeydown={keydown} />
+<svelte:window onkeydowncapture={keydown} />
 
 <h1 class="sr-only">Library</h1>
 <div class={['library', view]}>
   <header>
-    <FilterBar {params} onchange={setParams} />
-    <span class="total"><strong class="num">{total.toLocaleString()}</strong> {total === 1 ? 'track' : 'tracks'}</span>
+    <FilterBar {params} onchange={setParams} {tools} />
+  </header>
+
+{#snippet tools()}
+    <span class="total">{#if total || counted}<strong class="num">{total.toLocaleString()}</strong> {total === 1 ? 'song' : 'songs'}{/if}</span>
     <div class="seg" role="group" aria-label="View">
       {#each VIEWS as v (v.id)}
-        <button aria-pressed={view === v.id} title="{v.hint} (V)" aria-label={v.label} onclick={() => setView(v.id)}><v.icon size={15} /></button>
+        <button aria-pressed={view === v.id} title="{v.hint} (V)" aria-label={v.label} onclick={() => setView(v.id)}><v.icon size={16} /><span>{v.label}</span></button>
       {/each}
     </div>
     <Popover label="Saved views" align="right" icon>
@@ -349,6 +428,7 @@
       {#snippet face()}<span class="tool"><Columns3 size={15} /></span>{/snippet}
       {#snippet children()}
         <div class="pop">
+          <p class="muted">Drag a column’s name in the list to move it.</p>
           {#each layout.visible as id, i (id)}
             {@const name = COLUMN_BY_ID.get(id)?.label}
             <div class="line">
@@ -365,15 +445,20 @@
         </div>
       {/snippet}
     </Popover>
-  </header>
+    <button class="icon" aria-pressed={panel} aria-label="Song panel" title="Show or hide the song panel (I)" onclick={() => setPanel(!panel)}><PanelRight size={17} /></button>
+{/snippet}
 
-  {#if view !== 'list'}
-    <ExplorePanel {params} {query} {reload} full={view === 'explore'} update={change} onopen={(id) => openDetail({ id } as Track)} />
+  {#if view === 'split'}
+    <ExplorePanel {params} {query} {reload} update={change} onopen={showSong} />
   {/if}
 
-  {#if view !== 'explore'}
+  <div class={['desk', { beside }]}>
+  {#if view === 'explore'}
+    <ExplorePanel {params} {query} {reload} full update={change} onopen={showSong} />
+  {:else}
     <div class="table">
       <TrackTable
+        bind:this={table}
         {query}
         {sort}
         {desc}
@@ -381,36 +466,56 @@
         widths={layout.widths}
         bind:selected
         {reload}
-        activeId={detailId}
+        activeId={shownId}
         {onsort}
         onopen={openDetail}
         {onresize}
-        ontotal={(n) => (total = n)}
+        {onmove}
+        oncolumn={(at, c) => columnMenu(at, c.id)}
+        ontotal={(n, t) => ((total = n), (first = t), (counted = true))}
+        onplay={toPanel}
+        onadd={(t) => (listIds = selected.has(t.id) ? [...selected] : [t.id])}
         onmenu={openMenu}
         onreset={() => setParams(new URLSearchParams())}
       />
-      {#if selected.size > 1}
-        <div class="actions float" role="toolbar" aria-label="Selected tracks">
-          <strong class="num">{selected.size.toLocaleString()} selected</strong>
-          {#if selected.size < total}<button class="ghost" onclick={selectAll} title="Every track in the list (Ctrl A)">All {total.toLocaleString()}</button>{/if}
-          <button class="ghost" onclick={() => (listIds = [...selected])} title="Add to a playlist of your own (P)"><ListPlus size={14} /> Playlist…</button>
-          <button class="ghost" onclick={() => (editIds = [...selected])} title="Set artist, label, year … (E)"><Pencil size={14} /> Edit…</button>
-          <button class="ghost" onclick={() => (genreIds = [...selected])} title="Add or rule out a genre (G)"><Network size={14} /> Genre…</button>
-          <button class="ghost" onclick={reanalyze}><RotateCw size={14} /> Analyze again</button>
-          <button class="ghost" onclick={copyPaths}><ClipboardCopy size={14} /> Copy paths</button>
-          <button class="ghost" onclick={() => quarantineTracks([...selected], () => reload++)} title="Move to the quarantine folder (can be undone)"><Archive size={14} /> Quarantine…</button>
-          <button class="icon" aria-label="Clear selection" title="Clear selection" onclick={() => (selected = new Set())}><X size={15} /></button>
-        </div>
-      {/if}
     </div>
   {/if}
 
-  {#if detailId !== null}
-    <TrackDetail trackId={detailId} onclose={() => openDetail(null)} onopen={(id) => openDetail({ id } as Track)} />
+  {#if many}
+    <section class="side many" aria-label="Selected songs">
+      <h2 tabindex="-1"><span class="num">{selected.size.toLocaleString()}</span> songs selected</h2>
+      <p class="muted">What you choose here is done for all of them.</p>
+      <button class="primary big" onclick={() => (listIds = [...selected])}><ListPlus size={18} /> Add to a playlist… <kbd>P</kbd></button>
+      <button class="big" onclick={() => (editIds = [...selected])}><Pencil size={18} /> Edit details… <kbd>E</kbd></button>
+      <button class="big" onclick={() => (genreIds = [...selected])}><Network size={18} /> Set the genre… <kbd>G</kbd></button>
+      <button class="big" onclick={() => quarantineTracks([...selected], gone)}><Archive size={18} /> Move to quarantine…</button>
+      <h3>Rarely needed</h3>
+      <button class="ghost" onclick={reanalyze}><RotateCw size={16} /> Analyze again</button>
+      <button class="ghost" onclick={identifyOnline}><ScanSearch size={16} /> Identify online</button>
+      <button class="ghost" onclick={() => (aiIds = [...selected])}><Sparkles size={16} /> Ask AI about missing facts…</button>
+      <button class="ghost" onclick={copyPaths}><ClipboardCopy size={16} /> Copy paths</button>
+      <div class="end">
+        {#if selected.size < total}<button onclick={selectAll}>Select all {total.toLocaleString()} <kbd>Ctrl A</kbd></button>{/if}
+        <button class="ghost" onclick={() => ((selected = new Set()), table?.focus())}>Clear the selection</button>
+      </div>
+    </section>
+  {:else if beside && shownId !== null}
+    <div class="side">
+      <TrackDetail trackId={shownId} row={current?.id === shownId ? current : first} {reload} neighbours={table?.neighbours}
+        onclose={() => (view === 'explore' ? openDetail(null) : setPanel(false))} onopen={showSong} onstep={table ? step : undefined} onmixes={mixesWith}>
+        {#snippet actions(t)}
+          <button onclick={() => (listIds = [t.id])} title="P"><ListPlus size={16} /> Add to playlist</button>
+          <button onclick={() => (editIds = [t.id])} title="E"><Pencil size={16} /> Edit</button>
+          <button class="icon" aria-label="More for this song" title="More" onclick={(e) => ((selected = new Set([t.id])), openMenu({ x: e.clientX, y: e.clientY }, t))}><Ellipsis size={18} /></button>
+        {/snippet}
+      </TrackDetail>
+    </div>
   {/if}
+  </div>
 </div>
 
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
+{#if headMenu}<Menu {...headMenu} onclose={() => (headMenu = null)} />{/if}
 {#if editIds}<EditDialog ids={editIds} onclose={() => (editIds = null)} />{/if}
 {#if listIds}<AddToPlaylist ids={listIds} onclose={() => (listIds = null)} />{/if}
 {#if aiIds}<AskAiDialog ids={aiIds} onclose={() => (aiIds = null)} />{/if}
@@ -424,13 +529,59 @@
   }
   header {
     flex: none;
+  }
+  .desk {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .desk.beside {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 420px);
+  }
+  .side {
+    min-width: 0;
+    min-height: 0;
+    border-left: 1px solid var(--border);
+    container: song / size;
+  }
+  .many {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: var(--s-4);
-    height: var(--bar);
-    padding: 0 var(--s-5);
+    padding: var(--s-7) var(--s-6);
+    overflow: auto;
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+  }
+  .many > * {
+    flex-shrink: 0;
+    margin: 0;
+  }
+  .many button {
+    justify-content: flex-start;
+  }
+  .many kbd {
+    margin-left: auto;
+  }
+  .many h2 {
+    font-size: var(--t-5);
+    outline: none;
+  }
+  .many h3 {
+    margin-top: var(--s-5);
+    font-size: var(--t-2);
+    color: var(--muted);
+  }
+  .end {
+    display: grid;
+    gap: var(--s-3);
+    margin-top: auto;
+  }
+  @media (max-width: 1240px) {
+    .seg span {
+      display: none;
+    }
   }
   .total {
     flex: none;
@@ -482,20 +633,5 @@
     align-items: center;
     gap: var(--s-4);
     cursor: pointer;
-  }
-  .actions {
-    position: absolute;
-    left: 50%;
-    bottom: var(--s-6);
-    transform: translateX(-50%);
-    z-index: 4;
-    display: flex;
-    align-items: center;
-    gap: var(--s-1);
-    padding: var(--s-3) var(--s-3) var(--s-3) var(--s-6);
-    white-space: nowrap;
-  }
-  .actions strong {
-    margin-right: var(--s-4);
   }
 </style>

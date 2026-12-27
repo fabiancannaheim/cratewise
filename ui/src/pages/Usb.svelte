@@ -234,7 +234,7 @@
           <h2>Stick</h2>
           {#if job}<p class="error" role="alert">{job.message ?? 'The export stopped.'}</p>{/if}
       {#if sticks === null}
-        <p class="muted">Looking for USB sticks…</p>
+        {#if !error}<p class="muted">Looking for USB sticks…</p>{/if}
       {:else if !sticks.length}
         <div class="none"><Usb size={28} /><p>Plug in a USB stick. It appears here by itself.</p></div>
       {:else}

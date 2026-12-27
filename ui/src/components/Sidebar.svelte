@@ -16,6 +16,7 @@
   type Page = { page: string; label: string; count?: () => number; what?: string }
   type Item = Page & { icon: Component<{ size?: number; strokeWidth?: number }>; parts?: Page[] }
   const PAGES: Item[] = [
+    { page: 'overview', label: 'Overview', icon: LayoutDashboard },
     { page: 'library', label: 'Library', icon: Library },
     { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck, what: 'songs to check' },
     { page: 'usb', label: 'USB stick', icon: Usb },
@@ -28,7 +29,6 @@
         { page: 'tidy', label: 'Folders' },
       ],
     },
-    { page: 'overview', label: 'Overview', icon: LayoutDashboard },
     { page: 'genres', label: 'Genres', icon: Network },
   ]
   const ACTIVITY: Item = {

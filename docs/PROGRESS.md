@@ -44,10 +44,16 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 
 ## Current milestone
 
+**UI round 2, second look (2026-12-27, D-066).** The user likes the Library ("Let's keep it"). Built on their
+notes: columns are dragged, Overview first in the menu and redrawn, Duplicates and Issues in the new
+design, loading and error states everywhere. Branch `feat/ui-polish`. Waiting for the user's look.
+Next: Folders (rest of U12), then U13 Playlists and USB. New in the plan: hot cues (M34, docs/PLAN_CUES.md, D-065).
+
 **UI round 2 (2026-12-27):** the audit is in docs/UI_AUDIT.md, three working prototypes of Review and
 Library in `ui/prototypes/`. **The user chose** (D-063): steps U8 to U16 in docs/UI_PLAN.md. U8 (text sizes,
-densities, menu) and U9 (Review with undo) are built on `feat/ui-round-2`; **waiting for the user's look**, then
-U10, the Library. The other pages only got the new sizes so far, not their redesign.
+densities, menu) and U9 (Review with undo): seen by the user, "good" (2026-12-27), PR #21. U10 (Library with
+the song panel, D-064) is built on `feat/ui-library`; **waiting for the user's look**, then U11, Duplicates.
+The other pages only got the new sizes so far, not their redesign.
 
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with dialog and job.
 **The first real stick froze the player (2026-12-27); fixed after a comparison with real exports

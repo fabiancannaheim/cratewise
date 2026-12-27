@@ -157,12 +157,13 @@ Every other page follows the same way. Every page must pass the six tests in UI_
 |---|---|
 | U8 ☑ | Foundation: seven text sizes, three densities, click targets, the menu |
 | U9 ☑ | Review as questions, with a real undo (migration 0016) |
-| U10 | Library: artist and title lead, a listening panel beside the list, filters in plain words, "12 songs selected" with what can be done for all |
-| U11 | Duplicates: only what differs, the copy to keep obvious |
-| U12 | Issues and Folders |
+| U10 ☑ | Library: artist and title lead, a listening panel beside the list, filters in plain words, "12 songs selected" with what can be done for all |
+| U11 ☑ | Duplicates: the waiting songs on the left, one large beside them; only what differs, the copy to keep obvious; undo for "not duplicates" |
+| U12 ◐ | Issues ☑: one kind of problem at a time, the most serious first, undo. Folders still open |
 | U13 | Playlists, one playlist, USB stick |
 | U14 | Genres |
-| U15 | Overview |
+| U15 ☑ | Overview (moved up by the user, first in the menu): tempo coloured by energy, latest songs to play, where each genre sits in tempo, years by genre |
+| U15b ☑ | Found while reading the UI code: columns are dragged; a page whose data didn't load says so with "Try again" (six pages said "nothing here" or loaded forever); click targets of at least 28 px |
 | U16 | Activity (Jobs, History), Settings, Welcome, dialogs; then `ui/prototypes/` goes |
 
 After each step: before / after pictures, own critique, and the user's look before the next one.

@@ -2,6 +2,7 @@
 // and move demo files, so they run one after another on their own copy.
 import { cpSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { openFilter, openPart } from './pages.mjs'
 
 const rows = (page: Page) => page.getByRole('grid')
 const total = async (page: Page) => Number(await rows(page).getAttribute('aria-rowcount'))
@@ -40,7 +41,7 @@ test('search and filter, then reset', async ({ page }) => {
   await page.getByRole('button', { name: 'Reset filters' }).click()
   await expect.poll(() => total(page)).toBe(all)
 
-  await page.getByRole('button', { name: 'Tempo', exact: true }).click()
+  await openFilter(page, 'Any tempo')
   await page.getByRole('button', { name: '122–126', exact: true }).click()
   await expect.poll(() => total(page)).toBeLessThan(all)
   expect(page.url()).toContain('bpm_min=122')
@@ -52,26 +53,63 @@ test('search and filter, then reset', async ({ page }) => {
 
 test('play a track', async ({ page }) => {
   await openLibrary(page)
-  await rows(page).getByRole('gridcell').nth(3).hover() // the button shows on hover
+  await rows(page).getByRole('gridcell').nth(3).click()
   await rows(page).getByTitle('Preview').first().click()
-  const pause = page.locator('footer').getByRole('button', { name: 'Pause' })
+  const panel = page.getByRole('region', { name: 'Track' })
+  const pause = panel.getByRole('button', { name: 'Pause' })
   await expect(pause).toBeVisible()
-  const clock = page.locator('footer .time').first()
-  await expect(clock).not.toHaveText('0:00')
-  await pause.click()
+  await expect(panel.locator('.clock')).not.toHaveText(/^0:00/)
+  // It goes on while the list moves to other songs: then the bar at the bottom shows it.
+  await expect(page.locator('footer')).toHaveCount(0)
+  await rows(page).focus()
+  await page.keyboard.press('ArrowDown')
+  await page.locator('footer').getByRole('button', { name: 'Pause' }).click()
   await expect(page.locator('footer').getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  // Space plays the song the list stands on.
+  await page.keyboard.press('Escape')
+  await rows(page).focus()
+  await page.keyboard.press('Space')
+  await expect(pause).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(panel.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+})
+
+test('a question in plain words sets filters, and several songs are edited at once', async ({ page }) => {
+  await openLibrary(page)
+  const all = await total(page)
+  const warm = page.getByRole('button', { name: 'Warm-up', exact: true })
+  await warm.click()
+  await expect.poll(() => total(page)).toBeLessThan(all)
+  await expect(warm).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Peak time', exact: true }).click() // replaces it
+  await expect(warm).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Peak time', exact: true }).click()
+  await expect.poll(() => total(page)).toBe(all)
+
+  await rows(page).getByRole('gridcell').nth(3).click()
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+ArrowDown')
+  const many = page.getByRole('region', { name: 'Selected songs' })
+  await expect(many.getByRole('heading', { name: '3 songs selected' })).toBeVisible()
+  await page.keyboard.press('Control+Space')
+  await expect(many.getByRole('heading', { name: '2 songs selected' })).toBeVisible()
+  await many.getByRole('button', { name: /^Edit details/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await many.getByRole('button', { name: 'Clear the selection' }).click()
+  await expect(many).toHaveCount(0)
 })
 
 test('edit a detail, and go back to the tag', async ({ page }) => {
   await openLibrary(page, '?q=Kaltwasser')
-  await rows(page).getByRole('gridcell').nth(3).dblclick()
-  await page.getByRole('tab', { name: 'Details' }).click()
+  await rows(page).getByRole('gridcell').nth(3).click()
+  await openPart(page, 'Details')
   await page.getByRole('button', { name: 'Edit label' }).click()
   await page.getByRole('textbox', { name: 'Label' }).fill('Test Pressing')
   await page.keyboard.press('Enter')
   await expect(page.getByText('Label saved')).toBeVisible()
   await page.reload()
-  await page.getByRole('tab', { name: 'Details' }).click()
+  await openPart(page, 'Details')
   await expect(page.locator('dd').getByText('Test Pressing')).toBeVisible()
   await page.getByRole('button', { name: 'Label: back to the tag' }).click()
   await expect(page.getByText('Label: back to the tag').first()).toBeVisible()
@@ -101,7 +139,7 @@ test('hear the difference between copies, with the page keys off', async ({ page
 test('resolve a duplicate, then undo it', async ({ page }) => {
   const before = await present(page)
   await page.goto('/#/duplicates')
-  await page.getByRole('button', { name: /^Keep starred, quarantine/ }).first().click()
+  await page.getByRole('button', { name: /^Keep copy \d, quarantine/ }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Nothing is deleted')).toBeVisible()
   await dialog.getByRole('button', { name: /^Move \d+ file/ }).click()
@@ -115,12 +153,83 @@ test('resolve a duplicate, then undo it', async ({ page }) => {
   await expect(page.getByText(/put back/).first()).toBeVisible()
 })
 
+test('choose another copy, say they are no duplicates, and undo', async ({ page }) => {
+  await page.goto('/#/duplicates')
+  const stage = page.getByRole('region', { name: /copies$/ })
+  const song = await stage.getAttribute('aria-label')
+  await expect(stage.getByRole('article', { name: 'Copy 1, to keep' })).toBeVisible()
+  await page.keyboard.press('2')
+  await expect(stage.getByRole('article', { name: 'Copy 2, to keep' })).toContainText('Your choice.')
+  await page.keyboard.press('1')
+  await expect(stage.getByRole('article', { name: 'Copy 1, to keep' })).toBeVisible()
+  await page.keyboard.press('n')
+  await expect(page.getByText('Kept both: not duplicates.')).toBeVisible()
+  await expect(stage).not.toHaveAttribute('aria-label', song!)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByRole('region', { name: song! })).toBeVisible()
+})
+
+test('issues start with the most serious one; ignore and undo', async ({ page }) => {
+  await page.goto('/#/issues')
+  const main = page.getByRole('region', { name: 'Unreadable' })
+  await expect(main.getByRole('heading', { name: /^Unreadable/ })).toBeVisible()
+  await main.getByRole('button', { name: 'Ignore', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Cut off' })).toBeVisible() // the next one comes by itself
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(main).toBeVisible()
+  await page.getByRole('navigation', { name: 'Problems' }).getByRole('button', { name: /^Low bitrate/ }).click()
+  const low = page.getByRole('region', { name: 'Low bitrate' })
+  await low.getByRole('checkbox', { name: /^Select all/ }).check()
+  await expect(low.getByRole('button', { name: /^Quarantine 16/ })).toBeVisible()
+})
+
+test('move a column by dragging its name', async ({ page }) => {
+  await openLibrary(page)
+  const names = async () => (await page.getByRole('columnheader').allInnerTexts()).map((x) => x.replace(/[▲▼\s]+/g, ' ').trim()).filter(Boolean)
+  const drag = async (from: string, to: string, drop = true) => {
+    const a = (await page.getByRole('columnheader', { name: from }).boundingBox())!
+    const b = (await page.getByRole('columnheader', { name: to }).boundingBox())!
+    await page.mouse.move(a.x + 14, a.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2, b.y + 12, { steps: 8 })
+    if (!drop) await page.keyboard.press('Escape')
+    await page.mouse.up()
+  }
+  const before = await names()
+  expect(before.slice(1)).toEqual(['BPM', 'Key', 'Energy', 'Genre', 'Length'])
+  await drag('Genre', 'BPM')
+  await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
+  await expect(page.getByRole('columnheader', { name: 'Genre' })).toHaveAttribute('aria-sort', 'none') // moved, not sorted
+  await page.reload()
+  await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
+  await drag('Genre', 'Length', false) // Escape: stays
+  expect((await names())[1]).toBe('Genre')
+  // The same from its menu, for the keyboard.
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('columnheader', { name: 'Genre' }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Move to the right' }).click()
+  }
+  await expect.poll(names).toEqual(before)
+})
+
+test('a failed load says so and offers another try', async ({ page }) => {
+  for (const [hash, call] of [['duplicates', 'duplicates'], ['issues', 'issues'], ['history', 'actions'], ['playlists', 'playlists'], ['genres', 'genres'], ['library', 'tracks']]) {
+    await page.route(`**/api/${call}**`, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"Broken for the test"}' }))
+    await page.route(`**/api/${call}/**`, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"Broken for the test"}' }))
+    await page.goto(`/#/${hash}`)
+    await expect(page.locator('main').getByRole('heading', { name: 'This didn’t load' }), hash).toBeVisible()
+    await page.unrouteAll()
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByRole('heading', { name: 'This didn’t load' }), hash).toHaveCount(0)
+  }
+})
+
 test('quarantine the track that is playing', async ({ page }) => {
   await openLibrary(page, '?q=Kaltwasser')
   const before = await present(page)
   await rows(page).getByRole('gridcell').nth(3).hover()
   await rows(page).getByTitle('Preview').first().click()
-  await expect(page.locator('footer').getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(page.locator('footer, .side').getByRole('button', { name: 'Pause' })).toBeVisible()
   await rows(page).getByRole('gridcell').nth(3).click({ button: 'right' })
   await page.getByRole('menuitem', { name: /^Move to quarantine/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: /^Move \d+ file/ }).click()
@@ -155,6 +264,7 @@ test('a link into Settings scrolls the page, never the frame', async ({ page }) 
 
 test('explore: charts filter each other and the list', async ({ page }) => {
   await openLibrary(page)
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
   const all = await total(page)
   // Drag across part of the tempo chart.
   const chart = page.getByRole('region', { name: 'Explore' }).getByLabel(/^Tempo\./)
@@ -192,9 +302,8 @@ test('sound: the map shows songs that sound alike, and finds more like one', asy
 
   await page.goto('/#/library?track=3')
   const deck = page.getByRole('region', { name: 'Track' })
-  await deck.getByRole('tab', { name: 'Overview' }).click()
-  await expect(deck.getByRole('heading', { name: /Sounds like this/ })).toBeVisible()
-  await deck.getByRole('link', { name: 'Show all' }).click()
+  await openPart(page, 'Sounds like this')
+  await deck.getByRole('link', { name: 'Show all that sound alike' }).click()
   await expect(page.getByRole('button', { name: /^Sounds like “/ })).toBeVisible()
 })
 
@@ -210,7 +319,7 @@ test('moods: filter by one, then say what a track is', async ({ page }) => {
 
   await page.goto('/#/library?track=3')
   const deck = page.getByRole('region', { name: 'Track' })
-  await deck.getByRole('tab', { name: 'Mood' }).click()
+  await openPart(page, 'Mood and moment')
   const closing = deck.getByRole('button', { name: 'Closing', exact: true })
   await closing.click()
   await expect(closing).toHaveAttribute('aria-pressed', 'true')
@@ -288,7 +397,7 @@ test('make a playlist, order it, take a track out and back', async ({ page }) =>
   expect(n).toBeGreaterThan(2)
   await rows(page).getByRole('gridcell').nth(3).click()
   await page.keyboard.press('Control+a')
-  await expect(page.getByText(`${n} selected`)).toBeVisible()
+  await expect(page.getByRole('heading', { name: `${n} songs selected` })).toBeVisible()
   await page.keyboard.press('p')
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: 'Name of a new playlist' }).fill('Sunday')

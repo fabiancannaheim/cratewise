@@ -1,6 +1,7 @@
 <script lang="ts">
   // Genres (M15, PLAN_GENRES.md 7): the genre map, the editable tree, the names still to
   // map, and one page per genre (?g=id).
+  import Loading from '../components/Loading.svelte'
   import { onMount } from 'svelte'
   import { ChevronLeft, CircleDot, Orbit } from '@lucide/svelte'
   import PageHeader from '../components/PageHeader.svelte'
@@ -12,7 +13,7 @@
   import GenreOutline from '../components/GenreOutline.svelte'
   import GenreUnmapped from '../components/GenreUnmapped.svelte'
   import GenrePage from '../components/GenrePage.svelte'
-  import { api } from '../lib/api'
+  import { api, errorText } from '../lib/api'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { familySlots, genreState, loadGenres, pathOf, seriesColor, slotOf, type GenreNode } from '../lib/genres.svelte'
   import { href, navigate, replaceParams, route } from '../lib/router.svelte'
@@ -59,8 +60,14 @@
     }
   }
 
+  let failed = $state<string | null>(null)
+  function first() {
+    failed = null
+    loadGenres(true).catch((e) => (failed = errorText(e)))
+  }
+
   onMount(() => {
-    loadGenres(true)
+    first()
     counts()
     loadUniverse()
     const onEdit = () => loadUniverse()
@@ -198,7 +205,7 @@
     </div>
 
     {#if !tree}
-      <p class="muted">Loading…</p>
+      <Loading error={failed} onretry={first} rows={8} />
     {:else if tab === 'map'}
       <ChartCard
         title="Genre map"

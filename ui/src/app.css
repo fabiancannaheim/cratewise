@@ -395,14 +395,17 @@ button.link:hover:not(:disabled) {
   background: none;
   text-decoration-color: currentColor;
 }
-button.icon {
+button.icon,
+.button.icon {
+  justify-content: center;
   padding: 0;
   width: var(--control);
   height: var(--control);
   background: transparent;
   color: var(--muted);
 }
-button.icon:hover:not(:disabled) {
+button.icon:hover:not(:disabled),
+.button.icon:hover {
   background: var(--surface-3);
   color: var(--text);
 }

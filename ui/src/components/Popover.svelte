@@ -6,6 +6,7 @@
 
   let {
     label,
+    empty = label,
     value = '',
     title,
     align = 'left',
@@ -15,6 +16,8 @@
     icon = false,
   }: {
     label: string
+    /** What the button says while nothing is set, e.g. "Any tempo". */
+    empty?: string
     /** What is set, e.g. "122–126": the button then becomes a chip with a remove button. */
     value?: string
     title?: string
@@ -68,12 +71,12 @@
     class={{ icon }}
     aria-haspopup="dialog"
     aria-expanded={open}
-    aria-label={value ? `${label}: ${value}` : label}
+    aria-label={value ? `${label} ${value}` : empty}
     title={title ?? (value ? `${label}: ${value}` : undefined)}
     onclick={toggle}
   >
     {#if face}{@render face()}{:else}
-      <span class="clip">{label}{#if value}{' '}<b>{value}</b>{/if}</span>
+      <span class="clip">{#if value}{label} <b>{value}</b>{:else}{empty}{/if}</span>
       {#if !value}<ChevronDown size={12} />{/if}
     {/if}
   </button>

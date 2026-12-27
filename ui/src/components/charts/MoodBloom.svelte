@@ -104,7 +104,7 @@
   }
   button {
     position: absolute;
-    min-height: 0;
+    min-height: 28px;
     padding: 0 var(--s-1);
     border: 0;
     background: none;

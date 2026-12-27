@@ -42,7 +42,7 @@
     grid-template-columns: 1fr auto;
     gap: var(--s-1) var(--s-4);
     align-content: center;
-    min-height: 26px;
+    min-height: 30px;
     padding: 0;
     border: 0;
     background: none;

@@ -20,11 +20,13 @@ export type Column = {
   value: (t: Track) => string
   title?: (t: Track) => string
   /** Drawn as a picture / chip / meter instead of plain text (TrackTable). */
-  kind?: 'art' | 'wave' | 'key' | 'energy' | 'quality' | 'format'
+  kind?: 'art' | 'song' | 'wave' | 'key' | 'energy' | 'quality' | 'format'
 }
 
 export const COLUMNS: Column[] = [
   { id: 'art', label: 'Cover', width: 48, sort: null, align: 'center', kind: 'art', value: () => '' },
+  // Title and artist in one: what a row is about.
+  { id: 'song', label: 'Song', width: 230, sort: 'title', kind: 'song', value: (t) => t.title ?? t.filename },
   { id: 'artist', label: 'Artist', width: 142, sort: 'artist', value: (t) => t.artist ?? '' },
   { id: 'title', label: 'Title', width: 170, sort: 'title', value: (t) => t.title ?? t.filename },
   { id: 'mix', label: 'Mix', width: 122, sort: 'mix', value: (t) => t.mix ?? '' },
@@ -103,7 +105,10 @@ export const COLUMNS: Column[] = [
   { id: 'path', label: 'Path', width: 360, sort: 'path', value: (t) => t.path },
 ]
 
-export const DEFAULT_VISIBLE = [
+export const DEFAULT_VISIBLE = ['art', 'song', 'bpm', 'key', 'energy', 'genre', 'duration']
+
+/** The columns before version 4: who never changed them gets the new ones. */
+const OLD_DEFAULT = [
   'art',
   'artist',
   'title',
@@ -123,12 +128,11 @@ export const DEFAULT_VISIBLE = [
 ]
 
 /** `v`: layout version. 2 = knows the cover column, 3 = the waveform column and the narrower
- * widths of the Deck design. Older layouts get the new column once (upgradeLayout). */
+ * widths of the Deck design, 4 = title and artist in one column and fewer columns. Older layouts get the new column once (upgradeLayout). */
 export type ColumnLayout = { visible: string[]; widths: Record<string, number>; v?: number }
-export const LAYOUT_VERSION = 3
+export const LAYOUT_VERSION = 4
 
 export const COLUMN_BY_ID = new Map(COLUMNS.map((c) => [c.id, c]))
-
 
 /** A saved layout, brought up to date: columns the user removed since stay removed. */
 export function upgradeLayout(saved: Partial<ColumnLayout>): ColumnLayout {
@@ -139,5 +143,6 @@ export function upgradeLayout(saved: Partial<ColumnLayout>): ColumnLayout {
     const after = ['mix', 'title', 'artist'].map((id) => visible.indexOf(id)).find((i) => i >= 0) ?? visible.length - 1
     visible.splice(after + 1, 0, 'wave')
   }
+  if (v < 4 && visible.join() === OLD_DEFAULT.join()) return { visible: DEFAULT_VISIBLE, widths: {}, v: LAYOUT_VERSION }
   return { visible, widths: v < 3 ? {} : (saved.widths ?? {}), v: LAYOUT_VERSION }
 }

@@ -224,6 +224,12 @@
     border-bottom: 1px solid var(--border);
     transition: opacity var(--fast);
   }
+  @media (max-width: 1400px) {
+    .explore:not(.full) {
+      grid-template-columns: minmax(300px, 1fr) auto minmax(330px, 400px);
+      gap: var(--s-6);
+    }
+  }
   .explore > div,
   .shape > div,
   .pair > div {
