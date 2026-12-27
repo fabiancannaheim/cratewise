@@ -407,6 +407,7 @@ def test_api_edit_review_and_forget(client: tuple[TestClient, dict[str, int]]) -
         "tracks": review["total"],
         "genres": 0,
         "identify": 0,
+        "questions": len(c.get("/api/review/questions").json()["questions"]),
     }
     sources = {s["source"] for s in c.get("/api/value-sources").json()}
     assert "user" in sources

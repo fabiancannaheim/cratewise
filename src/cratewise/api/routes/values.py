@@ -12,7 +12,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import genres, identify, values
+from cratewise.core import genres, identify, review, values
 
 router = APIRouter(prefix="/api", tags=["values"])
 
@@ -65,7 +65,7 @@ def set_fields(body: Annotated[SetValue, Body()], conn: Conn) -> dict[str, Any]:
 
 
 @router.get("/review")
-def review(
+def review_list(
     conn: Conn,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -80,6 +80,7 @@ def review_count(conn: Conn) -> dict[str, int]:
         "tracks": values.review_count(conn),
         "genres": genres.suggestion_count(conn),
         "identify": identify.review_count(conn),
+        "questions": len(review.questions(conn)),  # what the menu shows
     }
 
 

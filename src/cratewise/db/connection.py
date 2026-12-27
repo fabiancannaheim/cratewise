@@ -38,7 +38,18 @@ def connect(db_file: Path, *, any_thread: bool = False) -> sqlite3.Connection:
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
-    """Run a block in one write transaction; roll back on any exception."""
+    """Run a block in one write transaction; roll back on any exception. Inside another
+    transaction it becomes part of that one (a failure takes back only the inner block)."""
+    if conn.in_transaction:
+        conn.execute("SAVEPOINT inner_block")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK TO inner_block")
+            conn.execute("RELEASE inner_block")
+            raise
+        conn.execute("RELEASE inner_block")
+        return
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn
