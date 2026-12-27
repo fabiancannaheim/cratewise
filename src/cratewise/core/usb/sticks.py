@@ -17,7 +17,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Extra folders offered as sticks, separated like PATH: for the tests and the demo.
+# Folders offered as sticks, separated like PATH: for the tests and the demo. Real drives are
+# left out then, so a test can never write to a stick that happens to be plugged in.
 STICKS_ENV = "CRATEWISE_STICKS"
 READABLE = {"FAT32", "FAT", "HFS+"}  # what the XDJ-1000MK2 reads
 MARKER = "cratewise-export.json"
@@ -203,7 +204,9 @@ def _linux() -> list[Volume]:
 
 
 def list_sticks(protected: Sequence[Path] = ()) -> list[Stick]:
-    volumes = {"win32": _windows, "darwin": _mac}.get(sys.platform, _linux)()
-    extra = [Path(p) for p in os.environ.get(STICKS_ENV, "").split(os.pathsep) if p]
-    volumes += [(p, p.name, "FAT32", str(p)) for p in extra if p.is_dir()]
+    if only := os.environ.get(STICKS_ENV):
+        folders = [Path(p) for p in only.split(os.pathsep) if p]
+        volumes = [(p, p.name, "FAT32", str(p)) for p in folders if p.is_dir()]
+    else:
+        volumes = {"win32": _windows, "darwin": _mac}.get(sys.platform, _linux)()
     return [s for v in volumes if (s := _describe(*v, protected)) is not None]

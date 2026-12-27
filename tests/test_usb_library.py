@@ -153,6 +153,16 @@ def _wait(client: TestClient, job_id: int) -> dict[str, object]:
     raise AssertionError("the job didn't finish")
 
 
+def test_pretend_sticks_hide_the_real_ones(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def real() -> list[tuple[Path, str, str, str]]:
+        raise AssertionError("looked at real drives")
+
+    for name in ("_windows", "_mac", "_linux"):
+        monkeypatch.setattr(sticks, name, real)
+    monkeypatch.setenv(sticks.STICKS_ENV, str(tmp_path))
+    assert [s.path for s in sticks.list_sticks()] == [str(tmp_path)]
+
+
 def test_export_through_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Two playlists sharing a song; one song only as FLAC with a WAV copy; one Rekordbox
     grid; one song missing. Then again with one playlist less."""
