@@ -101,9 +101,9 @@ def test_the_file_is_what_the_preview_showed(two: tuple[TestClient, TestClient])
     assert mira.get(url).status_code == 410  # an old preview can't be exported any more
     body = {"preview": shown["preview"], "name": "Mira"}
     assert mira.post("/api/share/file", json=body).status_code == 410
-    assert mira.get("/api/share").json() == {"name": ""}
+    assert mira.get("/api/share").json()["name"] == ""
     export(mira, "Mira")
-    assert mira.get("/api/share").json() == {"name": "Mira"}
+    assert mira.get("/api/share").json()["name"] == "Mira"
 
 
 def test_playlists_come_along_only_when_chosen(two: tuple[TestClient, TestClient]) -> None:
@@ -132,3 +132,32 @@ def test_bad_uploads(
     assert mira.post("/api/friends/open", content=b"x" * 11).status_code == 413
     assert mira.get("/api/friends").json() == []
     assert not list((tmp_path / "a" / "data" / "friend-inbox").iterdir())
+
+
+def test_the_same_through_a_shared_folder(
+    two: tuple[TestClient, TestClient], tmp_path: Path
+) -> None:
+    mira, oru = two
+    cloud = tmp_path / "cloud"
+    cloud.mkdir()
+    assert mira.get("/api/share").json()["folder"] is None  # off by default
+
+    def start(web: TestClient, name: str, folder: Path = cloud) -> Any:
+        shown = web.post("/api/share/preview", json={"genres": False}).json()["preview"]
+        body = {"preview": shown, "name": name, "folder": str(folder)}
+        return web.post("/api/share/folder", json=body)
+
+    assert start(mira, "Mira", tmp_path / "nowhere").status_code == 400
+    state = start(mira, "Mira").json()
+    assert (state["folder"], state["file"], state["genres"]) == (
+        str(cloud), "mira.cratewise-share", False,
+    )  # fmt: skip
+    (found,) = start(oru, "Oru").json()["found"]
+    assert found["name"] == "Mira"
+    fid = oru.post("/api/share/add", json={"file": found["file"]}).json()["friend"]
+    assert oru.get(f"/api/friends/{fid}/tracks").json()["total"] == 3
+    assert oru.post("/api/share/add", json={"file": "../x"}).status_code == 400
+
+    assert mira.delete("/api/share/folder").json()["was"] == "removed"
+    assert [p.name for p in cloud.iterdir()] == ["oru.cratewise-share"]
+    assert oru.post("/api/share/look").json()["gone"] == [fid]

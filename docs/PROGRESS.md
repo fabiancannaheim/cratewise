@@ -120,7 +120,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M33 Tags on the USB stick | ☑ user: the tags appear and filter on the XDJ (2026-12-27) |
 | M34 Hot cues | ◐ built, also on the stick (C4, same bytes as Rekordbox); waits for the test on the XDJ (USER_TESTS 28) |
 | Dividers, album page (D-071) | ◐ built 2026-12-27; USER_TESTS 25 |
-| M35 Share with friends | ◐ F1 to F4 built (file, storage, Friends pages, sharing by file); next F5, the shared folder (docs/PLAN_SHARE.md) |
+| M35 Share with friends | ◐ F1 to F5 built (file, storage, pages, shared folder); next F6, compare and shopping list (docs/PLAN_SHARE.md) |
 | M36 to M38 DJ sets | ☐ planned, after M35 (docs/PLAN_SETS.md) |
 | M21 Upgrade loop | ☐ |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |

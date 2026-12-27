@@ -1,12 +1,16 @@
 <script lang="ts">
   // Share my library: on the left what goes along, on the right exactly what the file will hold.
   // The file is made from the preview shown, so the two can't differ.
-  import { ArrowLeft, CircleCheck, Download, SearchX } from '@lucide/svelte'
+  import { ArrowLeft, CircleCheck, Download, FolderSync, SearchX, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText, saveFrom, type Playlist } from '../lib/api'
-  import { count, plural } from '../lib/format'
+  import { ask } from '../lib/ask.svelte'
+  import { count, date, plural } from '../lib/format'
+  import type { ShareState } from '../lib/friends.svelte'
+  import { toast } from '../lib/toast.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import FactRows from '../components/FactRows.svelte'
+  import FolderPicker from '../components/FolderPicker.svelte'
   import Loading from '../components/Loading.svelte'
 
   type Preview = { preview: string; songs: number; left_out: number; playlists: { name: string; songs: number }[] }
@@ -24,10 +28,22 @@
   let typed = $state('')
   let nameError = $state<string | null>(null)
   let nameBox: HTMLInputElement | undefined = $state()
+  let shared = $state<ShareState | null>(null)
+  let how = $state<'file' | 'folder'>('file')
+  let folder = $state('')
+  let folderError = $state<string | null>(null)
 
   onMount(() => {
-    void make()
-    api.get<{ name: string }>('/api/share').then((s) => (name ||= s.name)).catch(() => {})
+    api.get<ShareState>('/api/share').then((s) => {
+      shared = s
+      name ||= s.name
+      if (s.folder) {
+        how = 'folder'
+        folder = s.folder
+        genres = s.genres
+        ticked = s.playlists
+      }
+    }).catch(() => {}).finally(() => void make())
     api.get<Playlist[]>('/api/playlists').then((all) => (lists = all)).catch(() => {})
   })
 
@@ -57,12 +73,46 @@
     void make()
   }
 
-  async function save() {
-    if (!name.trim()) {
-      nameError = 'Your friends need a name to know you by.'
-      nameBox?.focus()
-      return
+  function named(): boolean {
+    if (name.trim()) return true
+    nameError = 'Your friends need a name to know you by.'
+    nameBox?.focus()
+    return false
+  }
+  async function start() {
+    if (!named()) return
+    saving = true
+    folderError = null
+    try {
+      shared = await api.post<ShareState>('/api/share/folder', { preview: preview!.preview, name, folder })
+      saved = true
+    } catch (e) {
+      folderError = errorText(e)
     }
+    saving = false
+  }
+  async function stop() {
+    const yes = await ask({
+      title: 'Stop sharing in this folder?',
+      text: 'Your file is removed from the folder. Friends who already have your list, and the trash of the cloud service, may still have a copy.',
+      action: 'Stop sharing',
+      danger: true,
+    })
+    if (yes === null) return
+    try {
+      const got = await api.del<ShareState & { was: 'removed' | 'later' | 'kept' }>('/api/share/folder')
+      shared = got
+      saved = false
+      if (got.was === 'removed') toast('Your file is removed from the folder')
+      else if (got.was === 'later') toast("The folder can't be reached. Your file is removed as soon as it's back.", { tone: 'info' })
+      else toast('Sharing stopped. The file in the folder is no longer yours, so it was left alone.', { tone: 'info' })
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+
+  async function save() {
+    if (!named()) return
     saving = true
     try {
       await saveFrom('/api/share/file', { preview: preview!.preview, name })
@@ -100,9 +150,33 @@
       </fieldset>
     {/if}
 
-    <button class="primary big" disabled={!preview?.songs || working || saving} onclick={save}><Download size={18} /> {saving ? 'Saving…' : working && preview ? 'Updating the preview…' : 'Save the file'}</button>
+    <div class="how">
+      <div class="seg" role="group" aria-label="How to share">
+        <button aria-pressed={how === 'file'} onclick={() => ((how = 'file'), (saved = false))}>As a file</button>
+        <button aria-pressed={how === 'folder'} onclick={() => ((how = 'folder'), (saved = false))}>In a shared folder</button>
+      </div>
+      {#if how === 'folder'}
+        {#if shared?.folder}
+          <p class="at"><FolderSync size={18} /><span><b class="path">{shared.folder}</b><span class="muted small">{#if shared.written_at}Your file there is from {date(shared.written_at)}. It stays up to date while Cratewise is open.{/if}</span></span></p>
+          {#if shared.error}<p class="at"><TriangleAlert size={18} class="warn" /><span>{shared.error}</span></p>{/if}
+        {:else}
+          <p class="muted small">Choose a folder that kDrive, Dropbox or a similar program syncs with your friends. Cratewise keeps your file there up to date and finds theirs. Everybody with access to the folder can read and replace what's in it.</p>
+          <FolderPicker bind:value={folder} />
+        {/if}
+        {#if folderError}<p class="bad" role="alert">{folderError}</p>{/if}
+      {/if}
+    </div>
+
+    {#if how === 'file'}
+      <button class="primary big" disabled={!preview?.songs || working || saving} onclick={save}><Download size={18} /> {saving ? 'Saving…' : working && preview ? 'Updating the preview…' : 'Save the file'}</button>
+    {:else}
+      <button class="primary big" disabled={!preview?.songs || working || saving || !folder.trim()} onclick={start}><FolderSync size={18} /> {saving ? 'Saving…' : working && preview ? 'Updating the preview…' : shared?.folder ? 'Update what I share' : 'Start sharing here'}</button>
+      {#if shared?.folder}<button onclick={stop}>Stop sharing…</button>{/if}
+    {/if}
     <div role="status">
-      {#if saved}
+      {#if saved && how === 'folder'}
+        <p class="done"><CircleCheck size={18} /> <span>Your library is in the folder. Friends who use the same folder find it on their Friends page.</span></p>
+      {:else if saved}
         <p class="done"><CircleCheck size={18} /> <span>Saved in your Downloads folder. Send it to your friends; they open it on their Friends page.</span></p>
       {/if}
     </div>
@@ -219,6 +293,35 @@
     flex: none;
     margin-top: var(--s-1);
     color: var(--ok);
+  }
+  .how {
+    display: grid;
+    gap: var(--s-5);
+  }
+  .how p {
+    margin: 0;
+  }
+  .how .seg {
+    justify-self: start;
+  }
+  .at {
+    display: flex;
+    gap: var(--s-4);
+  }
+  .at :global(svg) {
+    flex: none;
+    color: var(--muted);
+  }
+  .at :global(.warn) {
+    color: var(--warn);
+  }
+  .path,
+  .at .small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .path {
+    font-weight: 600;
   }
   .small {
     font-size: var(--t-2);

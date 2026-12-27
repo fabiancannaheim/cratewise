@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -175,3 +177,23 @@ def test_links_are_not_followed(mira: Person, oru: Person, folder: Path, tmp_pat
         pytest.skip("this computer allows no links")
     mira.share(folder)
     assert mira.status()["found"] == []
+
+
+def test_the_round_in_the_background(mira: Person, oru: Person, folder: Path) -> None:
+    mira.share(folder)
+    oru.share(folder)
+    sf.add(oru.conn, "Mira.cratewise-share")
+    mira.song("Two")
+    db = Path(str(mira.conn.execute("PRAGMA database_list").fetchone()[2]))
+    stopping = threading.Event()
+    t = threading.Thread(target=sf.rounds, args=(db, stopping))
+    t.start()
+    for _ in range(100):
+        if len(share.read(folder / "Mira.cratewise-share")[1].songs) == 2:
+            break
+        time.sleep(0.05)
+    stopping.set()
+    t.join(10)
+    assert not t.is_alive()
+    sf.look(oru.conn)
+    assert oru.known() == {"Mira": 2}

@@ -35,6 +35,22 @@ export type Facts = {
   isrc?: string | null
 }
 
+/** My name, and the shared folder if I use one. */
+export type ShareState = {
+  name: string
+  folder: string | null
+  file: string | null
+  written_at: string | null
+  error: string | null
+  genres: boolean
+  playlists: number[]
+  found: { file: string; name: string; songs: number; updated: string }[]
+  problems: { file: string; friend: number | null; why: string; since: string }[]
+  /** Friends whose file is no longer in the folder. */
+  gone: number[]
+  remove_later: number
+}
+
 export const FILE_END = '.cratewise-share'
 
 type Read = { friend: number | null; state: 'new' | 'updated' | 'same' | 'older' | 'refused'; songs?: number; why?: string }
