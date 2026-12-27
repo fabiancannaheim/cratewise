@@ -1200,6 +1200,12 @@ Decision:
 - `pdb.problems` refuses a database with a long text in the wrong place. It finds the fault in both
   sticks that froze and nothing in the real exports.
 - The writer is compared with real exports row by row, not only with an empty one.
+- **Rows had no spare room.** Rekordbox gives a track, artist or album row every text in steps of 4 bytes
+  and 4 bytes more; true for all 7,000 such rows of the real exports. Ours were packed tight. A track
+  without any text gets 224 bytes by this rule, exactly the limit below which rekordlib's authors saw
+  players crash. So this may be a second cause. `pdb.problems` now checks it as well.
+- Every row of six real exports, written again by us, now differs only in checksums, two numbers that change
+  with each Rekordbox installation, play counts, ISRC and similar notes.
 - **Names have 48 letters at most**, ending included, for files and folders. No name of the 4,192 exported
   tracks we could look at is longer; ours had up to 109. We don't know that a player minds, so this
   only removes a difference. Tracks with a longer name on a stick are copied again once.
