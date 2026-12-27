@@ -409,7 +409,7 @@
     bottom: 0;
     width: 3px;
     margin-left: -1px;
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
     pointer-events: none;
   }
   .play {
