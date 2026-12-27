@@ -136,8 +136,10 @@ exact locations are on the **Settings** page (section "Tools and files"):
 **Backup:** quit Cratewise, then copy the database file (`cratewise.sqlite3`) somewhere
 safe. It holds all analysis results, your decisions (keepers, ignored issues) and the
 History needed to undo quarantine moves. Cratewise also makes an automatic copy
-(`cratewise.sqlite3.bak-…`) next to it before each database upgrade. To restore, quit
-Cratewise and copy the file back.
+(`cratewise.sqlite3.bak-…`) next to it before each database upgrade, and one a day in the
+folder `backups` (the newest five; same drive, so still copy one elsewhere now and then).
+To restore, quit Cratewise, delete `cratewise.sqlite3-wal` and `cratewise.sqlite3-shm` if
+they are there, and copy the backup over `cratewise.sqlite3`.
 
 **Uninstall:** delete the app folder, and the data folders above if you don't want to
 keep the analysis.

@@ -1139,7 +1139,7 @@ faults. USER_TESTS 13 asks for the first real ones.
 - Fixed on the way: a damaged file that was moved or renamed no longer counts as fine.
 
 ## D-058 USB export: the stick that froze the player, and a check against real exports
-2026-12-27 · accepted (hardware test of the fix open). Corrects D-039 and D-046.
+2026-12-27 · accepted, but **the cause named here was wrong**: the player froze again. See D-060.
 Context: the user's first real export (64 tracks) froze their XDJ-1000MK2 as soon as it was plugged in.
 What the stick showed: the player had made its own folders and changed the database's header (counter
 one higher, lowest bit of the field before it cleared), and nothing else. So it most likely stopped in
@@ -1159,3 +1159,44 @@ Decision:
 - Covers keep their number at a re-export, so one the earlier database points at never changes.
 - A stick written before is repaired by exporting again; the music isn't copied again.
 Still different: no `exportExt.pdb`, no `*SETTING.DAT`. Older exports lack them too.
+
+## D-059 Findings of the review: what happens when things go wrong
+2026-12-27 · accepted. The user asked for a search for faults, then for the fixes.
+- **Copies are only removed while the copy to keep is there.** Checked in the plan and again right
+  before each file: known as present, and the file exists. Before, a group whose keeper was deleted or
+  on an unplugged drive lost all its other copies to quarantine.
+- **A move to another drive waits until the copy is really on it** (`fsync`) before the original goes.
+- **History lists every action,** not the newest 200: what isn't listed can't be undone in the app.
+- **A clean-up that ends before it began frees its files at once,** not at the next start.
+- **A file that crashes the analysis is found and left out.** The tracks that were under way are tried
+  again one at a time. After 10 crashes without one success the job stops: then it isn't the files.
+  "Retry failed" tries them again. With `workers = 1` the analysis runs inside the app, without this.
+- **A scan or analysis goes on by itself after the app was closed.** Once: after a crash the user
+  resumes it. Other jobs need a stick, the internet or money, so they wait on Jobs.
+- **One program per library** (`core/instance.py`, a lock on `cratewise.lock` in the data folder).
+  `cratewise scan`, `analyze` and `roots remove` say so while the app is open.
+- **A moved file with another date keeps its results;** file info and tags are read again. A new date at
+  the same place still counts as an edit, because the hash only samples three parts of a file.
+- **Writes wait 30 s for each other** instead of 5, and a progress number that can't be written is skipped.
+- **A copy of the database once a day** in `backups` in the data folder, the newest 5. Not when the drive
+  would have under 1 GB left. It is on the same drive, so it helps against mistakes, not a dead drive.
+
+## D-060 USB export: long texts start on a multiple of 4
+2026-12-27 · accepted (hardware test open). Corrects D-058, D-046 and D-039.
+Context: the second stick, written with the fixes of D-058, froze the XDJ-1000MK2 as well.
+- **The fault:** a text over 126 letters, or with any letter outside ASCII (ü, é), is stored in a long
+  form, and that has to start on a multiple of 4 bytes. Ours started right behind the text before it.
+  Both sticks that froze the player had such texts among the tracks, artists and albums.
+- **Why we believe it this time:** in the real exports looked at, one of them a stick that works on the
+  user's own players, every one of about 1,600 long texts keeps the rule, and the zeros before them explain
+  the place of all 88,000 track texts. Others tested it on hardware: two XDJ-700 loaded an aligned
+  stick and froze on the same one unaligned (rbxport issue 483), and a CDJ-2000 stopped freezing with
+  the same fix (DjManager issue 3). On the XDJ-1000MK2 itself it isn't proven until the user tries it.
+- **Why it was missed:** the exports compared byte for byte in D-046 and D-058 had no such text, and
+  reading our own file back works with any start.
+- Also as in Rekordbox now: which rows of a page were written last, the order of the fixed tables, and the
+  short form up to 126 letters (123 before). None of these is known to matter.
+Decision:
+- `pdb.problems` refuses a database with a long text in the wrong place. It finds the fault in both
+  sticks that froze and nothing in the real exports.
+- The writer is compared with real exports row by row, not only with an empty one.

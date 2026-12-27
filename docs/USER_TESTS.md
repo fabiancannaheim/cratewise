@@ -6,7 +6,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 | # | What | Needs | Status |
 |---|---|---|---|
 | 1 | M12 Identify online | AcoustID keys | open |
-| 2 | M18 USB stick on the XDJ-1000MK2 | empty FAT32 stick, the player | **first try froze the player** (2026-12-27); fixed (D-058), second try open |
+| 2 | M18 USB stick on the XDJ-1000MK2 | empty FAT32 stick, the player | **two tries froze the player** (2026-12-27); fixed (D-060), third try open |
 | 3 | M4 BPM and key against Rekordbox | Rekordbox, about 20 tracks | partly done: 11 tracks on 2026-12-24, BPM 11 of 11 |
 | 4 | M9 Playlist matching | one real Spotify playlist | open |
 | 5 | The desktop app on your PC (Checkpoint 2) | 10 minutes | open |

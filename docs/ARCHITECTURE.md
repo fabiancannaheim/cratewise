@@ -176,7 +176,10 @@ after; see CLEANUP.md for crash safety.
   main process writes to the DB in batches (e.g. every 50 tracks) in one transaction.
 - Job state (`jobs` table) is persisted: status, totals, done count, errors count,
   started/finished. On restart, interrupted jobs are shown as "interrupted" and can be
-  resumed; resuming simply re-runs the pipeline, which skips work already done.
+  resumed; resuming simply re-runs the pipeline, which skips work already done. A scan or
+  analysis that ran when the app was closed normally goes on by itself (D-059).
+- One program at a time works on a library: a lock on `cratewise.lock` in the data folder.
+- A track that crashes its worker process is found, marked `failed` and left out (D-059).
 - Progress is pushed to the UI with Server-Sent Events (`/api/jobs/stream`).
 - Pause/cancel are cooperative (checked between tracks).
 - On Windows, `ProcessPoolExecutor` uses spawn: all worker functions must be top-level

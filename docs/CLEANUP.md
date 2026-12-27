@@ -127,6 +127,9 @@ that end up empty are removed, the music folders themselves never. Undo moves a 
 if it is still that track and its old music folder is still one. Refused as main folder: a whole
 drive, the quarantine, a link into a music folder, and folders scans skip.
 
+**A group is only resolved while its keeper is there** (known as present, and the file exists),
+checked in the plan and again before each file. Otherwise its copies stay (D-059).
+
 **Resolving a duplicate group** = quarantine all non-keepers in one batch, mark group
 `resolved`.
 
