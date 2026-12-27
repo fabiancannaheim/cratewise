@@ -1,6 +1,7 @@
 // Library table columns. `sort` is the API's sort name (null = not sortable).
 
 import type { Track } from './api'
+import { counts } from './cues.svelte'
 import * as f from './format'
 import { showKey } from './keys'
 
@@ -72,6 +73,7 @@ export const COLUMNS: Column[] = [
   { id: 'added', label: 'Added', width: 82, sort: 'added', value: (t) => f.fileDate(t.mtime_ns) },
   // Off by default:
   { id: 'genre_tag', label: 'Genre tag', width: 120, sort: 'genre_tag', value: (t) => t.genre_tag ?? '' },
+  { id: 'cues', label: 'Cues', width: 52, sort: 'cues', align: 'right', value: (t) => (counts.of[t.id] ? String(counts.of[t.id]) : '') },
   { id: 'album', label: 'Album', width: 160, sort: 'album', value: (t) => t.album ?? '' },
   {
     id: 'energy',

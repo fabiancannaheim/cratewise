@@ -68,3 +68,15 @@ def test_no_grid_without_music() -> None:
     noise = np.random.default_rng(3).standard_normal(R * 30).astype(np.float32) * 0.3
     g = grid.find(noise, R, 120.0)
     assert g is None or g.confidence < 0.6
+
+
+@pytest.mark.parametrize("bpm", [100.0, 108.0, 124.0, 128.0, 174.0])
+def test_a_file_cut_on_its_first_beat_keeps_it(bpm: float) -> None:
+    """Measured a few ms before 0, the first beat was dropped and the bar counted from the
+    second one."""
+    x = synth(bpm, 0.0, one_at=0)
+    g = grid.find(x, R, bpm)
+    assert g is not None
+    beats = g.beats(len(x) / R)
+    assert beats[0].time_s <= 0.01 and beats[0].beat_in_bar == 1
+    assert abs(beats[1].time_s - 60 / bpm) <= 0.01

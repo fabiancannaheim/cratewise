@@ -48,6 +48,7 @@ SORTS: dict[str, str] = {
     "valence": "t.valence",
     "voice": "t.voice",
     "added": "t.mtime_ns",  # file date on disk (see stats.year_added)
+    "cues": "nullif((SELECT count(*) FROM cues c WHERE c.track_id = t.id), 0)",
     "id": "t.id",
 }
 
@@ -76,6 +77,7 @@ class TrackQuery:
     has_issues: bool | None = None
     in_duplicates: bool | None = None
     not_analyzed: bool | None = None
+    has_cues: bool | None = None
     year_min: int | None = None
     year_max: int | None = None
     label: str | None = None
@@ -169,6 +171,11 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
             ("NOT " if query.not_analyzed else "")
             + "EXISTS (SELECT 1 FROM analysis_runs r WHERE r.track_id = t.id"
             " AND r.analyzer = 'tempo_key' AND r.status = 'ok')"
+        )
+    if query.has_cues is not None:
+        where.append(
+            ("" if query.has_cues else "NOT ")
+            + "EXISTS (SELECT 1 FROM cues c WHERE c.track_id = t.id)"
         )
     if query.year_min is not None:
         where.append("t.year >= ?")

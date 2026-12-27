@@ -66,6 +66,7 @@ Spotify. Not necessarily a programmer.
 | 3c | Better files (accepted, docs/PLAN_UPGRADE.md, D-041) | M19 proof you can see and hear (cutoff, confidence, spectrogram, "listen above the cutoff", A/B); M20 club check (cut-off downloads, bass lost in mono, clicks, dropouts, long silences, quiet tracks; "check this playlist"); M21 upgrade loop (spot the bought file, same recording?, really better?, swap into playlists, quarantine the old one, before/after), after the whole Enrich plan |
 | 3d | Cues (planned, docs/PLAN_CUES.md, D-065) | M34: set hot cues, memory points and loops on a large waveform, by ear and snapped to the beat; the export writes them, so the player's buttons A to H work without Rekordbox |
 | 3e | Friends (proposed, docs/PLAN_SHARE.md, D-070) | M35: share the facts about my songs, never audio, as a file or through a synced folder; browse and compare friends' libraries |
+| 3f | Sets (planned, docs/PLAN_SETS.md, D-073) | M36 choose and order songs for a set; M37 hear the transitions; M38 a page for sets, with what the player's history says was played |
 | 4 | Flow | Inbox folder workflow (rename, tag, dedupe, file), tag writing, Rekordbox XML playlist export (smart playlists by genre/mood/BPM) |
 | 5 | Connect | Beatport/Bandcamp shopping list, further integrations (Discogs/MusicBrainz moved to version 3; writing the repaired tags is version 4) |
 | 6 | Play | Set builder (M32 suggests an order for a playlist, D-061; next-track suggestions open), backup/USB sync helper |

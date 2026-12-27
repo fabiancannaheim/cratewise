@@ -40,7 +40,10 @@
   const ready = $derived(copies.filter((c) => found[c.id]))
   // The same filter and the same seconds for every copy, or it wouldn't be a fair comparison.
   const above = $derived(ready.length ? Math.min(...ready.map((c) => found[c.id].above_hz)) : 16000)
-  const start = $derived(ready.length ? found[ready[0].id].start_s : 0)
+  // … and a moment that even the shortest copy has.
+  const start = $derived(
+    ready.length ? Math.max(0, Math.min(found[ready[0].id].start_s, ...ready.map((c) => Math.floor(found[c.id].seconds) - 20))) : 0,
+  )
   const khz = (hz: number) => (hz / 1000).toFixed(hz % 1000 ? 1 : 0)
 
   $effect(() => {

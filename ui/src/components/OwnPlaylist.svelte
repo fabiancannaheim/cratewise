@@ -2,7 +2,9 @@
   // One playlist the user made (M22): play it, put it in order, take tracks out.
   // Ordering uses pointer events: the desktop window keeps the browser's own drag and drop
   // for files. With the keyboard: focus the grip, then arrow up / down.
-  import { Download, Ellipsis, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
+  import { MapPin, Download, Ellipsis, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
+  import HasCues from './cues/HasCues.svelte'
+  import { openCues } from '../lib/cues.svelte'
   import { api, download, errorText, type MatchedItem, type PlaylistDetail } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
@@ -194,6 +196,7 @@
   let menu = $state<{ x: number; y: number } | null>(null)
   const more = $derived<MenuItem[]>([
     { label: 'Export for Rekordbox', icon: Download, onclick: exportM3u8, disabled: !here.length },
+    { label: 'Set cues in these songs', icon: MapPin, onclick: () => openCues(here[0].match.track!.id, here.map((it) => it.match.track!.id)), disabled: !here.length },
     { label: 'Rename…', icon: Pencil, onclick: rename },
     'separator',
     { label: 'Delete the playlist', icon: Trash2, onclick: destroy, danger: true },
@@ -253,6 +256,7 @@
           <div class="title">
             {#if t}<a href={href('library', { track: t.id })}>{it.title}</a>{:else}{it.title}{/if}
             {#if it.mix}<span class="muted">{it.mix}</span>{/if}
+            <HasCues id={t?.id} />
           </div>
           <div class="muted artist">{it.artist ?? ''}{#if !t}{' '}· <span class="tone-warn">not in your library any more</span>{/if}</div>
         </div>

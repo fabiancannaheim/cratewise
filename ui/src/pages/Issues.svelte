@@ -1,6 +1,8 @@
 <script lang="ts">
   // Files that need attention, one kind of problem at a time, the most serious first (D-030,
   // UI_PLAN U12): what it means, what to do, and the songs, each to be heard where it matters.
+  import Splitter from '../components/Splitter.svelte'
+  import { paneWidth } from '../lib/panes.svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import EmptyState from '../components/EmptyState.svelte'
@@ -323,7 +325,7 @@
       text={status === 'open' ? 'Every file is fine. New problems show up here after the next scan or analysis.' : undefined}
     />
   {:else}
-  <div class="desk">
+  <div class="desk" style:--list={paneWidth('problems', 'clamp(210px, 19vw, 280px)', 180, 620)}>
     <nav aria-label="Problems">
       {#each visibleKinds as k (k.kind)}
         <button class={{ on: kind === k.kind }} aria-current={kind === k.kind ? 'true' : undefined} onclick={() => go({ kind: k.kind })}>
@@ -334,6 +336,7 @@
         <Layers size={18} /><span class="clip">All together</span><span class="num">{f.count(status === 'open' ? totalOpen : totalIgnored)}</span>
       </button>
     </nav>
+    <Splitter name="problems" label="Width of the list of problems" sizes="before" min={180} rest={620} />
 
     <section class="main" aria-label={current?.label ?? 'All together'}>
       <header>
@@ -468,8 +471,8 @@
   .desk {
     flex: 1;
     display: grid;
-    grid-template-columns: clamp(210px, 19vw, 280px) minmax(0, 1fr);
-    gap: var(--s-8);
+    grid-template-columns: var(--list) 1px minmax(0, 1fr);
+    gap: var(--s-6);
     min-height: 0;
   }
   nav {

@@ -319,3 +319,26 @@ def test_parse_year(text: str | None, year: int | None) -> None:
 )
 def test_parse_bpm(text: str, bpm: Any) -> None:
     assert parse_bpm(text) == bpm
+
+
+def test_place_on_the_album(tmp_path: Path) -> None:
+    import subprocess
+
+    from cratewise.core.binaries import find_tool
+
+    ffmpeg = find_tool("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("no ffmpeg")
+    for ext in ("mp3", "flac", "m4a"):
+        p = tmp_path / f"song.{ext}"
+        subprocess.run(
+            [str(ffmpeg), "-v", "error", "-f", "lavfi", "-i", "sine=duration=1",
+             "-metadata", "track=7/12", "-metadata", "disc=2", str(p)],
+            check=True,
+        )  # fmt: skip
+        extra = run(Tags(), p).extra
+        assert (ext, extra.get("track_no"), extra.get("disc_no")) == (ext, 7, 2)
+    named = tmp_path / "04 - Artist - Title.mp3"
+    shutil.copy2(tmp_path / "song.mp3", named)
+    ID3(named).delete()
+    assert run(Tags(), named).extra["track_no"] == 4

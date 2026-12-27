@@ -72,8 +72,9 @@ is built and tested. Tick them off or just tell Claude what happened.
     one track you answered on the test copy: is its genre still there?
 16. **A suggested order.** Open one of your own playlists → "Suggest an order…" → Peak. Would you play it
     like that? Which transition is wrong, and why? Undo puts the old order back.
-17. **Tags on the stick, only after a stick without tags works.** USB → tick "With tags" → export. On the
-    player: hold TRACK FILTER for over a second. Are the tags there, and does choosing one filter the list?
+17. **Tags on the stick.** ☑ Works on the XDJ-1000MK2 (2026-12-27). USB → tick "With tags" → export. On the
+    player: open a playlist, then hold TRACK FILTER for over a second. (Not TAG LIST: that is the player's own list of
+    marked songs, manual p. 30 and 31. The stick with tags loads, 2026-12-27.) Are the tags there, and does choosing one filter the list?
 18. **The new Review.** Answer about 20 questions with the keyboard only, without reading any help. Where did
     you hesitate? Undo a few (Z). In a group: T, take some out with X, Enter. Settings → Text and spacing: which
     of the three do you keep?
@@ -89,3 +90,8 @@ is built and tested. Tick them off or just tell Claude what happened.
     Unknown names: answer five. Was the first guess right?
 24. **Folders, Activity, Settings.** Folders → "Show what would move": is the picture clear enough to say yes or no?
     Settings: find the text size, and where to connect Spotify, without searching.
+25. **Dividers and albums.** Library: drag the line left of the song panel, then double-click it. Is it still as you
+    left it after a restart? Run "Look for new music" once, then click an album name in the song panel. Are all your
+    songs of it there, in the right order, and none that doesn't belong?
+26. **Set cues.** Library: click a song, "Set cues". Play, press 1 to 8 (hot cue A to H) and M (memory point). Do the
+    cues sit exactly on the beat you hear? Try a playlist: "…" → "Set cues in these songs", then N for the next song.

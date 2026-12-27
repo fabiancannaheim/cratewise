@@ -32,7 +32,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from cratewise.core import own_playlists, values
+from cratewise.core import cues, own_playlists, values
 from cratewise.db import transaction, utc_now
 from cratewise.paths import is_under, long_path, path_key
 
@@ -660,6 +660,8 @@ def _resolve_groups(conn: sqlite3.Connection, batch_id: str) -> int:
                     # The user's edits on the removed copies move to the keeper (D-035).
                     values.inherit_to_keeper(conn, gid)
                     own_playlists.swap_to_keeper(conn, gid)
+    # Compares the sound of the files, so not inside the transaction.
+    cues.take_over(conn, _batch_groups(conn, batch_id))
     return resolved
 
 
@@ -756,6 +758,7 @@ def _finish_restore(conn: sqlite3.Connection, r: sqlite3.Row, target: Path) -> N
             )
         # What its resolve copied to the keeper goes again; the group is open again.
         values.drop_inherited(conn, tid)
+        cues.drop_inherited(conn, tid)
         own_playlists.swap_back(conn, tid)
         conn.execute(
             """UPDATE duplicate_groups SET status='open', updated_at=? WHERE status='resolved'

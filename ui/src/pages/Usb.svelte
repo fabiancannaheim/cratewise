@@ -288,7 +288,7 @@
             <button class="primary big" disabled={!ready} onclick={start}><Usb size={18} /> {preview?.tracks ? `Export ${plural(preview.tracks, 'song')}` : 'Export'}</button>
             {#if !usb.picked.length}<span class="muted">Choose a playlist first.</span>{:else if !stick && sticks?.length}<span class="muted">Choose a stick first.</span>{/if}
           </div>
-          <p class="muted small">New and not yet proven on a real player: try the stick before a gig.</p>
+          <p class="muted small">Tried on an XDJ-1000MK2. Still, try every new stick before a gig.</p>
 
           {#if preview}
             {@render names(`${plural(preview.swapped.length, 'song')}: your best file won't play on this player (FLAC, ALAC), so another copy is used`, preview.swapped)}
@@ -298,7 +298,7 @@
           {#if usb.picked.length}<ClubCheck playlists={usb.picked} />{/if}
           <label class="tags">
             <input type="checkbox" checked={usb.tags} onchange={(e) => setTags(e.currentTarget.checked)} />
-            <span>With tags <span class="muted small">Genre, mood, time of day and set role, for the Track Filter on the player. Nobody has tried this on a player yet: export without tags first, and see that the stick works.</span></span>
+            <span>With tags <span class="muted small">Genre, mood, time of day and set role. On the player, open a list of songs and hold TRACK FILTER for over a second to choose. (TAG LIST is something else: songs you mark on the player itself.)</span></span>
           </label>
         {/if}
       </section>

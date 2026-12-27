@@ -2,7 +2,7 @@
 // and move demo files, so they run one after another on their own copy.
 import { cpSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { openFilter, openPart } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
 
 const rows = (page: Page) => page.getByRole('grid')
 const total = async (page: Page) => Number(await rows(page).getAttribute('aria-rowcount'))
@@ -127,6 +127,13 @@ test('hear the difference between copies, with the page keys off', async ({ page
   await expect(high.first()).toHaveAttribute('aria-pressed', 'true')
   await high.last().click()
   await expect(high.first()).toHaveAttribute('aria-pressed', 'false')
+  for (const button of [high.last(), high.first(), ...(await dialog.getByRole('button', { name: 'Everything' }).all())]) {
+    if ((await button.getAttribute('aria-pressed')) === 'true') await button.click()
+    const answer = page.waitForResponse(/proof\.wav/)
+    await button.click()
+    expect((await answer).status()).toBe(200)
+  }
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
   await dialog.getByRole('heading', { name: 'Hear the difference' }).click() // focus off the buttons
   await page.keyboard.press('Enter') // would resolve the group behind the dialog
   await page.keyboard.press('n')
@@ -592,4 +599,101 @@ test('activity: look for new music', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: 'no changes' }).first()).toBeVisible()
   await page.getByRole('button', { name: 'More to start' }).click()
   await expect(page.getByRole('menuitem', { name: 'Try failed songs again' })).toBeVisible()
+})
+
+test('the song panel, the lists and the menu take the width I drag them to', async ({ page }) => {
+  await openLibrary(page)
+  const line = page.getByRole('separator', { name: 'Width of the song panel' })
+  const width = async () => Number(await line.getAttribute('aria-valuenow'))
+  const normal = await width()
+  const box = (await line.boundingBox())!
+  await page.mouse.move(box.x, 400)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 60, 400)
+  await page.mouse.move(box.x - 120, 400)
+  await page.mouse.up()
+  await expect.poll(width).toBe(normal + 120)
+  await page.reload() // remembered
+  await expect.poll(width).toBe(normal + 120)
+  await line.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(width).toBe(normal + 96)
+  await page.keyboard.press('End') // the list keeps its room
+  expect((await rows(page).boundingBox())!.width).toBeGreaterThan(470)
+  await line.dblclick()
+  await expect.poll(width).toBe(normal)
+
+  const menu = page.getByRole('separator', { name: 'Width of the menu' })
+  const before = Number(await menu.getAttribute('aria-valuenow'))
+  await menu.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(menu).toHaveAttribute('aria-valuenow', String(before + 24))
+  await page.keyboard.press('Enter')
+  await expect(menu).toHaveAttribute('aria-valuenow', String(before))
+  for (const [where, name] of [['duplicates', 'Width of the list of songs'], ['issues', 'Width of the list of problems']]) {
+    await page.goto(`/#/${where}`)
+    const list = page.getByRole('separator', { name })
+    await expect(list).not.toHaveAttribute('aria-valuenow', '0') // measured once it stands
+    const was = Number(await list.getAttribute('aria-valuenow'))
+    await list.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(list).toHaveAttribute('aria-valuenow', String(was + 24))
+  }
+})
+
+test('an album shows its songs in order and plays from the first', async ({ page }) => {
+  await openLibrary(page)
+  await openAlbum(page)
+  const songs = page.getByRole('list', { name: 'Songs of Night Ferry' }).getByRole('listitem')
+  await expect(songs).toHaveCount(4) // the fifth is a WAV, which names no album
+  const numbers = (await songs.locator('.num:first-child').allTextContents()).map(Number)
+  expect(numbers[0]).toBeGreaterThan(0)
+  expect(numbers).toEqual([...numbers].sort((a, b) => a - b))
+  await expect(songs.filter({ hasText: 'Paper Lanterns' })).toContainText('2 copies')
+  await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(songs.first()).toHaveClass(/sounds/)
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(rows(page)).toBeVisible()
+})
+
+test('cues are set, moved, named, looped and undone with the keyboard, and are still there later', async ({ page }) => {
+  await openLibrary(page)
+  await openCues(page)
+  const pads = page.getByRole('region', { name: 'Hot cues' })
+  await page.keyboard.press('Shift+Digit1')
+  await page.keyboard.press('Shift+Digit2') // left over from an earlier run
+  await expect(pads.getByRole('button', { name: 'A Set hot cue here' })).toBeVisible()
+  await page.keyboard.press('ArrowRight') // no cue chosen: the song moves
+  await page.keyboard.press('Digit2')
+  const b = pads.getByRole('button', { name: /^B .*play hot cue/ })
+  await expect(b).toBeVisible()
+  const first = await b.getAttribute('aria-label')
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect(b).not.toHaveAttribute('aria-label', first!)
+  const edit = page.getByRole('region', { name: 'Hot cue B' })
+  await edit.getByRole('button', { name: 'Drop' }).click()
+  await edit.getByRole('button', { name: '8 beats', exact: true }).click()
+  await expect(b).toHaveAttribute('aria-label', /Drop/)
+  await page.keyboard.press('m')
+  await expect(page.getByRole('button', { name: /^Memory point .*at/ })).toHaveCount(1)
+  await page.keyboard.press('z')
+  await expect(page.getByRole('button', { name: /^Memory point .*at/ })).toHaveCount(0)
+  const id = /of=(\d+)/.exec(page.url())![1]
+  await expect
+    .poll(async () => ((await (await page.request.get(`/api/tracks/${id}/cues`)).json()).cues as { name: string }[]).map((c) => c.name))
+    .toEqual(['Drop'])
+  await page.reload()
+  await expect(b).toHaveAttribute('aria-label', /Drop/)
+  // The marks elsewhere: the song panel, and the filter for songs that still need cues.
+  await page.goto(`/#/library?track=${id}`)
+  await page.getByRole('group', { name: 'Cues of this song' }).getByRole('button', { name: 'B Drop' }).click()
+  await expect(page.getByRole('region', { name: 'Track' }).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await page.getByRole('button', { name: 'Without cues' }).click()
+  await expect(page).toHaveURL(/has_cues=false/)
+  await page.goto(`/#/cues?of=${id}`)
+  await expect(b).toBeVisible()
+  await page.keyboard.press('Digit2') // set already: plays from there
+  await expect(page.getByRole('main').getByRole('button', { name: 'Pause' })).toBeVisible()
+  await page.keyboard.press('Shift+Digit2')
+  await expect(pads.getByRole('button', { name: 'B Set hot cue here' })).toBeVisible()
 })

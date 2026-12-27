@@ -14,12 +14,13 @@
   import Transport from './Transport.svelte'
   import Volume from './Volume.svelte'
   import Waveform from './Waveform.svelte'
+  import CueMarks from './cues/CueMarks.svelte'
 
   const t = $derived(player.track)
 
   function keydown(e: KeyboardEvent) {
     if (!player.track || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-    if (quarantine.stage !== 'closed' || overlayOpen()) return
+    if (quarantine.stage !== 'closed' || overlayOpen() || route.page === 'cues') return // that page has its own keys
     const target = e.target as HTMLElement
     if (target.closest('input, textarea, [contenteditable]')) return
     if (e.key === ' ') {
@@ -57,7 +58,9 @@
     {#if player.error}
       <p class="error clip" title={player.error}>{player.error}</p>
     {:else}
-      <Waveform trackId={t.id} duration={player.duration} position={player.time} getPosition={currentTime} animate={player.playing} onseek={seek} height={46} />
+      <CueMarks trackId={t.id} duration={player.duration}>
+        <Waveform trackId={t.id} duration={player.duration} position={player.time} getPosition={currentTime} animate={player.playing} onseek={seek} height={46} />
+      </CueMarks>
     {/if}
     <span class="time num muted">{duration(player.duration)}</span>
     <div class="facts">
@@ -72,7 +75,7 @@
 
 <style>
   footer {
-    grid-column: 2;
+    grid-column: 3;
     display: grid;
     grid-template-columns: minmax(180px, 250px) auto auto minmax(120px, 1fr) auto auto auto auto;
     gap: var(--s-5);

@@ -1,6 +1,8 @@
 <script lang="ts">
   // The same song more than once (UI_PLAN U11): the waiting songs on the left, one of them
   // large beside it. Each copy says what is different about it; the one to keep stands out.
+  import Splitter from '../components/Splitter.svelte'
+  import { paneWidth } from '../lib/panes.svelte'
   import Dialog from '../components/Dialog.svelte'
   import Proof from '../components/Proof.svelte'
   import Select from '../components/Select.svelte'
@@ -246,7 +248,7 @@
   {#if failed || !known}
     <Loading error={failed} onretry={() => load()} rows={8} />
   {:else}
-  <div class="desk">
+  <div class="desk" style:--list={paneWidth('copies', 'clamp(260px, 25vw, 360px)', 220, 620)}>
     <section class="queue" aria-label="Songs">
       <div class="sum">
         <p>
@@ -282,6 +284,7 @@
         {/if}
       </div>
     </section>
+    <Splitter name="copies" label="Width of the list of songs" sizes="before" min={220} rest={620} />
 
     {#if g}
       {#key g.id}
@@ -412,8 +415,8 @@
   .desk {
     flex: 1;
     display: grid;
-    grid-template-columns: clamp(260px, 25vw, 360px) minmax(0, 1fr);
-    gap: var(--s-8);
+    grid-template-columns: var(--list) 1px minmax(0, 1fr);
+    gap: var(--s-6);
     min-height: 0;
   }
   .queue {

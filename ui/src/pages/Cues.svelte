@@ -1,0 +1,552 @@
+<script lang="ts">
+  // Set cues (M34, PLAN_CUES.md 3): one song at a time. The large waveform runs past a line in the
+  // middle; A to H set a hot cue there, or jump to the one that is set.
+  import { ArrowLeft, ChevronLeft, ChevronRight, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
+  import { onMount } from 'svelte'
+  import { api, ApiError, errorText, type TrackDetail } from '../lib/api'
+  import { COLORS, counts, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, type Beats, type Color, type Cue } from '../lib/cues.svelte'
+  import { currentTime, load as loadSong, pause, player, resume, seek, toggle, type Playing } from '../lib/player.svelte'
+  import { navigate, route } from '../lib/router.svelte'
+  import { toast } from '../lib/toast.svelte'
+  import { overlayOpen, typing, ui } from '../lib/ui.svelte'
+  import Artwork from '../components/Artwork.svelte'
+  import KeyChip from '../components/KeyChip.svelte'
+  import Loading from '../components/Loading.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
+  import Volume from '../components/Volume.svelte'
+  import Waveform from '../components/Waveform.svelte'
+  import BigWave from '../components/cues/BigWave.svelte'
+
+  const of = $derived(Number(route.params.get('of')) || 0)
+  let song = $state<TrackDetail | null>(null)
+  let data = $state.raw<Beats | null>(null)
+  let cues = $state.raw<Cue[]>([])
+  let chosen = $state.raw<Cue | null>(null)
+  let error = $state<string | null>(null)
+  let snap = $state(true)
+  let length = $state(4)
+  let zoom = $state(8)
+  /** The loop that is running, if one was started. */
+  let looping = $state.raw<Cue | null>(null)
+
+  const list = queue()
+  const at = $derived(list.indexOf(of))
+  const mine = $derived(player.track?.id === of)
+  const position = $derived(mine ? player.time : 0)
+  const now = () => (player.track?.id === of ? currentTime() : 0)
+  const hot = $derived(Array.from({ length: 8 }, (_, i) => cues.find((c) => c.slot === i) ?? null))
+  const points = $derived(cues.filter((c) => c.kind === 'memory'))
+
+  // ------------------------------------------------------------------ loading
+
+  async function open(id: number) {
+    error = null
+    song = null
+    data = null
+    cues = []
+    chosen = looping = null
+    past = []
+    try {
+      const [t, c] = await Promise.all([api.get<TrackDetail>(`/api/tracks/${id}`), api.get<{ cues: Cue[] }>(`/api/tracks/${id}/cues`)])
+      if (id !== of) return
+      song = t
+      cues = c.cues
+      server = { cues: c.cues }
+      loadSong(t as unknown as Playing)
+      const d = await loadBeats(id)
+      if (id !== of) return
+      data = d
+      snap = d.sure
+    } catch (e) {
+      if (id === of) error = errorText(e)
+    }
+  }
+  $effect(() => {
+    const id = of
+    open(id)
+  })
+  // This page is the player for its song.
+  $effect(() => {
+    ui.deck = of
+    return () => (ui.deck = null)
+  })
+  onMount(() => () => pause())
+
+  // ------------------------------------------------------------------ saving and undo
+
+  /** What the server has for this song. Its own object per song: a late answer stays with its song. */
+  let server: { cues: Cue[] } = { cues: [] }
+  let past = $state.raw<Cue[][]>([])
+  let last: Promise<void> = Promise.resolve()
+
+  /** Shown at once, saved behind it, one change after the other. */
+  function change(next: Cue[], undoable = true) {
+    if (undoable) past = [...past, cues]
+    cues = order(next)
+    const id = of
+    const want = cues
+    const base = server
+    last = last.then(async () => {
+      try {
+        const r = await api.put<{ cues: Cue[] }>(`/api/tracks/${id}/cues`, { cues: want, was: base.cues })
+        base.cues = r.cues
+        counts.of[id] = r.cues.length
+      } catch (e) {
+        toast(e instanceof ApiError ? e.message : errorText(e), { tone: 'error' })
+        if (base === server) {
+          base.cues = (await api.get<{ cues: Cue[] }>(`/api/tracks/${id}/cues`).catch(() => base)).cues
+          cues = base.cues
+          past = []
+          chosen = null
+        }
+      }
+    })
+  }
+  function undo() {
+    if (!past.length) return
+    const before = past[past.length - 1]
+    past = past.slice(0, -1)
+    chosen = looping = null
+    change(before, false)
+  }
+
+  // ------------------------------------------------------------------ setting
+
+  /** Where a cue goes now: the line in the middle, on the nearest beat if wanted. */
+  function here(): number {
+    const ms = Math.round(now() * 1000)
+    const i = snap && data ? nearest(data.beats, ms) : -1
+    return Math.max(0, i >= 0 ? data!.beats[i][0] : ms)
+  }
+  function put(c: Cue) {
+    change([...cues.filter((x) => !same(x, c)), c])
+    chosen = c
+  }
+  function pad(i: number) {
+    const c = hot[i]
+    if (c) jump(c)
+    else put({ kind: 'hot', slot: i, time_ms: here(), end_ms: null, beats: null, color: COLORS[i], name: '' })
+  }
+  function memory(loop = false) {
+    const ms = here()
+    if (points.some((c) => c.time_ms === ms)) return void toast('There is a memory point here already.', { tone: 'info' })
+    if (points.length >= 10) return void toast('A song can have 10 memory points.', { tone: 'info' })
+    put({ kind: 'memory', slot: null, time_ms: ms, end_ms: loop && data ? loopEnd(data, ms, length) : null, beats: loop ? length : null, color: 'red', name: '' })
+  }
+  function jump(c: Cue) {
+    chosen = c
+    looping = c.end_ms === null ? null : c
+    seek(c.time_ms / 1000)
+    resume()
+  }
+  function remove(c: Cue) {
+    change(cues.filter((x) => !same(x, c)))
+    if (chosen && same(chosen, c)) chosen = null
+    if (looping && same(looping, c)) looping = null
+  }
+  function edit(more: Partial<Cue>) {
+    if (!chosen) return
+    const old = chosen
+    const c = { ...old, ...more }
+    if (c.kind === 'memory' && c.time_ms !== old.time_ms && points.some((x) => x.time_ms === c.time_ms)) return
+    change([...cues.filter((x) => !same(x, old)), c])
+    chosen = c
+    if (looping && same(looping, old)) looping = c.end_ms === null ? null : c
+  }
+  function moveTo(ms: number) {
+    if (!chosen || !data) return
+    ms = Math.max(0, Math.min(Math.round(data.seconds * 1000), Math.round(ms)))
+    edit({ time_ms: ms, end_ms: chosen.end_ms === null ? null : chosen.beats ? loopEnd(data, ms, chosen.beats) : chosen.end_ms + ms - chosen.time_ms })
+    seek(ms / 1000)
+  }
+  function step(by: 1 | -1, fine: boolean) {
+    const from = chosen ? chosen.time_ms : Math.round(now() * 1000)
+    let to = from + by
+    if (!fine && data) {
+      const i = nearest(data.beats, from)
+      if (i < 0) to = from + by * Math.round(60000 / (data.bpm || 120))
+      else {
+        // The next beat that way, also from between two.
+        const on = Math.abs(data.beats[i][0] - from) <= 2
+        const j = on ? i + by : by > 0 ? (data.beats[i][0] > from ? i : i + 1) : data.beats[i][0] < from ? i : i - 1
+        to = data.beats[Math.max(0, Math.min(data.beats.length - 1, j))][0]
+      }
+    }
+    if (chosen) moveTo(to)
+    else seek(to / 1000)
+  }
+  function loop(n: number | null) {
+    if (!chosen || !data) return
+    edit(n === null ? { end_ms: null, beats: null } : { end_ms: loopEnd(data, chosen.time_ms, n), beats: n })
+    looping = n === null ? null : chosen
+  }
+
+  // A running loop starts again at its end.
+  $effect(() => {
+    const c = looping
+    if (!c || !mine || !player.playing) return
+    let raf = 0
+    const watch = () => {
+      if (now() * 1000 >= c.end_ms!) seek(c.time_ms / 1000)
+      raf = requestAnimationFrame(watch)
+    }
+    watch()
+    return () => cancelAnimationFrame(raf)
+  })
+
+  function go(by: 1 | -1) {
+    const id = list[at + by]
+    if (id !== undefined) navigate('cues', { of: String(id) })
+  }
+  function seekTo(s: number) {
+    looping = null
+    seek(s)
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (e.defaultPrevented || overlayOpen() || typing(e) || e.altKey || !data) return
+    const undoKey = e.key.toLowerCase() === 'z'
+    if ((e.ctrlKey || e.metaKey) && !undoKey) return
+    const n = /^(?:Digit|Numpad)([1-8])$/.exec(e.code)
+    const onButton = (e.target as HTMLElement).closest('button, a, [role="slider"]')
+    if (n) {
+      const i = Number(n[1]) - 1
+      if (!e.shiftKey) pad(i)
+      else if (hot[i]) remove(hot[i])
+    } else if (undoKey) undo()
+    else if (e.key === ' ' && !onButton) toggle()
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if ((e.target as HTMLElement).closest('[role="slider"]')) return
+      step(e.key === 'ArrowRight' ? 1 : -1, e.shiftKey)
+    } else if (e.key.toLowerCase() === 'm') memory()
+    else if (e.key.toLowerCase() === 'l') chosen ? loop(chosen.end_ms === null ? length : null) : memory(true)
+    else if (e.key.toLowerCase() === 's') snap = !snap
+    else if (e.key.toLowerCase() === 'n') go(1)
+    else if (e.key.toLowerCase() === 'b') go(-1)
+    else if (e.key === '+' || e.key === '=') zoom = Math.max(2, zoom / 1.5)
+    else if (e.key === '-') zoom = Math.min(64, zoom * 1.5)
+    else if (e.key === 'Delete' && chosen) remove(chosen)
+    else if (e.key === 'Escape' && chosen) chosen = null
+    else return
+    e.preventDefault()
+  }
+
+  const clock = (ms: number) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`
+  const loopName = (n: number) => (n === 0.5 ? '1/2' : String(n))
+  const nameOf = (c: Cue) => (c.slot === null ? 'Memory point' : `Hot cue ${LETTERS[c.slot]}`)
+  const beat = $derived.by(() => {
+    if (!data?.beats.length) return ''
+    const i = nearest(data.beats, position * 1000)
+    const ones = data.beats.slice(0, i + 1).filter((b) => b[1] === 1).length
+    return `bar ${ones || 1}, beat ${data.beats[i][1]}`
+  })
+</script>
+
+<svelte:window onkeydown={keydown} />
+
+<div class="page cues">
+  <header>
+    <button class="icon" aria-label="Back" title="Back" onclick={() => history.back()}><ArrowLeft size={18} /></button>
+    {#if song}
+      <Artwork trackId={song.id} size={64} seed={song.artist} radius="var(--radius)" />
+      <div class="who">
+        <h1>{song.title ?? song.filename}{#if song.mix}{' '}<span>{song.mix}</span>{/if}</h1>
+        <p class="muted">{song.artist ?? 'Unknown artist'}</p>
+      </div>
+      {#if data?.bpm}<strong class="num">{data.bpm.toFixed(data.bpm % 1 ? 2 : 0)} BPM</strong>{/if}
+      <KeyChip code={song.key_camelot} />
+    {:else}<div class="who"><h1>Set cues</h1></div>{/if}
+    {#if at >= 0}
+      <div class="queue">
+        <button class="icon" aria-label="Previous song" title="Previous song (B)" disabled={at === 0} onclick={() => go(-1)}><ChevronLeft size={18} /></button>
+        <span class="num">{at + 1} of {list.length}</span>
+        <button disabled={at === list.length - 1} title="N" onclick={() => go(1)}>Next song <ChevronRight size={16} /></button>
+      </div>
+    {/if}
+  </header>
+
+  {#if error}
+    <Loading {error} onretry={() => open(of)} />
+  {:else if !song || !data}
+    <Loading rows={5} />
+    {#if song}<p class="muted" role="status">Reading the song and finding its beats…</p>{/if}
+  {:else}
+    {#if !data.sure}
+      <p class="note"><TriangleAlert size={16} /> {data.beats.length ? "Cratewise isn't sure where the beats of this song are, so cues don't snap to them. Turn it on if the lines fit." : 'No beats were found in this song. Cues go exactly where you set them.'}</p>
+    {/if}
+    <BigWave {data} {cues} {chosen} {position} getPosition={now} running={mine && player.playing} bind:seconds={zoom} onseek={seekTo} />
+
+    <div class="whole">
+      <Waveform trackId={of} duration={data.seconds} {position} getPosition={now} animate={mine && player.playing} onseek={seekTo} height={52} />
+      {#each cues as c (`${c.kind}${c.slot}${c.time_ms}`)}
+        <i style:left="{(c.time_ms / 10 / data.seconds).toFixed(3)}%" style:background={css(c.color)}></i>
+      {/each}
+    </div>
+
+    <div class="bar">
+      <button class="primary play" aria-label={mine && player.playing ? 'Pause' : 'Play'} title="Space" onclick={toggle}><PlayIcon playing={mine && player.playing} size={22} /></button>
+      <div class="time"><strong class="num">{clock(position * 1000)}</strong><span class="muted">{beat}</span></div>
+      <button class={{ on: snap }} aria-pressed={snap} disabled={!data.beats.length} title="S" onclick={() => (snap = !snap)}><Magnet size={16} /> On the beat</button>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button class="icon" aria-label="Zoom out" title="-" onclick={() => (zoom = Math.min(64, zoom * 1.5))}><Minus size={16} /></button>
+        <button class="icon" aria-label="Zoom in" title="+" onclick={() => (zoom = Math.max(2, zoom / 1.5))}><Plus size={16} /></button>
+      </div>
+      <Volume />
+      <button class="ghost undo" disabled={!past.length} onclick={undo}><Undo2 size={16} /> Undo <kbd>Z</kbd></button>
+    </div>
+    {#if player.error}<p class="note" role="alert"><TriangleAlert size={16} /> {player.error}</p>{/if}
+
+    <section aria-label="Hot cues" class="pads">
+      {#each hot as c, i (i)}
+        <div class={['pad', { set: c, chosen: c && chosen && same(c, chosen) }]} style:--hue={c ? css(c.color) : undefined}>
+          <button class="hit" onclick={() => pad(i)} aria-label={c ? `${LETTERS[i]} ${c.name ? `${c.name} ` : ''}${clock(c.time_ms)}, play hot cue` : `${LETTERS[i]} Set hot cue here`} title={String(i + 1)}>
+            <b>{LETTERS[i]}</b>
+            {#if c}<span class="clip">{c.name || clock(c.time_ms)}</span>{#if c.end_ms !== null}<Repeat size={14} />{/if}{:else}<span class="muted">Set</span>{/if}
+          </button>
+          {#if c}<button class="off" aria-label="Remove hot cue {LETTERS[i]}" title="Remove (Shift + {i + 1})" onclick={() => remove(c)}><X size={14} /></button>{/if}
+        </div>
+      {/each}
+    </section>
+
+    <section aria-label="Memory points" class="points">
+      <button onclick={() => memory()}><Plus size={16} /> Memory point <kbd>M</kbd></button>
+      <button onclick={() => memory(true)}><Repeat size={16} /> Loop of {loopName(length)} {length > 1 ? 'beats' : 'beat'}{#if !chosen}{' '}<kbd>L</kbd>{/if}</button>
+      {#each points as c (c.time_ms)}
+        <button class={['point', { chosen: chosen && same(c, chosen) }]} style:--hue={css(c.color)} aria-label="Memory point {c.name} at {clock(c.time_ms)}" onclick={() => jump(c)}>
+          <i></i>{c.name || clock(c.time_ms)}{#if c.end_ms !== null}<Repeat size={14} />{/if}
+        </button>
+      {/each}
+    </section>
+
+    {#if cues.length}<p class="muted later">Saved in Cratewise. The USB stick doesn't carry cues yet; that comes next.</p>{/if}
+
+    {#if chosen}
+      {@const c = chosen}
+      <section class="edit" aria-label={nameOf(c)}>
+        <h2>{nameOf(c)} <span class="num muted">{clock(c.time_ms)}</span></h2>
+        <div class="row">
+          <span class="label">Name</span>
+          <input aria-label="Name" maxlength="40" value={c.name} placeholder="No name" onchange={(e) => edit({ name: e.currentTarget.value.trim() })} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          {#each NAMES as n (n)}<button class={['small', { on: c.name === n }]} aria-pressed={c.name === n} onclick={() => edit({ name: c.name === n ? '' : n })}>{n}</button>{/each}
+        </div>
+        <div class="row">
+          <span class="label">Colour</span>
+          {#each COLORS as k (k)}<button class={['dot', { on: c.color === k }]} style:--hue={css(k)} aria-label={k} aria-pressed={c.color === k} title={k} onclick={() => edit({ color: k as Color })}></button>{/each}
+        </div>
+        <div class="row">
+          <span class="label">Loop</span>
+          <button class={['small', { on: c.end_ms === null }]} aria-pressed={c.end_ms === null} onclick={() => loop(null)}>No loop</button>
+          {#each LOOPS as n (n)}<button class={['small num', { on: c.beats === n }]} aria-pressed={c.beats === n} aria-label="{loopName(n)} beats" onclick={() => ((length = n), loop(n))}>{loopName(n)}</button>{/each}
+          <span class="muted">beats</span>
+        </div>
+        <div class="row">
+          <span class="label">Move</span>
+          <button class="small" title="Left arrow" onclick={() => step(-1, false)}><ChevronLeft size={16} /> A beat</button>
+          <button class="small" title="Right arrow" onclick={() => step(1, false)}>A beat <ChevronRight size={16} /></button>
+          <button class="small" title="Shift + left arrow" onclick={() => step(-1, true)}>-1 ms</button>
+          <button class="small" title="Shift + right arrow" onclick={() => step(1, true)}>+1 ms</button>
+          <button class="small ghost end" onclick={() => remove(c)}><X size={16} /> Remove</button>
+        </div>
+      </section>
+    {:else if !cues.length}
+      <p class="muted">Play the song or drag the waveform. Press a letter to set a hot cue at the line in the middle; press it again to play from there.</p>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .cues {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-5);
+    overflow: auto;
+  }
+  .cues > :global(*) {
+    flex-shrink: 0;
+  }
+  header,
+  .queue,
+  .bar,
+  .points,
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+  }
+  .who {
+    flex: 1;
+    min-width: 0;
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--t-5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  h1 span {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  p {
+    margin: 0;
+  }
+  .queue {
+    gap: var(--s-3);
+    margin-left: var(--s-5);
+  }
+  .note {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    color: var(--warn);
+  }
+  .whole {
+    position: relative;
+  }
+  .whole i {
+    position: absolute;
+    top: -4px;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1px;
+    border-radius: var(--radius-sm);
+    pointer-events: none;
+  }
+  .play {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .time {
+    display: grid;
+    width: 9.5rem;
+  }
+  .time strong {
+    font-size: var(--t-4);
+  }
+  .time span {
+    font-size: var(--t-2);
+  }
+  .on {
+    color: var(--text);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .zoom {
+    display: flex;
+    gap: var(--s-2);
+  }
+  .undo {
+    margin-left: auto;
+  }
+  .pads {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+  .pad {
+    position: relative;
+  }
+  .hit {
+    display: grid;
+    align-content: center;
+    justify-content: start;
+    justify-items: start;
+    gap: var(--s-1);
+    width: 100%;
+    height: 84px;
+    padding: var(--s-4) var(--s-5);
+    text-align: left;
+    background: var(--surface-2);
+  }
+  .hit b {
+    font-size: var(--t-5);
+    line-height: 1;
+  }
+  .hit span {
+    max-width: 100%;
+    font-size: var(--t-2);
+  }
+  .set .hit {
+    color: var(--on-cue);
+    background: var(--hue);
+  }
+  .hit :global(svg) {
+    position: absolute;
+    right: var(--s-5);
+    bottom: var(--s-4);
+  }
+  .pad.chosen .hit,
+  .point.chosen {
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+  }
+  .off {
+    position: absolute;
+    top: var(--s-2);
+    right: var(--s-2);
+    display: grid;
+    place-items: center;
+    width: 28px;
+    min-height: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--on-cue);
+    background: none;
+    border: 0;
+  }
+  .points,
+  .row {
+    flex-wrap: wrap;
+    gap: var(--s-3);
+  }
+  .point i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--hue);
+  }
+  .edit {
+    display: grid;
+    gap: var(--s-4);
+    padding: var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--t-4);
+  }
+  h2 span {
+    margin-left: var(--s-3);
+    font-size: var(--t-3);
+    font-weight: 400;
+  }
+  .later {
+    font-size: var(--t-2);
+  }
+  .label {
+    width: 4.5rem;
+    color: var(--muted);
+  }
+  .row input {
+    width: 12rem;
+  }
+  .dot {
+    width: var(--control);
+    height: var(--control);
+    padding: 0;
+    border-radius: 50%;
+    background: var(--hue);
+    background-clip: content-box;
+    border: 5px solid transparent;
+  }
+  .dot.on {
+    box-shadow: 0 0 0 2px var(--text);
+  }
+  .end {
+    margin-left: auto;
+  }
+</style>

@@ -8,11 +8,14 @@
   import { facets, loadFacets } from '../lib/facets.svelte'
   import { overlayOpen, ui } from '../lib/ui.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
-  import { replaceParams, route } from '../lib/router.svelte'
+  import { openCues } from '../lib/cues.svelte'
+  import { navigate, replaceParams, route } from '../lib/router.svelte'
   import ExplorePanel from '../components/ExplorePanel.svelte'
   import FilterBar from '../components/FilterBar.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import TrackDetail from '../components/TrackDetail.svelte'
+  import Splitter from '../components/Splitter.svelte'
+  import { paneWidth } from '../lib/panes.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
   import Popover from '../components/Popover.svelte'
   import AddToPlaylist from '../components/AddToPlaylist.svelte'
@@ -22,7 +25,7 @@
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Ellipsis, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
+    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, MapPin, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
     PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
   } from '@lucide/svelte'
 
@@ -325,10 +328,12 @@
       items: [
         { label: 'Play', icon: Play, hint: 'Space', onclick: () => play(t) },
         { label: 'Show details', icon: PanelRight, hint: 'Enter', onclick: () => toPanel(t) },
+        { label: 'Open the album', icon: Disc3, disabled: n !== 1 || !t.album, onclick: () => navigate('album', { of: String(t.id) }) },
         { label: `Select all ${total.toLocaleString()}`, icon: ListChecks, hint: 'Ctrl A', disabled: n >= total, onclick: selectAll },
         { label: 'Show in folder', icon: FolderOpen, disabled: n !== 1, onclick: revealFirst },
         'separator',
         { label: `Add to playlist…${many}`, icon: ListPlus, hint: 'P', onclick: () => (listIds = [...selected]) },
+        { label: `Set cues${many}`, icon: MapPin, hint: 'C', onclick: () => openCues(t.id, [...selected]) },
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
         { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
@@ -375,6 +380,10 @@
     if ((e.key === 'g' || e.key === 'G') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       genreIds = [...selected]
+    }
+    if (e.key.toLowerCase() === 'c' && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      openCues([...selected][0], [...selected])
     }
     if ((e.key === 'p' || e.key === 'P') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
@@ -452,7 +461,7 @@
     <ExplorePanel {params} {query} {reload} update={change} onopen={showSong} />
   {/if}
 
-  <div class={['desk', { beside }]}>
+  <div class={['desk', { beside }]} style:--side={paneWidth('song', 'clamp(320px, 26vw, 420px)', 280, 480)}>
   {#if view === 'explore'}
     <ExplorePanel {params} {query} {reload} full update={change} onopen={showSong} />
   {:else}
@@ -481,6 +490,7 @@
     </div>
   {/if}
 
+  {#if beside}<Splitter name="song" label="Width of the song panel" sizes="after" min={280} rest={480} />{/if}
   {#if many}
     <section class="side many" aria-label="Selected songs">
       <h2 tabindex="-1"><span class="num">{selected.size.toLocaleString()}</span> songs selected</h2>
@@ -506,6 +516,7 @@
         {#snippet actions(t)}
           <button onclick={() => (listIds = [t.id])} title="P"><ListPlus size={16} /> Add to playlist</button>
           <button onclick={() => (editIds = [t.id])} title="E"><Pencil size={16} /> Edit</button>
+          <button onclick={() => openCues(t.id)} title="C"><MapPin size={16} /> Set cues</button>
           <button class="icon" aria-label="More for this song" title="More" onclick={(e) => ((selected = new Set([t.id])), openMenu({ x: e.clientX, y: e.clientY }, t))}><Ellipsis size={18} /></button>
         {/snippet}
       </TrackDetail>
@@ -538,12 +549,11 @@
     grid-template-rows: minmax(0, 1fr);
   }
   .desk.beside {
-    grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 420px);
+    grid-template-columns: minmax(0, 1fr) 1px var(--side);
   }
   .side {
     min-width: 0;
     min-height: 0;
-    border-left: 1px solid var(--border);
     container: song / size;
   }
   .many {

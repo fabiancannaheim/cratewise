@@ -10,14 +10,21 @@
   import KeyChip from './KeyChip.svelte'
   import PlayCover from './PlayCover.svelte'
 
-  let { songs, note, label }: { songs: Track[]; note?: (t: Track) => string; label: string } = $props()
+  let { songs, note, lead, label }: {
+    songs: Track[]
+    note?: (t: Track) => string
+    /** In front of each row, for example its number. */
+    lead?: (t: Track) => string
+    label: string
+  } = $props()
   const thumb = $derived(ROW[ui.density] - 12)
   const list = $derived(fromList(songs as unknown as Playing[]))
 </script>
 
-<ol aria-label={label} style:--thumb="{thumb}px">
+<ol aria-label={label} class={{ led: lead }} style:--thumb="{thumb}px">
   {#each songs as t (t.id)}
     <li class={{ sounds: player.track?.id === t.id }}>
+      {#if lead}<span class="num muted">{lead(t)}</span>{/if}
       <PlayCover trackId={t.has_artwork ? t.id : null} seed={t.artist} size={thumb} name={t.title ?? t.filename} on={player.track?.id === t.id && player.playing} onclick={() => play(t as unknown as Playing, { list })} />
       <div class="what">
         <div class="title"><a href={href('library', { track: t.id })}>{t.title ?? t.filename}</a>{#if t.mix}{' '}<span class="muted">{t.mix}</span>{/if}</div>
@@ -48,6 +55,9 @@
     content-visibility: auto;
     contain-intrinsic-height: var(--row);
     border-bottom: 1px solid var(--border);
+  }
+  .led li {
+    grid-template-columns: 32px var(--thumb) minmax(0, 1fr) minmax(0, 10rem) 52px 48px 48px 48px;
   }
   li:hover {
     background: var(--surface-2);
@@ -90,6 +100,9 @@
   @container (max-width: 620px) {
     li {
       grid-template-columns: var(--thumb) minmax(0, 1fr) 52px 48px 48px;
+    }
+    .led li {
+      grid-template-columns: 32px var(--thumb) minmax(0, 1fr) 52px 48px 48px;
     }
     .note,
     .energy {

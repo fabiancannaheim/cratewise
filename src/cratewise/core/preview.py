@@ -43,6 +43,12 @@ def direct_media_type(container: str | None, codec: str | None, ext: str | None)
     return None
 
 
+def seeks_exactly(container: str | None, ext: str | None) -> bool:
+    """False for MP3 and bare AAC: browsers only estimate where a moment is in them, which can
+    be off by a beat. Cues are set on a converted copy instead."""
+    return (container or ext or "").lower() not in ("mp3", "adts", "aac")
+
+
 def _lock_for(key: str) -> threading.Lock:
     with _locks_guard:
         return _locks.setdefault(key, threading.Lock())

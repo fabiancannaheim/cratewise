@@ -41,6 +41,8 @@ class RawTags:
     key: str | None = None
     remixer: str | None = None
     grouping: str | None = None
+    track_no: str | None = None  # its place on the album: "3" or "3/12"
+    disc_no: str | None = None
     has_artwork: bool = False
     source: str | None = None  # id3 / vorbis / mp4 / riff_info
 
@@ -103,6 +105,8 @@ def read_id3(tags: Any) -> RawTags:
         key=text("TKEY") or from_txxx("key"),
         remixer=text("TPE4"),
         grouping=text("TIT1"),
+        track_no=text("TRCK"),
+        disc_no=text("TPOS"),
         has_artwork=bool(tags.getall("APIC")),
         source="id3",
     )
@@ -131,6 +135,8 @@ def read_vorbis(f: Any) -> RawTags:
         key=get("initialkey", "key"),
         remixer=get("remixer", "mixartist"),
         grouping=get("grouping", "contentgroup"),
+        track_no=get("tracknumber", "track"),
+        disc_no=get("discnumber", "disc"),
         has_artwork=artwork,
         source="vorbis",
     )
@@ -152,6 +158,10 @@ def read_mp4(tags: Any) -> RawTags:
     def ff(*names: str) -> str | None:
         return get(*(_MP4_FREEFORM + n for n in names))
 
+    def place(key: str) -> str | None:  # [(number, of how many)]
+        v = lowered.get(key)
+        return str(v[0][0]) if v and v[0] and v[0][0] else None
+
     tempo = lowered.get("tmpo")
     return RawTags(
         artist=get("©ART"),
@@ -169,6 +179,8 @@ def read_mp4(tags: Any) -> RawTags:
         key=ff("initialkey", "KEY"),
         remixer=ff("MIXARTIST", "REMIXER"),
         grouping=get("©grp"),
+        track_no=place("trkn"),
+        disc_no=place("disk"),
         has_artwork=bool(lowered.get("covr")),
         source="mp4",
     )
@@ -219,6 +231,12 @@ def parse_bpm(text: str | None) -> float | None:
     return round(value, 2) if 20 <= value <= 400 else None
 
 
+def parse_place(text: str | None) -> int | None:
+    """The number in "3", "03" or "3/12"."""
+    m = re.match(r"\s*(\d{1,4})\s*(?:/|$)", text or "")
+    return int(m.group(1)) or None if m else None
+
+
 def normalize_isrc(text: str | None) -> str | None:
     code = re.sub(r"[^A-Za-z0-9]", "", text or "").upper()
     return code if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{3}\d{7}", code) else None
@@ -226,7 +244,8 @@ def normalize_isrc(text: str | None) -> str | None:
 
 class Tags(Analyzer):
     name = "tags"
-    version = 2  # 2: nested brackets, repeated mix, download-site junk in names
+    # 2: nested brackets, repeated mix, download-site junk in names; 3: place on the album
+    version = 3
     cost = "cheap"
     depends_on = ("fileinfo",)
     # The `tag_*` columns are the tag layer (M11, D-035); core/values.py derives the shown
@@ -285,6 +304,10 @@ class Tags(Analyzer):
         store = store or name.store
         if store:
             extra["store"] = store
+        if no := parse_place(raw.track_no) or name.track_no:
+            extra["track_no"] = no
+        if disc := parse_place(raw.disc_no):
+            extra["disc_no"] = disc
         for key in ("remixer", "grouping"):
             if value := getattr(raw, key):
                 extra[key] = value

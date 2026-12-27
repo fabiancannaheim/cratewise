@@ -14,14 +14,19 @@ from fastapi.responses import FileResponse, Response
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
-from cratewise.core import proof
+from cratewise.core import albums, proof
 from cratewise.core.artwork import thumbnail, thumbnail_of_file
 from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
 from cratewise.core.explore import facets, song_map
 from cratewise.core.playlist_match import playlists_with_track
 from cratewise.core.plugins import AnalyzerError
-from cratewise.core.preview import PreviewError, converted_preview, direct_media_type
+from cratewise.core.preview import (
+    PreviewError,
+    converted_preview,
+    direct_media_type,
+    seeks_exactly,
+)
 from cratewise.core.sound_map import similar, track_sound
 from cratewise.core.stats import library_filled, library_insights, library_stats
 from cratewise.core.tracks import (
@@ -89,6 +94,7 @@ def track_filters(
     has_issues: bool | None = None,
     in_duplicates: bool | None = None,
     not_analyzed: bool | None = None,
+    has_cues: bool | None = None,
     year_min: int | None = None,
     year_max: int | None = None,
     label: str | None = None,
@@ -119,6 +125,7 @@ def track_filters(
         has_issues=has_issues,
         in_duplicates=in_duplicates,
         not_analyzed=not_analyzed,
+        has_cues=has_cues,
         year_min=year_min,
         year_max=year_max,
         label=label or None,
@@ -212,6 +219,15 @@ def track_get(track_id: int, conn: Conn) -> dict[str, Any]:
     return track
 
 
+@router.get("/tracks/{track_id}/album")
+def track_album(track_id: int, conn: Conn) -> dict[str, Any]:
+    """The album this track is on, with every song of it in the library, in its order."""
+    album = albums.of_track(conn, track_id)
+    if album is None:
+        raise HTTPException(404, "This song names no album.")
+    return album
+
+
 @router.get("/tracks/{track_id}/sound")
 def track_sound_get(track_id: int, conn: Conn) -> dict[str, Any]:
     """What the sound models heard (`sound`: null when they haven't listened yet) and the
@@ -226,8 +242,9 @@ def track_sound_get(track_id: int, conn: Conn) -> dict[str, Any]:
 
 
 @router.get("/tracks/{track_id}/audio", response_model=None)
-def track_audio(track_id: int, conn: Conn, paths: Paths) -> FileResponse:
-    """The track's audio for the preview player. Supports seeking (HTTP range requests)."""
+def track_audio(track_id: int, conn: Conn, paths: Paths, exact: bool = False) -> FileResponse:
+    """The track's audio for the preview player. Supports seeking (HTTP range requests).
+    `exact`: seeking must land on the very moment, for setting cues."""
     row = conn.execute(
         "SELECT path, ext, codec, container, mtime_ns FROM tracks WHERE id = ?", (track_id,)
     ).fetchone()
@@ -237,7 +254,7 @@ def track_audio(track_id: int, conn: Conn, paths: Paths) -> FileResponse:
     if not long_path(source).is_file():
         raise HTTPException(404, f"The file isn't there any more: {source}")
     media_type = direct_media_type(row["container"], row["codec"], row["ext"])
-    if media_type is not None:
+    if media_type is not None and (not exact or seeks_exactly(row["container"], row["ext"])):
         return FileResponse(long_path(source), media_type=media_type)
     try:
         preview = converted_preview(

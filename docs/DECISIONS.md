@@ -1227,7 +1227,7 @@ Decision:
 - The weights are our judgement, not measured. Whether it is a good set, only a DJ can say.
 
 ## D-062 Tags on the USB stick for the Track Filter
-2026-12-27 · accepted, off by default (hardware test open)
+2026-12-27 · accepted, confirmed on the user's XDJ-1000MK2 the same day: the tags appear and filter. On by default since then
 - The XDJ-1000MK2 filters tracks by Rekordbox's "My Tag". Those are in a second file on the stick,
   `exportExt.pdb`, with four columns. Ours are Genre, Mood, Time of day and Set role: only tags that a track
   on the stick has.
@@ -1307,8 +1307,37 @@ Decision:
 - The desktop window opens the page under a new address at every start, which also gets past pages kept already.
 
 ## D-070 Sharing with friends: a checked text file with a fixed list of fields
-2026-12-27 · proposed (docs/PLAN_SHARE.md, waiting for the user)
+2026-12-27 · accepted by the user, with ISRC, without songs known only by their file name, after the hot cues
 - Compressed JSON lines with a checksum at the end, not a database file: easy to check, and half a file is noticed.
 - Friends' songs live in tables of their own, so nothing about my own library can include them by mistake.
 - Artist and title read from a file name are not shared: that would be part of the file name.
 - A shopping list that lasts is new; so far it was worked out per playlist.
+
+## D-071 Movable dividers and a page for an album
+2026-12-27 · accepted (both asked for by the user)
+- **Dividers** size the song panel, the lists on Duplicates and Issues, and the menu. By mouse, by arrow keys,
+  back to normal with a double click. Kept on this computer. The other side always keeps enough room.
+- **An album is found from one of its songs,** as there is no table of albums and names repeat ("Remixes").
+  Songs belong together by album artist; where the tags have none, by a shared artist or folder.
+- **Its order needs track numbers,** which were not read so far: the tags analyzer (version 3) notes them in
+  `extra`. Tags are read once more for every file with the next analysis; the sound is not analyzed again.
+- A song owned twice is one row with "2 copies". Only owned songs are listed; what is missing isn't known.
+
+## D-072 The cue page, exact audio, and the beat at the very start
+2026-12-27 · accepted (docs/PLAN_CUES.md, C2)
+- `#/cues?of=<id>`; the line in the middle of the large waveform is what is heard and where a cue goes. Several
+  songs (a selection or a playlist) are prepared one after another; the list lives until the program closes.
+- **MP3 and bare AAC are played from a FLAC copy there** (`/audio?exact=true`, the preview cache): browsers only
+  estimate positions in them. A few seconds the first time per song.
+- **A file cut right on its first beat** was measured a few ms before 0, the beat was dropped and the bar counted
+  from the second one, on the USB stick too. The beat now counts, at 0. Sticks written before keep the old grid
+  for such songs until they are exported again.
+- **"Hear the difference" failed for copies with sound up to 22 kHz**: it asked for "above 21.05 kHz", more than the
+  API allows. Such files are now heard above 16 kHz, and the moment is one that the shortest copy has too.
+
+## D-073 DJ sets: three milestones after cues and sharing
+2026-12-27 · accepted by the user (docs/PLAN_SETS.md)
+- Order: choosing songs for a set (M36), hearing transitions (M37), a page for sets with the player's history (M38).
+  They come after M34 and M35.
+- **Marks for cues come from one short list** (`/api/cues/counts`, only prepared songs), not from every library
+  row, so the list stays as fast as it was. Column "Cues" (off by default), the question "Without cues".

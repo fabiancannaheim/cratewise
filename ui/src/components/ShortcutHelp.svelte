@@ -14,6 +14,7 @@
         [['←', '→'], 'Jump 10 s back / forward'],
         [['Shift', '← →'], 'Jump 30 s'],
         [['Esc'], 'Close a dialog, or back to the list'],
+        [['Drag'], 'The line between two parts of a page: wider or narrower. Double-click: back to normal'],
       ],
     },
     {
@@ -32,6 +33,7 @@
         [['E'], 'Edit details of the selected songs'],
         [['G'], 'Set a genre for the selected songs'],
         [['P'], 'Add the selected songs to a playlist'],
+        [['C'], 'Set cues in the selected songs'],
         [['Ctrl', 'A'], 'Select every song in the list'],
         [['Drag'], 'A column name: put the column elsewhere'],
       ],
@@ -48,6 +50,22 @@
         [['T'], 'Take some songs out of the group'],
         [['O'], 'One by one, or all at once'],
         [['1', '–', '9'], 'Pick a recording, or untick a detail'],
+      ],
+    },
+    {
+      title: 'Set cues',
+      keys: [
+        [['1', '–', '8'], 'Hot cue A to H: set it, or play from it'],
+        [['Shift', '1 – 8'], 'Remove the hot cue'],
+        [['M'], 'Set a memory point'],
+        [['L'], 'Set a loop, or remove it'],
+        [['←', '→'], 'Move the chosen cue (or the song) by a beat'],
+        [['Shift', '← →'], 'By a thousandth of a second'],
+        [['S'], 'On the beat, on or off'],
+        [['Del'], 'Remove the chosen cue'],
+        [['Z'], 'Undo'],
+        [['N', 'B'], 'Next / previous song'],
+        [['+', '-'], 'Zoom'],
       ],
     },
     {
