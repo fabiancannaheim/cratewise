@@ -27,6 +27,9 @@
   import UpdateDialog from './components/UpdateDialog.svelte'
   import Tidy from './pages/Tidy.svelte'
   import Usb from './pages/Usb.svelte'
+  import Friends from './pages/Friends.svelte'
+  import Friend from './pages/Friend.svelte'
+  import Share from './pages/Share.svelte'
   import AskDialog from './components/AskDialog.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
@@ -88,7 +91,7 @@
       </div>
     {:else if roots === null}
       <div class="page"><Loading rows={8} /></div>
-    {:else if roots.length === 0 && route.page !== 'settings' && route.page !== 'playlists'}
+    {:else if roots.length === 0 && !['settings', 'playlists', 'friends', 'friend'].includes(route.page)}
       <Welcome onadded={loadRoots} />
     {:else if route.page === 'library'}
       <Library />
@@ -118,6 +121,12 @@
       <Tidy />
     {:else if route.page === 'usb'}
       <Usb />
+    {:else if route.page === 'friends'}
+      <Friends />
+    {:else if route.page === 'friend'}
+      <Friend />
+    {:else if route.page === 'share'}
+      <Share />
     {:else}
       <div class="page">
         <h1>Page not found</h1>

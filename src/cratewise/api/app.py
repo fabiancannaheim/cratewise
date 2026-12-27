@@ -16,6 +16,7 @@ from cratewise import __version__
 from cratewise.api.routes import (
     cleanup,
     cues,
+    friends,
     jobs,
     online,
     playlists,
@@ -161,6 +162,8 @@ def create_app(
     app.include_router(usb.router)
     app.include_router(cues.router)
     app.include_router(cues.all_router)
+    app.include_router(friends.router)
+    app.include_router(friends.share_router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():

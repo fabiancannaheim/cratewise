@@ -91,4 +91,5 @@ export const JOB_LABELS: Record<string, string> = {
   discogs: 'Look up in Discogs',
   genre_hints: 'Suggest genres',
   ai_facts: 'Ask AI about missing facts',
+  friend_file: "Read a friend's library",
 }

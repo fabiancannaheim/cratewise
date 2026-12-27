@@ -1,0 +1,246 @@
+"""The libraries of friends (M35, docs/PLAN_SHARE.md): loading their file, and reading it.
+
+Read-only for the user and strictly apart from the own library. A new version replaces the old one
+in one short step; if anything is wrong with the file, what was loaded before stays.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from cratewise.core import share
+from cratewise.core.matching import match_key
+from cratewise.core.tracks import QueryError, fts_expression
+from cratewise.db import transaction, utc_now
+
+STEP = 2000  # songs per write, so that nothing else has to wait for long
+# In `settings`: the random id in my own file, the name I chose, how often I wrote it.
+MY_ID, MY_NAME, MY_SERIAL = "share.id", "share.name", "share.serial"
+
+_COLUMNS = (
+    "id", "artist", "title", "mix", "album", "label", "year", "genres", "bpm", "key_camelot AS key",
+    "energy", "duration_s AS duration", "format", "isrc",
+)  # fmt: skip
+_TEXT = ("artist", "title", "mix", "album", "label", "genres", "format")
+SORTS: dict[str, str] = {
+    **{c: f"f.{c} COLLATE NOCASE" for c in _TEXT},
+    "bpm": "f.bpm",
+    "key": "CAST(f.key_camelot AS INTEGER) * 2 + (substr(f.key_camelot, -1) = 'B')",
+    "energy": "f.energy",
+    "duration": "f.duration_s",
+    "year": "f.year",
+}
+
+
+def my_id(conn: sqlite3.Connection) -> str:
+    """The random id of this install, made the first time it is needed."""
+    conn.execute(
+        "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (MY_ID, uuid.uuid4().hex)
+    )
+    return str(conn.execute("SELECT value FROM settings WHERE key = ?", (MY_ID,)).fetchone()[0])
+
+
+def my_name(conn: sqlite3.Connection) -> str:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (MY_NAME,)).fetchone()
+    return str(row[0]) if row else ""
+
+
+def next_header(conn: sqlite3.Connection, name: str) -> share.Header:
+    """For a new version of my file: the running number goes up by one."""
+    ident = my_id(conn)
+    with transaction(conn):
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (MY_NAME, name))
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT (key)"
+            " DO UPDATE SET value = CAST(value AS INTEGER) + 1",
+            (MY_SERIAL,),
+        )
+        serial = conn.execute("SELECT value FROM settings WHERE key = ?", (MY_SERIAL,)).fetchone()
+    return share.Header(ident, name, utc_now(), int(serial[0]))
+
+
+# ---------------------------------------------------------------------- loading
+
+
+def load(conn: sqlite3.Connection, file: Path) -> dict[str, Any]:
+    """Read a friend's file and take it over. `state`: new, updated, same or older. Raises
+    ShareError with a reason for the user, and then nothing has changed."""
+    try:
+        header, shared = share.read(file)
+    except OSError as e:
+        raise share.ShareError("The file can't be opened.") from e
+    if header.id == my_id(conn):
+        raise share.ShareError("This is your own library.")
+    old = conn.execute("SELECT id, serial FROM friends WHERE share_id = ?", (header.id,)).fetchone()
+    if old is not None and header.serial <= old["serial"]:
+        state = "same" if header.serial == old["serial"] else "older"
+        return {"friend": old["id"], "state": state, "songs": len(shared.songs)}
+
+    _sweep(conn)  # what a load that was stopped halfway left behind
+    version = conn.execute(
+        "SELECT 1 + max(coalesce((SELECT max(load_id) FROM friend_tracks), 0),"
+        " coalesce((SELECT max(load_id) FROM friends), 0))"
+    ).fetchone()[0]
+    rows = [
+        (version, n, s["artist"], s["title"], s.get("mix"), s.get("album"), s.get("label"),
+         s.get("year"), ", ".join(s.get("genres", [])) or None, s.get("bpm"), s.get("key"),
+         s.get("energy"), s.get("duration"), s.get("format"), s.get("isrc"),
+         match_key(s["artist"], s["title"], s.get("mix")))
+        for n, s in enumerate(shared.songs)
+    ]  # fmt: skip
+    for start in range(0, len(rows), STEP):
+        with transaction(conn):
+            conn.executemany(
+                "INSERT INTO friend_tracks (load_id, place, artist, title, mix, album, label, year,"
+                " genres, bpm, key_camelot, energy, duration_s, format, isrc, match_key)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                rows[start : start + STEP],
+            )
+    # From here on the new version is the one shown.
+    with transaction(conn):
+        conn.executemany(
+            "INSERT INTO friend_playlists (load_id, position, name, places) VALUES (?, ?, ?, ?)",
+            [
+                (version, n, p["name"], json.dumps(p["songs"]))
+                for n, p in enumerate(shared.playlists)
+            ],
+        )
+        conn.execute(
+            "INSERT INTO friends (share_id, name, serial, updated_at, loaded_at, songs, load_id)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (share_id) DO UPDATE SET"
+            " name = excluded.name, serial = excluded.serial, updated_at = excluded.updated_at,"
+            " loaded_at = excluded.loaded_at, songs = excluded.songs, load_id = excluded.load_id",
+            (header.id, header.name, header.serial, header.updated, utc_now(), len(rows), version),
+        )
+        fid = conn.execute("SELECT id FROM friends WHERE share_id = ?", (header.id,)).fetchone()[0]
+    _sweep(conn)
+    return {"friend": fid, "state": "new" if old is None else "updated", "songs": len(rows)}
+
+
+def _sweep(conn: sqlite3.Connection) -> None:
+    """Delete versions nobody shows any more, a little at a time."""
+    old = "load_id NOT IN (SELECT load_id FROM friends)"
+    with transaction(conn):
+        conn.execute(f"DELETE FROM friend_playlists WHERE {old}")
+    while True:
+        with transaction(conn):
+            gone = conn.execute(
+                f"DELETE FROM friend_tracks WHERE id IN"
+                f" (SELECT id FROM friend_tracks WHERE {old} LIMIT {STEP})"
+            ).rowcount
+        if gone < STEP:
+            return
+
+
+# ---------------------------------------------------------------------- friends
+
+
+def overview(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    return [
+        dict(r)
+        for r in conn.execute(
+            "SELECT f.id, coalesce(f.own_name, f.name) AS name, f.name AS their_name,"
+            " f.updated_at, f.loaded_at, f.songs,"
+            " (SELECT count(*) FROM friend_playlists p WHERE p.load_id = f.load_id) AS playlists"
+            " FROM friends f ORDER BY coalesce(f.own_name, f.name) COLLATE NOCASE, f.id"
+        )
+    ]
+
+
+def rename(conn: sqlite3.Connection, friend_id: int, name: str) -> bool:
+    """Empty: back to the name they chose."""
+    cur = conn.execute(
+        "UPDATE friends SET own_name = ? WHERE id = ?", (share.text(name, 80) or None, friend_id)
+    )
+    return cur.rowcount > 0
+
+
+def remove(conn: sqlite3.Connection, friend_id: int) -> bool:
+    """Forget a friend's library. Their file isn't touched."""
+    with transaction(conn):
+        found = conn.execute("DELETE FROM friends WHERE id = ?", (friend_id,)).rowcount > 0
+    _sweep(conn)
+    return found
+
+
+def playlists(conn: sqlite3.Connection, friend_id: int) -> list[dict[str, Any]]:
+    return [
+        {"id": r["id"], "name": r["name"], "songs": len(json.loads(r["places"]))}
+        for r in conn.execute(
+            "SELECT id, name, places FROM friend_playlists WHERE load_id ="
+            " (SELECT load_id FROM friends WHERE id = ?) ORDER BY position",
+            (friend_id,),
+        )
+    ]
+
+
+def genres(conn: sqlite3.Connection, friend_id: int) -> list[dict[str, Any]]:
+    """Their genre names, the most used first."""
+    count: Counter[str] = Counter()
+    for names, n in conn.execute(
+        "SELECT genres, count(*) FROM friend_tracks WHERE genres IS NOT NULL AND load_id ="
+        " (SELECT load_id FROM friends WHERE id = ?) GROUP BY genres",
+        (friend_id,),
+    ):
+        for name in names.split(", "):
+            count[name] += n
+    return [{"name": k, "songs": v} for k, v in count.most_common()]
+
+
+def search(
+    conn: sqlite3.Connection,
+    friend_id: int,
+    q: str = "",
+    genre: str = "",
+    sort: str = "artist",
+    desc: bool = False,
+    limit: int = 100,
+    offset: int = 0,
+    playlist: int | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """One page of a friend's songs and how many there are. `playlist`: only its songs, and
+    with the sort "place" in its order."""
+    if sort not in SORTS and not (sort == "place" and playlist is not None):
+        raise QueryError(f"Can't sort by '{sort}' (known: {', '.join(SORTS)}).")
+    where, args = "f.load_id = (SELECT load_id FROM friends WHERE id = ?)", [friend_id]  # type: str, list[Any]
+    if q and (words := fts_expression(q)):
+        where += (
+            " AND f.id IN (SELECT rowid FROM friend_tracks_fts WHERE friend_tracks_fts MATCH ?)"
+        )
+        args.append(words)
+    if genre:
+        where += " AND instr(', ' || f.genres || ', ', ', ' || ? || ', ') > 0"
+        args.append(genre)
+    order = SORTS.get(sort, "")
+    if playlist is not None:
+        # A song that is in it twice shows once, at its first place.
+        listed = (
+            "(SELECT min(j.key) FROM friend_playlists p, json_each(p.places) j"
+            f" WHERE p.id = {int(playlist)} AND p.load_id = f.load_id AND j.value = f.place)"
+        )
+        where += f" AND {listed} IS NOT NULL"
+        order = order or listed
+    (total,) = conn.execute(f"SELECT count(*) FROM friend_tracks f WHERE {where}", args).fetchone()
+    way = "DESC" if desc else "ASC"
+    # Only ids are sorted, then the page is fetched (as in core/tracks.py).
+    ids = [
+        r[0]
+        for r in conn.execute(
+            f"SELECT f.id FROM friend_tracks f WHERE {where}"
+            f" ORDER BY ({order}) IS NULL, {order} {way}, f.id {way} LIMIT ? OFFSET ?",
+            [*args, limit, offset],
+        )
+    ]
+    if not ids:
+        return [], int(total)
+    rows = conn.execute(
+        f"SELECT {', '.join(_COLUMNS)} FROM friend_tracks WHERE id IN ({','.join('?' * len(ids))})",
+        ids,
+    )
+    by_id = {r["id"]: dict(r) for r in rows}
+    return [by_id[i] for i in ids], int(total)

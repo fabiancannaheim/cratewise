@@ -1,6 +1,6 @@
 # Plan: share my library with friends (M35)
 
-Status: **accepted** (2026-12-27, D-070). No code yet; it comes after the hot cues (M34). Asked for by the user.
+Status: **accepted** (2026-12-27, D-070). F1 to F4 are built. Asked for by the user.
 Only facts about songs are shared, never audio.
 
 ## 1. What the user gets
@@ -32,7 +32,8 @@ Four leaks that a list of fields alone does not stop:
   the file. Such songs are **left out** until title and artist come from a tag, an online match or the user.
   The preview says how many and lists them.
 - **The order of the songs** would show when I got them. The file is sorted by artist and title.
-- **Copies.** One entry per recording, the best copy. Songs in quarantine or missing are not in it.
+- **Copies.** One entry per recording, the best copy. Songs in quarantine, missing or in a
+  folder that is switched off are not in it.
 - **Playlists** hold only songs that are in the file. Their names are free text, so each is ticked by hand.
 
 Text inside tags is shared as it is: if a tag itself holds a private note in the title, it is in the file.

@@ -19,7 +19,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from cratewise.core import genres, labels
+from make_demo_library import friend_file
+
+from cratewise.core import friends, genres, labels, share
 from cratewise.db import open_database, transaction
 
 RUN = Path(__file__).resolve().parent.parent / ".demo" / "run"
@@ -172,6 +174,9 @@ def main(argv: list[str] | None = None) -> int:
         ask_recordings(conn, rng)
         add_playlists(conn, rng)
         add_history(conn)
+    file = RUN / f"Lena{share.SUFFIX}"
+    friend_file(file, "Lena with the enormous record collection from the old harbour", 50_000, "b")
+    friends.load(conn, file)
     n = conn.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
     conn.close()
     print(f"Big library ready: {n:,} tracks in {big}")

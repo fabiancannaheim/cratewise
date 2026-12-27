@@ -1341,3 +1341,15 @@ Decision:
   They come after M34 and M35.
 - **Marks for cues come from one short list** (`/api/cues/counts`, only prepared songs), not from every library
   row, so the list stays as fast as it was. Column "Cues" (off by default), the question "Without cues".
+
+## D-074 Friends' libraries: their own tables, their own list, one page to share from
+2026-12-27 · default picked while building M35 (F1 to F4)
+- **A new version of a friend's library is written in steps of 2,000 songs under a new number; one short step
+  then switches to it.** 50,000 songs take about 7 s, in a queue of their own, and nothing else waits. A load
+  that was cut off is never seen and is cleaned up by the next one.
+- **Their songs get a table component of their own** (`FactRows`), not the library's. A friend's song number can
+  be the same as one of mine, so play, edit and drag must not be there at all.
+- **Sharing is one page instead of three steps**: choices on the left, the exact content on the right. The file is
+  made from the preview that was shown, never collected again. After a new preview the old one can't be saved.
+- **Playlists of a friend** keep their songs as one list of positions, not as a table of items: they are only read whole.
+- **Name of the file:** only plain letters, so that every mail program and cloud takes it. The name inside is as typed.

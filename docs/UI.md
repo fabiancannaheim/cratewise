@@ -271,3 +271,12 @@ from the album name in the song panel or with a right click on a song.
 `pages/Cues.svelte` with `components/cues/BigWave.svelte` and `lib/cues.svelte.ts`. Opened from the song panel, the
 right-click menu or C, and from a playlist's "…". Every change is saved at once and can be undone (Z). Cue colours
 are tokens (`--cue-*`), the same in both themes, with dark letters on them.
+
+## Friends and sharing (M35, D-074)
+
+- **Friends** (`#/friends`): one row per friend (name, songs, playlists, last update), rename, remove; "Open a
+  friend's file…", "Share my library…". With no friends yet, opening a file is the main action.
+- **A friend's library** (`#/friend?id=`): accent line on top and "A friend's library, only to look at" at all times. Search,
+  genre, playlist, sort; all of it in the address. Nothing to play, select or edit.
+- **Share** (`#/share`): left the name, genres, playlists (none ticked), "Save the file"; right "In the file" and "Left
+  out", with every field and a search.

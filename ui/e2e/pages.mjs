@@ -57,6 +57,9 @@ export const PAGES = {
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
+  friends: { hash: 'friends' },
+  friend: { hash: 'friend?id=1', ready: (page) => page.getByRole('table').getByRole('row').nth(3).waitFor() },
+  share: { hash: 'share', ready: (page) => page.getByRole('table', { name: 'Songs in the file' }).getByRole('row').nth(3).waitFor() },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },
@@ -89,6 +92,7 @@ export const BIG_PAGES = {
   bigusb: { hash: 'usb' },
   bighistory: { hash: 'history' },
   bigjobs: { hash: 'jobs' },
+  bigfriend: { hash: 'friend?id=2', ready: (page) => page.getByRole('table').getByRole('row').nth(3).waitFor() },
 }
 
 /** @param {Page} page */
