@@ -38,6 +38,9 @@ COLUMNS, UNKNOWN_17, UNKNOWN_18, HISTORY = 16, 17, 18, 19
 FILE_TYPES = {"mp3": 0x01, "m4a": 0x04, "aac": 0x04, "flac": 0x05, "wav": 0x0B, "aif": 0x0C,
               "aiff": 0x0C}  # fmt: skip
 
+MAX_SHORT = 123  # ASCII; Rekordbox never writes longer ones in the short form
+MIN_TRACK_ROW = 224  # shorter track rows crash some players (rekordlib: 221, 4-byte steps)
+
 COLOR_NAMES = ("Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple")
 
 # The player's browse menu (table 16) as Rekordbox writes it: (id, number, name).
@@ -71,10 +74,12 @@ UNKNOWN_18_ROWS = (
 
 
 def dsql(text: str | None) -> bytes:
-    """A DeviceSQL string: short ASCII when it fits, else UTF-16LE (long form)."""
+    """A DeviceSQL string: short ASCII, long ASCII or UTF-16LE, as Rekordbox chooses."""
     s = text or ""
-    if s.isascii() and len(s) <= 126:
-        return bytes([((len(s) + 1) << 1) | 1]) + s.encode("ascii")
+    if s.isascii():
+        if len(s) <= MAX_SHORT:
+            return bytes([((len(s) + 1) << 1) | 1]) + s.encode("ascii")
+        return struct.pack("<BHB", 0x40, len(s) + 4, 0) + s.encode("ascii")
     data = s.encode("utf-16-le")
     return struct.pack("<BHB", 0x90, len(data) + 4, 0) + data
 
@@ -141,11 +146,11 @@ def track_row(t: Track) -> RowFn:
         strings = [
             "",  # 0 isrc (written in a mangled form by Rekordbox; left empty)
             "",  # 1 lyricist
-            "3",  # 2 unknown (Rekordbox writes a small number)
-            "3",  # 3 unknown
+            "2",  # 2 unknown (Rekordbox writes a small number, nearly always 2)
+            "2",  # 3 unknown
             "",  # 4
             "",  # 5 message
-            "",  # 6 kuvo / publish track info
+            "ON",  # 6 kuvo / publish track info
             "ON",  # 7 autoload hot cues
             "",  # 8
             "",  # 9
@@ -177,7 +182,8 @@ def track_row(t: Track) -> RowFn:
         for s in strings:
             offsets.append(base + len(body))
             body += dsql(s)
-        return head + struct.pack("<21H", *offsets) + body
+        row = head + struct.pack("<21H", *offsets) + body
+        return row.ljust(MIN_TRACK_ROW, b"\0")
 
     return build
 
@@ -238,11 +244,13 @@ def u16_row(values: Sequence[int]) -> RowFn:
     return lambda _index: struct.pack("<4H", *values)
 
 
-def history_row(day: date) -> RowFn:
-    """The one row Rekordbox always puts in table 19 (the export date and "1000")."""
+def history_row(day: date, tracks: int) -> RowFn:
+    """The sync record in table 19: how many tracks are on the stick, the export date and
+    "1000". The number must be right: with 0 on a stick with 64 tracks an XDJ-1000MK2 froze
+    as soon as it was plugged in (D-058)."""
     text = day.strftime("%Y-%m-%d")
     return lambda _index: (
-        bytes.fromhex("800200000000000000000000") + dsql(text) + bytes.fromhex("191e")
+        struct.pack("<HHII", 0x280, 0, tracks, 0) + dsql(text) + bytes.fromhex("191e")
         + dsql("1000") + dsql("") + b"\0" * 9
     )  # fmt: skip
 
@@ -355,7 +363,7 @@ class Database:
             COLUMNS: [column_row(*c) for c in COLUMNS_ROWS],
             UNKNOWN_17: [u16_row(r) for r in UNKNOWN_17_ROWS],
             UNKNOWN_18: [u16_row(r) for r in UNKNOWN_18_ROWS],
-            HISTORY: [history_row(self.day)],
+            HISTORY: [history_row(self.day, len(self.tracks))],
         }
 
     def build(self) -> bytes:
@@ -437,6 +445,80 @@ def read_rows(data: bytes) -> dict[int, list[tuple[int, bytes]]]:
             idx = nxt
         out[type_] = rows
     return out
+
+
+def problems(data: bytes) -> list[str]:
+    """What in a finished database breaks the rules that real Rekordbox exports keep. Players
+    don't check, they crash. Calibrated on real exports (scripts/check_export.py)."""
+    out: list[str] = []
+    page_len, num = struct.unpack_from("<II", data, 4)
+    if page_len != PAGE or num != NUM_TABLES or len(data) % PAGE:
+        return ["wrong page size or number of tables"]
+    next_unused = struct.unpack_from("<I", data, 12)[0]
+    for t in range(num):
+        type_, empty, first, last = struct.unpack_from("<IIII", data, 0x1C + 16 * t)
+        if type_ != t:
+            out.append(f"table {t} is in the wrong place")
+        index, seen = first, set()
+        while True:
+            if index in seen or (index + 1) * PAGE > len(data):
+                out.append(f"table {t}: broken chain of pages")
+                break
+            seen.add(index)
+            p = data[index * PAGE : (index + 1) * PAGE]
+            own, page_type, follow = struct.unpack_from("<III", p, 4)
+            if own != index or page_type != t:
+                out.append(f"table {t}: page {index} belongs elsewhere")
+            if not p[0x1B] & 0x40:
+                n = int.from_bytes(p[0x18:0x1B], "little") & 0x1FFF
+                free, used = struct.unpack_from("<HH", p, 0x1C)
+                groups = (n + 15) // 16
+                if HEAP + used + groups * 4 + 2 * n + free != PAGE:
+                    out.append(f"table {t}: page {index} counts its space wrong")
+            if index == last:
+                if follow != empty or empty >= next_unused:
+                    out.append(f"table {t}: no room to go on")
+                break
+            index = follow
+    if out:
+        return out
+    rows = {t: [r for _pos, r in found] for t, found in read_rows(data).items()}
+    ids = {
+        t: {struct.unpack_from("<I", r, at)[0] for r in rows[t]}
+        for t, at in ((GENRES, 0), (ARTISTS, 4), (ALBUMS, 12), (LABELS, 0), (KEYS, 0), (ARTWORK, 0))
+    }
+    tracks = [read_track(r) for r in rows[TRACKS]]
+    counted = [struct.unpack_from("<I", r, 4)[0] for r in rows[HISTORY]]
+    if counted != [len(tracks)]:
+        out.append(f"the sync record says {counted} tracks, there are {len(tracks)}")
+    for f, t in (("genre_id", GENRES), ("artist_id", ARTISTS), ("album_id", ALBUMS),
+                 ("label_id", LABELS), ("key_id", KEYS), ("artwork_id", ARTWORK)):  # fmt: skip
+        if missing := {r[f] for r in tracks} - ids[t] - {0}:
+            out.append(f"tracks name a {f} that isn't there: {sorted(map(str, missing))[:3]}")
+    known = {r["id"] for r in tracks}
+    if len(known) != len(tracks):
+        out.append("two tracks have the same id")
+    if any(struct.unpack_from("<I", r, 4)[0] not in known for r in rows[PLAYLIST_ENTRIES]):
+        out.append("a playlist has a track that isn't there")
+    for r in tracks:
+        # Only the folders count: some exports say ".PIONEER".
+        folders = analyze_path(str(r["file_path"])).split("/")[2:5]
+        if str(r["analyze_path"]).split("/")[2:5] != folders:
+            out.append(f"the player would look elsewhere for the analysis of {r['file_path']}")
+    return out
+
+
+def analyze_path(stick_path: str) -> str:
+    """Where a track's analysis lives on the stick. Players work the folder out themselves
+    from the track's path, so it has to be Rekordbox's own rule (found by rekordlib; right for
+    all 3,900 tracks of the real exports looked at)."""
+    h = 0
+    for c in stick_path:
+        unit = ord(c) & 0xFFFF
+        h = ((h * 0x5BC9 + unit) * 0x93B5 + unit) & 0xFFFFFFFF
+    h %= 200_003
+    p = sum((h >> bit & 1) << i for i, bit in enumerate((0, 2, 6, 7, 9, 13, 16)))
+    return f"/PIONEER/USBANLZ/P{p:03X}/{h:08X}/ANLZ0000.DAT"
 
 
 def read_track(row: bytes) -> dict[str, object]:
