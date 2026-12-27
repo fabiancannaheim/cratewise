@@ -78,7 +78,9 @@ test('review: a recording can be left for later and comes back', async ({ page }
   await expect(page.getByText('Left for later.')).toBeVisible()
   await page.keyboard.press('n')
   await expect.poll(async () => (await waiting(page)).identify).toBe(before.identify - 1)
-  await page.getByRole('button', { name: /^Undo/ }).click()
+  const undo = page.getByRole('button', { name: /^Undo/ })
+  await expect(undo).toHaveCount(1) // the message before it fades out
+  await undo.click()
   await expect.poll(() => waiting(page)).toEqual(before)
   await page.keyboard.press('Escape')
   await expect(heading(page)).toHaveText(new RegExp(`^${before.questions} questions`))
