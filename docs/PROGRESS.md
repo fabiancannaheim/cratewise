@@ -44,6 +44,10 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 
 ## Current milestone
 
+**UI round 2 (2026-12-27):** the audit is in docs/UI_AUDIT.md, three working prototypes of Review and
+Library in `ui/prototypes/`. **Waiting for the user's choice of a direction;** then steps U8 onwards
+in docs/UI_PLAN.md.
+
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with dialog and job.
 **The first real stick froze the player (2026-12-27); fixed after a comparison with real exports
 (D-058), the second try froze too; the likely cause is fixed (D-060), third try open.** Nothing else about M18 counts as done before that.
