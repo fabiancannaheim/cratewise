@@ -60,7 +60,11 @@ export const PAGES = {
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
   switchfolder: { hash: 'settings', ready: (page) => page.getByRole('button', { name: 'Switch…' }).first().click() },
-  advanced: { hash: 'settings', ready: (page) => page.getByRole('button', { name: /^Advanced/ }).click() },
+  advanced: { hash: 'settings?to=advanced-part' },
+  display: { hash: 'settings?to=display' },
+  copies: { hash: 'settings?to=copies' },
+  online: { hash: 'settings?to=online' },
+  spotify: { hash: 'settings?to=spotify' },
 }
 
 /** @param {Page} page */

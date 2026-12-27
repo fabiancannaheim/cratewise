@@ -34,7 +34,7 @@
         const r = (job.result ?? {}) as Record<string, number>
         if (job.status === 'completed')
           toast(
-            `Switched. ${plural(r.moved, 'track')} kept what Cratewise knew, ${r.new.toLocaleString()} new` +
+            `Switched. ${plural(r.moved, 'song')} kept what Cratewise knew, ${r.new.toLocaleString()} new` +
               (r.left_behind ? `, ${r.left_behind.toLocaleString()} only in the old folder.` : '.'),
           )
         else toast(`Not switched, nothing was changed. ${job.status === 'failed' ? (job.message ?? '') : ''}`, { tone: 'error' })
@@ -64,7 +64,7 @@
   {/each}
   <FolderPicker bind:value={next} />
   <button class="ghost another" disabled={!next.trim()} onclick={another}>Add another folder</button>
-  <label class="check"><input type="checkbox" bind:checked={analyze} /> Analyze the new tracks right after (1–2 seconds per track)</label>
+  <label class="check"><input type="checkbox" bind:checked={analyze} /> Analyze the new songs right after (1–2 seconds per song)</label>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#snippet buttons()}
     <button onclick={onclose}>Cancel</button>

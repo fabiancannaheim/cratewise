@@ -37,14 +37,14 @@
       {#each bars as h, i (i)}<rect x={i * 6} y={36 - h / 2} width="3.5" height={h} rx="1.75" style:fill={i % 7 === 3 ? 'var(--wave-mid)' : 'var(--wave-low)'} />{/each}
     </svg>
     <h1>Welcome to Cratewise</h1>
-    <p class="lead">Pick the folder with your music. Cratewise listens to every track and shows you what you own.</p>
+    <p class="lead">Pick the folder with your music. Cratewise listens to every song and shows you what you own.</p>
     <label for="folder">Music folder</label>
     <FolderPicker bind:value={path} />
     {#if error}<p class="error">{error}</p>{/if}
     <button class="primary big" disabled={!path.trim() || busy} onclick={start}>{busy ? 'Starting…' : 'Start scan'}</button>
     <ul>
       <li><ShieldCheck size={16} /> Nothing in the folder is changed, moved or deleted.</li>
-      <li><Clock size={16} /> Listening takes 1–2 seconds per track. You can browse meanwhile.</li>
+      <li><Clock size={16} /> Listening takes 1–2 seconds per song. You can browse meanwhile.</li>
       <li><FolderPlus size={16} /> More folders can be added later in Settings.</li>
     </ul>
   </div>
@@ -52,7 +52,7 @@
 
 <style>
   .welcome {
-    max-width: 560px;
+    max-width: 640px;
     margin: var(--s-9) auto;
   }
   .mark {
@@ -61,7 +61,9 @@
   }
   h1 {
     margin: 0 0 var(--s-3);
-    font-size: var(--t-6);
+    font-size: var(--t-7);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
   }
   .lead {
     margin: 0 0 var(--s-7);
@@ -76,7 +78,7 @@
   .big {
     margin: var(--s-6) 0 var(--s-7);
     padding: 0 var(--s-7);
-    min-height: 40px;
+    min-height: var(--control-l);
     font-size: var(--t-4);
   }
   ul {

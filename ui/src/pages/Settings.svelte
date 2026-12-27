@@ -1,11 +1,10 @@
 <script lang="ts">
-  // Settings in plain language. Every change is saved right away; what only a few people
-  // need (speed, server, files) is under "Advanced".
-  import { ArrowDown, ArrowUp, FolderPlus, ScanSearch, X } from '@lucide/svelte'
+  // Settings in plain language, one topic at a time (?to=…). Every change is saved right
+  // away; what only a few people need (speed, server, files) is under "Advanced".
+  import { ArrowDown, ArrowUp, AudioLines, Folder, FolderPlus, ScanSearch, X } from '@lucide/svelte'
   import { onMount, type Snippet } from 'svelte'
   import FolderPicker from '../components/FolderPicker.svelte'
   import OnlineServices from '../components/OnlineServices.svelte'
-  import PageHeader from '../components/PageHeader.svelte'
   import Select from '../components/Select.svelte'
   import AiFacts from '../components/AiFacts.svelte'
   import DiscogsData from '../components/DiscogsData.svelte'
@@ -20,7 +19,7 @@
   import { ask } from '../lib/ask.svelte'
   import { date } from '../lib/format'
   import { KEY_NOTATIONS, showKey } from '../lib/keys'
-  import { href } from '../lib/router.svelte'
+  import { href, route } from '../lib/router.svelte'
   import { prefs, setKeyNotation } from '../lib/prefs.svelte'
   import { toast } from '../lib/toast.svelte'
   import { DENSITIES, setDensity, toggleTheme, ui } from '../lib/ui.svelte'
@@ -35,45 +34,29 @@
   let newRoot = $state('')
   let switching = $state<Root | null>(null)
   let newPreferred = $state('')
-  let advanced = $state(false)
 
-  // The page is long: a list of its parts stays beside it.
-  const PARTS = [
-    { id: 'folders', label: 'Music folders' },
-    { id: 'display', label: 'Display' },
-    { id: 'copies', label: 'Which copy to keep' },
-    { id: 'spotify', label: 'Spotify' },
-    { id: 'sound', label: 'Sound models' },
-    { id: 'labels', label: 'Moods and roles' },
-    { id: 'discogs', label: 'Discogs' },
-    { id: 'online', label: 'Online services' },
-    { id: 'ai', label: 'AI fact search' },
-    { id: 'edits', label: 'Edits and details' },
-    ...(inDesktopApp ? [{ id: 'updates-part', label: 'Updates' }] : []),
-    { id: 'advanced-part', label: 'Advanced' },
+  const GROUPS = [
+    { name: 'Your music', parts: [
+      { id: 'folders', label: 'Music folders' },
+      { id: 'copies', label: 'Which copy to keep' },
+      { id: 'sound', label: 'Sound models' },
+      { id: 'labels', label: 'Moods and roles' },
+      { id: 'edits', label: 'Your edits' },
+    ] },
+    { name: 'Connections', parts: [
+      { id: 'spotify', label: 'Spotify' },
+      { id: 'discogs', label: 'Discogs' },
+      { id: 'online', label: 'Online services' },
+      { id: 'ai', label: 'AI fact search' },
+    ] },
+    { name: 'The program', parts: [
+      { id: 'display', label: 'Display' },
+      ...(inDesktopApp ? [{ id: 'updates-part', label: 'Updates' }] : []),
+      { id: 'advanced-part', label: 'Advanced' },
+    ] },
   ]
-  let here = $state('folders')
-  function jump(id: string) {
-    if (id === 'advanced-part') advanced = true
-    here = id
-    goal = id
-    document.getElementById(id)?.scrollIntoView({ block: 'start' })
-  }
-  // Parts above it may still be loading and push it away: it is held until the user moves on.
-  let goal: string | null = null
-  const leave = () => (goal = null)
-  function hold(col: HTMLElement) {
-    const grown = new ResizeObserver(() => goal && document.getElementById(goal)?.scrollIntoView({ block: 'start' }))
-    grown.observe(col)
-    return () => grown.disconnect()
-  }
-  /** The part at the top of the window is the marked one. */
-  function scrolled(e: Event) {
-    const page = e.currentTarget as HTMLElement
-    if (page.scrollTop + page.clientHeight >= page.scrollHeight - 4) return // the last ones never reach the top
-    const top = page.getBoundingClientRect().top + 120
-    here = PARTS.filter((p) => (document.getElementById(p.id)?.getBoundingClientRect().top ?? Infinity) <= top).at(-1)?.id ?? 'folders'
-  }
+  const PARTS = GROUPS.flatMap((g) => g.parts)
+  const here = $derived(PARTS.find((p) => p.id === route.params.get('to'))?.id ?? 'folders')
 
   // Editable copies of config values.
   let workers = $state(0)
@@ -135,7 +118,7 @@
     const ok = await ask({
       title: 'Forget this folder?',
       text:
-        `${r.path}: Cratewise forgets its ${r.track_count.toLocaleString()} tracks and their analysis. ` +
+        `${r.path}: Cratewise forgets its ${r.track_count.toLocaleString()} songs and their analysis. ` +
         'Nothing on disk is touched. You can add the folder again later, it is then analyzed anew.',
       action: 'Forget folder',
       danger: true,
@@ -163,7 +146,7 @@
   async function clubCheck() {
     try {
       await api.post('/api/jobs', { kind: 'analyze', params: { club: true } })
-      say('Club check queued: tracks not checked yet are read once more.')
+      say('Club check queued: songs not checked yet are read once more.')
     } catch (e) {
       say(errorText(e), true)
     }
@@ -196,7 +179,7 @@
       .sort((a, b) => a - b)
       .map((n) => ({
         value: String(n),
-        label: n === 0 ? `Automatic (${s?.auto_workers ?? 1} at once)` : n === 1 ? 'One track at a time' : `${n} tracks at once`,
+        label: n === 0 ? `Automatic (${s?.auto_workers ?? 1} at once)` : n === 1 ? 'One song at a time' : `${n} songs at once`,
       })),
   )
 </script>
@@ -208,7 +191,7 @@
 {#snippet row(title: string, help: string | null, control: Snippet, id?: string)}
   <div class="row">
     <div class="about">
-      {#if id}<label for={id}>{title}</label>{:else}<h3>{title}</h3>{/if}
+      {#if id}<label for={id}>{title}</label>{:else}<h2>{title}</h2>{/if}
       {#if help}<p>{help}</p>{/if}
     </div>
     <div class="control">{@render control()}</div>
@@ -217,6 +200,9 @@
 
 {#snippet addFolder()}
   <div class="line"><FolderPicker bind:value={newRoot} /><button disabled={!newRoot.trim()} onclick={addRoot}><FolderPlus size={14} /> Add folder</button></div>
+{/snippet}
+{#snippet club()}
+  <button disabled={!roots.length} onclick={clubCheck}><AudioLines size={16} /> Check all songs</button>
 {/snippet}
 {#snippet density()}
   <div class="seg" role="group" aria-label="Text and spacing">
@@ -296,116 +282,112 @@
   <input id="port" type="number" min="1" max="65535" bind:value={port} onchange={save} />
 {/snippet}
 
-<svelte:window onwheel={leave} onpointerdown={leave} onkeydown={leave} ontouchmove={leave} />
-<div class="page" onscroll={scrolled}>
+<div class="page">
   <div class="both">
   <nav aria-label="Settings">
-    {#each s ? PARTS : PARTS.slice(0, 2) as p (p.id)}
-      <a href={href('settings', { to: p.id })} class={{ on: here === p.id }} aria-current={here === p.id ? 'true' : undefined} onclick={(e) => (e.preventDefault(), jump(p.id))}>{p.label}</a>
+    {#each GROUPS as g (g.name)}
+      <h2 id="set-{g.name}">{g.name}</h2>
+      {#each g.parts as p (p.id)}<a href={href('settings', { to: p.id })} class={{ on: here === p.id }} aria-current={here === p.id ? 'page' : undefined}>{p.label}</a>{/each}
     {/each}
   </nav>
-  <div class="col" {@attach hold}>
-    <PageHeader title="Settings" subtitle="Changes are saved right away." />
-
+  <div class="col">
     {#if failed}
       <p class="error" role="alert">The settings didn't load: {failed}</p>
       <button onclick={load}>Try again</button>
     {/if}
 
-    <section id="folders">
-      <header><h2>Music folders</h2><span class="spacer"></span><button class="primary" disabled={!roots.length} onclick={scan}><ScanSearch size={14} /> Scan now</button> <button onclick={clubCheck} title="Dropouts, long silences and bass that disappears in mono. Reads every track once that was analyzed before this check existed, so it takes about as long as the first analysis.">Club check for all tracks</button></header>
+    {#if here === 'folders'}<section>
+      <header><h1>Music folders</h1><button class="primary" disabled={!roots.length} onclick={scan}><ScanSearch size={16} /> Scan now</button></header>
       <p class="intro">Cratewise only reads these folders. It moves a file only from the cleanup pages, after you confirm.</p>
       <ul class="roots">
         {#each roots as r (r.id)}
           <li class={{ off: !r.enabled }}>
             <input type="checkbox" class="switch" checked={r.enabled} aria-label="Scan {r.path}" title="Include in scans" onchange={(e) => setEnabled(r, (e.target as HTMLInputElement).checked)} />
-            <span class="grow"><strong>{r.path}</strong><br /><span class="muted">{r.track_count.toLocaleString()} tracks, added {date(r.added_at)}{r.enabled ? '' : ', left out of scans'}</span></span>
-            {#if r.enabled}<button class="ghost" onclick={() => (switching = r)}>Switch…</button>{/if}
-            <button class="ghost" onclick={() => removeRoot(r)}>Forget…</button>
+            <Folder size={22} strokeWidth={1.6} />
+            <span class="grow"><strong>{r.path}</strong><br /><span class="muted">{r.track_count.toLocaleString()} songs, added {date(r.added_at)}{r.enabled ? '' : ', left out of scans'}</span></span>
+            {#if r.enabled}<button onclick={() => (switching = r)}>Switch…</button>{/if}
+            <button onclick={() => removeRoot(r)}>Forget…</button>
           </li>
         {:else}<li class="muted">No music folders yet. Add the first one below.</li>{/each}
       </ul>
       {@render row('Add a folder', 'A folder on this computer, a cloud folder or a network drive.', addFolder)}
-    </section>
+      {@render row('Club check', 'Looks for dropouts, long silences and bass that disappears in mono. It reads songs once more that were analyzed before this check existed, so it can take as long as the first analysis.', club)}
+    </section>{/if}
 
-    <section id="display">
-      <h2>Display</h2>
+    {#if here === 'display'}<section>
+      <h1>Display</h1>
       {@render row('Text and spacing', 'Comfortable reads well at arm’s length; Compact shows the most rows.', density)}
       {@render row('Theme', null, themes)}
       {@render row('Key names', `A minor is shown as ${showKey('8A')}, C major as ${showKey('8B')}.`, notation)}
-    </section>
+    </section>{/if}
 
     {#if s}
-      <section id="copies">
-        <h2>Which copy to keep</h2>
+      {#if here === 'copies'}<section>
+        <h1>Which copy to keep</h1>
         <p class="intro">
           When you own a song more than once, Cratewise suggests the copy with the best real sound. If two are equally
           good, this decides. Use “Search again” on Duplicates to apply a change to the groups you have.
         </p>
         {@render row('Favourite formats', 'The one at the top wins.', order)}
         {@render row('Favourite folders', 'Copies in these folders win, for example your Beatport downloads.', favourites)}
-      </section>
+      </section>{/if}
 
-      <section id="spotify">
-        <h2>Spotify</h2>
+      {#if here === 'spotify'}<section>
+        <h1>Spotify</h1>
         <p class="intro">Compares your Spotify playlists with the files you own.</p>
         <SpotifyConnect />
-      </section>
+      </section>{/if}
 
-      <section id="sound">
-        <h2>Sound models</h2>
+      {#if here === 'sound'}<section>
+        <h1>Sound models</h1>
         <SoundModels />
-      </section>
+      </section>{/if}
 
-      <section id="labels">
-        <h2>Moods, times and set roles</h2>
+      {#if here === 'labels'}<section>
+        <h1>Moods, times and set roles</h1>
         <p class="intro">Your lists. With the sound models, Cratewise guesses the ones it came with; labels you add are for you to set.</p>
         <LabelLists />
-      </section>
+      </section>{/if}
 
-      <section id="discogs">
-        <h2>Discogs</h2>
+      {#if here === 'discogs'}<section>
+        <h1>Discogs</h1>
         <DiscogsData />
-      </section>
+      </section>{/if}
 
-      <section id="online">
-        <h2>Online services</h2>
+      {#if here === 'online'}<section>
+        <h1>Online services</h1>
         <OnlineServices />
-      </section>
+      </section>{/if}
 
-      <section id="ai">
-        <h2>AI fact search</h2>
+      {#if here === 'ai'}<section>
+        <h1>AI fact search</h1>
         <AiFacts />
-      </section>
+      </section>{/if}
 
-      <section id="edits">
-        <h2>Your edits and found details</h2>
+      {#if here === 'edits'}<section>
+        <h1>Your edits and found details</h1>
         <p class="intro">Details you changed or accepted, by where they come from. They are stored in Cratewise only.</p>
         <ValueSources />
-      </section>
+      </section>{/if}
 
       {#if inDesktopApp}
-        <section id="updates-part">
-          <h2>Updates</h2>
+        {#if here === 'updates-part'}<section>
+          <h1>Updates</h1>
           {@render row('Look for new versions', 'Once a day, at GitHub. Nothing about you or your library is sent.', newVersions, 'updates')}
           {@render row('This version', updates.info?.current ?? null, updateNow)}
-        </section>
+        </section>{/if}
       {/if}
 
-      <section id="advanced-part">
-        <button class="fold" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>
-          <h2>Advanced</h2>
-          <span class="muted">Speed, quarantine folder, server, file locations</span>
-          <span class={['chev', { advanced }]}><ArrowDown size={14} /></span>
-        </button>
+      {#if here === 'advanced-part'}<section>
+        <h1>Advanced</h1>
+        <p class="intro">Speed, quarantine folder, server and file locations. Most people never need these.</p>
         {#if s.config_error}<p class="error">The settings file has an error: {s.config_error}</p>{/if}
-        {#if advanced}
           {@render row('Analysis speed', 'More at once is faster, but needs about 250 MB of memory each and slows down other programs.', speed)}
-          {@render row('Seconds analyzed per track', 'Tempo and key are measured on this much from the middle of a track.', length, 'seconds')}
+          {@render row('Seconds analyzed per song', 'Tempo and key are measured on this much from the middle of a song.', length, 'seconds')}
           {@render row('Quarantine folder', 'Removed copies are moved here, never deleted. Left empty, it is “_cratewise_quarantine” in your first music folder.', quarantineBox, 'quarantine')}
           {#if !inDesktopApp}{@render row('Open the browser on start', null, browser, 'open')}{/if}
           {@render row('Port', 'The local address of Cratewise. Change it only if another program uses it.', portBox, 'port')}
-          <h3 class="files">Programs and files</h3>
+          <h2 class="files">Programs and files</h2>
           <dl class="facts">
             {#each Object.entries(s.binaries) as [name, b] (name)}
               <dt>{name}</dt>
@@ -415,8 +397,7 @@
             <dt>Database</dt><dd>{s.paths.database}</dd>
             <dt>Logs</dt><dd>{s.paths.logs}</dd>
           </dl>
-        {/if}
-      </section>
+      </section>{/if}
     {/if}
   </div>
   </div>
@@ -425,69 +406,66 @@
 <style>
   .both {
     display: grid;
-    grid-template-columns: 170px minmax(0, 1fr);
-    gap: var(--s-7);
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--s-9);
   }
   nav {
     position: sticky;
     top: 0;
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: var(--s-1);
     align-self: start;
-    padding-top: var(--s-2);
+  }
+  nav h2 {
+    margin: var(--s-6) 0 var(--s-2);
+    padding: 0 var(--s-4);
+    font-size: var(--t-2);
+    color: var(--muted);
+  }
+  nav h2:first-child {
+    margin-top: var(--s-3);
   }
   nav a {
-    padding: var(--s-2) var(--s-4);
+    display: flex;
+    align-items: center;
+    min-height: var(--control);
+    padding: 0 var(--s-4);
     border-radius: var(--radius);
-    color: var(--muted);
+    color: var(--text);
     text-decoration: none;
   }
   nav a:hover {
     background: var(--surface-2);
-    color: var(--text);
   }
   nav a.on {
-    background: var(--accent-row);
-    color: var(--text);
+    background: var(--surface-3);
+    font-weight: 600;
   }
   .col {
-    max-width: 960px;
+    max-width: 860px;
   }
-  section {
-    padding: var(--s-7) 0;
-    border-top: 1px solid var(--border);
-  }
-  section > header {
+  header {
     display: flex;
     align-items: center;
-    gap: var(--s-3);
+    justify-content: space-between;
+    gap: var(--s-5);
   }
-  .spacer {
-    flex: 1;
-  }
-  h2 {
-    margin: 0 0 var(--s-4);
-    font-size: var(--t-4);
-  }
-  header h2 {
-    margin: 0;
+  h1 {
+    margin: 0 0 var(--s-5);
   }
   .intro {
     max-width: 62ch;
-    margin: 0 0 var(--s-5);
+    margin: 0 0 var(--s-6);
     color: var(--muted);
-  }
-  header + .intro {
-    margin-top: var(--s-4);
   }
   .row {
     display: grid;
     grid-template-columns: 1fr 1.15fr;
     gap: var(--s-7);
-    padding: var(--s-5) 0;
+    padding: var(--s-6) 0;
+    border-top: 1px solid var(--border);
   }
-  .about h3,
+  .about h2,
   .about label {
     margin: 0;
     font-size: var(--t-3);
@@ -552,30 +530,8 @@
   .off .grow {
     color: var(--faint);
   }
-  .fold {
-    width: 100%;
-    min-height: 0;
-    padding: 0;
-    gap: var(--s-6);
-    justify-content: flex-start;
-    background: none;
-    font-weight: 400;
-  }
-  .fold:hover:not(:disabled) {
-    background: none;
-  }
-  .fold h2 {
-    margin: 0;
-  }
-  .chev {
-    margin-left: auto;
-    display: inline-flex;
-    transition: transform var(--slow) var(--ease);
-  }
-  .advanced {
-    transform: rotate(180deg);
-  }
   .files {
-    font-size: var(--t-3);
+    margin-top: var(--s-7);
+    font-size: var(--t-4);
   }
 </style>

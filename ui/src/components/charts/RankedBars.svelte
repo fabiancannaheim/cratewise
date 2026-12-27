@@ -10,7 +10,7 @@
 <ol class="ranked">
   {#each data as d (d.value)}
     <li>
-      <a href={link?.(d.value)} title="{d.value}: {d.n.toLocaleString()} tracks · {pct(d.n, total)}">
+      <a href={link?.(d.value)} title="{d.value}: {d.n.toLocaleString()} songs · {pct(d.n, total)}">
         <span class="name">{d.value}</span>
         <span class="track"><span class="fill" style:width="{(100 * d.n) / max}%"></span></span>
         <span class="n">{d.n.toLocaleString()}</span>

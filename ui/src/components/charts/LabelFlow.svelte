@@ -74,7 +74,7 @@
         style:width="{band}px"
         class={{ off: off(l.id) }}
         aria-pressed={selected.includes(l.id)}
-        aria-label="{l.name}: {now.get(l.id) ?? 0} tracks"
+        aria-label="{l.name}: {now.get(l.id) ?? 0} songs"
         title={l.name}
         onclick={() => onpick(l.id)}
         onpointerenter={() => (hover = l.id)}

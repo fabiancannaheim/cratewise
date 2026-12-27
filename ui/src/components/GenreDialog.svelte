@@ -13,7 +13,7 @@
   let saving = $state(false)
 
   const n = $derived(ids.length)
-  const what = $derived(`${n.toLocaleString()} track${n === 1 ? '' : 's'}`)
+  const what = $derived(`${n.toLocaleString()} song${n === 1 ? '' : 's'}`)
 
   async function save(e: SubmitEvent) {
     e.preventDefault()
@@ -48,7 +48,7 @@
         <label class="opt"><input type="radio" bind:group={mode} value="rejected" /> Not this genre (hide it, even if a tag says so)</label>
         <label class="opt"><input type="radio" bind:group={mode} value="reset" /> Forget what I set (back to automatic)</label>
       </fieldset>
-      <p class="faint small">A more specific genre replaces a broader one: adding Slow House to House tracks shows Slow House.</p>
+      <p class="faint small">A more specific genre replaces a broader one: adding Slow House to House songs shows Slow House.</p>
   </form>
   {#snippet buttons()}
     <button type="button" onclick={onclose}>Cancel</button>

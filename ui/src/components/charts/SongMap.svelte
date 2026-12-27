@@ -333,7 +333,7 @@
   bind:clientWidth={width}
   bind:clientHeight={height}
   role="img"
-  aria-label={by === 'sound' ? `Song map: ${shown.length} tracks, those that sound alike close together, coloured by genre` : `Song map: ${total} tracks by tempo and energy, coloured by key`}
+  aria-label={by === 'sound' ? `Song map: ${shown.length} songs, those that sound alike close together, coloured by genre` : `Song map: ${total} songs by tempo and energy, coloured by key`}
   onpointerdown={down}
   onpointermove={move}
   onpointerup={up}
@@ -349,7 +349,7 @@
   {#each places as p (p.name)}<span class={["place", { quiet: hover && kind(hover) !== p.name }]} style:left="{p.x}px" style:top="{p.y}px" style:opacity={Math.max(0, fly * 2 - 1)}><i style:background={seriesColor(slotByName.get(p.name) ?? 8)}></i>{p.name}</span>{/each}
   {#if sel}<div class="sel" style:left="{sel.x}px" style:top="{sel.y}px" style:width="{sel.w}px" style:height="{sel.h}px"></div>{/if}
   {#if failed}<p class="msg">The song map didn't load. Change a filter to try again.</p>
-  {:else if loaded && !dots.length}<p class="msg">No analyzed tracks match these filters.</p>{/if}
+  {:else if loaded && !dots.length}<p class="msg">No analyzed songs match these filters.</p>{/if}
   {#if hover}
     {@const left = px(hover) > width - 260}
     <div class={["card float", { left }]} style:left="{px(hover) + (left ? -14 : 14)}px" style:top="{Math.min(height - 66, Math.max(0, py(hover) - 30))}px" aria-hidden="true">

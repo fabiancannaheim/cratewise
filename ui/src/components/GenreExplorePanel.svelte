@@ -2,16 +2,17 @@
   // Beside the genre universe: the song you picked (cover, play, details) and the
   // profile of the genre you're in: tempo, keys, decades, artists. Everything links on
   // to the Library with that filter.
-  import { Music, Library, Pause, Play, Shuffle } from '@lucide/svelte'
+  import { ArrowRight, Shuffle } from '@lucide/svelte'
   import { api, type Counted } from '../lib/api'
 
   import { duration } from '../lib/format'
-  import { genreState, pathOf } from '../lib/genres.svelte'
+  import { genreState } from '../lib/genres.svelte'
   import { player } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
   import KeyWheel from './KeyWheel.svelte'
+  import PlayCover from './PlayCover.svelte'
   import RangeBars from './charts/RangeBars.svelte'
   import { bins } from '../lib/facets.svelte'
   import type { Star } from './charts/GenreUniverse.svelte'
@@ -80,45 +81,32 @@
 
 <div class="panel">
   {#if star}
-    <section class="song card" aria-label="Picked song">
-      <div class="art">
-        {#if star.art}
-          <img src={`/api/tracks/${star.id}/artwork?size=256`} alt="" width="96" height="96" />
-        {:else}
-          <div class="noart" aria-hidden="true"><Music size={32} /></div>
-        {/if}
-        <button class="playbtn" onclick={() => onplay(star)} aria-label={playingThis ? 'Pause' : `Play ${star.title}`}>
-          {#if playingThis}<Pause size={18} />{:else}<Play size={18} />{/if}
-        </button>
-      </div>
+    <section class="song" aria-label="Picked song">
+      <PlayCover trackId={star.art ? star.id : null} seed={star.artist} size={104} name={star.title} on={playingThis} onclick={() => onplay(star)} />
       <div class="meta">
         <strong class="title">{star.title}</strong>
-        {#if star.mix}<span class="muted small">{star.mix}</span>{/if}
-        <span class="small">{star.artist || 'Unknown artist'}</span>
-        <span class="facts small muted">
+        {#if star.mix}<span class="muted">{star.mix}</span>{/if}
+        <span>{star.artist || 'Unknown artist'}</span>
+        <span class="facts muted">
           {#if star.bpm}{Math.round(star.bpm)} BPM{/if}
           {#if star.key}<KeyChip code={star.key} size="sm" />{/if}
           {#if star.duration}{duration(star.duration)}{/if}
         </span>
         <EnergyMeter value={star.energy} />
-        <a class="small" href={href('library', { track: star.id })}>Open in Library</a>
+        <a href={href('library', { track: star.id })}>Show in the library</a>
       </div>
     </section>
   {/if}
 
   {#if g}
     <section class="profile">
-      <p class="muted small crumb">{pathOf(g.id, genreState.byId).slice(0, -1).map((n) => n.name).join(' › ') || 'Top level'}</p>
       <h3>{g.name}</h3>
-      <p class="small">
-        <strong>{g.tracks.toLocaleString()}</strong> songs in or below{g.direct ? ` · ${g.direct.toLocaleString()} directly` : ''}
-        {#if g.parents.length > 1}<br /><span class="muted">Also under {g.parents.map((p) => genreState.byId.get(p)?.name).join(' and ')}</span>{/if}
+      <p class="muted">
+        {g.tracks.toLocaleString()} song{g.tracks === 1 ? '' : 's'}{#if g.parents.length > 1}, under {g.parents.map((p) => genreState.byId.get(p)?.name).join(' and ')}{/if}
       </p>
-      {#if g.description}<p class="small muted">{g.description}</p>{/if}
       <div class="btns">
-        <button class="small" onclick={onshuffle}><Shuffle size={13} /> Surprise me</button>
-        <a class="button small" href={href('library', { genre: g.id })}><Library size={13} /> All songs</a>
-        <a class="button small" href={href('genres', { g: g.id })}>Genre page</a>
+        <a class="button primary" href={href('genres', { g: g.id })}>Open {g.name} <ArrowRight size={15} /></a>
+        <button onclick={onshuffle}><Shuffle size={15} /> Surprise me</button>
       </div>
 
       {#if stats && statsFor === g.id && stats.tracks}
@@ -165,17 +153,17 @@
   {:else if focus === 0}
     <section class="profile">
       <h3>No genre</h3>
-      <p class="small"><strong>{noGenre.toLocaleString()}</strong> songs without a genre yet. Map their tags or pick genres in the Library.</p>
-      <div class="btns"><button class="small" onclick={onshuffle}><Shuffle size={13} /> Surprise me</button></div>
+      <p class="muted">{noGenre.toLocaleString()} song{noGenre === 1 ? ' has' : 's have'} no genre yet.</p>
+      <div class="btns">
+        <a class="button primary" href={href('review', { kind: 'genre' })}>See suggestions <ArrowRight size={15} /></a>
+        <button onclick={onshuffle}><Shuffle size={15} /> Surprise me</button>
+      </div>
     </section>
   {:else}
     <section class="profile">
       <h3>{total.toLocaleString()} songs</h3>
-      <p class="small muted">
-        Every bubble is a genre of your own tree, every dot a song: brighter dots have more energy. Click a bubble to fly in,
-        a dot to play it; scroll or pinch to zoom, drag to look around. Up close, songs show their covers.
-      </p>
-      <div class="btns"><button class="small" onclick={onshuffle}><Shuffle size={13} /> Surprise me</button></div>
+      <p class="muted">Every dot is a song, brighter with more energy. Click a genre to fly in, a dot to hear it.</p>
+      <div class="btns"><button class="primary" onclick={onshuffle}><Shuffle size={15} /> Surprise me</button></div>
     </section>
   {/if}
 </div>
@@ -190,43 +178,6 @@
   .song {
     display: flex;
     gap: var(--s-5);
-    padding: var(--s-5);
-  }
-  .art {
-    position: relative;
-    flex: none;
-    width: 96px;
-    height: 96px;
-  }
-  .art img,
-  .noart {
-    width: 96px;
-    height: 96px;
-    border-radius: var(--radius-lg);
-    object-fit: cover;
-    display: block;
-  }
-  .noart {
-    display: grid;
-    place-items: center;
-    background: var(--surface-3);
-    color: var(--muted);
-    font-size: var(--t-5);
-  }
-  .playbtn {
-    position: absolute;
-    right: 6px;
-    bottom: 6px;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    background: var(--accent);
-    color: var(--accent-text);
-    border: 0;
-    box-shadow: var(--shadow-sm);
   }
   .meta {
     display: flex;
@@ -245,17 +196,15 @@
   }
   .profile h3 {
     margin: var(--s-1) 0 var(--s-2);
-    font-size: var(--t-4);
+    font-size: var(--t-5);
+    line-height: 1.2;
   }
   .profile h4 {
-    margin: var(--s-5) 0 var(--s-2);
-    font-size: var(--t-2);
+    margin: var(--s-6) 0 var(--s-2);
+    font-size: var(--t-3);
   }
   .profile p {
     margin: var(--s-2) 0;
-  }
-  .crumb {
-    margin: 0;
   }
   .btns {
     display: flex;
@@ -303,7 +252,11 @@
   }
   .chip {
     font-size: var(--t-2);
-    padding: var(--s-1) var(--s-4);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-height: var(--control);
+    padding: 0 var(--s-5);
     border-radius: var(--r-full);
     background: var(--surface-3);
     color: var(--text);

@@ -41,18 +41,18 @@
   const HELP: Record<string, Help> = {
     unreadable: {
       what: "The file is broken or isn't audio: neither Cratewise nor your CDJs can play it.",
-      fix: 'Quarantine it, and download the track again if you still want it.',
+      fix: 'Quarantine it, and download the song again if you still want it.',
       quarantine: true,
     },
     truncated: {
       what: 'The music ends before the length the file claims: usually a download that broke off. It would stop in the middle of your set.',
-      fix: 'Play the end to be sure. Then quarantine it and download the track again.',
+      fix: 'Play the end to be sure. Then quarantine it and download the song again.',
       shopping: true,
       quarantine: true,
     },
     dropouts: {
       what: 'For a moment there is no sound at all, in the middle of loud music. Usually a damaged download or a bad CD copy; sometimes the producer wanted it that way.',
-      fix: 'Press the time to listen. Sounds like a fault? Download the track again and quarantine this file. Meant to be? Ignore it.',
+      fix: 'Press the time to listen. Sounds like a fault? Download the song again and quarantine this file. Meant to be? Ignore it.',
       shopping: true,
       quarantine: true,
     },
@@ -62,7 +62,7 @@
       shopping: true,
     },
     long_silence: {
-      what: 'At least 3 seconds of silence inside the track, or 5 at its start: a hidden track, a bad edit or a long lead-in.',
+      what: 'At least 3 seconds of silence inside the song, or 5 at its start: a hidden song, a bad edit or a long lead-in.',
       fix: 'Good to know before you play it. Listen, then ignore the ones that are fine.',
     },
     missing_file: {
@@ -87,15 +87,15 @@
     },
     missing_tags: {
       what: 'No artist or title tag: hard to find on the CDJs and in Rekordbox.',
-      fix: 'Open a track and fill in the details (pencil under Details), or select several in the library and press E. Suggestions from other copies wait on the Review page. Cratewise keeps your values; writing them into the files comes in a later version.',
+      fix: 'Open a song and fill in the details (pencil under Details), or select several in the library and press E. Suggestions from other copies wait on the Review page. Cratewise keeps your values; writing them into the files comes in a later version.',
     },
     quiet: {
-      what: 'At least 6 dB quieter than the middle of your library. Between two loud tracks the floor notices.',
+      what: 'At least 6 dB quieter than the middle of your library. Between two loud songs the floor notices.',
       fix: 'Turn up the gain on the mixer by about the number shown. A newer master is often louder.',
     },
     clipping: {
       what: 'Many samples hit the ceiling, which can sound harsh. Loud club masters clip a little anyway.',
-      fix: 'Usually nothing to do. If you have another master of the track, prefer that one.',
+      fix: 'Usually nothing to do. If you have another master of the song, prefer that one.',
     },
     bpm_mismatch: {
       what: 'The BPM in the tag differs from what Cratewise measured: often half/double tempo or an old tag.',
@@ -103,7 +103,7 @@
     },
     tiny_file: {
       what: 'Shorter than 30 seconds: often a preview, an intro or a broken download.',
-      fix: "Listen, and quarantine the ones that aren't real tracks.",
+      fix: "Listen, and quarantine the ones that aren't real songs.",
       quarantine: true,
     },
   }

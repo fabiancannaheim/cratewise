@@ -88,8 +88,8 @@ byte with what we would write.
 | C4 | Reference stick from Rekordbox, writing the cue lists, check before the export | same bytes as Rekordbox for the same cues |
 | C5 | Test on the XDJ-1000MK2 (USER_TESTS) | A to H jump to the right beat, colours and names right, loops run |
 
-C1 to C3 can be built now. **C4 and C5 wait** until the stick without cues has passed its test on
-the player (USER_TESTS 2): one new thing at a time on a player that froze twice.
+The stick without cues works on the player (2026-12-27), so nothing waits any more. C4 needs a stick from the user
+with cues set in Rekordbox (section 5).
 
 ## 7. Risks
 

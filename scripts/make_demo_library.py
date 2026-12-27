@@ -88,6 +88,11 @@ STYLES = [
     ("Drum & Bass", 172, 176, "Misc"),
     ("Electronica", 98, 126, "Misc"),
 ]
+# Songs whose genre tag is a name the genre tree doesn't know.
+ODD_NAMES = {
+    **dict.fromkeys((17, 37, 57), "Slow Hause"),
+    **dict.fromkeys((29, 49), "Promo Pool"),
+}
 ARTISTS = [
     "Mira Volant", "Kaltwasser", "Ondine & Pike", "Tobar Lune", "Neon Heron", "Sable Orchard",
     "Jorin Fex", "Palmera Nord", "Velvet Turbine", "Askja Rue", "Low Tide Union", "Oru Benko",
@@ -108,6 +113,7 @@ def songs() -> list[Song]:
     out: list[Song] = []
     for i in range(80):
         genre, lo, hi, _folder = STYLES[i % len(STYLES)]
+        genre = ODD_NAMES.get(i, genre)
         ext, kbps = FORMATS[i % len(FORMATS)]
         first = FIRST[i % len(FIRST)]
         second = SECOND[(i * 5 + i // len(FIRST)) % len(SECOND)]
@@ -336,7 +342,7 @@ def make_music(out: Path) -> None:
     def one(s: Song) -> Path:
         wav = tmp / f"{s.seed}.wav"
         write_wav(wav, render(s))
-        folder = out / folder_of[s.genre]
+        folder = out / folder_of.get(s.genre, "Misc")
         folder.mkdir(parents=True, exist_ok=True)
         dst = folder / f"{safe(f'{s.artist} - {s.full_title}')[:150]}.{s.ext}"
         ffmpeg(ff, "-i", wav, *codec(s.ext, s.kbps), *tag_args(tags_of(s)), dst)

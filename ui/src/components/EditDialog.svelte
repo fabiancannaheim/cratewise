@@ -28,7 +28,7 @@
 
   const info = $derived(fields.find((f) => f.field === field))
   const n = $derived(ids.length)
-  const what = $derived(`${n.toLocaleString()} track${n === 1 ? '' : 's'}`)
+  const what = $derived(`${n.toLocaleString()} song${n === 1 ? '' : 's'}`)
 
   async function save(e: SubmitEvent) {
     e.preventDefault()

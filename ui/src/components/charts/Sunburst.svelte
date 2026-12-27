@@ -213,11 +213,11 @@
   }
 
   function describe(arc: Arc): string {
-    if (arc.kind === 'none') return `${arc.n.toLocaleString()} tracks with no genre yet`
-    if (arc.kind === 'rest') return `${arc.n.toLocaleString()} ${arc.parent?.name ?? ''} tracks with no more specific genre`
+    if (arc.kind === 'none') return `${arc.n.toLocaleString()} songs with no genre yet`
+    if (arc.kind === 'rest') return `${arc.n.toLocaleString()} ${arc.parent?.name ?? ''} songs with no more specific genre`
     const n = arc.node!
     const also = n.parents.filter((p) => p !== arc.parent?.id).map((p) => byId.get(p)?.name).filter(Boolean)
-    return `${n.name}: ${n.tracks.toLocaleString()} tracks in or below, ${n.direct.toLocaleString()} directly${also.length ? ` · also under ${also.join(', ')}` : ''}`
+    return `${n.name}: ${n.tracks.toLocaleString()} songs in or below, ${n.direct.toLocaleString()} directly${also.length ? ` · also under ${also.join(', ')}` : ''}`
   }
 
   const centreLabel = $derived(centreNode ? centreNode.name : 'Library')
@@ -278,7 +278,7 @@
 {#snippet centreBody()}
   <circle cx={C} cy={C} r={R0 - 4}></circle>
   <text x={C} y={C - 6} text-anchor="middle" class="cname">{centreLabel.length > 16 ? centreLabel.slice(0, 15) + '…' : centreLabel}</text>
-  <text x={C} y={C + 14} text-anchor="middle" class="ccount">{centreCount.toLocaleString()} tracks</text>
+  <text x={C} y={C + 14} text-anchor="middle" class="ccount">{centreCount.toLocaleString()} songs</text>
 {/snippet}
 
 {#snippet ring1Arc(arc: Arc, i: number)}

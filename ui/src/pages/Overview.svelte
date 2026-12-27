@@ -140,7 +140,7 @@
       { title: 'Energy', head: 'Energy', rows: rows(f.energy, (x) => energyText([Number(x), Number(x)])) },
       { title: 'Year released', head: 'Year', rows: rows(f.year) },
       { title: 'Genres', head: 'Genre', rows: f.genre.map((g): [string, number] => [genreState.byId.get(Number(g.value))?.name ?? String(g.value), g.n]) },
-      { title: 'How it grew', head: 'Month, tracks so far', rows: ins.added_by_month.map((m): [string, number] => [m.value, (sum += m.n)]) },
+      { title: 'How it grew', head: 'Month, songs so far', rows: ins.added_by_month.map((m): [string, number] => [m.value, (sum += m.n)]) },
       { title: 'Sound quality', head: 'Quality', rows: quality.map((q): [string, number] => [q.label, q.all]) },
       { title: 'Formats', head: 'Format', rows: formats.map((q): [string, number] => [q.label, q.all]) },
       { title: 'Labels', head: 'Label', rows: rows(ins.labels) },

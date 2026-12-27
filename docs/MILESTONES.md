@@ -286,6 +286,15 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [ ] The cue lists on the stick are the same bytes Rekordbox writes for the same cues.
 - [ ] XDJ-1000MK2: A to H jump to the right beat with colour and name, loops run. Only after USER_TESTS 2 passed.
 
+## M35 — Share my library with friends (proposed, docs/PLAN_SHARE.md, D-070; asked for by the user on 2026-12-27)
+
+- [ ] Two separate installs exchange libraries both ways, by file and by shared folder.
+- [ ] A test proves that no private field is ever exported, also for columns added later.
+- [ ] Off by default; a preview shows exactly what is shared; stopping removes the file from the folder.
+- [ ] A broken, half-synced or newer file changes nothing and is explained; the last good version stays.
+- [ ] Friends' songs are read-only and in no number, duplicate search, genre or export of my own library.
+- [ ] A friend's library with 50,000 songs is as smooth as my own.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

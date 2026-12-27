@@ -114,7 +114,7 @@ fn on_event(app: &AppHandle, event: Event) {
             if phase(app) == Phase::Starting {
                 set_phase(app, Phase::Running);
                 if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.navigate(url);
+                    let _ = window.navigate(links::fresh(url));
                 }
             }
         }
@@ -183,8 +183,8 @@ fn wants_to_quit(app: &AppHandle) {
             let app = app.clone();
             thread::spawn(move || {
                 thread::sleep(Duration::from_secs(5));
-                let waiting = phase(&app) == Phase::Asking
-                    && !*app.state::<QuestionOpen>().0.lock().unwrap();
+                let waiting =
+                    phase(&app) == Phase::Asking && !*app.state::<QuestionOpen>().0.lock().unwrap();
                 if waiting {
                     quit(&app);
                 }

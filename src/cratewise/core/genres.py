@@ -999,11 +999,12 @@ def unmapped(
     tree = load_tree(conn)
     mapper = Mapper(conn, tree)
     groups: dict[str, dict[str, Any]] = {}
-    for tid, raw_field, artist, title in conn.execute(
-        "SELECT id, genre_tag, artist, title FROM tracks WHERE status = 'present'"
+    for r in conn.execute(
+        "SELECT id, genre_tag, artist, title, mix, duration_s, has_artwork"
+        " FROM tracks WHERE status = 'present'"
         " AND genre_tag IS NOT NULL AND genre_tag != ''"
     ):
-        for raw in split_values(raw_field):
+        for raw in split_values(r["genre_tag"]):
             if mapper.resolve(source, raw).kind != "unmapped":
                 continue
             norm = normalize(raw)
@@ -1012,7 +1013,7 @@ def unmapped(
             )
             grp["tracks"] += 1
             if len(grp["examples"]) < examples:
-                grp["examples"].append({"id": tid, "artist": artist, "title": title})
+                grp["examples"].append({k: r[k] for k in r.keys() if k != "genre_tag"})  # noqa: SIM118
     names = {norm: gid for norm, gid in tree.by_norm.items()}
     out = []
     for norm, grp in groups.items():

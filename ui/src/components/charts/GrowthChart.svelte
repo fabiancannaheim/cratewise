@@ -65,11 +65,11 @@
     {height}
     role="slider"
     tabindex="0"
-    aria-label="Tracks in the library over time"
+    aria-label="Songs in the library over time"
     aria-valuemin={0}
     aria-valuemax={points.length - 1}
     aria-valuenow={hover ?? 0}
-    aria-valuetext={hp ? `${MONTHS[hp.m - 1]} ${hp.y}: ${hp.total} tracks, ${hp.added} added` : undefined}
+    aria-valuetext={hp ? `${MONTHS[hp.m - 1]} ${hp.y}: ${hp.total} songs, ${hp.added} added` : undefined}
     onpointermove={move}
     onpointerleave={() => (hover = null)}
     onkeydown={key}
@@ -93,7 +93,7 @@
   </svg>
   {#if hp && hover !== null}
     <div class="tip" style:left="{Math.min(width - 80, Math.max(80, x(hover)))}px" aria-hidden="true">
-      <strong>{hp.total.toLocaleString()}</strong> tracks
+      <strong>{hp.total.toLocaleString()}</strong> songs
       <span>{MONTHS[hp.m - 1]} {hp.y} · +{hp.added.toLocaleString()} that month</span>
     </div>
   {/if}

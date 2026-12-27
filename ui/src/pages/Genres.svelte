@@ -10,6 +10,7 @@
   import GenreUniverse, { type Star, type Universe } from '../components/charts/GenreUniverse.svelte'
   import GenreExplorePanel from '../components/GenreExplorePanel.svelte'
   import { fromList, play, type Playing } from '../lib/player.svelte'
+  import GenrePicker from '../components/GenrePicker.svelte'
   import GenreOutline from '../components/GenreOutline.svelte'
   import GenreUnmapped from '../components/GenreUnmapped.svelte'
   import GenrePage from '../components/GenrePage.svelte'
@@ -21,8 +22,8 @@
 
   const TABS = [
     { id: 'map', label: 'Map' },
-    { id: 'tree', label: 'Edit tree' },
-    { id: 'unmapped', label: 'Unmapped' },
+    { id: 'tree', label: 'Edit' },
+    { id: 'unmapped', label: 'Unknown names' },
   ] as const
 
   let unmappedCount = $state<number | null>(null)
@@ -195,7 +196,9 @@
   {#if genreId !== null}
     <GenrePage id={genreId} onedit={() => navigate('genres', { tab: 'tree' })} />
   {:else}
-    <PageHeader title="Genres" subtitle="Your own genre tree. The tags in your files are translated into it, and your choices always win." />
+    <PageHeader title="Genres" subtitle={tree ? `${(tree.total - tree.no_genre).toLocaleString()} of ${tree.total.toLocaleString()} songs have a genre. It is your own list: change it as you like.` : 'Your own list of genres.'}>
+      <div class="jump"><GenrePicker label="Open a genre" placeholder="Open a genre…" onpick={(g) => navigate('genres', { g: String(g.id) })} /></div>
+    </PageHeader>
     <div class="tabs" role="tablist" aria-label="Genre views">
       {#each TABS as t (t.id)}
         <button role="tab" aria-selected={tab === t.id} class={{ active: tab === t.id }} onclick={() => setTab(t.id)}>
@@ -215,11 +218,11 @@
         bare
       >
         <div class="viewbar">
-          <nav class="crumbs small" aria-label="Where you are">
+          <nav class="crumbs" aria-label="Where you are">
             {#if centre !== null}
-              <button class="small upbtn" onclick={() => zoom(upTo ?? null)} aria-label="Up one level"><ChevronLeft size={14} /></button>
+              <button class="icon" onclick={() => zoom(upTo ?? null)} aria-label="Up one level" title="Up one level (Esc)"><ChevronLeft size={18} /></button>
             {/if}
-            <button class="link" onclick={() => zoom(null)}>Library</button>
+            <button class="link" onclick={() => zoom(null)}>All genres</button>
             {#each crumbs as c (c.id)} › <button class="link" onclick={() => zoom(c.id)}>{c.name}</button>{/each}
             {#if centre === 0} › No genre{/if}
           </nav>
@@ -286,7 +289,7 @@
         {/if}
       </ChartCard>
     {:else if tab === 'tree'}
-      <section class="card pad"><GenreOutline {tree} /></section>
+      <section class="edit"><GenreOutline {tree} /></section>
     {:else}
       <GenreUnmapped onchanged={counts} />
     {/if}
@@ -309,8 +312,8 @@
   }
   .explore {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
-    gap: var(--s-6);
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: var(--s-7);
     align-items: start;
   }
   @media (max-width: 1000px) {
@@ -342,14 +345,8 @@
   .crumbs {
     display: flex;
     align-items: center;
-    gap: var(--s-2);
+    gap: var(--s-3);
     flex-wrap: wrap;
-    min-height: 1.8rem;
-  }
-  .upbtn {
-    padding: var(--s-1) var(--s-2);
-    display: inline-grid;
-    place-items: center;
   }
   .inside {
     display: grid;
@@ -359,18 +356,22 @@
     position: relative;
     justify-content: space-between;
     padding: 0 0 var(--s-2);
-    min-height: 34px;
+    min-height: calc(var(--control) + 4px);
+    font-size: var(--t-3);
+    color: var(--text);
     font-weight: 400;
   }
   .inside i {
     position: absolute;
     left: 0;
-    bottom: 2px;
-    height: 3px;
+    bottom: 0;
+    height: 4px;
     border-radius: var(--radius-sm);
   }
-  .pad {
-    max-width: 1040px;
-    padding: var(--s-5);
+  .jump {
+    width: 260px;
+  }
+  .edit {
+    max-width: 1080px;
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Proof of the sound quality (M19): a picture of the whole track, how sure the verdict
+  // Proof of the sound quality (M19): a picture of the whole song, how sure the verdict
   // is, and a listen to only the sound above the cutoff. With several copies, the same
   // 20 seconds of each, so the difference is heard rather than read.
   import { Pause, Play } from '@lucide/svelte'
@@ -108,7 +108,7 @@
       {#if failed[c.id]}
         <p class="error">{failed[c.id]}</p>
       {:else if !n}
-        <p class="muted" role="status">Looking at the whole track…</p>
+        <p class="muted" role="status">Looking at the whole song…</p>
       {:else}
         <figure>
           <img src="/api/tracks/{c.id}/spectrogram.png" alt="Sound picture of {c.name}: time from left to right, 0 to 22 kHz from bottom to top" />

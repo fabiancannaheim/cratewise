@@ -1,14 +1,18 @@
 <script lang="ts">
-  // Names from tags that don't map to an own genre yet (PLAN_GENRES.md 5.4), most tracks
-  // first: a few decisions cover most of the library. Picking a target shows how many
-  // tracks would change before anything is saved.
-  import { Check, EyeOff, Sparkles, X } from '@lucide/svelte'
+  // Names from tags that don't mean an own genre yet (PLAN_GENRES.md 5.4), most songs first:
+  // a few answers cover most of the library. The best guess is one click; picking something
+  // else shows how many songs would change. Every answer can be undone.
+  import { Check, Sparkles, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { genreChange, genreState, type GenreNode, type Unmapped } from '../lib/genres.svelte'
   import { href } from '../lib/router.svelte'
+  import { play, player, type Playing } from '../lib/player.svelte'
+  import { toast } from '../lib/toast.svelte'
   import EmptyState from './EmptyState.svelte'
   import GenrePicker from './GenrePicker.svelte'
+  import Loading from './Loading.svelte'
+  import PlayCover from './PlayCover.svelte'
 
   let { onchanged }: { onchanged?: () => void } = $props()
 
@@ -52,14 +56,26 @@
     const names = ids.map((i) => genreState.byId.get(i)?.name).join(' + ')
     const res = await genreChange(
       () => api.post<{ changed: number }>('/api/genre-map', { raw: r.raw, targets: ids, kind }),
-      kind === 'ignore' ? `“${r.raw}” will be ignored.` : `“${r.raw}” → ${names}.`,
     )
     if (res) {
+      toast(kind === 'ignore' ? `“${r.raw}” is not a genre.` : `“${r.raw}” is ${names} now: ${songs(res.changed)} changed.`, {
+        action: { label: 'Undo', run: () => undo(r) },
+      })
       delete draft[r.norm]
       await load()
       onchanged?.()
     }
   }
+
+  async function undo(r: Unmapped) {
+    const q = new URLSearchParams({ raw: r.raw })
+    if (await genreChange(() => api.del(`/api/genre-map?${q}`), `“${r.raw}” is open again.`)) {
+      await load()
+      onchanged?.()
+    }
+  }
+
+  const songs = (n: number) => `${n.toLocaleString()} song${n === 1 ? '' : 's'}`
 
   async function createHere(r: Unmapped, name: string) {
     const made = await genreChange(() => api.post<{ id: number }>('/api/genres', { name }))
@@ -67,112 +83,151 @@
   }
 </script>
 
-{#if error}
-  <p class="error">{error}</p>
-{:else if loaded && !rows.length}
-  <EmptyState icon={Sparkles} title="Every genre tag is mapped" text="New names from future scans show up here." />
+{#if error || !loaded}
+  <Loading {error} onretry={load} />
+{:else if !rows.length}
+  <EmptyState icon={Sparkles} title="Every genre name is understood" text="New names from future scans show up here." />
 {:else}
-  <p class="muted small">
-    {rows.length} name{rows.length === 1 ? '' : 's'} in your file tags that Cratewise doesn't know yet. Pick the genre (or several), or ignore junk.
-    Type a new name to create a genre right here.
-  </p>
-  {#if rows.length > 10}<input class="find" type="search" placeholder="Find a name…" aria-label="Find a name" bind:value={find} oninput={() => (shown = STEP)} />{/if}
+  <div class="top">
+    <p class="muted">What do these names in your files mean? One answer covers every song that has it.</p>
+    {#if rows.length > 10}<input type="search" placeholder="Find a name…" aria-label="Find a name" bind:value={find} oninput={() => (shown = STEP)} />{/if}
+  </div>
   <ul class="rows">
     {#each listed.slice(0, shown) as r (r.norm)}
-      <li class="card">
-        <div class="head">
-          <strong class="raw">{r.raw}</strong>
-          <span class="muted small">{r.tracks.toLocaleString()} track{r.tracks === 1 ? '' : 's'} · from file tags</span>
-          <span class="spacer"></span>
-          <button class="small" onclick={() => save(r, [], 'ignore')} title="Not a genre (junk, shop name …)"><EyeOff size={13} /> Ignore</button>
+      {@const d = draft[r.norm]}
+      <li>
+        <div class="who">
+          <h2>{r.raw}</h2>
+          <span class="muted">{songs(r.tracks)}</span>
         </div>
-        <div class="examples small faint">
-          {#each r.examples as ex (ex.id)}<a href={href('library', { track: ex.id })}>{ex.artist ?? '?'} – {ex.title ?? '?'}</a>{/each}
-        </div>
-        {#if r.suggestions.length}
-          <div class="line">
-            <span class="small muted">Suggested:</span>
-            {#each r.suggestions as s (s.ids.join())}
-              <button class="small sugg" onclick={() => stage(r, s.ids)}>{s.names.join(' + ')}{s.kind === 'split' ? ' (split)' : ''}</button>
-            {/each}
-          </div>
-        {/if}
-        <div class="line">
-          <div class="pick">
-            <GenrePicker label={`Map “${r.raw}” to`} placeholder="Map to a genre…" onpick={(g) => add(r, g)} oncreate={(name) => createHere(r, name)} exclude={draft[r.norm]?.ids ?? []} />
-          </div>
-          {#if draft[r.norm]?.ids.length}
-            {#each draft[r.norm].ids as id (id)}
-              <span class="chip">{genreState.byId.get(id)?.name}
-                <button class="icon tiny" aria-label="Remove" onclick={() => stage(r, draft[r.norm].ids.filter((x) => x !== id))}><X size={11} /></button></span>
-            {/each}
-            <span class="small muted">{draft[r.norm].preview === null ? '…' : `${draft[r.norm].preview} track${draft[r.norm].preview === 1 ? '' : 's'} change`}</span>
-            <button class="small primary" onclick={() => save(r, draft[r.norm].ids)}><Check size={13} /> Save</button>
+        <ul class="examples" aria-label="Songs with this name">
+          {#each r.examples as ex (ex.id)}
+            <li>
+              <PlayCover trackId={ex.has_artwork ? ex.id : null} seed={ex.artist} size={40} name={ex.title ?? 'this song'} on={player.track?.id === ex.id && player.playing} onclick={() => play(ex as Playing)} />
+              <a href={href('library', { track: ex.id })}><strong>{ex.title ?? 'No title'}</strong><span class="muted">{ex.artist ?? 'Unknown artist'}</span></a>
+            </li>
+          {/each}
+        </ul>
+        <div class="answer">
+          {#if d?.ids.length}
+            <div class="line">
+              {#each d.ids as id (id)}
+                <span class="chip">{genreState.byId.get(id)?.name}
+                  <button class="icon" aria-label="Not {genreState.byId.get(id)?.name}" onclick={() => stage(r, d.ids.filter((x) => x !== id))}><X size={14} /></button></span>
+              {/each}
+            </div>
+            <div class="line">
+              <button class="primary" onclick={() => save(r, d.ids)}><Check size={15} /> Save</button>
+              <span class="muted">{d.preview === null ? '…' : `${songs(d.preview)} will change`}</span>
+            </div>
+          {:else if r.suggestions.length}
+            <div class="line">
+              {#each r.suggestions as s, i (s.ids.join())}
+                <button class={{ primary: i === 0 }} title={s.kind === 'split' ? 'Both genres' : 'A similar name'} onclick={() => save(r, s.ids)}>{#if i === 0}<Check size={15} /> {/if}{s.names.join(' + ')}</button>
+              {/each}
+            </div>
           {/if}
+          <div class="line">
+            <div class="pick">
+              <GenrePicker label={`“${r.raw}” means`} placeholder={d?.ids.length ? 'And another genre…' : r.suggestions.length ? 'Something else…' : 'Which genre is it?'} onpick={(g) => add(r, g)} oncreate={(name) => createHere(r, name)} exclude={d?.ids ?? []} />
+            </div>
+            <button class="ghost" title="A shop name, junk: leave it out" onclick={() => save(r, [], 'ignore')}>Not a genre</button>
+          </div>
         </div>
       </li>
-    {/each}
+    {:else}<li class="muted">No name like that.</li>{/each}
   </ul>
   {#if listed.length > shown}<button class="more" onclick={() => (shown += STEP)}>Show more ({listed.length - shown} left)</button>{/if}
 {/if}
 
 <style>
-  .find {
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-6);
+  }
+  .top p {
+    margin: 0;
+  }
+  .top input {
     width: 260px;
-    margin-bottom: var(--s-4);
   }
   .more {
-    margin-top: var(--s-4);
+    margin-top: var(--s-6);
   }
-  .rows {
+  ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-4);
   }
-  li {
-    padding: var(--s-5) var(--s-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-3);
+  .rows > li {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) minmax(0, 24rem);
+    gap: var(--s-7);
+    padding: var(--s-6) 0;
+    border-bottom: 1px solid var(--border);
   }
-  .head,
-  .line {
-    display: flex;
-    gap: var(--s-3);
-    align-items: center;
-    flex-wrap: wrap;
+  @media (max-width: 1000px) {
+    .rows > li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-5);
+    }
   }
-  .raw {
-    font-size: var(--t-3);
-  }
-  .spacer {
-    flex: 1;
+  h2 {
+    margin: 0;
+    font-size: var(--t-4);
+    overflow-wrap: anywhere;
   }
   .examples {
+    display: grid;
+    gap: var(--s-3);
+    align-content: start;
+  }
+  .examples li {
     display: flex;
+    align-items: center;
     gap: var(--s-5);
-    flex-wrap: wrap;
+    min-width: 0;
   }
   .examples a {
-    color: var(--muted);
+    display: grid;
+    min-width: 0;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .examples a:hover strong {
+    text-decoration: underline;
+  }
+  .examples strong,
+  .examples span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .examples span {
+    font-size: var(--t-2);
+  }
+  .answer {
+    display: grid;
+    gap: var(--s-4);
+    align-content: start;
+  }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4);
   }
   .pick {
-    width: 18rem;
+    flex: 1;
+    min-width: 12rem;
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: var(--s-1);
-    padding: 0 var(--s-3);
+    padding-left: var(--s-5);
     border-radius: var(--r-full);
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    font-size: var(--t-2);
-  }
-  .tiny {
-    width: 1.3rem;
-    height: 1.3rem;
+    background: var(--accent-row);
   }
 </style>

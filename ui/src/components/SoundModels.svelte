@@ -7,7 +7,7 @@
   import { ask } from '../lib/ask.svelte'
   import { bytes } from '../lib/format'
   import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
-  import { href, route } from '../lib/router.svelte'
+  import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
 
   type Status = {
@@ -20,7 +20,6 @@
   let st = $state<Status | null>(null)
   let accepted = $state(false)
   let starting = $state(false)
-  let box: HTMLDivElement
 
   const active = (kind: string) => jobState.jobs.find((j) => j.kind === kind && ['queued', 'running', 'paused'].includes(j.status))
   const download = $derived(active('sound_models'))
@@ -35,7 +34,7 @@
     }
   }
   onMount(() => {
-    load().then(() => route.params.get('to') === 'sound' && box.closest('section')?.scrollIntoView())
+    load()
     return whenJobFinishes(load)
   })
 
@@ -59,7 +58,7 @@
   }
 </script>
 
-<div bind:this={box}>
+<div>
   <p class="muted">
     Cratewise can listen to your music and tell how it sounds: calm or intense, dark or bright, with or without voice, and
     which songs sound alike. Everything happens on this computer. Nothing about your music is sent.
@@ -80,10 +79,10 @@
       <button class="primary" disabled={!accepted || starting} onclick={() => start('sound_models', { accept_licence: true })}><Download size={15} /> Download ({bytes(st.size_bytes)})</button>
     {/if}
   {:else if st}
-    <p><span class="tone-ok"><Check size={14} /></span> Ready. {st.tracks_heard.toLocaleString()} of {st.tracks.toLocaleString()} tracks heard.</p>
+    <p><span class="tone-ok"><Check size={14} /></span> Ready. {st.tracks_heard.toLocaleString()} of {st.tracks.toLocaleString()} songs heard.</p>
     <div class="row">
-      {#if analysis}<a class="button" href={href('jobs')}>Listening now, see Jobs</a>
-      {:else if left}<button class="primary" disabled={starting} onclick={() => start('analyze', {})}><AudioLines size={15} /> Listen to {left.toLocaleString()} {left === 1 ? 'track' : 'tracks'}</button>{/if}
+      {#if analysis}<a class="button" href={href('jobs')}>Listening now, see Activity</a>
+      {:else if left}<button class="primary" disabled={starting} onclick={() => start('analyze', {})}><AudioLines size={15} /> Listen to {left.toLocaleString()} {left === 1 ? 'song' : 'songs'}</button>{/if}
       <button onclick={remove} disabled={!!analysis}><Trash2 size={14} /> Delete the models</button>
     </div>
     <p class="muted small">Models: {st.licence.owner}, <a href={st.licence.url} target="_blank" rel="noreferrer">{st.licence.name}</a>.</p>

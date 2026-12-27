@@ -168,7 +168,7 @@
       <Artwork trackId={x.id} size={40} seed={x.artist} radius="var(--radius-sm)" />
       <span class={['over', { on: player.track?.id === x.id }]}><PlayIcon playing={player.track?.id === x.id && player.playing} size={12} /></span>
     </button>
-    <button class="open" onclick={() => onopen(x.id)} title={m?.path ?? 'Show this track'}>
+    <button class="open" onclick={() => onopen(x.id)} title={m?.path ?? 'Show this song'}>
       {#if facts === 'copy' && m}
         <span class="clip"><FormatBadge ext={m.ext} lossless={m.is_lossless} /> <span class="num">{f.bitrate(m)}</span>
           {#if m.keeper}<span class="keep"><Star size={11} fill="currentColor" /> best</span>{/if}</span>

@@ -19,7 +19,7 @@ is built and tested. Tick them off or just tell Claude what happened.
    how many were accepted, asked and not found, and whether a few accepted ones are right.
    From 1 January 2027 AcoustID refuses lookups without the personal ("user") key. It is free
    for non-commercial use: sign in at https://acoustid.org/api-key and copy it.
-2. **USB stick.** At home, not before a gig. Start with a playlist of 2 or 3 tracks, then a bigger one.
+2. **USB stick.** ☑ Works on the XDJ-1000MK2 without tags (2026-12-27). At home, not before a gig. Start with a playlist of 2 or 3 tracks, then a bigger one.
    If the player freezes again: switch it off and on, and export the same playlist to the same stick
    (formatted again) with Rekordbox. Does that one work? Then Claude can compare the two. In the app: Playlists → open one with about 20
    tracks → "Export to USB…". Eject it, put it in the XDJ-1000MK2. Is it recognised? Do the
@@ -85,3 +85,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 21. **Move columns.** Library: drag "Genre" beside the title, then start the program again. Is it still there?
 22. **The new Playlists.** Can you tell a warm-up from a peak-time list by its energy bars? Open an imported playlist:
     find a missing song and a song where your file is another edit. Did you look for a button that is now under "…"?
+23. **The new Genres.** Open a genre you know well: does the page sound like it (tempo, keys, artists)? Genres →
+    Unknown names: answer five. Was the first guess right?
+24. **Folders, Activity, Settings.** Folders → "Show what would move": is the picture clear enough to say yes or no?
+    Settings: find the text size, and where to connect Spotify, without searching.

@@ -8,7 +8,7 @@
     title,
     subtitle,
     rows,
-    head = ['', 'Tracks'],
+    head = ['', 'Songs'],
     wide = false,
     bare = false,
     children,

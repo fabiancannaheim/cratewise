@@ -1,16 +1,24 @@
 <script lang="ts">
   // Settings → Moods and set roles (M17): the three lists, yours to change.
-  import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowUp, Ellipsis, Pencil, Plus, Trash2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import { labelColor, labelState, loadLabels, type Label, type LabelList } from '../lib/labels.svelte'
-  import { route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
+  import Menu, { below, type MenuItem } from './Menu.svelte'
 
-  let box: HTMLDivElement
+  let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
+  const changes = (l: Label, i: number, n: number): MenuItem[] => [
+    { label: 'Rename…', icon: Pencil, onclick: () => rename(l) },
+    { label: 'Move up', icon: ArrowUp, disabled: !i, onclick: () => change(api.patch(`/api/labels/${l.id}`, { move: -1 })) },
+    { label: 'Move down', icon: ArrowDown, disabled: i === n - 1, onclick: () => change(api.patch(`/api/labels/${l.id}`, { move: 1 })) },
+    'separator',
+    { label: 'Delete…', icon: Trash2, danger: true, onclick: () => remove(l) },
+  ]
+
   onMount(() => {
-    loadLabels(true).then(() => route.params.get('to') === 'labels' && box.closest('section')?.scrollIntoView())
+    loadLabels(true)
   })
 
   async function change(call: Promise<LabelList[]>) {
@@ -29,26 +37,22 @@
     if (name && name !== l.name) await change(api.patch(`/api/labels/${l.id}`, { name }))
   }
   async function remove(l: Label) {
-    const text = l.own ? `You set it on ${l.own.toLocaleString()} ${l.own === 1 ? 'track' : 'tracks'}. That is lost, and can't be undone.` : 'No track loses anything you set yourself.'
+    const text = l.own ? `You set it on ${l.own.toLocaleString()} ${l.own === 1 ? 'song' : 'songs'}. That is lost, and can't be undone.` : 'No song loses anything you set yourself.'
     if (await ask({ title: `Delete “${l.name}”?`, text, action: 'Delete', danger: true })) await change(api.del(`/api/labels/${l.id}`))
   }
 </script>
 
-<div class="lists" bind:this={box}>
+{#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
+<div class="lists">
   {#each labelState.lists as s (s.key)}
     <div>
-      <h3>{s.name}</h3>
+      <h2>{s.name}</h2>
       <ul>
         {#each s.labels as l, i (l.id)}
           <li>
             <i style:background={labelColor(l)}></i><span class="clip">{l.name}</span>
             <span class="num faint">{l.tracks.toLocaleString()}</span>
-            <span class="tools">
-              <button class="icon" disabled={!i} aria-label="Move {l.name} up" onclick={() => change(api.patch(`/api/labels/${l.id}`, { move: -1 }))}><ArrowUp size={13} /></button>
-              <button class="icon" disabled={i === s.labels.length - 1} aria-label="Move {l.name} down" onclick={() => change(api.patch(`/api/labels/${l.id}`, { move: 1 }))}><ArrowDown size={13} /></button>
-              <button class="icon" aria-label="Rename {l.name}" onclick={() => rename(l)}><Pencil size={13} /></button>
-              <button class="icon" aria-label="Delete {l.name}" onclick={() => remove(l)}><Trash2 size={13} /></button>
-            </span>
+            <button class="icon" aria-haspopup="menu" title="Change…" aria-label="Change {l.name}" onclick={(e) => (menu = { ...below(e), items: changes(l, i, s.labels.length) })}><Ellipsis size={16} /></button>
           </li>
         {/each}
       </ul>
@@ -63,7 +67,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--s-8);
   }
-  h3 {
+  h2 {
+    font-size: var(--t-3);
     margin: 0 0 var(--s-3);
   }
   ul {
@@ -76,18 +81,12 @@
     grid-template-columns: 8px minmax(0, 1fr) auto auto;
     align-items: center;
     gap: var(--s-4);
-    min-height: 28px;
+    min-height: var(--control);
     border-bottom: 1px solid var(--border);
   }
   i {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-  }
-  .tools {
-    display: flex;
-  }
-  .tools button {
-    width: 28px;
   }
 </style>

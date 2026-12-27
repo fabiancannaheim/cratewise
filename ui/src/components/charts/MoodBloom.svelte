@@ -60,7 +60,7 @@
         style:left="{cx + c * (R + 8)}px"
         style:top="{cy + Math.sin(angle(i)) * (R + 10)}px"
         aria-pressed={selected.includes(l.id)}
-        aria-label="{l.name}: {now.get(l.id) ?? 0} tracks"
+        aria-label="{l.name}: {now.get(l.id) ?? 0} songs"
         onclick={() => onpick(l.id)}
         onpointerenter={() => (hover = l.id)}
         onpointerleave={() => (hover = null)}

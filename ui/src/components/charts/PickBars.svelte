@@ -20,7 +20,7 @@
       aria-pressed={selected.includes(i.value)}
       class={{ off: selected.length > 0 && !selected.includes(i.value) }}
       onclick={() => onpick(i.value)}
-      aria-label="{i.label}: {i.now} tracks"
+      aria-label="{i.label}: {i.now} songs"
     >
       <span class="name">{i.label}</span>
       <span class="track">

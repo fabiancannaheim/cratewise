@@ -70,7 +70,7 @@
       role="button"
       tabindex="0"
       aria-pressed={selected.includes(s.code)}
-      aria-label="{showKey(s.code)}{counts ? `, ${s.count} tracks` : ''}"
+      aria-label="{showKey(s.code)}{counts ? `, ${s.count} songs` : ''}"
       onclick={() => onpick?.(s.code)}
       onpointerenter={() => (hover = s.code)}
       onpointerleave={() => (hover = null)}

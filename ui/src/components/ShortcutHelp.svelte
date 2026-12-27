@@ -8,7 +8,7 @@
     {
       title: 'Everywhere',
       keys: [
-        [['Ctrl', 'K'], 'Command palette: pages, tracks, actions'],
+        [['Ctrl', 'K'], 'Command palette: pages, songs, actions'],
         [['?'], 'This list'],
         [['Space'], 'Play / pause'],
         [['←', '→'], 'Jump 10 s back / forward'],
@@ -29,10 +29,11 @@
         [['I'], 'Show or hide the song panel'],
         [['Shift', 'F10'], 'Everything else for the selected songs'],
         [['Space'], 'Play the song'],
-        [['E'], 'Edit details of the selected tracks'],
-        [['G'], 'Set a genre for the selected tracks'],
-        [['P'], 'Add the selected tracks to a playlist'],
-        [['Ctrl', 'A'], 'Select every track in the list'],
+        [['E'], 'Edit details of the selected songs'],
+        [['G'], 'Set a genre for the selected songs'],
+        [['P'], 'Add the selected songs to a playlist'],
+        [['Ctrl', 'A'], 'Select every song in the list'],
+        [['Drag'], 'A column name: put the column elsewhere'],
       ],
     },
     {
@@ -56,6 +57,7 @@
         [['1', '–', '9'], 'Keep copy 1 … 9'],
         [['Enter'], 'Resolve (asks first)'],
         [['N'], 'Not duplicates'],
+        [['H'], 'Hear the difference between the copies'],
         [['Space'], 'Play the copy you keep'],
       ],
     },

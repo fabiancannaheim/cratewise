@@ -69,11 +69,5 @@ answers, and `identify.accept` replaces the file's online details.
 
 ## Prototypes
 
-`ui/prototypes/`: three working directions for Review and Library, with the demo library's sound.
-
-    npm run demo
-    node prototypes/export.mjs screenshots/prototypes
-    node prototypes/build.mjs screenshots/prototypes      (then open index.html there)
-    node prototypes/try.mjs screenshots/prototypes        (uses them by keyboard, takes pictures)
-
-They are throwaway code and leave the repository once the direction is chosen.
+Three working directions for Review and Library. The user chose (D-063) and they left the repository;
+commit d5da6ab still has them in `ui/prototypes/`.

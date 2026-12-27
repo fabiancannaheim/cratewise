@@ -100,7 +100,7 @@
   {@render link(ACTIVITY)}
   {@render link({ page: 'settings', label: 'Settings', icon: Settings })}
   <div class="tools">
-    <button class="ghost find" onclick={() => (ui.palette = true)} title="Go to a page, find a track, run an action"><Command size={16} /> Find <kbd>{mac ? '⌘' : 'Ctrl'} K</kbd></button>
+    <button class="ghost find" onclick={() => (ui.palette = true)} title="Go to a page, find a song, run an action"><Command size={16} /> Find <kbd>{mac ? '⌘' : 'Ctrl'} K</kbd></button>
     <button class="icon" onclick={toggleTheme} title={ui.light ? 'Dark theme' : 'Light theme'} aria-label="Switch theme">
       {#if ui.light}<Moon size={16} />{:else}<Sun size={16} />{/if}
     </button>

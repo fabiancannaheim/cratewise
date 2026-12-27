@@ -47,19 +47,20 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 **UI round 2, second look (2026-12-27, D-066).** The user likes the Library ("Let's keep it"). Built on their
 notes: columns are dragged, Overview first in the menu and redrawn, Duplicates and Issues in the new
 design, loading and error states everywhere. Branch `feat/ui-polish`.
-Then U13: Playlists, one playlist and the USB page (D-067), branch `feat/ui-playlists`. Waiting for the user's look.
-Next: Folders (rest of U12), U14 Genres, U16 Activity and Settings. New in the plan: hot cues (M34, docs/PLAN_CUES.md, D-065).
+U13: Playlists, one playlist and the USB page (D-067): the user finds it "amazing"; since then a click opens a playlist.
+U14 Genres, Folders and U16 (Activity, History, Settings, Welcome), D-068, branch `feat/ui-rest`: built, seen by
+the user ("gorgeous"). With that every page has the new design. Open: smoothness at 50,000 songs isn't measured. New in the plan: hot cues (M34, docs/PLAN_CUES.md, D-065).
 
 **UI round 2 (2026-12-27):** the audit is in docs/UI_AUDIT.md, three working prototypes of Review and
-Library in `ui/prototypes/`. **The user chose** (D-063): steps U8 to U16 in docs/UI_PLAN.md. U8 (text sizes,
+Library (gone again, see UI_AUDIT). **The user chose** (D-063): steps U8 to U16 in docs/UI_PLAN.md. U8 (text sizes,
 densities, menu) and U9 (Review with undo): seen by the user, "good" (2026-12-27), PR #21. U10 (Library with
 the song panel, D-064) is built on `feat/ui-library`; **waiting for the user's look**, then U11, Duplicates.
 The other pages only got the new sizes so far, not their redesign.
 
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with dialog and job.
-**The first real stick froze the player (2026-12-27); fixed after a comparison with real exports
-(D-058), the second try froze too; the likely cause is fixed (D-060), third try open.** Nothing else about M18 counts as done before that.
-Experimental until the user tried a stick on the player.
+**The first real stick froze the player (2026-12-27); changed after a comparison with real exports
+(D-058)**, the second try froze too; with the fix of D-060 **the stick works on the user's XDJ-1000MK2, without
+tags** (told by the user on 2026-12-27). Next on the player: a stick with tags (USER_TESTS 17). M34 may write cues to the stick now.
 M13 — sound models (D-047): built; tried on 450 tracks of the test copy. Merged.
 M14 — Discogs (D-048): merged. Full pass: 34 minutes, 256 of 427 test tracks found.
 M17 — moods, time of day, set role (D-049): merged.
@@ -116,7 +117,9 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M25 Pages for big libraries | ◐ merged; waiting for the user's look (USER_TESTS 14) |
 | M26 Switch the music folder | ◐ built (D-057); USER_TESTS 15 |
 | M32 Suggested order | ◐ built (D-061); USER_TESTS 16 |
-| M33 Tags on the USB stick | ◐ built, off by default (D-062); USER_TESTS 17, after the stick without tags works |
+| M33 Tags on the USB stick | ◐ built, off by default (D-062); USER_TESTS 17 is next, the stick without tags works |
+| M34 Hot cues | ◐ started 2026-12-27 (docs/PLAN_CUES.md) |
+| M35 Share with friends | ☐ plan waiting for the user (docs/PLAN_SHARE.md) |
 | M21 Upgrade loop | ☐ |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 

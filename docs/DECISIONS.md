@@ -1182,7 +1182,7 @@ Still different: no `exportExt.pdb`, no `*SETTING.DAT`. Older exports lack them 
   would have under 1 GB left. It is on the same drive, so it helps against mistakes, not a dead drive.
 
 ## D-060 USB export: long texts start on a multiple of 4
-2026-12-27 · accepted (hardware test open). Corrects D-058, D-046 and D-039.
+2026-12-27 · accepted, confirmed on the user's XDJ-1000MK2 the same day (stick without tags). Corrects D-058, D-046 and D-039.
 Context: the second stick, written with the fixes of D-058, froze the XDJ-1000MK2 as well.
 - **The fault:** a text over 126 letters, or with any letter outside ASCII (ü, é), is stored in a long
   form, and that has to start on a multiple of 4 bytes. Ours started right behind the text before it.
@@ -1191,7 +1191,7 @@ Context: the second stick, written with the fixes of D-058, froze the XDJ-1000MK
   user's own players, every one of about 1,600 long texts keeps the rule, and the zeros before them explain
   the place of all 88,000 track texts. Others tested it on hardware: two XDJ-700 loaded an aligned
   stick and froze on the same one unaligned (rbxport issue 483), and a CDJ-2000 stopped freezing with
-  the same fix (DjManager issue 3). On the XDJ-1000MK2 itself it isn't proven until the user tries it.
+  the same fix (DjManager issue 3). The user's XDJ-1000MK2 now plays such a stick.
 - **Why it was missed:** the exports compared byte for byte in D-046 and D-058 had no such text, and
   reading our own file back works with any start.
 - Also as in Rekordbox now: which rows of a page were written last, the order of the fixed tables, and the
@@ -1289,3 +1289,26 @@ Decision:
 - **Exports with uncertain songs** are menu entries of their own instead of a tick box that was easy to miss.
 - **Energy per playlist** comes from the server in at most 24 steps, kept with the other playlist numbers.
 - **Songs, not tracks,** in what these pages say. The other pages follow with their step.
+
+## D-068 The last pages: one question or one topic at a time
+2026-12-27 · accepted (the user asked for all pages in the new design)
+- **A click on a playlist opens it,** its round button plays it (asked for by the user; the cover used to play).
+- **Settings show one topic,** not twelve in one scroll. "Advanced" is a topic too, no longer a fold.
+- **"Look for new music" scans and analyzes.** Nobody wants the one without the other; both single steps are in "…".
+- **Folders: the picture of before and after comes first,** the list of single files behind a click.
+- **An unknown genre name takes the best guess with one click,** without a preview, because Undo takes it back.
+  Any other choice still shows first how many songs change.
+- **Of equally good copies the suggested one stands first** on Duplicates (before: the one scanned first).
+
+## D-069 The window never keeps an old start page
+2026-12-27 · accepted (after an update the user still saw the old design)
+- The server sent no rule for keeping files, so the window reused the start page of the version before, and that
+  names the old scripts. Now the start page is asked for every time; files in `assets/` may be kept for good.
+- The desktop window opens the page under a new address at every start, which also gets past pages kept already.
+
+## D-070 Sharing with friends: a checked text file with a fixed list of fields
+2026-12-27 · proposed (docs/PLAN_SHARE.md, waiting for the user)
+- Compressed JSON lines with a checksum at the end, not a database file: easy to check, and half a file is noticed.
+- Friends' songs live in tables of their own, so nothing about my own library can include them by mistake.
+- Artist and title read from a file name are not shared: that would be part of the file name.
+- A shopping list that lasts is new; so far it was worked out per playlist.
