@@ -239,7 +239,9 @@ def drop_inherited(conn: sqlite3.Connection, restored: int) -> None:
 
 # ---------------------------------------------------------------------- the large waveform
 
-_lock = threading.Lock()
+_lock = threading.Lock()  # the cache folder and the list of locks; never held for long
+_song_locks: dict[int, threading.Lock] = {}  # one song is never prepared twice at a time
+_rekordbox_lock = threading.Lock()
 _rekordbox: tuple[float, Path, Any] | None = None
 
 
@@ -250,10 +252,11 @@ def _rekordbox_library(folder: Path | None) -> Any:
     global _rekordbox
     if folder is None:
         return rekordbox.Library()
-    now = time.monotonic()
-    if _rekordbox is None or _rekordbox[1] != folder or now - _rekordbox[0] > 600:
-        _rekordbox = (now, folder, rekordbox.read_library(folder))
-    return _rekordbox[2]
+    with _rekordbox_lock:
+        now = time.monotonic()
+        if _rekordbox is None or _rekordbox[1] != folder or now - _rekordbox[0] > 600:
+            _rekordbox = (now, folder, rekordbox.read_library(folder))
+        return _rekordbox[2]
 
 
 def prepare(
@@ -265,6 +268,8 @@ def prepare(
     source = "r" if grids else "o"
     file = cache_dir / f"{track_id}-{mtime_ns}-{round(bpm * 100)}{source}-v{VERSION}.json"
     with _lock:
+        song = _song_locks.setdefault(track_id, threading.Lock())
+    with song:
         if file.is_file():
             try:
                 found: dict[str, Any] = json.loads(file.read_text(encoding="utf-8"))
@@ -273,12 +278,13 @@ def prepare(
             except ValueError:
                 pass
         data = _prepare(path, bpm, grids)
-        for old in cache_dir.glob(f"{track_id}-*.json"):
-            old.unlink(missing_ok=True)
-        file.write_text(json.dumps(data), encoding="utf-8")
-        files = sorted(cache_dir.glob("*.json"), key=lambda p: p.stat().st_mtime)
-        for old in files[:-KEEP_PREPARED]:
-            old.unlink(missing_ok=True)
+        with _lock:
+            for old in cache_dir.glob(f"{track_id}-*.json"):
+                old.unlink(missing_ok=True)
+            file.write_text(json.dumps(data), encoding="utf-8")
+            files = sorted(cache_dir.glob("*.json"), key=lambda p: p.stat().st_mtime)
+            for old in files[:-KEEP_PREPARED]:
+                old.unlink(missing_ok=True)
         return data
 
 

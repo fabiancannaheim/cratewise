@@ -1390,8 +1390,10 @@ Decision:
   over 20 minutes (recordings), banned ones. The page says how many and why. From more than 500 songs a fair share from calm to intense is drawn.
 - **Choosing and ordering are one search** with the costs of D-061, plus a charge for the same artist twice in a set and for staying in one
   key. Checked against "Suggest an order" when all songs are used: as good. 90 minutes out of 50,000 songs took about a second.
-- **"Another draft"** gives every song and step a little random liking. Without it the search found the same set again.
-- **What the user does by hand stays:** a swapped, moved or added song is kept in every later draft. "Never" fills only that place.
+- **"Another draft"** gives every song and step a little random liking. Without it the search found the same set again. If it still does, chance gets a
+  bigger say, up to five times; if there is no other set, the page says so.
+- **What the user does by hand stays:** a swapped, moved or added song is kept in every later draft. "Never" fills only that place, and means the
+  song: no other copy or edit of it comes instead.
 - **A bridge** comes from the whole library, whatever the tempo range, and only if both its steps are easy.
 - **A draft isn't stored**; it lasts until the app is closed. "Use this" makes an ordinary own playlist.
 - The weights are our judgement, not measured. Whether it is a good set, only a DJ can say (USER_TESTS 30).
@@ -1404,8 +1406,17 @@ Decision:
   (ffmpeg `atempo`). The browser starts both on one clock. Test: kicks within 15 ms of each other over 16 bars at 125 and 129 BPM.
 - **A simple blend:** the bass changes over in the middle. It is an impression, not a DJ.
 - More than 8 % apart, or beats that aren't clear: a straight cut, and the page says why.
+- Finding the beats takes 4 to 5 seconds per full-length song, once. Both songs are read at the same time, and the next pair while
+  one plays.
 - Nothing is saved and no file is changed. MP3s are read from the converted copy in the app's cache, as for cues.
 
 ## D-079 Ideas around the sound wave, also for producing
 2026-12-27 · ideas, asked for by the user (docs/PLAN_SOUND.md). Suggested order: S1 the parts of a song, S3 own track against
 references, then S5. Stems only after a trial.
+
+## D-080 The start screen
+2026-12-27 · asked for by the user ("Something that makes users go wow")
+- A record made of sound, drawn in `desktop/page/scene.js` without any library: bass in the middle, highs at the edge, a kick at 124 BPM
+  that runs outwards. It uses the colours of the waveform.
+- It never makes the start longer: Cratewise opens the moment it is ready. No progress is shown, because none is known.
+- An exception from "no glows": only here, not on the pages. With reduced motion it is one still picture. A slow computer gets fewer grooves.

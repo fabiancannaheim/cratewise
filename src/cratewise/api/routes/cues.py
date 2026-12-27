@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -20,6 +21,7 @@ router = APIRouter(prefix="/api/tracks/{track_id}", tags=["cues"])
 all_router = APIRouter(prefix="/api/cues", tags=["cues"])
 Conn = Annotated[sqlite3.Connection, Depends(db)]
 Paths = Annotated[AppPaths, Depends(app_paths)]
+Prepare = Callable[[], dict[str, Any]]
 
 
 class Cue(BaseModel):
@@ -77,19 +79,26 @@ def cues_put(track_id: int, body: Cues, conn: Conn) -> dict[str, Any]:
     return {"cues": saved}
 
 
-@router.get("/beats")
-def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
-    """The waveform in detail and the beat grid. A few seconds the first time."""
+def beats_of(track_id: int, conn: sqlite3.Connection, paths: AppPaths) -> Prepare:
+    """What prepares the song, free of the database: it may run in another thread."""
     row = _track(conn, track_id)
     usb = load_config(paths.config_file).usb
     folder = None
     if usb.rekordbox_grids:
         own = usb.rekordbox_folder
         folder = Path(own) if own else rekordbox.default_folder()
-    try:
-        return cues.prepare(
-            Path(row["path"]), paths.data_dir / "cue-cache", track_id, int(row["mtime_ns"] or 0),
-            float(row["bpm"]), folder,
-        )  # fmt: skip
-    except (DecodeError, AnalyzerError, OSError) as e:
-        raise HTTPException(422, f"Can't read the audio: {e}") from e
+    path, mtime_ns, bpm = Path(row["path"]), int(row["mtime_ns"] or 0), float(row["bpm"])
+
+    def run() -> dict[str, Any]:
+        try:
+            return cues.prepare(path, paths.data_dir / "cue-cache", track_id, mtime_ns, bpm, folder)
+        except (DecodeError, AnalyzerError, OSError) as e:
+            raise HTTPException(422, f"Can't read the audio: {e}") from e
+
+    return run
+
+
+@router.get("/beats")
+def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
+    """The waveform in detail and the beat grid. A few seconds the first time."""
+    return beats_of(track_id, conn, paths)()

@@ -290,3 +290,4 @@ are tokens (`--cue-*`), the same in both themes, with dark letters on them.
   hard transitions. Per song: keep, another song here, more (first, last, earlier, later, never). "Left out" at the end.
 - **Hear the transitions** (dialog; from Build a set, Suggest an order and an own playlist's menu): two songs on one time line with their volume,
   length of the blend, 8 bars earlier or later per song. Space plays, N and P change the pair, arrows move in it.
+- **Start screen** (desktop app only): `desktop/page`, D-080. Every step in "Build a set" has "Hear it", not only the hard ones.

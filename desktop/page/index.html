@@ -7,7 +7,8 @@
   </head>
   <body>
     <main id="starting">
-      <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <h1>Cratewise</h1>
       <p role="status" id="note">Opening your library…</p>
     </main>
     <main id="failed" hidden>
@@ -19,6 +20,7 @@
         <button id="logs">Show log files</button>
       </div>
     </main>
+    <script src="scene.js"></script>
     <script src="start.js"></script>
   </body>
 </html>

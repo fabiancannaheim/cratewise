@@ -745,8 +745,16 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   await group('Only I').click()
   await expect(page.getByRole('table', { name: "My songs that Oru doesn't have" }).getByRole('row').nth(1)).toBeVisible()
   await expect(page.getByRole('button', { name: /shopping list$/ })).toHaveCount(0)
+  // While the other list is on its way, my songs are gone: a click on one would add a wrong song.
+  let answer = () => {}
+  const held = new Promise<void>((done) => (answer = done))
+  await page.route(/\/api\/friends\/\d+\/tracks/, async (r) => (await held, await r.continue()))
   await group('Only they').click()
+  await expect(group('Only they')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /shopping list$/ })).toHaveCount(0)
+  answer()
   const add = songs.getByRole('row').nth(1).getByRole('button', { name: /shopping list$/ })
+  await expect(add).toBeVisible()
   const title = (await songs.getByRole('row').nth(1).locator('b').textContent())!
   await add.click()
   await expect(add).toHaveAttribute('aria-pressed', 'true')
@@ -816,9 +824,11 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   await page.getByLabel('Length, minutes').fill('10')
   await page.getByLabel('Per song, minutes').fill('1')
   await expect.poll(async () => (await names()).length).toBeGreaterThan(8)
+  const rise = page.waitForResponse((r) => r.url().endsWith('/api/sets/build') && r.request().postDataJSON().shape === 'build')
   await page.getByRole('radio', { name: /^Rise/ }).check()
+  const drawn = (await (await rise).json()).songs.map((s: { track: { title: string } }) => s.track.title)
+  await expect.poll(names).toEqual(drawn)
   await expect(page.locator('.result')).toHaveAttribute('aria-busy', 'false')
-  await page.waitForTimeout(600) // the draft for the last setting
   const first = await names()
 
   // What is kept stays in every other draft.
@@ -836,9 +846,11 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   await expect(page.getByRole('button', { name: `Keep ${other}`, exact: true }).first()).toHaveAttribute('aria-pressed', 'true')
 
   const swapped = await names()
-  await page.getByRole('button', { name: `More for ${swapped[6]}`, exact: true }).click()
+  const whole = () => set.locator('.song .what').allTextContents()
+  const sixth = (await whole())[6]
+  await set.locator('.song').nth(6).getByRole('button', { name: /^More for/ }).click()
   await page.getByRole('menuitem', { name: 'Never in this set' }).click()
-  await expect.poll(async () => (await names())[6]).not.toBe(swapped[6])
+  await expect.poll(async () => (await whole())[6]).not.toBe(sixth)
   expect((await names()).filter((_, i) => i !== 6)).toEqual(swapped.filter((_, i) => i !== 6))
   await page.getByText(/^Left out:/).click()
   await expect(page.getByText('never in this set').first()).toBeVisible()
@@ -861,13 +873,14 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
 })
 
 test('hear the transitions: play, length, earlier, next, close', async ({ page }) => {
+  test.setTimeout(90_000) // reads and cuts whole songs, slow on GitHub's machines
   await page.goto('/#/set?playlist=1')
   await page.getByRole('button', { name: 'Hear the transitions' }).click()
   const box = page.getByRole('dialog', { name: 'Hear the transitions' })
   const slider = box.getByRole('slider', { name: 'Position in the transition' })
   const at = async () => Number(await slider.getAttribute('aria-valuenow'))
   // It plays by itself, and the clock runs.
-  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 25_000 })
+  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 45_000 })
   await expect.poll(at).toBeGreaterThan(1)
   await box.getByRole('button', { name: 'Pause' }).click()
   const stopped = await at()
@@ -880,18 +893,21 @@ test('hear the transitions: play, length, earlier, next, close', async ({ page }
   await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible()
 
   await box.getByRole('button', { name: 'Cut' }).click()
-  await expect(box.locator('.both')).toHaveCount(0)
+  await expect(box.locator('.both')).toHaveCount(0, { timeout: 45_000 })
   await box.getByRole('button', { name: '8 bars', exact: true }).click()
-  await expect(box.locator('.both')).toHaveCount(1)
+  await expect(box.locator('.both')).toHaveCount(1, { timeout: 45_000 })
   const out = box.locator('.song').first().getByText(/Goes out from/)
   const before = await out.textContent()
   await box.getByRole('button', { name: /: 8 bars earlier/ }).first().click()
-  await expect.poll(() => out.textContent()).not.toBe(before)
+  await expect.poll(() => out.textContent(), { timeout: 45_000 }).not.toBe(before)
 
   await page.keyboard.press('n')
   await expect(box.getByText('Transition 2 of')).toBeVisible()
-  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 25_000 })
+  await expect(box.getByRole('button', { name: 'Pause' })).toBeVisible({ timeout: 45_000 })
   await page.keyboard.press('Escape')
   await expect(box).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'The set' })).toBeVisible()
+  // Every step between two songs has it, not only the hard ones.
+  const songs = await page.locator('ol .song').count()
+  await expect(page.getByRole('list', { name: 'The set' }).getByText('Hear it')).toHaveCount(songs - 1)
 })

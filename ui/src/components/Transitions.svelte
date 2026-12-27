@@ -3,7 +3,7 @@
   // only: nothing is saved, no file is changed.
   import { onMount, untrack } from 'svelte'
   import { ChevronLeft, ChevronRight, SkipBack, SkipForward } from '@lucide/svelte'
-  import { errorText, type MatchedFile } from '../lib/api'
+  import { api, errorText, type MatchedFile } from '../lib/api'
   import * as f from '../lib/format'
   import { keysMix } from '../lib/keys'
   import { course, loadMix, mixer, peaks, playMix, position, stopMix, type Mix, type MixSide } from '../lib/mix.svelte'
@@ -44,12 +44,18 @@
       shift = [got.plan.a.shift, got.plan.b.shift]
       mixer.at = 0
       if (play) void playMix(got)
+      prepareNext()
     } catch (e) {
       if (mine.signal.aborted) return
       mix = null
       error = errorText(e)
     }
     busy = false
+  }
+  /** The next pair gets ready while this one plays: finding the beats takes a few seconds. */
+  function prepareNext() {
+    const next = songs[i + 2]
+    if (next) api.get(`/api/transitions/${pair[1].id}/${next.id}`).catch(() => {})
   }
   function go(to: number) {
     if (to < 0 || to > songs.length - 2) return
@@ -177,7 +183,7 @@
             {/each}
             <span class="now" style:left="{(now / seconds) * 100}%"></span>
           {:else if error}<p class="error" role="alert">{error}</p>
-          {:else}<p class="muted">Listening for the beats…</p>{/if}
+          {:else}<p class="muted">Listening for the beats. The first time this takes a few seconds…</p>{/if}
         </div>
       {/if}
     {/each}

@@ -59,6 +59,31 @@ def test_length_range_and_reasons(conn: sqlite3.Connection) -> None:
     assert all(sets.in_range(s["track"]["bpm"], 120, 125) for s in got["songs"])
 
 
+def test_never_means_every_edit_of_the_song(conn: sqlite3.Connection) -> None:
+    club = add(conn, "club.mp3", "Artist 0", "Süß 0", mix="Club Mix", bpm=120.0,
+               key_camelot="8A", energy=0.1, duration_s=400.0)  # fmt: skip
+    wish = sets.Wish("library", minutes=600, ban=(1,))
+    got = sets.build(conn, wish)
+    assert not {1, club} & set(ids(got)) and got["left_out"] == {"ban": 2}
+    assert club not in [t["id"] for t in sets.fits(conn, wish, ids(got)[:5], 2, bridge=False)]
+    # Put in by hand it is welcome.
+    assert club in ids(sets.build(conn, sets.Wish("library", minutes=600, ban=(1,), must=(club,))))
+
+
+def test_another_draft_is_never_the_same(conn: sqlite3.Connection) -> None:
+    keep = {0: 1}
+    now = ids(sets.build(conn, sets.Wish("library", minutes=600, keep=keep)))
+    for seed in range(1, 5):
+        got = ids(
+            sets.build(conn, sets.Wish("library", minutes=600, keep=keep, seed=seed, unlike=now))
+        )
+        assert got != now and got[0] == 1
+        now = got
+    # With every song kept there is no other: the same one comes back.
+    same = sets.Wish("library", minutes=600, keep=dict(enumerate(now)), unlike=now, seed=9)
+    assert ids(sets.build(conn, same)) == now
+
+
 def test_too_few_songs(conn: sqlite3.Connection) -> None:
     got = sets.build(conn, sets.Wish("library", minutes=600))
     assert len(got["songs"]) == 40 and not got["enough"]

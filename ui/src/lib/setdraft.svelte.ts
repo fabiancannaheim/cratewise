@@ -52,18 +52,19 @@ export function undo(): void {
 let turn = 0
 let builtFor = ''
 /** `rest`: every other song stays at its place, only the gaps are filled. */
-export async function build(opts: { rest?: number[]; must?: number[]; past?: boolean } = {}): Promise<void> {
+export async function build(opts: { rest?: number[]; must?: number[]; past?: boolean; other?: boolean } = {}): Promise<void> {
   if (!ready()) return
   const mine = ++turn
   const stay = new Set(opts.rest ?? draft.keep)
   const keep = ids().flatMap((id, place) => (stay.has(id) ? [{ place, id }] : []))
-  const body = { ...wish(), keep, must: opts.must ?? [], ...(opts.rest ? { places: ids().length } : {}) }
+  const body = { ...wish(), keep, must: opts.must ?? [], unlike: opts.other ? ids() : [], ...(opts.rest ? { places: ids().length } : {}) }
   builtFor = JSON.stringify($state.snapshot(draft.settings))
   draft.busy = true
   try {
     const got = await api.post<Built>('/api/sets/build', body)
     if (mine !== turn) return
-    if (opts.past !== false) remember()
+    if (opts.other && got.songs.map((s) => s.track.id).join() === ids().join()) toast('There is no other draft with these songs and settings. Let go of a song you kept, or change a setting.')
+    else if (opts.past !== false) remember()
     draft.built = got
     draft.error = null
   } catch (e) {
@@ -120,7 +121,7 @@ export async function putIn(id: number): Promise<void> {
 }
 export function another(): Promise<void> {
   draft.seed++
-  return build()
+  return build({ other: true })
 }
 /** Start from another place: what was kept there says nothing here. */
 export function from(source: Source, source_id: number | null): void {

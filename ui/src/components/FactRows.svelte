@@ -115,9 +115,17 @@
     }
   }
 
+  let shown = ''
   $effect(() => {
     void asked
     untrack(() => {
+      // Sorting and searching keep the old rows until the new ones are there. Songs of another
+      // library must go at once: their numbers mean other songs in this one.
+      if (shown !== url) {
+        shown = url
+        total = null
+        version++
+      }
       run++
       pages = new Map()
       loading = new Set()
