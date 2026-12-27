@@ -45,6 +45,8 @@ FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 NET_KINDS = frozenset({"spotify_import", "identify", "sound_models", "discogs", "ai_facts"})
 # Copying to a slow stick takes a while: own lane too. It only reads the library.
 USB_KINDS = frozenset({"usb_export"})
+# Reading a friend's library: a few seconds, for somebody who is waiting. Touches no own song.
+FRIEND_KINDS = frozenset({"friend_file"})
 
 
 # Go on by themselves after the app was closed: they repeat nothing, cost nothing and need
@@ -471,6 +473,9 @@ def _friend_file_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> di
     except share.ShareError as e:
         ctx.error(str(e), path=params["file"])
         return {"friend": None, "state": "refused", "why": str(e)}
+    finally:
+        if params.get("remove"):  # our own copy of a file that was opened
+            Path(params["file"]).unlink(missing_ok=True)
 
 
 JOB_KINDS: dict[str, JobFn] = {
@@ -497,6 +502,8 @@ def lane_of(kind: str) -> str:
         return "files"
     if kind in USB_KINDS:
         return "usb"
+    if kind in FRIEND_KINDS:
+        return "friends"
     return "net" if kind in NET_KINDS else "main"
 
 
@@ -688,6 +695,7 @@ class JobRunner:
             "files": queue.Queue(),
             "net": queue.Queue(),
             "usb": queue.Queue(),
+            "friends": queue.Queue(),
         }
         self._controls: dict[int, JobControl] = {}
         self._lock = threading.Lock()

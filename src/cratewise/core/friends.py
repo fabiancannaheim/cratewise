@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,8 @@ from cratewise.core.tracks import QueryError, fts_expression
 from cratewise.db import transaction, utc_now
 
 STEP = 2000  # songs per write, so that nothing else has to wait for long
-MY_ID = "share.id"  # in `settings`: the random id in my own file
+# In `settings`: the random id in my own file, the name I chose, how often I wrote it.
+MY_ID, MY_NAME, MY_SERIAL = "share.id", "share.name", "share.serial"
 
 _COLUMNS = (
     "id", "artist", "title", "mix", "album", "label", "year", "genres", "bpm", "key_camelot",
@@ -41,6 +43,25 @@ def my_id(conn: sqlite3.Connection) -> str:
         "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (MY_ID, uuid.uuid4().hex)
     )
     return str(conn.execute("SELECT value FROM settings WHERE key = ?", (MY_ID,)).fetchone()[0])
+
+
+def my_name(conn: sqlite3.Connection) -> str:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (MY_NAME,)).fetchone()
+    return str(row[0]) if row else ""
+
+
+def next_header(conn: sqlite3.Connection, name: str) -> share.Header:
+    """For a new version of my file: the running number goes up by one."""
+    ident = my_id(conn)
+    with transaction(conn):
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (MY_NAME, name))
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT (key)"
+            " DO UPDATE SET value = CAST(value AS INTEGER) + 1",
+            (MY_SERIAL,),
+        )
+        serial = conn.execute("SELECT value FROM settings WHERE key = ?", (MY_SERIAL,)).fetchone()
+    return share.Header(ident, name, utc_now(), int(serial[0]))
 
 
 # ---------------------------------------------------------------------- loading
@@ -158,6 +179,19 @@ def playlists(conn: sqlite3.Connection, friend_id: int) -> list[dict[str, Any]]:
     ]
 
 
+def genres(conn: sqlite3.Connection, friend_id: int) -> list[dict[str, Any]]:
+    """Their genre names, the most used first."""
+    count: Counter[str] = Counter()
+    for names, n in conn.execute(
+        "SELECT genres, count(*) FROM friend_tracks WHERE genres IS NOT NULL AND load_id ="
+        " (SELECT load_id FROM friends WHERE id = ?) GROUP BY genres",
+        (friend_id,),
+    ):
+        for name in names.split(", "):
+            count[name] += n
+    return [{"name": k, "songs": v} for k, v in count.most_common()]
+
+
 def search(
     conn: sqlite3.Connection,
     friend_id: int,
@@ -167,9 +201,11 @@ def search(
     desc: bool = False,
     limit: int = 100,
     offset: int = 0,
+    playlist: int | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """One page of a friend's songs and how many there are."""
-    if sort not in SORTS:
+    """One page of a friend's songs and how many there are. `playlist`: only its songs, and
+    with the sort "place" in its order."""
+    if sort not in SORTS and not (sort == "place" and playlist is not None):
         raise QueryError(f"Can't sort by '{sort}' (known: {', '.join(SORTS)}).")
     where, args = "f.load_id = (SELECT load_id FROM friends WHERE id = ?)", [friend_id]  # type: str, list[Any]
     if q and (words := fts_expression(q)):
@@ -180,6 +216,15 @@ def search(
     if genre:
         where += " AND instr(', ' || f.genres || ', ', ', ' || ? || ', ') > 0"
         args.append(genre)
+    order = SORTS.get(sort, "")
+    if playlist is not None:
+        # A song that is in it twice shows once, at its first place.
+        listed = (
+            "(SELECT min(j.key) FROM friend_playlists p, json_each(p.places) j"
+            f" WHERE p.id = {int(playlist)} AND p.load_id = f.load_id AND j.value = f.place)"
+        )
+        where += f" AND {listed} IS NOT NULL"
+        order = order or listed
     (total,) = conn.execute(f"SELECT count(*) FROM friend_tracks f WHERE {where}", args).fetchone()
     way = "DESC" if desc else "ASC"
     # Only ids are sorted, then the page is fetched (as in core/tracks.py).
@@ -187,7 +232,7 @@ def search(
         r[0]
         for r in conn.execute(
             f"SELECT f.id FROM friend_tracks f WHERE {where}"
-            f" ORDER BY ({SORTS[sort]}) IS NULL, {SORTS[sort]} {way}, f.id {way} LIMIT ? OFFSET ?",
+            f" ORDER BY ({order}) IS NULL, {order} {way}, f.id {way} LIMIT ? OFFSET ?",
             [*args, limit, offset],
         )
     ]
