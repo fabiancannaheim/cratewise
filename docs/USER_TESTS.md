@@ -95,3 +95,6 @@ is built and tested. Tick them off or just tell Claude what happened.
     songs of it there, in the right order, and none that doesn't belong?
 26. **Set cues.** Library: click a song, "Set cues". Play, press 1 to 8 (hot cue A to H) and M (memory point). Do the
     cues sit exactly on the beat you hear? Try a playlist: "…" → "Set cues in these songs", then N for the next song.
+27. **Share with a friend.** Friends → "Share my library". Look through the preview: is there anything in it you would not
+    want a friend to see? Look at "Left out" too. Send the file to a friend with Cratewise, open theirs. Can you
+    find a song in it that you'd like to have?

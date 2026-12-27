@@ -1,6 +1,6 @@
 # Plan: share my library with friends (M35)
 
-Status: **accepted** (2026-12-27, D-070). F1 and F2 are built (`core/share.py`, `core/friends.py`). Asked for by the user.
+Status: **accepted** (2026-12-27, D-070). F1 to F4 are built. Asked for by the user.
 Only facts about songs are shared, never audio.
 
 ## 1. What the user gets

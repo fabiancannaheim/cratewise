@@ -113,3 +113,34 @@ test('settings: jump to a part', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Online services' }).click()
   await expect(page.getByRole('heading', { name: 'Online services' })).toBeInViewport()
 })
+
+test("a friend's 50,000 songs: to the end, sorted and searched without a wait", async ({ page }) => {
+  await openPage(page, '', 'bigfriend', 'dark')
+  const songs = page.getByRole('table')
+  await expect(songs).toHaveAttribute('aria-rowcount', '50001')
+  const quick = async (what: () => Promise<unknown>, seen: () => Promise<unknown>) => {
+    const start = Date.now()
+    await what()
+    await seen()
+    return Date.now() - start
+  }
+  const view = page.getByRole('region', { name: /songs$/ })
+  const took = {
+    end: await quick(
+      () => view.evaluate((el) => el.scrollTo(0, el.scrollHeight)),
+      () => expect(songs.locator('[aria-rowindex="50001"] b')).toBeVisible(),
+    ),
+    sort: await quick(
+      () => songs.getByRole('button', { name: 'BPM' }).click(),
+      () => expect(songs.locator('[aria-rowindex="2"]')).toContainText('95'),
+    ),
+    search: await quick(
+      () => page.getByRole('searchbox').first().fill('ember 4999'),
+      () => expect(songs).not.toHaveAttribute('aria-rowcount', '50001'),
+    ),
+  }
+  console.log(JSON.stringify(took))
+  for (const ms of Object.values(took)) expect(ms).toBeLessThan(2000)
+  // Nothing else moves sideways: long names are cut, not pushed.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

@@ -2,7 +2,7 @@
   // The menu: every page by name, with what waits there. The cleanup pages and the two pages
   // about what Cratewise did fold away until one of them is open.
   import {
-    Activity, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Settings, Sparkles, Sun, Usb,
+    Activity, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Settings, Sparkles, Sun, Usb, Users,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
@@ -30,6 +30,7 @@
       ],
     },
     { page: 'genres', label: 'Genres', icon: Network },
+    { page: 'friends', label: 'Friends', icon: Users },
   ]
   const ACTIVITY: Item = {
     page: 'jobs', label: 'Activity', icon: Activity,
@@ -64,7 +65,7 @@
 
 {#snippet link(item: Item)}
   {@const open = inside(item)}
-  {@const at = route.page === 'album' || route.page === 'cues' ? 'library' : route.page}
+  {@const at = route.page === 'album' || route.page === 'cues' ? 'library' : route.page === 'friend' || route.page === 'share' ? 'friends' : route.page}
   {@const here = !item.parts && at === item.page}
   <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
     {#if item === ACTIVITY && job}

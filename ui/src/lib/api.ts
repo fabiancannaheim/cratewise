@@ -27,11 +27,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const headers: Record<string, string> = {}
   // Every request that changes something carries this header (CSRF guard, D-017).
   if (method !== 'GET') headers['X-Cratewise'] = '1'
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const raw = body instanceof Blob
+  if (body !== undefined) headers['Content-Type'] = raw ? 'application/octet-stream' : 'application/json'
   const resp = await fetch(path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   })
   if (!resp.ok) {
     let msg = `${resp.status} ${resp.statusText}`
@@ -54,12 +55,23 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
+  /** The bytes of a file. */
+  send: <T>(path: string, file: Blob) => request<T>('POST', path, file),
 }
 
 /** Fetch a file from the API and hand it to the browser as a download (saved in the
  * Downloads folder). Returns the response headers (counts the server reports). */
 export async function download(path: string, params: Params = {}): Promise<Headers> {
-  const resp = await fetch(path + queryString(params))
+  return save(await fetch(path + queryString(params)))
+}
+
+/** The same for a file that is made from what is sent along. */
+export async function saveFrom(path: string, body: unknown): Promise<Headers> {
+  const headers = { 'X-Cratewise': '1', 'Content-Type': 'application/json' }
+  return save(await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) }))
+}
+
+async function save(resp: Response): Promise<Headers> {
   if (!resp.ok) {
     let msg = `${resp.status} ${resp.statusText}`
     try {

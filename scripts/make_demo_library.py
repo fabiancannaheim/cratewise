@@ -30,6 +30,7 @@ import hashlib
 import io
 import json
 import os
+import random
 import shutil
 import sqlite3
 import subprocess
@@ -44,6 +45,9 @@ import numpy as np
 import numpy.typing as npt
 from make_fixtures import SR, ffmpeg, find_ffmpeg, long_path, tag_args, write_wav
 from PIL import Image, ImageDraw, ImageFilter
+
+from cratewise.core import friends, share
+from cratewise.db import open_database
 
 VERSION = 5
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -535,6 +539,29 @@ def pretend_to_ask(conn: sqlite3.Connection) -> None:
             )  # fmt: skip
 
 
+def friend_file(file: Path, name: str, songs: int, ident: str) -> None:
+    """The library of a made-up friend, as they would send it (M35)."""
+    rng = random.Random(songs)
+    who = ["Mira Volant", "Oru Sund", "Kestrel & Fen", "Björk Ås", "夜の列車", "Tidal Works"]
+    what = ["Night Ferry", "Paper Lanterns", "Slow Orbit", "Jóga", "Harbour Lights", "Ember"]
+    kinds = ["House", "Deep House", "Techno", "Ambient", "Disco"]
+    rows = [
+        {
+            "artist": rng.choice(who), "title": f"{rng.choice(what)} {i + 1}",
+            "mix": rng.choice(["Extended Mix", "Dub", None]), "album": rng.choice(what),
+            "label": "Tidal Works", "year": rng.randint(1996, 2026),
+            "genres": rng.sample(kinds, rng.randint(1, 2)), "bpm": round(rng.uniform(95, 140), 1),
+            "key": f"{rng.randint(1, 12)}{rng.choice('AB')}", "energy": rng.random(),
+            "duration": rng.randint(180, 520), "format": rng.choice(["flac", "mp3"]),
+        }
+        for i in range(songs)
+    ]  # fmt: skip
+    clean = [s for s in map(share.clean_song, rows) if s]
+    lists = [{"name": "Sunday closing", "songs": [4, 0, 2]}] if songs > 4 else []
+    head = share.Header(ident * 32, name, "2026-12-20T18:00:00Z", 3)
+    share.write(file, share.pack(share.Shared(clean, lists), head))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
@@ -568,6 +595,10 @@ def main(argv: list[str] | None = None) -> int:
         for home in ("home", "home-view"):
             shutil.copytree(out / "template", run / home)
         own_music(run, run / "home-view")
+        friend_file(run / f"Oru{share.SUFFIX}", "Oru", 400, "a")
+        conn = open_database(run / "home-view" / "data" / "cratewise.sqlite3")
+        friends.load(conn, run / f"Oru{share.SUFFIX}")
+        conn.close()
         (run / "first").mkdir()
         for stick in ("STICK", "STICK-view"):  # folders that play the USB stick (M18)
             (run / stick).mkdir()

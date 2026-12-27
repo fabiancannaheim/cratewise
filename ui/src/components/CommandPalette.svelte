@@ -19,9 +19,11 @@
     ScanSearch,
     Search,
     Settings,
+    Share2,
     Sun,
     TriangleAlert,
     Usb,
+    Users,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'
@@ -68,6 +70,8 @@
     { id: 'p-overview', group: 'Go to', label: 'Overview', icon: LayoutDashboard, words: 'dashboard health charts stats', run: go('overview') },
     { id: 'p-playlists', group: 'Go to', label: 'Playlists', icon: ListMusic, words: 'spotify csv own', run: go('playlists') },
     { id: 'a-newlist', group: 'Actions', label: 'New playlist', icon: ListMusic, words: 'create make own', run: askNewPlaylist },
+    { id: 'p-friends', group: 'Go to', label: 'Friends', icon: Users, words: 'libraries compare', run: go('friends') },
+    { id: 'p-share', group: 'Go to', label: 'Share my library', icon: Share2, words: 'friends export send file', run: go('share') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
     { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },
     { id: 'p-genre-unmapped', group: 'Go to', label: 'Unmapped genre tags', icon: Network, words: 'genres map tags', run: go('genres', { tab: 'unmapped' }) },

@@ -23,8 +23,8 @@ STEP = 2000  # songs per write, so that nothing else has to wait for long
 MY_ID, MY_NAME, MY_SERIAL = "share.id", "share.name", "share.serial"
 
 _COLUMNS = (
-    "id", "artist", "title", "mix", "album", "label", "year", "genres", "bpm", "key_camelot",
-    "energy", "duration_s", "format", "isrc",
+    "id", "artist", "title", "mix", "album", "label", "year", "genres", "bpm", "key_camelot AS key",
+    "energy", "duration_s AS duration", "format", "isrc",
 )  # fmt: skip
 _TEXT = ("artist", "title", "mix", "album", "label", "genres", "format")
 SORTS: dict[str, str] = {

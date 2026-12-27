@@ -74,6 +74,8 @@ def test_two_programs_exchange_their_libraries(
     assert (friend["name"], friend["songs"]) == ("Mira ✨", 3)
     url = f"/api/friends/{friend['id']}"
     page = oru.get(f"{url}/tracks", params={"sort": "bpm", "desc": True, "limit": 2}).json()
+    # The same names as in the preview: the page shows both with one table.
+    assert set(page["items"][0]) == {"id", *share.SONG}
     assert [t["title"] for t in page["items"]] == ["Song 2", "Song 1"] and page["total"] == 3
     assert oru.get(f"{url}/tracks", params={"sort": "path"}).status_code == 400
     assert oru.get("/api/tracks").json()["total"] == 4  # their own, unchanged

@@ -3,6 +3,7 @@
 import { cpSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
+import { FIRST_MUSIC } from './servers.mjs'
 
 const rows = (page: Page) => page.getByRole('grid')
 const total = async (page: Page) => Number(await rows(page).getAttribute('aria-rowcount'))
@@ -696,4 +697,49 @@ test('cues are set, moved, named, looped and undone with the keyboard, and are s
   await expect(page.getByRole('main').getByRole('button', { name: 'Pause' })).toBeVisible()
   await page.keyboard.press('Shift+Digit2')
   await expect(pads.getByRole('button', { name: 'B Set hot cue here' })).toBeVisible()
+})
+
+test("my library is shown before it is saved, and a friend's file opens apart from my songs", async ({ page }) => {
+  const mine = await (await page.request.get('/api/tracks?limit=1')).json()
+  await page.goto('/#/friends')
+  await page.getByRole('link', { name: 'Share my library' }).click()
+  const table = page.getByRole('table', { name: 'Songs in the file' })
+  await expect(table.getByRole('row').nth(2)).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Warm-up' })).not.toBeChecked()
+  await page.getByRole('searchbox', { name: 'Search the preview' }).fill('mira volant')
+  await expect(table.getByRole('row').nth(1)).toContainText('Mira Volant')
+  await page.getByRole('checkbox', { name: 'My genres' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Warm-up' }).check()
+  await expect(page.getByText(/plus 1 playlist: Warm-up/)).toBeVisible()
+  await page.getByLabel('Your name').fill('')
+  await page.getByRole('button', { name: 'Save the file' }).click()
+  await expect(page.getByText('Your friends need a name')).toBeVisible()
+  await page.getByLabel('Your name').fill('Test DJ')
+  const waiting = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save the file' }).click()
+  const file = await waiting
+  expect(file.suggestedFilename()).toBe('test dj.cratewise-share')
+  await expect(page.getByText('Saved in your Downloads folder')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Friends', exact: true }).first().click()
+  const open = page.getByLabel("A friend's library file")
+  await open.setInputFiles(await file.path())
+  await expect(page.getByText('This is your own library.')).toBeVisible()
+  await open.setInputFiles(`${FIRST_MUSIC}/../Oru.cratewise-share`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Oru' })).toBeVisible()
+  const songs = page.getByRole('table', { name: "Oru's songs" })
+  await expect(songs).toHaveAttribute('aria-rowcount', '401')
+  await expect(songs.getByRole('row').nth(1)).toContainText(/\d+[AB].*\d:\d\d/) // key and length
+  await page.getByRole('searchbox', { name: "Search Oru's songs" }).fill('joga')
+  await expect(songs.getByRole('row').nth(1)).toContainText('Jóga')
+  await songs.getByRole('button', { name: 'BPM' }).click()
+  await expect(songs.getByRole('columnheader', { name: 'BPM' })).toHaveAttribute('aria-sort', 'ascending')
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(songs).toHaveAttribute('aria-rowcount', '401')
+  expect((await (await page.request.get('/api/tracks?limit=1')).json()).total).toBe(mine.total)
+
+  await page.goto('/#/friends')
+  await page.getByRole('button', { name: 'Remove Oru' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'See what your friends play' })).toBeVisible()
 })
