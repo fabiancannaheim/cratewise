@@ -6,7 +6,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 | # | What | Needs | Status |
 |---|---|---|---|
 | 1 | M12 Identify online | AcoustID keys | open |
-| 2 | M18 USB stick on the XDJ-1000MK2 | empty FAT32 stick, the player | open |
+| 2 | M18 USB stick on the XDJ-1000MK2 | empty FAT32 stick, the player | **first try froze the player** (2026-12-27); fixed (D-058), second try open |
 | 3 | M4 BPM and key against Rekordbox | Rekordbox, about 20 tracks | partly done: 11 tracks on 2026-12-24, BPM 11 of 11 |
 | 4 | M9 Playlist matching | one real Spotify playlist | open |
 | 5 | The desktop app on your PC (Checkpoint 2) | 10 minutes | open |
@@ -19,7 +19,9 @@ is built and tested. Tick them off or just tell Claude what happened.
    how many were accepted, asked and not found, and whether a few accepted ones are right.
    From 1 January 2027 AcoustID refuses lookups without the personal ("user") key. It is free
    for non-commercial use: sign in at https://acoustid.org/api-key and copy it.
-2. **USB stick.** Format an empty stick as FAT32. In the app: Playlists → open one with about 20
+2. **USB stick.** At home, not before a gig. Start with a playlist of 2 or 3 tracks, then a bigger one.
+   If the player freezes again: switch it off and on, and export the same playlist to the same stick
+   (formatted again) with Rekordbox. Does that one work? Then Claude can compare the two. In the app: Playlists → open one with about 20
    tracks → "Export to USB…". Eject it, put it in the XDJ-1000MK2. Is it recognised? Do the
    playlist, covers, waveform, BPM and key show? Does quantize land on the beat, also on a track
    Rekordbox never analysed? Then export another playlist to the same stick and look again.

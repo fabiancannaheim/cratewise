@@ -45,6 +45,8 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 ## Current milestone
 
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with dialog and job.
+**The first real stick froze the player (2026-12-27); fixed after a comparison with real exports
+(D-058), second try on the player open.** Nothing else about M18 counts as done before that.
 Experimental until the user tried a stick on the player.
 M13 — sound models (D-047): built; tried on 450 tracks of the test copy. Merged.
 M14 — Discogs (D-048): merged. Full pass: 34 minutes, 256 of 427 test tracks found.

@@ -1137,3 +1137,25 @@ faults. USER_TESTS 13 asks for the first real ones.
 - **Files waiting to be moved, and files in quarantine, stay with the old folder,** so undo works.
 - **Limit:** a file whose tags were changed since the copy was made has other bytes and counts as new.
 - Fixed on the way: a damaged file that was moved or renamed no longer counts as fine.
+
+## D-058 USB export: the stick that froze the player, and a check against real exports
+2026-12-27 · accepted (hardware test of the fix open). Corrects D-039 and D-046.
+Context: the user's first real export (64 tracks) froze their XDJ-1000MK2 as soon as it was plugged in.
+What the stick showed: the player had made its own folders and changed the database's header (counter
+one higher, lowest bit of the field before it cleared), and nothing else. So it most likely stopped in
+the middle of its first write. The file system had no faults.
+Found by comparing with 9 exports Rekordbox made (up to 3,886 tracks):
+- **The sync record (table 19) said 0 tracks.** In every real export it is the number of tracks. This is
+  the most likely cause; only the player can prove it. It was missed because the writer had been
+  compared byte for byte with an *empty* export, where 0 is right.
+- **The analysis folders had names of our own.** Players work them out from the track's path, so grid and
+  waveform would not have been found. Now Rekordbox's rule.
+- Smaller differences, now also as in real exports: long plain text, cover names (`00001/a1.jpg`), three
+  fields of unknown meaning, a smallest size for track rows.
+Decision:
+- **`pdb.problems` checks every database before it goes onto a stick:** page chains, space, references,
+  the sync record, analysis folders. A faulty one is never written; the earlier one stays.
+- **The rules are calibrated on real exports** (`scripts/check_export.py`): one that those break is wrong.
+- Covers keep their number at a re-export, so one the earlier database points at never changes.
+- A stick written before is repaired by exporting again; the music isn't copied again.
+Still different: no `exportExt.pdb`, no `*SETTING.DAT`. Older exports lack them too.

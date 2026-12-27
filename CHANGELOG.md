@@ -26,7 +26,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
   move first, nothing is overwritten, and one click undoes it.
 - **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them
   straight onto a stick for Pioneer players, without Rekordbox. Uses Rekordbox's own beat grids where
-  it has them. Exporting again copies only what's new.
+  it has them. Exporting again copies only what's new. Sticks written by a version before 27 December
+  2026 can freeze the player: export to them again before you use them.
 - **Cratewise can listen** (optional): download the sound models in Settings, and it hears whether a
   track is calm or intense, dark or bright, with or without voice. "Sounds like this" finds the
   closest tracks you own, and the song map can place everything by sound. All on your computer.

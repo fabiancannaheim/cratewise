@@ -371,7 +371,8 @@ Acceptance (PLAN_USB.md):
       the earlier export; the user's own files on the stick are never touched; a stick
       Rekordbox wrote to, exFAT / NTFS sticks and drives with the library are refused.
 - [x] Reviewed by `safety-reviewer`; every confirmed problem has a test.
-- [ ] The user: works on the XDJ-1000MK2 (docs/USER_TESTS.md, 2).
+- [ ] The user: works on the XDJ-1000MK2 (docs/USER_TESTS.md, 2). **First try 2026-12-27: the player
+      froze.** Cause very likely found and fixed (D-058); waiting for the second try.
 
 ### M15 — Own genre tree (built 2026-12-25, D-037)
 
