@@ -115,7 +115,7 @@
     } catch (e) {
       if (gen === generation) error = e instanceof Error ? e.message : String(e)
     } finally {
-      loading.delete(p)
+      if (gen === generation) loading.delete(p)
     }
   }
 

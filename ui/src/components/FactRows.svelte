@@ -143,6 +143,8 @@
     pages = new Map()
     loading = new Set()
     version++
+    // Not even the first rows were there yet: what was on its way no longer counts.
+    if (untrack(() => total) === null) untrack(() => void load(0))
   })
 
   const first = $derived(Math.max(0, Math.floor(top / ROW) - 12))

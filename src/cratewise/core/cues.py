@@ -9,18 +9,24 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import math
 import sqlite3
 import threading
 import time
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from cratewise.core.audio import DecodeError, Signal, decode, resample
+from cratewise.core.binaries import quietly
 from cratewise.db import transaction, utc_now
 from cratewise.paths import long_path
+
+log = logging.getLogger(__name__)
 
 HOT_SLOTS = 8
 MAX_MEMORY = 10
@@ -33,7 +39,7 @@ FIELDS = ("kind", "slot", "time_ms", "end_ms", "beats", "color", "name")
 PER_SECOND = 150  # columns of the large waveform, as many as a player shows
 MIN_CONFIDENCE = 0.6  # as in the export: below, snapping to the beat starts switched off
 VERSION = 2  # part of the cache name: raise it when the picture or the grid change
-KEEP_PREPARED = 200
+KEEP_PREPARED = 400  # 0.3 MB each
 
 
 class CueError(ValueError):
@@ -286,6 +292,57 @@ def prepare(
             for old in files[:-KEEP_PREPARED]:
                 old.unlink(missing_ok=True)
         return data
+
+
+_ahead: list[Callable[[], object]] = []
+_ahead_lock = threading.Lock()
+_ahead_thread: threading.Thread | None = None
+
+
+_asked = threading.Condition()
+_asked_now = 0
+
+
+@contextmanager
+def someone_waits() -> Iterator[None]:
+    """While this is open, no further song is prepared in the background."""
+    global _asked_now
+    with _asked:
+        _asked_now += 1
+    try:
+        yield
+    finally:
+        with _asked:
+            _asked_now -= 1
+            _asked.notify_all()
+
+
+def prepare_ahead(songs: Sequence[Callable[[], object]]) -> None:
+    """Prepare these in the background, one after the other, instead of what still waited.
+    Nobody waits for them, so a song that fails is left for when it is asked for."""
+    global _ahead_thread
+    with _ahead_lock:
+        _ahead[:] = songs
+        if _ahead and _ahead_thread is None:
+            _ahead_thread = threading.Thread(target=_work_ahead, name="cw-ahead", daemon=True)
+            _ahead_thread.start()
+
+
+def _work_ahead() -> None:
+    global _ahead_thread
+    while True:
+        with _ahead_lock:
+            if not _ahead:
+                _ahead_thread = None
+                return
+            song = _ahead.pop(0)
+        with _asked:
+            _asked.wait_for(lambda: _asked_now == 0)
+        try:
+            with quietly():
+                song()
+        except Exception as e:
+            log.info("not prepared ahead: %s", e)
 
 
 def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:

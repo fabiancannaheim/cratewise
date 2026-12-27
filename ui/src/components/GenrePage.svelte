@@ -35,6 +35,7 @@
   let error = $state<string | null>(null)
 
   async function load(gid: number, onlyThis: boolean) {
+    const late = () => gid !== id || onlyThis !== only
     error = null
     try {
       const q = onlyThis ? { genre_only: gid } : { genre: gid }
@@ -44,13 +45,13 @@
         api.get<TrackPage>('/api/tracks', { ...q, limit: PAGE, sort: 'artist' }),
         loadGenres(),
       ])
-      if (gid !== id) return
+      if (late()) return
       detail = d
       stats = s
       tracks = page.items
       total = page.total
     } catch (e) {
-      error = errorText(e)
+      if (!late()) error = errorText(e)
     }
   }
 
@@ -85,10 +86,11 @@
   const songs = (n: number) => `${n.toLocaleString()} song${n === 1 ? '' : 's'}`
 
   async function more() {
+    const before = tracks
     const q = only ? { genre_only: id } : { genre: id }
     try {
       const page = await api.get<TrackPage>('/api/tracks', { ...q, limit: PAGE, sort: 'artist', offset: tracks.length })
-      tracks = [...tracks, ...page.items]
+      if (tracks === before) tracks = [...tracks, ...page.items]
     } catch (e) {
       error = errorText(e)
     }

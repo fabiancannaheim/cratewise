@@ -17,6 +17,11 @@ async function piece(id: number, s: MixSide, signal: AbortSignal): Promise<Audio
   return context().decodeAudioData(await resp.arrayBuffer())
 }
 
+/** Their beats are found in the background, in this order. */
+export function getReady(songs: { id: number }[]): void {
+  api.post('/api/transitions/ahead', { track_ids: songs.slice(0, 100).map((s) => s.id) }).catch(() => {}) // only saves waiting
+}
+
 export async function loadMix(a: number, b: number, opts: { bars: number; shift_a: number; shift_b: number }, signal: AbortSignal): Promise<Mix> {
   const plan = await api.get<MixPlan>(`/api/transitions/${a}/${b}?bars=${opts.bars}&shift_a=${opts.shift_a}&shift_b=${opts.shift_b}`)
   signal.throwIfAborted()

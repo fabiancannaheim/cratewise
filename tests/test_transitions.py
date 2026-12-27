@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import sqlite3
+import threading
+import time
 import wave
 from pathlib import Path
 from typing import Any
@@ -153,3 +155,47 @@ def test_the_beats_lie_on_each_other(
         bad = client.get(f"/api/tracks/{first}/clip?start_s=0&seconds=5&tempo=3")
         assert bad.status_code == 422
     assert before == [(p, p.stat().st_mtime_ns, p.read_bytes()) for p in tmp_path.glob("*.wav")]
+
+
+def test_songs_get_ready_in_the_background(
+    conn: sqlite3.Connection, paths: AppPaths, tmp_path: Path
+) -> None:
+    good = add(conn, write(tmp_path / "a.wav", beat(20, 125)), bpm=125, container="wav")
+    (tmp_path / "broken.wav").write_bytes(b"no music")
+    broken = add(conn, tmp_path / "broken.wav", bpm=125, container="wav")
+    last = add(conn, write(tmp_path / "c.wav", beat(20, 129)), bpm=129, container="wav")
+    cache = paths.data_dir / "cue-cache"
+    with TestClient(
+        create_app(paths=paths), base_url="http://127.0.0.1", headers=HEADERS
+    ) as client:
+        got = client.post("/api/transitions/ahead", json={"track_ids": [broken, good, 999, last]})
+        assert got.json() == {"songs": 3}
+        until = time.monotonic() + 30
+        while len(list(cache.glob("*.json"))) < 2 and time.monotonic() < until:
+            time.sleep(0.05)
+        assert {f.name.split("-")[0] for f in cache.glob("*.json")} == {str(good), str(last)}
+
+
+def test_the_background_waits_while_someone_is_asking() -> None:
+    done = threading.Event()
+    with cues.someone_waits():
+        cues.prepare_ahead([done.set])
+        assert not done.wait(0.4)
+    assert done.wait(10)
+
+
+def test_a_new_list_replaces_the_waiting_one() -> None:
+    begun, go_on, done = threading.Event(), threading.Event(), threading.Event()
+    heard: list[str] = []
+
+    def first() -> None:
+        begun.set()
+        go_on.wait(10)
+        heard.append("first")
+
+    cues.prepare_ahead([first, lambda: heard.append("old")])
+    assert begun.wait(10)
+    cues.prepare_ahead([lambda: heard.append("new"), done.set])
+    go_on.set()
+    assert done.wait(10)
+    assert heard == ["first", "new"]

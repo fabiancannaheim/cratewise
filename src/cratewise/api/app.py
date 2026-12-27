@@ -32,6 +32,7 @@ from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
 from cratewise.config import AppPaths, load_config
 from cratewise.core import backup, genres, labels, share_folder
+from cratewise.core.cues import prepare_ahead
 from cratewise.core.instance import AlreadyRunning
 from cratewise.core.jobs import JobRunner
 from cratewise.db import open_database
@@ -129,6 +130,7 @@ def create_app(
             yield
         finally:
             stopping.set()
+            prepare_ahead([])
             runner.stop()
             if saving is not None:
                 saving.join(10)

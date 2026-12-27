@@ -41,7 +41,8 @@
     draft[r.norm] = { ids, preview: null }
     try {
       const { changed } = await api.post<{ changed: number }>('/api/genre-map/preview', { raw: r.raw, targets: ids })
-      if (draft[r.norm]) draft[r.norm].preview = changed
+      const now = draft[r.norm]
+      if (now && now.ids.join() === ids.join()) now.preview = changed
     } catch {
       /* the preview is only a hint */
     }

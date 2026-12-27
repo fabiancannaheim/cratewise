@@ -10,7 +10,7 @@ export default defineConfig({
   outputDir: 'test-results',
   workers: 3, // more makes a 4-core laptop too slow for the time limits
   timeout: 30_000,
-  expect: { timeout: 10_000 },
+  expect: { timeout: process.env.SLOW ? 25_000 : 10_000 },
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {

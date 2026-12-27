@@ -3,10 +3,10 @@
   // only: nothing is saved, no file is changed.
   import { onMount, untrack } from 'svelte'
   import { ChevronLeft, ChevronRight, SkipBack, SkipForward } from '@lucide/svelte'
-  import { api, errorText, type MatchedFile } from '../lib/api'
+  import { errorText, type MatchedFile } from '../lib/api'
   import * as f from '../lib/format'
   import { keysMix } from '../lib/keys'
-  import { course, loadMix, mixer, peaks, playMix, position, stopMix, type Mix, type MixSide } from '../lib/mix.svelte'
+  import { course, getReady, loadMix, mixer, peaks, playMix, position, stopMix, type Mix, type MixSide } from '../lib/mix.svelte'
   import { player } from '../lib/player.svelte'
   import Dialog from './Dialog.svelte'
   import KeyChip from './KeyChip.svelte'
@@ -38,7 +38,7 @@
     busy = true
     error = null
     try {
-      const got = await loadMix(pair[0].id, pair[1].id, { bars, shift_a: shift[0], shift_b: shift[1] }, mine.signal)
+      const got = await fetchMix(mine.signal)
       if (mine.signal.aborted) return
       mix = got
       shift = [got.plan.a.shift, got.plan.b.shift]
@@ -52,10 +52,22 @@
     }
     busy = false
   }
-  /** The next pair gets ready while this one plays: finding the beats takes a few seconds. */
+  // The next pair is loaded while this one plays, so it starts at once.
+  let coming: { key: string; mix: Promise<Mix>; stop: AbortController } | undefined
+  const keyOf = (at: number) => `${songs[at].id}-${songs[at + 1].id}-${bars}`
+  function fetchMix(signal: AbortSignal): Promise<Mix> {
+    const now = () => loadMix(pair[0].id, pair[1].id, { bars, shift_a: shift[0], shift_b: shift[1] }, signal)
+    const ready = coming?.key === keyOf(i) && !shift[0] && !shift[1] ? coming : undefined
+    if (!ready) coming?.stop.abort()
+    coming = undefined
+    return ready ? ready.mix.catch(now) : now()
+  }
   function prepareNext() {
-    const next = songs[i + 2]
-    if (next) api.get(`/api/transitions/${pair[1].id}/${next.id}`).catch(() => {})
+    if (i + 2 >= songs.length) return
+    const stop = new AbortController()
+    const mix = loadMix(songs[i + 1].id, songs[i + 2].id, { bars, shift_a: 0, shift_b: 0 }, stop.signal)
+    mix.catch(() => {}) // said when it is that pair's turn
+    coming = { key: keyOf(i + 1), mix, stop }
   }
   function go(to: number) {
     if (to < 0 || to > songs.length - 2) return
@@ -74,8 +86,10 @@
   })
   onMount(() => {
     void load(true)
+    getReady([...songs.slice(i), ...songs.slice(0, i)])
     return () => {
       asked?.abort()
+      coming?.stop.abort()
       stopMix()
       mixer.at = 0
     }

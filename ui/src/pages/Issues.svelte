@@ -194,7 +194,11 @@
   $effect(() => {
     void [kind, status]
     if (!known) return
+    // Emptied at once: "Ignore all" must never mean the group that was here before.
     listed = false
+    items = []
+    total = 0
+    selected = new Set()
     untrack(() => void load())
   })
 

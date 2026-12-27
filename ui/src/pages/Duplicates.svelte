@@ -56,7 +56,9 @@
     toast(text, { tone: error ? 'error' : 'ok' })
   }
 
+  let ticket = 0
   async function load(append = false) {
+    const mine = ++ticket
     loading = true
     try {
       const params = { status, kind: kind || null, limit: PAGE, offset: append ? groups.length : 0 }
@@ -65,6 +67,7 @@
         api.get<DuplicateSummary>('/api/duplicates/summary'),
         api.get<{ total: number }>('/api/duplicates', { min_confidence: 0.95, limit: 1 }),
       ])
+      if (mine !== ticket) return // asked again meanwhile
       groups = append ? [...groups, ...page.items] : page.items
       total = page.total
       summary = sum
@@ -73,10 +76,11 @@
       failed = null
       known = true
     } catch (e) {
+      if (mine !== ticket) return
       if (append) say(errorText(e), true)
       else failed = errorText(e)
     } finally {
-      loading = false
+      if (mine === ticket) loading = false
     }
   }
 
