@@ -836,9 +836,11 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   await expect(page.getByRole('button', { name: `Keep ${other}`, exact: true }).first()).toHaveAttribute('aria-pressed', 'true')
 
   const swapped = await names()
-  await page.getByRole('button', { name: `More for ${swapped[6]}`, exact: true }).click()
+  const whole = () => set.locator('.song .what').allTextContents()
+  const sixth = (await whole())[6]
+  await set.locator('.song').nth(6).getByRole('button', { name: /^More for/ }).click()
   await page.getByRole('menuitem', { name: 'Never in this set' }).click()
-  await expect.poll(async () => (await names())[6]).not.toBe(swapped[6])
+  await expect.poll(async () => (await whole())[6]).not.toBe(sixth)
   expect((await names()).filter((_, i) => i !== 6)).toEqual(swapped.filter((_, i) => i !== 6))
   await page.getByText(/^Left out:/).click()
   await expect(page.getByText('never in this set').first()).toBeVisible()

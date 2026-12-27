@@ -1391,7 +1391,8 @@ Decision:
 - **Choosing and ordering are one search** with the costs of D-061, plus a charge for the same artist twice in a set and for staying in one
   key. Checked against "Suggest an order" when all songs are used: as good. 90 minutes out of 50,000 songs took about a second.
 - **"Another draft"** gives every song and step a little random liking. Without it the search found the same set again.
-- **What the user does by hand stays:** a swapped, moved or added song is kept in every later draft. "Never" fills only that place.
+- **What the user does by hand stays:** a swapped, moved or added song is kept in every later draft. "Never" fills only that place, and means the
+  song: no other copy or edit of it comes instead.
 - **A bridge** comes from the whole library, whatever the tempo range, and only if both its steps are easy.
 - **A draft isn't stored**; it lasts until the app is closed. "Use this" makes an ordinary own playlist.
 - The weights are our judgement, not measured. Whether it is a good set, only a DJ can say (USER_TESTS 30).

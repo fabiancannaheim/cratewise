@@ -71,6 +71,8 @@ def _candidates(
     wanted = [i for i in (*wish.keep.values(), *wish.must) if i in tracks]
     fit = {i: tracks[i] for i in wanted}
     taken = {_same_song(t) for t in fit.values()}
+    # "Never" means the song: no other copy or edit takes its place.
+    never = {_same_song(tracks[i]) for i in wish.ban if i in tracks}
     out: list[tuple[LibTrack, str]] = []
     rest: list[LibTrack] = []
     ranged = wish.bpm_min is not None or wish.bpm_max is not None
@@ -78,7 +80,7 @@ def _candidates(
         t = tracks.get(i)
         if t is None or i in fit:
             continue
-        if i in wish.ban:
+        if _same_song(t) in never:
             out.append((t, "ban"))
         elif t.duration_s is not None and t.duration_s < TOO_SHORT_S:
             out.append((t, "short"))
