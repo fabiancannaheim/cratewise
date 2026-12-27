@@ -11,6 +11,7 @@
   import DiscogsData from '../components/DiscogsData.svelte'
   import LabelLists from '../components/LabelLists.svelte'
   import SoundModels from '../components/SoundModels.svelte'
+  import SwitchFolder from '../components/SwitchFolder.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
   import ValueSources from '../components/ValueSources.svelte'
   import { inDesktopApp } from '../lib/desktop'
@@ -32,6 +33,7 @@
   let s = $state<Settings | null>(null)
   let failed = $state<string | null>(null)
   let newRoot = $state('')
+  let switching = $state<Root | null>(null)
   let newPreferred = $state('')
   let advanced = $state(false)
 
@@ -190,6 +192,10 @@
   )
 </script>
 
+{#if switching}
+  <SwitchFolder root={switching} onclose={() => (switching = null)} ondone={() => (load(), onrootschanged())} />
+{/if}
+
 {#snippet row(title: string, help: string | null, control: Snippet, id?: string)}
   <div class="row">
     <div class="about">
@@ -299,6 +305,7 @@
           <li class={{ off: !r.enabled }}>
             <input type="checkbox" class="switch" checked={r.enabled} aria-label="Scan {r.path}" title="Include in scans" onchange={(e) => setEnabled(r, (e.target as HTMLInputElement).checked)} />
             <span class="grow"><strong>{r.path}</strong><br /><span class="muted">{r.track_count.toLocaleString()} tracks, added {date(r.added_at)}{r.enabled ? '' : ', left out of scans'}</span></span>
+            {#if r.enabled}<button class="ghost" onclick={() => (switching = r)}>Switch…</button>{/if}
             <button class="ghost" onclick={() => removeRoot(r)}>Forget…</button>
           </li>
         {:else}<li class="muted">No music folders yet. Add the first one below.</li>{/each}

@@ -53,6 +53,8 @@
         .map((k) => `${(r[k] as number).toLocaleString()} ${k.replace('now_', '')}`)
       return parts.length ? parts.join(', ') : 'no changes'
     }
+    if (job.kind === 'switch')
+      return `${(r.moved as number).toLocaleString()} carried over, ${(r.new as number).toLocaleString()} new, ${(r.left_behind as number).toLocaleString()} only in the old folder`
     if (job.kind === 'analyze') {
       const n = r.tracks_analyzed as number | undefined
       const s = r.seconds as number | undefined
@@ -134,7 +136,7 @@
           <td class={tone[job.status] ?? ''}>{STATUS_LABELS[job.status] ?? job.status}</td>
           <td class="progress-cell">
             {#if job.total && job.status === 'completed'}
-              <span class="muted num">{job.done.toLocaleString()} {job.kind === 'scan' ? 'files' : 'done'}</span>
+              <span class="muted num">{job.done.toLocaleString()} {job.kind === 'scan' || job.kind === 'switch' ? 'files' : 'done'}</span>
             {:else if job.total}
               <div class="progress"><div style="width: {(100 * job.done) / job.total}%"></div></div>
               <span class="muted small">{job.done.toLocaleString()} / {job.total.toLocaleString()} {eta(job)}</span>

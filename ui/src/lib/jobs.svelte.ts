@@ -78,6 +78,7 @@ export function eta(job: Job): string {
 
 export const JOB_LABELS: Record<string, string> = {
   scan: 'Scan',
+  switch: 'Switch music folder',
   analyze: 'Analysis',
   find_duplicates: 'Find duplicates',
   find_issues: 'Check for issues',
