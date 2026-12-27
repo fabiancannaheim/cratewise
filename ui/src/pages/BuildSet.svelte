@@ -1,7 +1,7 @@
 <script lang="ts">
   // Build a DJ set (M36): settings on the left, the draft on the right. Every change of a setting
   // makes a new draft; what the user chose by hand stays.
-  import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, Headphones, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2 } from '@lucide/svelte'
   import { api, errorText, type Playlist } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
@@ -17,6 +17,7 @@
   import Menu, { below, type MenuItem } from '../components/Menu.svelte'
   import PlayCover from '../components/PlayCover.svelte'
   import Select from '../components/Select.svelte'
+  import Transitions from '../components/Transitions.svelte'
   import SetFlow from '../components/charts/SetFlow.svelte'
 
   const SHAPES: { id: Shape; name: string; what: string }[] = [
@@ -114,6 +115,7 @@
     await take(place, t.id, bridge)
   }
 
+  let hearing = $state<number | null>(null)
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   function more(e: MouseEvent, i: number) {
     const last = songs.length - 1
@@ -121,6 +123,7 @@
     menu = {
       ...below(e),
       items: [
+        { label: 'Hear the transition into it', icon: Headphones, onclick: () => (hearing = i - 1), disabled: i === 0 },
         { label: 'Play it first', icon: ArrowUpToLine, onclick: () => move(i, 0), disabled: i === 0 },
         { label: 'Play it last', icon: ArrowDownToLine, onclick: () => move(i, last), disabled: i === last },
         { label: 'One earlier', icon: ArrowUp, onclick: () => move(i, i - 1), disabled: i === 0 },
@@ -204,6 +207,7 @@
           {:else}<h2>No set yet</h2>{/if}
         </div>
         <button class="icon" title="Undo" aria-label="Undo" disabled={!draft.past.length} onclick={() => ((open = null), undo())}><Undo2 size={18} /></button>
+        <button disabled={songs.length < 2} onclick={() => (hearing = 0)}><Headphones size={16} /> Hear the transitions</button>
         <button disabled={draft.busy || !songs.length} title="Songs you kept stay" onclick={() => ((open = null), another())}><Shuffle size={16} /> Another draft</button>
         <button class="primary" disabled={draft.busy || !songs.length} onclick={use}>Use this…</button>
       </header>
@@ -216,7 +220,7 @@
             {@const kept = draft.keep.includes(t.id)}
             <li>
               {#if why.length}
-                <div class="step"><TriangleAlert size={15} /><span>Hard transition: {step(i)}</span><button class="small" aria-expanded={open?.id === t.id && open.bridge} onclick={() => look(i, true)}>Find a bridge</button></div>
+                <div class="step"><TriangleAlert size={15} /><span>Hard transition: {step(i)}</span><button class="small" onclick={() => (hearing = i - 1)}><Headphones size={15} /> Hear it</button><button class="small" aria-expanded={open?.id === t.id && open.bridge} onclick={() => look(i, true)}>Find a bridge</button></div>
                 {#if open?.id === t.id && open.bridge}{@render others(i)}{/if}
               {/if}
               <div class={['song', { kept }]}>
@@ -254,6 +258,7 @@
     {/if}
   </div>
 </div>
+{#if hearing !== null}<Transitions songs={all} start={hearing} onclose={() => (hearing = null)} />{/if}
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 
 {#snippet others(i: number)}

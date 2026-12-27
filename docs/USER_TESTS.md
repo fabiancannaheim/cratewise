@@ -105,3 +105,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     shopping list and open one on Beatport: is it the right song?
 30. **Build a set.** Playlists, "Build a set…": 90 minutes from a genre you play, with your tempo range. Would you play it? Which transitions
     are bad although they aren't marked? Is a marked one fine? Try "Another song here" and "Find a bridge".
+31. **Hear the transitions.** In "Build a set", or in one of your own playlists behind "…". Do the kicks lie on each other with your real songs?
+    Is 16 bars a good start? Do the moments where it goes over make sense, and does it use your "Outro" and "Intro" cues?

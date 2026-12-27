@@ -1,0 +1,153 @@
+"""Hearing how one song goes over into the next (M37)."""
+
+from __future__ import annotations
+
+import io
+import sqlite3
+import wave
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from cratewise.api.app import create_app
+from cratewise.config import AppPaths
+from cratewise.core import cues, transitions
+from cratewise.core.transitions import Side, plan
+from cratewise.db import open_database
+from tests.test_cues import add, beat, hot, write
+
+HEADERS = {"X-Cratewise": "1"}
+
+
+def side(bpm: float = 120, seconds: float = 300, **more: Any) -> Side:
+    step = 60 / bpm
+    beats = [(round(i * step * 1000), i % 4 + 1) for i in range(int(seconds / step))]
+    fields: dict[str, Any] = {"beats": beats, "first_s": 0.0, "last_s": seconds, **more}
+    return Side(seconds, bpm, **fields)
+
+
+def test_blend_over_the_last_bars() -> None:
+    p = plan(side(120), side(126), 16)  # a bar is two seconds
+    assert (p["bars"], p["why"], p["blend_s"], p["lead_s"], p["after_s"]) == (16, None, 32, 8, 8)
+    assert p["a"]["start_s"] == 300 - 32 - 8 and p["a"]["seconds"] == 40
+    assert p["b"]["start_s"] == 0 and p["b"]["tempo"] == pytest.approx(120 / 126, abs=1e-4)
+    assert p["b"]["seconds"] == pytest.approx(40 * 120 / 126, abs=0.01)
+
+
+def test_silence_at_the_ends_does_not_count() -> None:
+    p = plan(side(last_s=280.5), side(first_s=7.9), 8)
+    assert p["a"]["at_s"] == 264 and p["b"]["at_s"] == 8
+
+
+def test_cues_named_outro_and_intro_decide() -> None:
+    p = plan(side(cue_s=200.01), side(cue_s=30.02), 16)
+    assert (p["a"]["at_s"], p["b"]["at_s"]) == (200, 30)
+    assert (p["a"]["by"], p["b"]["by"]) == ("cue", "cue")
+    assert plan(side(cue_s=280), side(), 16)["bars"] == 8  # no more than what's left
+
+
+def test_shifts_stay_inside_the_song() -> None:
+    p = plan(side(), side(), 16, shift_a=-8, shift_b=8)
+    assert p["a"]["at_s"] == 300 - 32 - 16 and p["b"]["at_s"] == 16
+    far = plan(side(), side(), 16, shift_a=-2000, shift_b=2000)
+    assert far["a"]["shift"] == far["a"]["low"] and far["a"]["start_s"] >= 0
+    assert far["b"]["at_s"] < 300 and far["after_s"] > 0
+    late = plan(side(), side(), 16, shift_a=2000, shift_b=-2000)
+    assert late["a"]["shift"] == 0 and late["b"]["at_s"] == 0
+
+
+def test_half_time_and_too_far_apart() -> None:
+    assert plan(side(87), side(174), 8)["b"]["tempo"] == 1
+    p = plan(side(100), side(128), 16)
+    assert (p["bars"], p["why"], p["b"]["tempo"], p["blend_s"]) == (0, "tempo", 1, 0)
+
+
+def test_without_a_grid_a_straight_cut() -> None:
+    p = plan(side(beats=[], last_s=290), side(first_s=1.5), 16)
+    assert (p["bars"], p["why"], p["a"]["at_s"], p["b"]["at_s"]) == (0, "grid", 290, 2)
+    assert (p["lead_s"], p["after_s"]) == (15, 15)
+    assert plan(side(), side(), 0)["why"] is None  # wanted
+
+
+def test_very_short_songs() -> None:
+    for seconds in (1.0, 5.0, 20.0):
+        for bars in (0, 8, 32):
+            p = plan(side(seconds=seconds), side(seconds=seconds), bars)
+            assert p["a"]["start_s"] >= 0 and p["b"]["start_s"] >= 0
+            assert p["a"]["start_s"] + p["a"]["seconds"] <= seconds + 0.06
+            assert p["b"]["seconds"] >= 0
+
+
+def test_helpers() -> None:
+    assert transitions.sounding(bytes([0, 5, 200, 100, 3, 0]), 2) == (1, 2)
+    assert transitions.sounding(b"", 2) == (0, 0)
+    more = transitions.go_on([(0, 1), (500, 2)], 120, 3)
+    assert more == [(0, 1), (500, 2), (1000, 3), (1500, 4), (2000, 1), (2500, 2), (3000, 3)]
+
+
+# ------------------------------------------------------------------------ audio
+
+
+@pytest.fixture
+def paths(tmp_path: Path) -> AppPaths:
+    return AppPaths(tmp_path / "config", tmp_path / "data", tmp_path / "logs")
+
+
+@pytest.fixture
+def conn(paths: AppPaths, tmp_path: Path) -> sqlite3.Connection:
+    c = open_database(paths.db_file)
+    c.execute("INSERT INTO library_roots (path, path_key, added_at) VALUES ('m', 'm', 'x')")
+    c.commit()
+    return c
+
+
+def kicks(data: bytes) -> np.ndarray[Any, Any]:
+    """How much bass sets in, 1000 values per second."""
+    with wave.open(io.BytesIO(data)) as w:
+        assert (w.getframerate(), w.getnchannels()) == (44100, 2)
+        x = np.frombuffer(w.readframes(w.getnframes()), "<i2")[::2] / 32768
+    size = 44
+    low = np.convolve(x, np.ones(220) / 220, "same")  # under 200 Hz
+    level = np.sqrt((low[: len(low) // size * size].reshape(-1, size) ** 2).mean(axis=1))
+    return np.asarray(np.maximum(level[4:] - level[:-4], 0))
+
+
+def test_the_beats_lie_on_each_other(
+    conn: sqlite3.Connection, paths: AppPaths, tmp_path: Path
+) -> None:
+    first = add(conn, write(tmp_path / "a é.wav", beat(80, 125)), bpm=125, container="wav")
+    second = add(conn, write(tmp_path / "b.wav", beat(80, 129, 2)), bpm=129, container="wav")
+    before = [(p, p.stat().st_mtime_ns, p.read_bytes()) for p in tmp_path.glob("*.wav")]
+    with TestClient(
+        create_app(paths=paths), base_url="http://127.0.0.1", headers=HEADERS
+    ) as client:
+        p = client.get(f"/api/transitions/{first}/{second}", params={"bars": 16}).json()
+        assert p["bars"] == 16 and p["why"] is None
+        sound = [
+            kicks(client.get(f"/api/tracks/{tid}/clip", params={
+                k: p[s][k] for k in ("start_s", "seconds", "tempo")}).content)
+            for tid, s in ((first, "a"), (second, "b"))
+        ]  # fmt: skip
+        ms = 44100 / 44 / 1000
+        a = sound[0][round(p["lead_s"] * 1000 * ms) :]
+        length = round(5000 * ms)
+        for at in (0, 12_000, 24_000):  # at the start, in the middle and near the end
+            i = round(at * ms)
+            x, y = a[i + 100 : i + 100 + length], sound[1][i : i + 200 + length]
+            fit = [float((x * y[k : k + length]).sum()) for k in range(200)]
+            assert abs(int(np.argmax(fit)) - 100) <= 15, f"{np.argmax(fit) - 100} ms at {at}"
+
+        cues.save(conn, first, [hot(0, 48_000, name="Outro")])
+        q = client.get(f"/api/transitions/{first}/{second}", params={"bars": 8}).json()
+        assert q["a"]["by"] == "cue" and q["a"]["at_s"] == pytest.approx(48, abs=0.3)
+
+        assert client.get(f"/api/transitions/{first}/999").status_code == 404
+        assert client.get("/api/tracks/999/clip?start_s=0&seconds=1").status_code == 404
+        past = client.get(f"/api/tracks/{first}/clip?start_s=500&seconds=5")
+        assert past.status_code == 415
+        bad = client.get(f"/api/tracks/{first}/clip?start_s=0&seconds=5&tempo=3")
+        assert bad.status_code == 422
+    assert before == [(p, p.stat().st_mtime_ns, p.read_bytes()) for p in tmp_path.glob("*.wav")]

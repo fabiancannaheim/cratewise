@@ -39,6 +39,7 @@ export const PAGES = {
   imports: { hash: 'playlists?import=1' },
   ownlist: { hash: 'playlists?id=2' },
   set: { hash: 'set?playlist=1', ready: (page) => page.getByRole('list', { name: 'The set' }).waitFor() },
+  transitions: { hash: 'set?playlist=1', ready: async (page) => { await page.getByRole('button', { name: 'Hear the transitions' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Pause' }).click({ timeout: 25000 }) } },
   setswap: { hash: 'set', ready: async (page) => { await page.getByRole('button', { name: /^Another song instead/ }).nth(1).click(); await page.getByRole('list', { name: 'Other songs for this place' }).or(page.getByText('No other song fits')).first().waitFor(); await page.getByText(/^Left out:/).click() } },
   setall: { hash: 'set', ready: (page) => page.getByRole('list', { name: 'The set' }).waitFor() },
   suggestorder: { hash: 'playlists?id=2', ready: (page) => openSuggestOrder(page) },

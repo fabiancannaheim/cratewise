@@ -1,0 +1,75 @@
+"""Hearing how one song goes over into the next (M37)."""
+
+from __future__ import annotations
+
+import base64
+import sqlite3
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+
+from cratewise.api.deps import app_paths, db
+from cratewise.api.routes.cues import beats_get
+from cratewise.config import AppPaths
+from cratewise.core import cues, transitions
+from cratewise.core.preview import PreviewError, clip, converted_preview, seeks_exactly
+from cratewise.paths import long_path
+
+router = APIRouter(prefix="/api", tags=["transitions"])
+Conn = Annotated[sqlite3.Connection, Depends(db)]
+Paths = Annotated[AppPaths, Depends(app_paths)]
+Shift = Annotated[int, Query(ge=-2000, le=2000)]
+
+
+def _side(conn: sqlite3.Connection, paths: AppPaths, track_id: int, cue: str) -> transitions.Side:
+    d = beats_get(track_id, conn, paths)
+    row = conn.execute("SELECT duration_s FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    seconds = max(float(row["duration_s"] or 0), d["seconds"]) if d["capped"] else d["seconds"]
+    first, last = transitions.sounding(base64.b64decode(d["data"])[: d["points"]], d["per_second"])
+    beats = [(int(ms), int(n)) for ms, n in d["beats"]] if d["sure"] else []
+    if d["capped"]:  # only the first minutes were read
+        beats, last = transitions.go_on(beats, d["bpm"], seconds), seconds
+    at = [c["time_ms"] for c in cues.of_track(conn, track_id)
+          if c["name"].strip().casefold() == cue]  # fmt: skip
+    return transitions.Side(
+        seconds, d["bpm"], beats, first, last,
+        at[0] / 1000 if at and at[0] < seconds * 1000 else None,
+    )  # fmt: skip
+
+
+@router.get("/transitions/{first}/{second}")
+def transition_get(
+    first: int, second: int, conn: Conn, paths: Paths,
+    bars: Annotated[int, Query(ge=0, le=64)] = 16, shift_a: Shift = 0, shift_b: Shift = 0,
+) -> dict[str, Any]:  # fmt: skip
+    """How the first song goes over into the second. A few seconds for songs not seen before."""
+    a, b = _side(conn, paths, first, "outro"), _side(conn, paths, second, "intro")
+    return transitions.plan(a, b, bars, shift_a, shift_b)
+
+
+@router.get("/tracks/{track_id}/clip")
+def clip_get(
+    track_id: int, conn: Conn, paths: Paths,
+    start_s: Annotated[float, Query(ge=0, le=86_400)],
+    seconds: Annotated[float, Query(gt=0, le=240)],
+    tempo: Annotated[float, Query(ge=0.9, le=1.1)] = 1.0,
+) -> Response:  # fmt: skip
+    """A piece of a song as WAV, faster or slower without changing its key."""
+    row = conn.execute(
+        "SELECT path, ext, container, mtime_ns FROM tracks WHERE id = ?", (track_id,)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, f"No track {track_id}.")
+    source = Path(row["path"])
+    if not long_path(source).is_file():
+        raise HTTPException(404, f"The file isn't there any more: {source}")
+    try:
+        if not seeks_exactly(row["container"], row["ext"]):
+            source = converted_preview(
+                source, paths.data_dir / "preview-cache", track_id, int(row["mtime_ns"] or 0)
+            )
+        data = clip(source, start_s, seconds, tempo)
+    except PreviewError as e:
+        raise HTTPException(415, f"Can't play this file: {e}") from e
+    return Response(data, media_type="audio/wav", headers={"Cache-Control": "no-cache"})

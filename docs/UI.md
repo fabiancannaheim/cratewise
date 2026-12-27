@@ -288,3 +288,5 @@ are tokens (`--cue-*`), the same in both themes, with dark letters on them.
   these now" at the end.
 - **Build a set** (`#/set`, from Playlists and a playlist's menu): settings on the left, the draft on the right with its flow, start times and
   hard transitions. Per song: keep, another song here, more (first, last, earlier, later, never). "Left out" at the end.
+- **Hear the transitions** (dialog; from Build a set, Suggest an order and an own playlist's menu): two songs on one time line with their volume,
+  length of the blend, 8 bars earlier or later per song. Space plays, N and P change the pair, arrows move in it.

@@ -2,7 +2,7 @@
   // One playlist the user made (M22): play it, put it in order, take tracks out.
   // Ordering uses pointer events: the desktop window keeps the browser's own drag and drop
   // for files. With the keyboard: focus the grip, then arrow up / down.
-  import { MapPin, Download, Ellipsis, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
+  import { MapPin, Download, Ellipsis, Headphones, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
   import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
   import { api, download, errorText, type MatchedItem, type PlaylistDetail } from '../lib/api'
@@ -22,6 +22,7 @@
   import Menu, { below, type MenuItem } from './Menu.svelte'
   import PlayCover from './PlayCover.svelte'
   import PlaylistHead from './PlaylistHead.svelte'
+  import Transitions from './Transitions.svelte'
   import SuggestOrder from './SuggestOrder.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import FlowSection from './charts/FlowSection.svelte'
@@ -44,6 +45,7 @@
   let list: HTMLOListElement | undefined = $state()
   let saving = $state(false)
   let suggesting = $state(false)
+  let hearing = $state(false)
   let checking = $state(false)
   let find = $state('')
   const fits = (it: MatchedItem) => `${it.artist ?? ''} ${it.title ?? ''} ${it.mix ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())
@@ -195,6 +197,7 @@
 
   let menu = $state<{ x: number; y: number } | null>(null)
   const more = $derived<MenuItem[]>([
+    { label: 'Hear the transitions…', icon: Headphones, onclick: () => (hearing = true), disabled: here.length < 2 },
     { label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(detail.id) }), disabled: here.length < 3 },
     { label: 'Export for Rekordbox', icon: Download, onclick: exportM3u8, disabled: !here.length },
     { label: 'Set cues in these songs', icon: MapPin, onclick: () => openCues(here[0].match.track!.id, here.map((it) => it.match.track!.id)), disabled: !here.length },
@@ -217,6 +220,7 @@
   {/snippet}
 </PlaylistHead>
 {#if menu}<Menu {...menu} items={more} onclose={() => (menu = null)} />{/if}
+{#if hearing}<Transitions songs={here.flatMap((it) => it.match.track ?? [])} onclose={() => (hearing = false)} />{/if}
 {#if suggesting}<SuggestOrder {detail} onuse={(p) => ((suggesting = false), reorder(p))} onclose={() => (suggesting = false)} />{/if}
 
 {#if !items.length}
