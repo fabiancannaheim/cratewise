@@ -1,9 +1,10 @@
 // The things a DJ does all the time, on the demo library. These change Cratewise's data
 // and move demo files, so they run one after another on their own copy.
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
+import { test } from './slow.js'
 
 const rows = (page: Page) => page.getByRole('grid')
 const total = async (page: Page) => Number(await rows(page).getAttribute('aria-rowcount'))
@@ -725,7 +726,13 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   const open = page.getByLabel("A friend's library file")
   await open.setInputFiles(await file.path())
   await expect(page.getByText('This is your own library.')).toBeVisible()
+  // The comparison with my library is done before their first songs are there: they still appear.
+  const late = await hold(page, /\/api\/friends\/\d+\/tracks/)
+  const compared = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/compare'))
   await open.setInputFiles(`${FIRST_MUSIC}/../Oru.cratewise-share`)
+  await compared
+  await page.waitForTimeout(200)
+  late()
   await expect(page.getByRole('heading', { level: 1, name: 'Oru' })).toBeVisible()
   const songs = page.getByRole('table', { name: "Oru's songs" })
   await expect(songs).toHaveAttribute('aria-rowcount', '401')
@@ -910,4 +917,64 @@ test('hear the transitions: play, length, earlier, next, close', async ({ page }
   // Every step between two songs has it, not only the hard ones.
   const songs = await page.locator('ol .song').count()
   await expect(page.getByRole('list', { name: 'The set' }).getByText('Hear it')).toHaveCount(songs - 1)
+})
+
+/** Answers to `part` wait until `open()` is called. */
+async function hold(page: Page, part: RegExp) {
+  let open = () => {}
+  const gate = new Promise<void>((done) => (open = done))
+  await page.route(part, async (route) => {
+    const answer = await route.fetch()
+    await gate
+    await route.fulfill({ response: answer })
+  })
+  return open
+}
+
+test('issues: while another kind loads, nothing can be done to the one before', async ({ page }) => {
+  await page.goto('/#/issues')
+  const all = page.getByRole('button', { name: /^Ignore( all .*)?$/ })
+  await expect(all).toBeVisible()
+  const kinds = (await (await page.request.get('/api/issues/summary')).json()).filter((k: { open: number }) => k.open)
+  const now = (await page.locator('tbody tr').count()) - 1
+  const open = await hold(page, /\/api\/issues\?/)
+  await page.goto(`/#/issues?kind=${kinds.at(-1).kind}`)
+  await expect(all).toBeHidden()
+  expect(now).toBeGreaterThanOrEqual(0)
+  open()
+  await expect(all).toBeVisible()
+})
+
+test('playlists: a slow one does not take the place of the one opened after it', async ({ page }) => {
+  const lists = await (await page.request.get('/api/playlists')).json()
+  const [a, b] = lists
+  const open = await hold(page, new RegExp(`/api/playlists/${a.id}$`))
+  await page.goto(`/#/playlists?id=${a.id}`)
+  await page.goto(`/#/playlists?id=${b.id}`)
+  await expect(page.getByRole('heading', { name: b.name, exact: true })).toBeVisible()
+  open()
+  await page.waitForTimeout(700)
+  await expect(page.getByRole('heading', { name: b.name, exact: true })).toBeVisible()
+})
+
+test('build a set: two moves right after each other both count', async ({ page }) => {
+  await page.goto('/#/set')
+  await page.getByLabel('Length, minutes').fill('10')
+  await page.getByLabel('Per song, minutes').fill('1')
+  const names = () => page.getByRole('list', { name: 'The set' }).locator('.song b').allTextContents()
+  await expect.poll(async () => (await names()).length).toBeGreaterThan(8)
+  await expect(page.locator('.result')).toHaveAttribute('aria-busy', 'false')
+  const was = await names()
+  const open = await hold(page, /\/api\/sets\/describe/)
+  const move = async (i: number, how: string) => {
+    await page.locator('.song').nth(i).getByRole('button', { name: /^More for/ }).click()
+    await page.getByRole('menuitem', { name: how }).click()
+  }
+  await move(3, 'Play it first')
+  await move(5, 'One later')
+  const want = [was[3], was[0], was[1], was[2], was[4], was[6], was[5], ...was.slice(7)]
+  await expect.poll(names).toEqual(want)
+  open()
+  await page.waitForTimeout(700)
+  expect(await names()).toEqual(want)
 })

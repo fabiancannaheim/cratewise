@@ -78,16 +78,22 @@ export function settingsChanged(): boolean {
   return builtFor !== JSON.stringify($state.snapshot(draft.settings))
 }
 
-/** The songs in this order from now on; `chosen` are the user's own choice and stay. */
-async function arrange(order: number[], chosen: number): Promise<void> {
+/** The songs in this order from now on; `chosen` is the user's own choice and stays. */
+async function arrange(order: number[], chosen: number, added?: SetSong): Promise<void> {
   const mine = ++turn
+  remember()
+  draft.keep = [...new Set([...draft.keep, chosen])].filter((id) => order.includes(id))
+  // The new order shows at once, so a second step right after it starts from there.
+  const now = new Map(draft.built?.songs.map((s) => [s.track.id, s]))
+  if (added) now.set(chosen, added)
+  if (draft.built && order.every((id) => now.has(id))) draft.built.songs = order.map((id) => now.get(id)!)
   try {
     const got = await api.post<Drawn>('/api/sets/describe', { track_ids: order, per_song: draft.settings.per_song })
     if (mine !== turn || !draft.built) return
-    remember()
     Object.assign(draft.built, got)
-    draft.keep = [...new Set([...draft.keep, chosen])].filter((id) => order.includes(id))
   } catch (e) {
+    if (mine !== turn) return
+    undo()
     toast(errorText(e), { tone: 'error' })
   }
   draft.busy = false
@@ -98,16 +104,16 @@ export function move(from: number, to: number): Promise<void> {
   order.splice(to, 0, id)
   return arrange(order, id)
 }
-export function take(place: number, id: number, bridge: boolean): Promise<void> {
+export function take(place: number, track: MatchedFile, bridge: boolean): Promise<void> {
   const order = ids()
-  order.splice(place, bridge ? 0 : 1, id)
-  return arrange(order, id)
+  order.splice(place, bridge ? 0 : 1, track.id)
+  return arrange(order, track.id, { track, start_s: draft.built?.songs[place]?.start_s ?? 0, hard: [] })
 }
 export function toggleKeep(id: number): void {
   draft.keep = draft.keep.includes(id) ? draft.keep.filter((k) => k !== id) : [...draft.keep, id]
 }
 export async function never(id: number): Promise<void> {
-  const rest = ids().filter((i) => i !== id)
+  const rest = ids().filter((i) => i !== id && !draft.ban.includes(i))
   remember()
   draft.ban = [...draft.ban, id]
   draft.keep = draft.keep.filter((k) => k !== id)

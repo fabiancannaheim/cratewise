@@ -166,14 +166,14 @@
     active = 0
     clearTimeout(timer)
     const q = query.trim()
-    if (q.length < 2) return void (tracks = [])
     const mine = ++seq
+    if (q.length < 2) return void (tracks = [])
     timer = setTimeout(async () => {
       try {
         const page = await api.get<TrackPage>('/api/tracks', { q, limit: 6 })
         if (mine === seq) tracks = page.items
       } catch {
-        tracks = []
+        if (mine === seq) tracks = []
       }
     }, 150)
   }

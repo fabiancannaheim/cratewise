@@ -77,6 +77,7 @@
   })
 
   async function show() {
+    const asked = [target, layout, off]
     planning = true
     error = null
     result = null
@@ -87,6 +88,8 @@
         layout,
         root_ids: roots!.filter((r) => !off.includes(r.id)).map((r) => r.id),
       })
+      // Another choice was made meanwhile: this would show, and move, something else.
+      if ([target, layout, off].some((x, i) => x !== asked[i])) return
       shown = STEP
       plan = p
     } catch (e) {

@@ -52,7 +52,11 @@
   let pickResults = $state<Track[]>([])
 
   $effect(() => {
+    void id
     checking = false
+    detail = null
+    shop = new Map()
+    picking = null
     load(id)
   })
 
@@ -64,12 +68,14 @@
   async function load(pid: number) {
     error = null
     try {
-      detail = await api.get<PlaylistDetail>(`/api/playlists/${pid}`)
-      if (detail.source === 'own') return
+      const got = await api.get<PlaylistDetail>(`/api/playlists/${pid}`)
+      if (pid !== id) return // another one was opened meanwhile
+      detail = got
+      if (got.source === 'own') return
       const m = await api.get<{ items: MissingRow[] }>(`/api/playlists/${pid}/missing`)
-      shop = new Map(m.items.map((r) => [r.position, r]))
+      if (pid === id) shop = new Map(m.items.map((r) => [r.position, r]))
     } catch (e) {
-      error = errorText(e)
+      if (pid === id) error = errorText(e)
     }
   }
 
@@ -248,7 +254,8 @@
       const q = pickQuery.trim()
       if (!q) return (pickResults = [])
       try {
-        pickResults = (await api.get<TrackPage>('/api/tracks', { q, limit: 8 })).items
+        const found = (await api.get<TrackPage>('/api/tracks', { q, limit: 8 })).items
+        if (q === pickQuery.trim()) pickResults = found
       } catch (e) {
         error = errorText(e)
       }
@@ -288,7 +295,7 @@
   {#if error && detail}<p class="error" role="alert">{error}</p>{/if}
 
   {#if detail?.source === 'own'}
-    <OwnPlaylist {detail} onchange={(d) => (detail = d)} onreload={() => load(id)} ondeleted={onback} />
+    <OwnPlaylist {detail} onchange={(d) => { if (d.id === id) detail = d }} onreload={() => load(id)} ondeleted={onback} />
   {:else if detail}
     <PlaylistHead {detail} {covers}>
       {#snippet facts()}

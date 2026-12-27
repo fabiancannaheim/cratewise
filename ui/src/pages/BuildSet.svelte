@@ -112,7 +112,7 @@
   async function choose(place: number, t: Fit) {
     const bridge = open!.bridge
     open = null
-    await take(place, t.id, bridge)
+    await take(place, t, bridge)
   }
 
   let hearing = $state<number | null>(null)
