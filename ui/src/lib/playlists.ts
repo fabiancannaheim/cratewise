@@ -2,10 +2,23 @@
 import { api, errorText, type PlaylistDetail } from './api'
 import { ask } from './ask.svelte'
 import { count } from './format'
+import { fromList, play } from './player.svelte'
 import { navigate } from './router.svelte'
 import { toast } from './toast.svelte'
 
-export const tracks = (n: number) => `${count(n)} track${n === 1 ? '' : 's'}`
+export const tracks = (n: number) => `${count(n)} song${n === 1 ? '' : 's'}`
+
+/** Play a playlist from its first owned song. */
+export async function playPlaylist(id: number): Promise<void> {
+  try {
+    const d = await api.get<PlaylistDetail>(`/api/playlists/${id}`)
+    const files = d.items.flatMap((it) => (it.match.track && it.match.status !== 'missing' ? [it.match.track] : []))
+    if (files.length) play(files[0], { list: fromList(files) })
+    else toast('None of these songs is in your library yet.')
+  } catch (e) {
+    toast(errorText(e), { tone: 'error' })
+  }
+}
 
 const show = (id: number) => ({ label: 'Open', run: () => navigate('playlists', { id: String(id) }) })
 

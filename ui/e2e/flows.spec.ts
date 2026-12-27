@@ -378,9 +378,9 @@ test('export a playlist to a stick, then find it there', async ({ page }) => {
   await expect(page.getByRole('radio', { name: /STICK/ })).toBeChecked() // the only one
   await expect(page.getByRole('checkbox', { name: /^Friday night/ })).toBeChecked()
   await expect(page.getByText(/to copy \(/)).toBeVisible()
-  await page.getByRole('button', { name: /^Export \d+ tracks/ }).click()
+  await page.getByRole('button', { name: /^Export \d+ songs/ }).click()
   await expect(page.getByRole('heading', { name: 'Ready to play' })).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText(/1 playlist, \d+ tracks?/)).toBeVisible()
+  await expect(page.getByText(/1 playlist, \d+ songs?/)).toBeVisible()
   await page.getByRole('button', { name: 'Export again' }).click()
   await expect(page.getByText('all files are already there')).toBeVisible()
 
@@ -430,11 +430,14 @@ test('make a playlist, order it, take a track out and back', async ({ page }) =>
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect.poll(names).toEqual(first)
 
-  await page.getByRole('button', { name: 'Rename…' }).click()
+  const more = page.getByRole('button', { name: 'More for this playlist' })
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Rename…' }).click()
   await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Sunday morning')
   await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click()
   await expect(page.getByRole('heading', { name: 'Sunday morning' })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete the playlist' }).click()
+  await more.click()
+  await page.getByRole('menuitem', { name: 'Delete the playlist' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete playlist' }).click()
   await expect(page.getByRole('heading', { name: 'Your playlists' })).toBeVisible()
   await expect(page.getByText('Sunday morning')).toHaveCount(0)
@@ -458,6 +461,28 @@ test('suggest an order for a playlist, use it, and undo it', async ({ page }) =>
   expect([...after].sort()).toEqual([...before].sort())
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect.poll(names).toEqual(before)
+})
+
+test('playlists: play one from its cover, import a list, forget it', async ({ page }) => {
+  await page.goto('/#/playlists')
+  await page.getByRole('button', { name: 'Listen to Warm-up' }).click()
+  await expect(page.getByRole('region', { name: 'Player' }).or(page.locator('footer'))).toContainText(/\w/)
+  await page.getByRole('button', { name: 'Import…' }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'found.csv', mimeType: 'text/csv', buffer: Buffer.from('Artist,Title\nNobody,Not in any library\nMira Volant,Paper Lanterns\n'),
+  })
+  await page.getByRole('textbox', { name: 'Playlist name' }).fill('From a friend')
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'From a friend', exact: true }).click()
+  await expect(page.getByText('of 2 in your library')).toBeVisible()
+  await page.getByRole('tab', { name: /^Missing/ }).click()
+  await expect(page.locator('ol.rows li')).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Beatport' })).toBeVisible()
+  await page.getByRole('button', { name: 'All playlists' }).click()
+  await page.getByRole('button', { name: 'More for From a friend' }).click()
+  await page.getByRole('menuitem', { name: 'Forget this playlist' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Forget playlist' }).click()
+  await expect(page.getByRole('button', { name: 'From a friend', exact: true })).toHaveCount(0)
 })
 
 test('copy an imported playlist into an own one', async ({ page }) => {
@@ -503,7 +528,7 @@ test('club check of a playlist', async ({ page }) => {
   await page.goto('/#/playlists?id=1')
   await page.getByRole('button', { name: 'Check for the club' }).click()
   const check = page.getByRole('region', { name: 'Club check' })
-  await expect(check).toContainText(/\d+ tracks? ready for the club/)
+  await expect(check).toContainText(/\d+ songs? ready for the club/)
   await expect(check).not.toContainText('not checked yet')
   // A playlist the stick can't hold already: those are ticked by the page itself.
   await page.goto('/#/usb')

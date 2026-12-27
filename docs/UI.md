@@ -156,10 +156,16 @@ get suggestions from another copy or a Beatport link.
 `components/Loading.svelte` stands wherever a list or page will be: grey rows while loading, and what
 went wrong with "Try again" when it failed. "Nothing here" is only said when that is known.
 
-## Playlists (U6, D-031)
+## Playlists (U13, D-067)
 
-Set flow chart (BPM with key-coloured dots, energy, key clashes between neighbours) on
-each playlist; cover mosaics for playlists without an image.
+Tiles: the cover plays the playlist, below it how the energy runs, the name, and how many of the songs
+are there. "…" has open, play, export, delete. A list view remains. Importing (Spotify, CSV) is a page of
+its own behind "Import…".
+
+One playlist: cover, name and actions on top (play, export to USB, make my own / suggest an order, club
+check; the rest under "…"). Set flow draws the playlist like one long song: energy as a wave, the keys
+with a mark where two neighbours clash, the tempo as a line. One row per song; what your file is gets
+said only where it differs, is uncertain or missing.
 
 ## Own playlists and the USB page (M22, D-052)
 

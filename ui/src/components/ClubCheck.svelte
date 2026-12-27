@@ -1,7 +1,6 @@
 <script lang="ts">
   // Club check (M20): is anything in these playlists going to sound wrong on a big system?
-  // The USB page checks by itself (`auto`); on a playlist a button starts it.
-  import { CircleCheck, OctagonAlert, ShieldCheck, TriangleAlert } from '@lucide/svelte'
+  import { CircleCheck, OctagonAlert, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type ClubCheck, type ClubFound } from '../lib/api'
   import { count, plural } from '../lib/format'
@@ -9,9 +8,8 @@
   import { fromList, play, player, seek } from '../lib/player.svelte'
   import { href } from '../lib/router.svelte'
 
-  let { playlists, auto = false }: { playlists: number[]; auto?: boolean } = $props()
+  let { playlists, open = false }: { playlists: number[]; open?: boolean } = $props()
 
-  let asked = $state(false)
   let result = $state<ClubCheck | null>(null)
   let error = $state<string | null>(null)
   const key = $derived(playlists.join(','))
@@ -32,7 +30,7 @@
     const ids = key ? key.split(',').map(Number) : []
     const mine = ++turn
     void runs
-    if (!ids.length || !(auto || asked)) {
+    if (!ids.length) {
       result = null
       return
     }
@@ -54,25 +52,23 @@
   }
 </script>
 
-{#if !auto && !asked}
-  <button onclick={() => (asked = true)} title="Looks for cut-off files, dropouts, weak sound and bass that disappears in mono"><ShieldCheck size={15} /> Check for the club</button>
-{:else if error}
+{#if error}
   <p class="error" role="alert">{error}</p>
 {:else if result?.tracks}
   <section aria-label="Club check">
     <h2>Club check</h2>
     <p>
-      {#if result.ready}<CircleCheck size={15} class="tone-ok" /> {result.ready === result.tracks ? 'All' : count(result.ready)} of {plural(result.tracks, 'track')} ready for the club{:else}None of {plural(result.tracks, 'track')} passed yet{/if}
+      {#if result.ready}<CircleCheck size={15} class="tone-ok" /> {result.ready === result.tracks ? 'All' : count(result.ready)} of {plural(result.tracks, 'song')} ready for the club{:else}None of {plural(result.tracks, 'song')} passed yet{/if}
     </p>
     {#if result.unchecked.length}
       <p>
-        <span class="muted">{plural(result.unchecked.length, 'track')} not checked yet. Each is read once more, a few seconds per track.</span>
+        <span class="muted">{plural(result.unchecked.length, 'song')} not checked yet. Each is read once more, a few seconds per song.</span>
         <button class="small" onclick={checkRest} disabled={busy}>{busy ? 'Checking…' : 'Check now'}</button>
       </p>
     {/if}
     {#if result.found.length}
-      <details open={!auto || result.found.some((t) => t.level === 'problem')}>
-        <summary>{plural(result.found.length, 'track')} to look at</summary>
+      <details open={open || result.found.some((t) => t.level === 'problem')}>
+        <summary>{plural(result.found.length, 'song')} to look at</summary>
         <ul>
           {#each result.found as t (t.id)}
             <li>

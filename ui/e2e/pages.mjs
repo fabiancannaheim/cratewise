@@ -36,6 +36,7 @@ export const PAGES = {
   playlists: { hash: 'playlists' },
   compact: { hash: 'playlists', ready: (page) => page.getByRole('button', { name: 'List', exact: true }).click() },
   playlist: { hash: 'playlists?id=1' },
+  imports: { hash: 'playlists?import=1' },
   ownlist: { hash: 'playlists?id=2' },
   suggestorder: { hash: 'playlists?id=2', ready: (page) => openSuggestOrder(page) },
   clubcheck: { hash: 'playlists?id=1', ready: (page) => openClubCheck(page) },

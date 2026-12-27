@@ -1280,3 +1280,12 @@ Decision:
   flatten the rest. The colours show the shares within a bar.
 - **Columns are dragged by their name;** the arrows in the column list and a right-click menu do the same
   without dragging.
+
+## D-067 Playlists: covers first, one row per song, less common actions in a menu
+2026-12-27 · accepted (the user asked for all pages in the new design)
+- **The playlist song and your file share a row.** They are the same in most rows; the difference is said in
+  words ("Yours: Extended Mix, 1:20 longer"). The path is in the tooltip of the title.
+- **Rekordbox export, shopping list, rename and delete are in "…".** Four buttons stay: what is done most.
+- **Exports with uncertain songs** are menu entries of their own instead of a tick box that was easy to miss.
+- **Energy per playlist** comes from the server in at most 24 steps, kept with the other playlist numbers.
+- **Songs, not tracks,** in what these pages say. The other pages follow with their step.

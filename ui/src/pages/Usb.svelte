@@ -5,6 +5,9 @@
   import { onMount } from 'svelte'
   import { api, errorText, type Job, type Playlist } from '../lib/api'
   import { bytes, count, plural } from '../lib/format'
+  import Loading from '../components/Loading.svelte'
+  import Mosaic from '../components/Mosaic.svelte'
+  import { ListMusic } from '@lucide/svelte'
   import { ACTIVE, eta, jobState } from '../lib/jobs.svelte'
   import { setTags, usb, usbSummary, type Stick, type UsbPreview, type UsbResult } from '../lib/usb.svelte'
   import ClubCheck from '../components/ClubCheck.svelte'
@@ -29,14 +32,18 @@
   onMount(() => {
     // An export that already runs is shown again.
     jobId = jobState.jobs.find((j) => j.kind === 'usb_export' && ACTIVE.includes(j.status))?.id ?? null
-    api.get<Playlist[]>('/api/playlists').then(
-      (l) => (lists = l),
-      (e) => (error = errorText(e)),
-    )
+    loadLists()
     findSticks()
     const timer = setInterval(findSticks, 2500) // a stick plugged in now just appears
     return () => clearInterval(timer)
   })
+
+  function loadLists() {
+    api.get<Playlist[]>('/api/playlists').then(
+      (l) => ((lists = l), (error = null)),
+      (e) => (error = errorText(e)),
+    )
+  }
 
   // The stick will hold exactly what is ticked, so what it already holds starts ticked:
   // nothing disappears from it by surprise.
@@ -135,8 +142,7 @@
 
   const again = () => ((jobId = null), findSticks())
 
-  const share = (n: number) => (stick ? `${Math.min(100, (100 * n) / stick.total_bytes)}%` : '0')
-  const used = $derived(stick ? stick.total_bytes - stick.free_bytes : 0)
+  const share = (n: number, s: Stick) => `${Math.min(100, (100 * n) / s.total_bytes)}%`
   const pct = $derived(job?.total ? (100 * job.done) / job.total : 0)
   const ready = $derived(!!stick && !!preview?.tracks && !!preview.changes?.fits && !starting)
 </script>
@@ -154,25 +160,36 @@
 
 {#snippet choice(p: Playlist)}
   {@const owned = p.counts ? p.counts.owned + p.counts.owned_edit : 0}
-  <label>
+  <label class={{ on: usb.picked.includes(p.id) }}>
     <input type="checkbox" disabled={running} checked={usb.picked.includes(p.id)} onchange={() => toggle(p.id)} />
+    {#if p.covers?.length}<Mosaic ids={p.covers} size={36} radius="var(--radius-sm)" />{:else}<span class="blank"><ListMusic size={16} /></span>{/if}
     <span class="name">{p.name}</span>
-    <span class="muted num">{p.source === 'own' && owned === p.track_count ? plural(owned, 'track') : `${count(owned)} of ${plural(p.track_count, 'track')}`}</span>
+    <span class="muted num">{p.source === 'own' && owned === p.track_count ? plural(owned, 'song') : `${count(owned)} of ${plural(p.track_count, 'song')}`}</span>
   </label>
+{/snippet}
+
+<!-- The stick itself: what is on it, what comes, and how far the export is. -->
+{#snippet drawing(s: Stick | null, adds: number, fits: boolean)}
+  <span class="drawing" aria-hidden="true">
+    <span class="case">
+      {#if s}<span class="used" style:width={share(s.total_bytes - s.free_bytes, s)}></span>{#if adds}<span class={['new', !fits && 'over']} style:width={share(adds, s)}></span>{/if}
+      {:else}<span class="new" style:width="{adds}%"></span>{/if}
+    </span><span class="plug"></span>
+  </span>
 {/snippet}
 
 {#snippet group(id: string, title: string, items: Playlist[])}
   {@const n = items.filter((p) => usb.picked.includes(p.id)).length}
-  <Section {id} {title} count={items.length} note={n ? `${count(n)} ticked` : null} force={!!search.trim() || onlyTicked}>
+  <Section {id} {title} count={items.length} note={n ? `${count(n)} chosen` : null} force={!!search.trim() || onlyTicked}>
     {#snippet actions()}
-      {#if items.length > 1}<button class="small" disabled={running} onclick={() => tickAll(items, n < items.length)}>{n < items.length ? 'Tick all' : 'Untick all'}</button>{/if}
+      {#if items.length > 1}<button class="small" disabled={running} onclick={() => tickAll(items, n < items.length)}>{n < items.length ? 'Choose all' : 'Choose none'}</button>{/if}
     {/snippet}
     <div class="lists">{#each items as p (p.id)}{@render choice(p)}{/each}</div>
   </Section>
 {/snippet}
 
 <div class="page usb">
-  <PageHeader title="USB stick" subtitle="Tick the playlists the stick should hold. For Pioneer players such as the XDJ-1000MK2, without Rekordbox." />
+  <PageHeader title="USB stick" subtitle="Choose playlists, plug in a stick, export. For Pioneer players such as the XDJ-1000MK2, without Rekordbox." />
 
   {#if lists && !lists.length}
     <EmptyState icon={Usb} title="No playlists yet" text="Make a playlist of your own or import one, then put it on a stick here.">
@@ -180,11 +197,12 @@
     </EmptyState>
   {:else}
     <div class="sides">
-      <section class="card" aria-label="Playlists">
+      <section aria-label="Playlists">
+        {#if !lists}<Loading {error} onretry={loadLists} rows={6} />{/if}
         {#if lists && lists.length > 8}
           <div class="find">
             <input type="search" placeholder="Find a playlist…" aria-label="Find a playlist" bind:value={search} />
-            <label class="muted"><input type="checkbox" bind:checked={onlyTicked} disabled={!usb.picked.length} /> Only ticked ({count(usb.picked.length)})</label>
+            <label class="muted"><input type="checkbox" bind:checked={onlyTicked} disabled={!usb.picked.length} /> Only chosen ({count(usb.picked.length)})</label>
           </div>
         {/if}
         {#if lists}
@@ -205,87 +223,83 @@
       <section class="card stay" aria-label="Stick">
         {#if running}
           <h2>Exporting…</h2>
-      <p class="now">{job?.message ?? 'Preparing…'}</p>
-      <div class="progress" role="progressbar" aria-label="Export" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}>
-        <div style:width="{pct}%"></div>
-      </div>
-      <p class="muted">
-        {#if job?.total}{count(job.done)} of {plural(job.total, 'track')} {eta(job)}. {/if}Keep the stick plugged in. You
-        can leave this page and keep working.
-      </p>
-          <div class="go"><button onclick={cancel}>Stop</button></div>
+          {@render drawing(null, pct, true)}
+          <div class="sr-only" role="progressbar" aria-label="Export" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}></div>
+          <p class="sum">{#if job?.total}<b>{count(job.done)}</b> of {plural(job.total, 'song')} {eta(job)}{:else}Preparing…{/if}</p>
+          <p class="now muted">{job?.message ?? ''}</p>
+          <p class="muted">Keep the stick plugged in. You can leave this page and keep working.</p>
+          <div class="go"><button class="big" onclick={cancel}>Stop</button></div>
         {:else if result}
-          <h2>Ready to play</h2>
-      <p class="done"><CircleCheck size={20} /> <span><strong>{result.stick}</strong>: {usbSummary(result)}</span></p>
-      <dl class="facts">
-        {#each facts(result) as [name, n] (name)}
-          {#if n}<div><dt>{name}</dt><dd>{count(n)}</dd></div>{/if}
-        {/each}
-      </dl>
-      {@render names(`${plural(result.without_grid.length, 'track')} without beat grid: quantize and sync won't work on them`, result.without_grid)}
-      {@render names(`${plural(result.unplayable.length, 'track')} left out: the player can't play the format`, result.unplayable)}
-      {@render names(`${plural(result.too_big.length, 'track')} left out: larger than 4 GB`, result.too_big)}
-      {#if result.failed}
-        <p class="tone-warn">{plural(result.failed, 'track')} couldn't be read. <a href="#/jobs">Jobs</a> has the reasons.</p>
-      {/if}
-      <p class="muted">Eject the stick on this computer before you pull it out.</p>
-          <div class="go"><button onclick={again}>Export again</button></div>
+          <h2 class="done"><CircleCheck size={26} /> Ready to play</h2>
+          <p><strong>{result.stick}</strong>: {usbSummary(result)}</p>
+          <dl class="facts">
+            {#each facts(result) as [name, n] (name)}
+              {#if n}<div><dt>{name}</dt><dd>{count(n)}</dd></div>{/if}
+            {/each}
+          </dl>
+          {@render names(`${plural(result.without_grid.length, 'song')} without beat grid: quantize and sync won't work on them`, result.without_grid)}
+          {@render names(`${plural(result.unplayable.length, 'song')} left out: the player can't play the format`, result.unplayable)}
+          {@render names(`${plural(result.too_big.length, 'song')} left out: larger than 4 GB`, result.too_big)}
+          {#if result.failed}
+            <p class="tone-warn">{plural(result.failed, 'song')} couldn't be read. <a href="#/jobs">Activity</a> has the reasons.</p>
+          {/if}
+          <p>Eject the stick on this computer before you pull it out.</p>
+          <div class="go"><button class="big" onclick={again}>Export again</button></div>
         {:else}
-          <h2>Stick</h2>
           {#if job}<p class="error" role="alert">{job.message ?? 'The export stopped.'}</p>{/if}
-      {#if sticks === null}
-        {#if !error}<p class="muted">Looking for USB sticks…</p>{/if}
-      {:else if !sticks.length}
-        <div class="none"><Usb size={28} /><p>Plug in a USB stick. It appears here by itself.</p></div>
-      {:else}
-        <div class="sticks" role="radiogroup" aria-label="Stick">
-          {#each sticks as s (s.path)}
-            <label class={['stick', chosen === s.path && 'on', s.problem && 'off']}>
-              <input type="radio" name="stick" value={s.path} bind:group={chosen} disabled={!!s.problem} />
-              <span class="dot" aria-hidden="true"></span>
-              <span class="what">
-                <span class="name">{s.name}</span>
-                {#if s.problem}<span class="why">{s.problem}</span>
-                {:else}<span class="muted where" title={s.path}>{s.name === s.path ? '' : `${s.path} · `}{s.made_by === 'cratewise' ? `has ${s.playlists.join(', ') || 'an unfinished export'}` : 'no playlists yet'}</span>{/if}
-              </span>
-              {#if !s.problem}<span class="free">{bytes(s.free_bytes)} free</span>{/if}
-            </label>
-          {/each}
-        </div>
-      {/if}
+          {#if sticks === null}
+            {#if !error}<p class="muted">Looking for USB sticks…</p>{/if}
+          {:else if !sticks.length}
+            <div class="none"><span class="drawing" aria-hidden="true"><span class="case"></span><span class="plug"></span></span><h2>Plug in a USB stick</h2><p>It appears here by itself.</p></div>
+          {:else}
+            <div class="sticks" role="radiogroup" aria-label="Stick">
+              {#each sticks as s (s.path)}
+                {@const on = chosen === s.path}
+                <label class={['stick', { on, off: s.problem, alone: sticks.length === 1 }]}>
+                  <input type="radio" name="stick" value={s.path} bind:group={chosen} disabled={!!s.problem} />
+                  <span class="line">
+                    <span class="name">{s.name}</span>
+                    {#if !s.problem}<span class="free">{bytes(s.free_bytes)} free</span>{/if}
+                  </span>
+                  {#if s.problem}<span class="why">{s.problem}</span>
+                  {:else}
+                    {@render drawing(s, on ? (preview?.changes?.copy_bytes ?? 0) : 0, preview?.changes?.fits ?? true)}
+                    <span class="muted where" title={s.path}>{s.name === s.path ? '' : `${s.path}, `}{s.made_by === 'cratewise' ? `has ${s.playlists.join(', ') || 'an unfinished export'}` : 'no playlists yet'}</span>
+                  {/if}
+                </label>
+              {/each}
+            </div>
+          {/if}
 
-      {#if preview && stick && preview.changes}
-        {@const c = preview.changes}
-        <h3>Room on the stick</h3>
-        <div class="room" aria-hidden="true">
-          <span class="used" style:width={share(used)}></span>
-          <span class={['new', !c.fits && 'over']} style:width={share(c.copy_bytes)}></span>
-        </div>
-        <p class="plan">
-          <strong>{plural(preview.tracks, 'track')}</strong>
-          {#if c.copy_tracks}· {count(c.copy_tracks)} to copy ({bytes(c.copy_bytes)}){:else}· all files are already there{/if}
-          · {bytes(Math.max(0, stick.free_bytes - c.copy_bytes))} left after that
-          {#if c.remove_tracks}· {count(c.remove_tracks)} no longer needed, removed from the stick{/if}
-        </p>
-        {#if !c.fits}<p class="error">That doesn't fit. Choose fewer playlists or a bigger stick.</p>{/if}
-        {#if stick.made_by === 'cratewise'}<p class="muted">The stick will hold exactly the playlists ticked above.</p>{/if}
-      {/if}
-      {#if preview}
-        {@render names(`${plural(preview.swapped.length, 'track')}: your best file won't play on this player (FLAC, ALAC), so another copy is used`, preview.swapped)}
-        {@render names(`${plural(preview.unplayable.length, 'track')} left out: the player can't play the format`, preview.unplayable)}
-        {@render names(`${plural(preview.without_bpm.length, 'track')} not analyzed yet: no beat grid`, preview.without_bpm)}
-      {/if}
-      {#if usb.picked.length}<ClubCheck playlists={usb.picked} auto />{/if}
-      {#if error}<p class="error" role="alert">{error}</p>{/if}
+          {#if preview}
+            <p class="sum"><b>{plural(preview.tracks, 'song')}</b> from {plural(usb.picked.length, 'playlist')}</p>
+            {#if stick && preview.changes}
+              {@const c = preview.changes}
+              <p class="muted">
+                {#if c.copy_tracks}{count(c.copy_tracks)} to copy ({bytes(c.copy_bytes)}){:else}all files are already there{/if},
+                {bytes(Math.max(0, stick.free_bytes - c.copy_bytes))} left after that{#if c.remove_tracks}, {count(c.remove_tracks)} no longer needed, removed from the stick{/if}.
+                {#if stick.made_by === 'cratewise'}The stick will hold exactly the playlists chosen here.{/if}
+              </p>
+              {#if !c.fits}<p class="error">That doesn't fit. Choose fewer playlists or a bigger stick.</p>{/if}
+            {/if}
+          {/if}
+          {#if error && lists}<p class="error" role="alert">{error}</p>{/if}
+          <div class="go">
+            <button class="primary big" disabled={!ready} onclick={start}><Usb size={18} /> {preview?.tracks ? `Export ${plural(preview.tracks, 'song')}` : 'Export'}</button>
+            {#if !usb.picked.length}<span class="muted">Choose a playlist first.</span>{:else if !stick && sticks?.length}<span class="muted">Choose a stick first.</span>{/if}
+          </div>
+          <p class="muted small">New and not yet proven on a real player: try the stick before a gig.</p>
+
+          {#if preview}
+            {@render names(`${plural(preview.swapped.length, 'song')}: your best file won't play on this player (FLAC, ALAC), so another copy is used`, preview.swapped)}
+            {@render names(`${plural(preview.unplayable.length, 'song')} left out: the player can't play the format`, preview.unplayable)}
+            {@render names(`${plural(preview.without_bpm.length, 'song')} not analyzed yet: no beat grid`, preview.without_bpm)}
+          {/if}
+          {#if usb.picked.length}<ClubCheck playlists={usb.picked} />{/if}
           <label class="tags">
             <input type="checkbox" checked={usb.tags} onchange={(e) => setTags(e.currentTarget.checked)} />
             <span>With tags <span class="muted small">Genre, mood, time of day and set role, for the Track Filter on the player. Nobody has tried this on a player yet: export without tags first, and see that the stick works.</span></span>
           </label>
-          <div class="go">
-            <button class="primary" disabled={!ready} onclick={start}>{preview?.tracks ? `Export ${plural(preview.tracks, 'track')}` : 'Export'}</button>
-            {#if stick && !usb.picked.length}<span class="muted">Tick a playlist first.</span>{/if}
-          </div>
-          <p class="muted small">New and not yet proven on a real player: try the stick before a gig.</p>
         {/if}
       </section>
     </div>
@@ -295,8 +309,8 @@
 <style>
   .sides {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--s-6);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    gap: var(--s-8);
     align-items: start;
   }
   .tags {
@@ -309,8 +323,8 @@
     display: block;
   }
   h2 {
-    margin: 0 0 var(--s-4);
-    font-size: var(--t-4);
+    margin: 0 0 var(--s-5);
+    font-size: var(--t-5);
   }
   /* The stick stays in view beside a long list of playlists. */
   .stay {
@@ -335,10 +349,6 @@
     gap: var(--s-3);
     white-space: nowrap;
   }
-  h3 {
-    margin: var(--s-6) 0 var(--s-4);
-    font-size: var(--t-3);
-  }
   .go {
     display: flex;
     align-items: center;
@@ -352,64 +362,65 @@
     display: grid;
     justify-items: center;
     gap: var(--s-3);
-    padding: var(--s-7);
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius-lg);
+    padding: var(--s-7) 0;
+    text-align: center;
     color: var(--muted);
   }
   .none p {
     margin: 0;
+  }
+  .none h2 {
+    margin: var(--s-5) 0 0;
+    font-size: var(--t-4);
+    color: var(--text);
   }
   .sticks {
     display: grid;
     gap: var(--s-3);
   }
   .stick {
-    display: flex;
-    align-items: center;
-    gap: var(--s-5);
+    display: grid;
+    gap: var(--s-4);
     padding: var(--s-5);
     border-radius: var(--radius-lg);
-    background: var(--surface-3);
+    background: var(--surface-2);
+    cursor: pointer;
   }
   .stick.on {
     background: var(--accent-row);
-    outline: 1px solid var(--accent);
+  }
+  .stick.alone {
+    padding: 0;
+    background: none;
   }
   .stick:focus-within {
     outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .stick.off {
-    background: var(--surface);
+    padding: var(--s-5);
+    background: var(--surface-2);
+    cursor: default;
   }
   .stick input {
     position: absolute;
     opacity: 0;
     pointer-events: none;
   }
-  .dot {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    border: 2px solid var(--muted);
-    border-radius: var(--r-full);
-  }
-  .on .dot {
-    border: 5px solid var(--accent);
-  }
-  .off .dot {
-    border-color: var(--border-strong);
-  }
   .where {
     overflow: hidden;
+    font-size: var(--t-2);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .what {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    gap: var(--s-1);
+  .line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-5);
+  }
+  .line .name {
+    font-size: var(--t-4);
   }
   .name {
     font-weight: 600;
@@ -426,39 +437,73 @@
     white-space: nowrap;
   }
   .lists {
-    border-radius: var(--radius);
-    background: var(--well);
+    display: grid;
+    gap: var(--s-1);
   }
   .lists label {
     display: flex;
     align-items: center;
-    gap: var(--s-4);
-    min-height: var(--control);
-    padding: var(--s-2) var(--s-5);
+    gap: var(--s-5);
+    min-height: var(--row);
+    padding: var(--s-2) var(--s-5) var(--s-2) var(--s-4);
+    border-radius: var(--radius);
+    cursor: pointer;
   }
   .lists label:hover {
+    background: var(--surface);
+  }
+  .lists label.on {
+    background: var(--accent-row);
+  }
+  .blank {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm);
     background: var(--surface-3);
+    color: var(--muted);
   }
   .lists .name {
     flex: 1;
-    font-weight: 400;
   }
-  .room {
+  .drawing {
     display: flex;
-    height: 10px;
-    overflow: hidden;
+    align-items: center;
+    width: 100%;
+  }
+  .none .drawing {
+    width: 220px;
+  }
+  .case {
+    display: flex;
+    flex: 1;
+    height: 48px;
+    padding: var(--s-2);
+    border-radius: var(--radius-lg);
+    background: var(--well);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+  .used,
+  .new {
     border-radius: var(--radius-sm);
-    background: var(--surface-3);
   }
-  .room .used {
-    background: var(--faint);
+  .plug {
+    width: 30px;
+    height: 28px;
+    border: 1px solid var(--border-strong);
+    border-left: 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
-  .room .new {
-    min-width: 2px;
+  .case .used {
+    background: var(--surface-4);
+  }
+  .case .new {
+    min-width: 4px;
     background: var(--accent);
     transition: width var(--slow) var(--ease);
   }
-  .room .new.over {
+  .case .new.over {
     background: var(--bad-fill);
   }
   details {
@@ -487,7 +532,18 @@
     display: flex;
     align-items: center;
     gap: var(--s-4);
+  }
+  .sum {
+    margin: var(--s-6) 0 0;
     font-size: var(--t-4);
+    color: var(--muted);
+  }
+  .sum b {
+    font-size: var(--t-5);
+    color: var(--text);
+  }
+  .sum + p {
+    margin-top: var(--s-2);
   }
   .done :global(svg) {
     color: var(--ok);

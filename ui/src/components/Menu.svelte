@@ -1,6 +1,12 @@
 <script lang="ts" module>
   import type { Component } from 'svelte'
 
+  /** Where a menu opens for a button: just below it. */
+  export function below(e: MouseEvent): { x: number; y: number } {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    return { x: r.left, y: r.bottom + 4 }
+  }
+
   export type MenuItem =
     | {
         label: string
@@ -16,12 +22,17 @@
 <script lang="ts">
   // A small floating menu (right-click menus). Closes on Escape, a click outside, or
   // after choosing an item. Arrow keys move between items.
-  import { onMount, tick } from 'svelte'
+  import { onDestroy, onMount, tick } from 'svelte'
 
   let { x, y, items, onclose }: { x: number; y: number; items: MenuItem[]; onclose: () => void } = $props()
 
   let el: HTMLDivElement
   let pos = $state({ left: 0, top: 0 })
+
+  const before = document.activeElement as HTMLElement | null
+  onDestroy(() => {
+    if (!el || el.contains(document.activeElement) || document.activeElement === document.body) before?.focus?.({ preventScroll: true })
+  })
 
   onMount(async () => {
     pos = { left: x, top: y }

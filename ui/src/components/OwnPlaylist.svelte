@@ -2,28 +2,28 @@
   // One playlist the user made (M22): play it, put it in order, take tracks out.
   // Ordering uses pointer events: the desktop window keeps the browser's own drag and drop
   // for files. With the keyboard: focus the grip, then arrow up / down.
-  import { Download, GripVertical, ListMusic, Pencil, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
+  import { Download, Ellipsis, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
   import { api, download, errorText, type MatchedItem, type PlaylistDetail } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
-  import { showKey } from '../lib/keys'
   import { fileFormat } from '../lib/match'
   import { fromList, play, player, type Playing } from '../lib/player.svelte'
   import { tracks } from '../lib/playlists'
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
+  import { ROW, ui } from '../lib/ui.svelte'
   import { exportToUsb } from '../lib/usb.svelte'
   import ClubCheck from './ClubCheck.svelte'
-  import Artwork from './Artwork.svelte'
   import EmptyState from './EmptyState.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
-  import Mosaic from './Mosaic.svelte'
-  import Section from './Section.svelte'
+  import Menu, { below, type MenuItem } from './Menu.svelte'
+  import PlayCover from './PlayCover.svelte'
+  import PlaylistHead from './PlaylistHead.svelte'
   import SuggestOrder from './SuggestOrder.svelte'
   import PlayIcon from './PlayIcon.svelte'
-  import ChartCard from './charts/ChartCard.svelte'
-  import SetFlow from './charts/SetFlow.svelte'
+  import FlowSection from './charts/FlowSection.svelte'
+  import { flowOf } from './charts/SetFlow.svelte'
 
   let {
     detail,
@@ -37,10 +37,12 @@
     ondeleted: () => void
   } = $props()
 
-  const ROW = 44
+  const row = $derived(ROW[ui.density])
+  const thumb = $derived(row - 12)
   let list: HTMLOListElement | undefined = $state()
   let saving = $state(false)
   let suggesting = $state(false)
+  let checking = $state(false)
   let find = $state('')
   const fits = (it: MatchedItem) => `${it.artist ?? ''} ${it.title ?? ''} ${it.mix ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())
   let from = $state<number | null>(null) // the row being dragged
@@ -50,19 +52,7 @@
   const here = $derived(items.filter((it) => it.match.track))
   const minutes = $derived(here.reduce((s, it) => s + (it.match.track!.duration_s ?? 0), 0))
   const covers = $derived([...new Set(here.flatMap((it) => (it.match.track!.has_artwork ? [it.match.track!.id] : [])))].slice(0, 4))
-  const flow = $derived(
-    items.map((it) => {
-      const t = it.match.track
-      return {
-        position: it.position,
-        label: `${it.artist ?? '?'} – ${it.title ?? ''}`,
-        trackId: t?.id ?? null,
-        bpm: t?.bpm ?? null,
-        key: t?.key_camelot ?? null,
-        energy: t?.energy ?? null,
-      }
-    }),
-  )
+  const flow = $derived(flowOf(items))
 
   const playing = (it: MatchedItem): Playing => it.match.track as Playing
   function start(it: MatchedItem | undefined) {
@@ -133,7 +123,7 @@
       if (pointerY < box.top + 48) page.scrollTop -= 10
       else if (pointerY > box.bottom - 48) page.scrollTop += 10
     }
-    to = Math.max(0, Math.min(items.length, Math.round((pointerY - list.getBoundingClientRect().top) / ROW)))
+    to = Math.max(0, Math.min(items.length, Math.round((pointerY - list.getBoundingClientRect().top) / row)))
     requestAnimationFrame(follow)
   }
   function drop() {
@@ -200,64 +190,50 @@
       toast(errorText(e), { tone: 'error' })
     }
   }
+
+  let menu = $state<{ x: number; y: number } | null>(null)
+  const more = $derived<MenuItem[]>([
+    { label: 'Export for Rekordbox', icon: Download, onclick: exportM3u8, disabled: !here.length },
+    { label: 'Rename…', icon: Pencil, onclick: rename },
+    'separator',
+    { label: 'Delete the playlist', icon: Trash2, onclick: destroy, danger: true },
+  ])
 </script>
 
-<header>
-  {#if covers.length}<div class="cover"><Mosaic ids={covers} size={112} radius="8px" /></div>
-  {:else}<div class="cover blank"><ListMusic size={40} /></div>{/if}
-  <div class="head">
-    <div class="muted small">Your playlist</div>
-    <h1>{detail.name}</h1>
-    <div class="muted">{tracks(items.length)}{minutes ? ` · ${f.duration(minutes)}` : ''}{#if items.length > here.length}{' '}· <span class="tone-warn">{items.length - here.length} not in your library any more</span>{/if}</div>
-    <div class="actions">
-      <button class="primary" disabled={!here.length} onclick={() => start(here[0])}><PlayIcon playing={false} size={13} /> Play</button>
-      <button disabled={!here.length} onclick={() => exportToUsb([detail.id])}><Usb size={15} /> Export to USB…</button>
-      <button disabled={!here.length} onclick={exportM3u8} title="An M3U8 playlist file with your files in this order"><Download size={15} /> Export for Rekordbox</button>
-      <button disabled={here.length < 3 || here.length > 1000} onclick={() => (suggesting = true)}><WandSparkles size={14} /> Suggest an order…</button>
-      <button onclick={rename}><Pencil size={14} /> Rename…</button>
-      <button class="icon" onclick={destroy} title="Delete the playlist" aria-label="Delete the playlist"><Trash2 size={15} /></button>
-    </div>
-  </div>
-</header>
+<PlaylistHead {detail} {covers}>
+  {#snippet facts()}
+    {tracks(items.length)}{minutes ? `, ${f.duration(minutes)}` : ''}{#if items.length > here.length}, <span class="tone-warn">{items.length - here.length} not in your library any more</span>{/if}
+  {/snippet}
+  {#snippet actions()}
+    <button class="primary big" disabled={!here.length} onclick={() => start(here[0])}><PlayIcon playing={false} size={16} /> Play</button>
+    <button class="big" disabled={!here.length} onclick={() => exportToUsb([detail.id])}><Usb size={17} /> Export to USB…</button>
+    <button class="big" disabled={here.length < 3 || here.length > 1000} onclick={() => (suggesting = true)}><WandSparkles size={16} /> Suggest an order…</button>
+    <button class="big" disabled={checking || !here.length} onclick={() => (checking = true)} title="Looks for cut-off files, dropouts, weak sound and bass that disappears in mono"><ShieldCheck size={17} /> Check for the club</button>
+    <button class="big icon" aria-haspopup="menu" title="More" aria-label="More for this playlist" onclick={(e) => (menu = below(e))}><Ellipsis size={18} /></button>
+  {/snippet}
+</PlaylistHead>
+{#if menu}<Menu {...menu} items={more} onclose={() => (menu = null)} />{/if}
 {#if suggesting}<SuggestOrder {detail} onuse={(p) => ((suggesting = false), reorder(p))} onclose={() => (suggesting = false)} />{/if}
 
-{#if here.length}{#key detail.id}<div class="check"><ClubCheck playlists={[detail.id]} /></div>{/key}{/if}
-
 {#if !items.length}
-  <EmptyState icon={ListMusic} title="Nothing in it yet" text="Select tracks in the Library, right-click and choose “Add to playlist…”, or press P.">
+  <EmptyState icon={ListMusic} title="Nothing in it yet" text="Select songs in the Library, right-click and choose “Add to playlist…”, or press P.">
     <a class="button primary" href={href('library')}>Go to the library</a>
   </EmptyState>
 {:else}
-  {#if flow.some((p) => p.bpm !== null)}
-    <Section id="playlist.flow" title="Set flow">
-      <ChartCard
-        title="Tempo, key and energy"
-        subtitle="In this order. It follows when you move a track."
-        head={['#', 'Track', 'BPM', 'Key', 'Energy']}
-        rows={flow.map((p) => [
-          p.position + 1,
-          p.label,
-          p.bpm !== null ? Math.round(p.bpm) : '–',
-          p.key ? showKey(p.key) : '–',
-          p.energy !== null ? (p.energy * 10).toFixed(1) : '–',
-        ])}
-      >
-        <SetFlow points={flow} onpick={(p) => start(items[p.position])} />
-      </ChartCard>
-    </Section>
-  {/if}
+  {#if checking}<div class="check"><ClubCheck playlists={[detail.id]} open /></div>{/if}
+  <FlowSection points={flow} onpick={(p) => start(items[p.position])} />
 
   {#if items.length > 25}
     <div class="find">
-      <input type="search" placeholder="Find a track…" aria-label="Find a track in this playlist" bind:value={find} />
-      {#if find.trim()}<span class="muted">{tracks(items.filter(fits).length)} found. Clear the search to move tracks.</span>{/if}
+      <input type="search" placeholder="Find a song…" aria-label="Find a song in this playlist" bind:value={find} />
+      {#if find.trim()}<span class="muted">{tracks(items.filter(fits).length)} found. Clear the search to move songs.</span>{/if}
     </div>
   {/if}
-  <ol bind:this={list} class={{ dragging: from !== null }}>
+  <ol bind:this={list} style:--thumb="{thumb}px" class={{ dragging: from !== null }}>
     {#each items as it, i (it.position)}
       {@const t = it.match.track}
       {#if fits(it)}
-      <li class={{ gone: !t, held: from === i, before: from !== null && to === i, after: from !== null && to === items.length && i === items.length - 1 }}>
+      <li class={{ gone: !t, held: from === i, sounds: !!t && player.track?.id === t.id, before: from !== null && to === i, after: from !== null && to === items.length && i === items.length - 1 }}>
         <button
           class="grip"
           aria-label="Move {it.title}: arrow up or down"
@@ -271,15 +247,14 @@
         >
         <span class="pos num">{i + 1}</span>
         {#if t}
-          <button class={['icon', 'play', { on: isPlaying(t.id) }]} title="Play" aria-label="Play {it.title}" onclick={() => start(it)}><PlayIcon playing={isPlaying(t.id)} size={13} /></button>
-          <Artwork trackId={t.has_artwork ? t.id : null} seed={it.artist} size={32} />
-        {:else}<span></span><span></span>{/if}
+          <PlayCover trackId={t.has_artwork ? t.id : null} seed={it.artist} size={thumb} name={it.title ?? ''} on={isPlaying(t.id)} onclick={() => start(it)} />
+        {:else}<span></span>{/if}
         <div class="what">
           <div class="title">
             {#if t}<a href={href('library', { track: t.id })}>{it.title}</a>{:else}{it.title}{/if}
             {#if it.mix}<span class="muted">{it.mix}</span>{/if}
           </div>
-          <div class="muted small">{it.artist ?? ''}{#if !t}{' '}· <span class="tone-warn">not in your library any more</span>{/if}</div>
+          <div class="muted artist">{it.artist ?? ''}{#if !t}{' '}· <span class="tone-warn">not in your library any more</span>{/if}</div>
         </div>
         <span class="num">{t?.bpm ? f.bpm(t.bpm) : ''}</span>
         <span>{#if t?.key_camelot}<KeyChip code={t.key_camelot} />{/if}</span>
@@ -297,47 +272,6 @@
   .check {
     margin: var(--s-5) 0;
   }
-  header {
-    display: flex;
-    gap: var(--s-6);
-    align-items: flex-end;
-    margin-bottom: var(--s-6);
-  }
-  .cover {
-    flex: none;
-    width: 112px;
-    height: 112px;
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow);
-  }
-  .blank {
-    display: grid;
-    place-items: center;
-    color: var(--muted);
-    background: var(--surface-4);
-  }
-  .head {
-    min-width: 0;
-  }
-  h1 {
-    margin: 0;
-    font-size: var(--t-5);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-3);
-    margin-top: var(--s-5);
-  }
-  .actions button {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-3);
-  }
   ol {
     margin: 0;
     padding: 0;
@@ -350,13 +284,13 @@
   li {
     position: relative;
     display: grid;
-    grid-template-columns: 28px 28px 28px 32px minmax(0, 1fr) 48px 44px 64px 80px 48px 28px;
+    grid-template-columns: 28px 28px var(--thumb) minmax(0, 1fr) 56px 48px 48px 88px 52px var(--control);
     gap: var(--s-4);
     align-items: center;
-    height: 44px;
+    height: var(--row);
     /* Rows far outside the window cost nothing. */
     content-visibility: auto;
-    contain-intrinsic-height: 44px;
+    contain-intrinsic-height: var(--row);
     border-bottom: 1px solid var(--border);
   }
   li:hover {
@@ -414,8 +348,16 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  .play.on {
+  .sounds .title a {
     color: var(--accent);
+  }
+  .artist {
+    font-size: var(--t-2);
+  }
+  :global([data-density='compact']) .what {
+    display: flex;
+    gap: var(--s-4);
+    align-items: baseline;
   }
   .what > div {
     overflow: hidden;
@@ -423,10 +365,14 @@
     white-space: nowrap;
   }
   .title {
-    font-weight: 500;
+    font-weight: 600;
   }
   .title a {
     color: inherit;
+    text-decoration: none;
+  }
+  .title a:hover {
+    text-decoration: underline;
   }
   .gone .title {
     color: var(--muted);

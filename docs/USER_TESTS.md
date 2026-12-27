@@ -83,3 +83,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     five songs with the keyboard only. Was it always clear which copy stays, and why? Issues: is the first
     problem shown really the one you'd fix first?
 21. **Move columns.** Library: drag "Genre" beside the title, then start the program again. Is it still there?
+22. **The new Playlists.** Can you tell a warm-up from a peak-time list by its energy bars? Open an imported playlist:
+    find a missing song and a song where your file is another edit. Did you look for a button that is now under "…"?

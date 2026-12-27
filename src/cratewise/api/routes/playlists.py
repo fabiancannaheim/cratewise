@@ -169,6 +169,8 @@ def playlists_list(conn: Conn) -> list[dict[str, Any]]:
             **p,
             "counts": info.get(p["id"], {}).get("counts"),
             "covers": info.get(p["id"], {}).get("covers", []),
+            "shape": info.get(p["id"], {}).get("shape", []),
+            "seconds": info.get(p["id"], {}).get("seconds", 0),
         }
         for p in playlists.list_playlists(conn)
     ]

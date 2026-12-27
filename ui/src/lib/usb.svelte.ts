@@ -57,5 +57,5 @@ export function exportToUsb(playlists: number[] = []): void {
 export function usbSummary(r: UsbResult): string {
   const lists = `${r.playlists} playlist${r.playlists === 1 ? '' : 's'}`
   const grids = r.without_grid.length ? ` (${r.without_grid.length} without beat grid)` : ''
-  return `${lists}, ${r.tracks.toLocaleString()} track${r.tracks === 1 ? '' : 's'}${grids}`
+  return `${lists}, ${r.tracks.toLocaleString()} song${r.tracks === 1 ? '' : 's'}${grids}`
 }

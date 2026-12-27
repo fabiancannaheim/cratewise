@@ -445,6 +445,10 @@ export type Playlist = {
   counts?: MatchCounts | null
   /** Up to four owned files with artwork, for a cover mosaic. */
   covers?: number[]
+  /** Energy of the owned songs in order, 0 to 1, at most 24 steps. */
+  shape?: number[]
+  /** Length of the owned songs together. */
+  seconds?: number
 }
 
 export type PlaylistItem = {
