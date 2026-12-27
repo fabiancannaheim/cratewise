@@ -261,7 +261,7 @@ next to it (data folder), so a database backup or copy never carries account acc
   — namespaces like `genre`, `mood`, `time_of_day`; `source` in `user|rule|model|import`.
 - `label_vocab(namespace, value, sort_order, color, description)` — the user's own lists.
 - `embeddings(track_id, model, vector BLOB)` — for similarity and mood models.
-- `wishlist(...)`, `external_ids(track_id, service, external_id)`.
+- `external_ids(track_id, service, external_id)`.
 
 Because a *file* is the unit in `tracks`, labels in v2 should attach to the duplicate
 group's keeper and be copied/propagated on resolution. Decide details in v2.
@@ -331,3 +331,6 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
 
 - `review_answers`: one row per answer: `kind` (genre, detail, recording), `changes` (JSON: per track the
   rows before and after), `undone_at`. The last 1,000 are kept.
+
+**0021_compare (M35 F6):** `friend_compares` (last result per friend), `friend_matches` (each of their songs: owned, owned_edit,
+uncertain, missing), `friend_only_mine`, `wishlist` (songs to get; `removed_at` keeps a removed one a day for Undo).

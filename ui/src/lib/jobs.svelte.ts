@@ -92,4 +92,5 @@ export const JOB_LABELS: Record<string, string> = {
   genre_hints: 'Suggest genres',
   ai_facts: 'Ask AI about missing facts',
   friend_file: "Read a friend's library",
+  friend_compare: "Compare with a friend's library",
 }

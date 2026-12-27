@@ -13,7 +13,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from cratewise.core import share
+from cratewise.core import compare, share, wishlist
 from cratewise.core.matching import match_key
 from cratewise.core.tracks import QueryError, fts_expression
 from cratewise.db import transaction, utc_now
@@ -142,12 +142,13 @@ def _sweep(conn: sqlite3.Connection) -> None:
 
 def overview(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [
-        dict(r)
+        {**dict(r), "counts": json.loads(r["counts"]) if r["counts"] else None}
         for r in conn.execute(
             "SELECT f.id, coalesce(f.own_name, f.name) AS name, f.name AS their_name,"
-            " f.updated_at, f.loaded_at, f.songs,"
+            " f.updated_at, f.loaded_at, f.songs, c.counts,"
             " (SELECT count(*) FROM friend_playlists p WHERE p.load_id = f.load_id) AS playlists"
-            " FROM friends f ORDER BY coalesce(f.own_name, f.name) COLLATE NOCASE, f.id"
+            " FROM friends f LEFT JOIN friend_compares c ON c.friend_id = f.id"
+            " AND c.load_id = f.load_id ORDER BY coalesce(f.own_name, f.name) COLLATE NOCASE, f.id"
         )
     ]
 
@@ -165,6 +166,7 @@ def remove(conn: sqlite3.Connection, friend_id: int) -> bool:
     with transaction(conn):
         found = conn.execute("DELETE FROM friends WHERE id = ?", (friend_id,)).rowcount > 0
     _sweep(conn)
+    compare.sweep(conn)
     return found
 
 
@@ -202,6 +204,7 @@ def search(
     limit: int = 100,
     offset: int = 0,
     playlist: int | None = None,
+    have: str = "",
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of a friend's songs and how many there are. `playlist`: only its songs, and
     with the sort "place" in its order."""
@@ -216,6 +219,16 @@ def search(
     if genre:
         where += " AND instr(', ' || f.genres || ', ', ', ' || ? || ', ') > 0"
         args.append(genre)
+    run_id = compare.run_of(conn, friend_id)
+    if have:
+        if have not in compare.GROUPS:
+            raise QueryError(f"Can't filter by '{have}' (known: {', '.join(compare.GROUPS)}).")
+        status = ", ".join(f"'{s}'" for s in compare.GROUPS[have])
+        where += (
+            " AND f.id IN (SELECT friend_track_id FROM friend_matches"
+            f" WHERE run_id = ? AND status IN ({status}))"
+        )
+        args.append(run_id or 0)
     order = SORTS.get(sort, "")
     if playlist is not None:
         # A song that is in it twice shows once, at its first place.
@@ -238,9 +251,15 @@ def search(
     ]
     if not ids:
         return [], int(total)
+    marks = ",".join("?" * len(ids))
     rows = conn.execute(
-        f"SELECT {', '.join(_COLUMNS)} FROM friend_tracks WHERE id IN ({','.join('?' * len(ids))})",
-        ids,
+        f"SELECT {', '.join(_COLUMNS)}, m.status AS have, m.note FROM friend_tracks LEFT JOIN"
+        f" friend_matches m ON m.run_id = ? AND m.friend_track_id = id WHERE id IN ({marks})",
+        [run_id or 0, *ids],
     )
     by_id = {r["id"]: dict(r) for r in rows}
+    wanted = wishlist.listed(conn)
+    for song in by_id.values():
+        keys = wishlist.keys_of(song) if wanted else []
+        song["wanted"] = next((wanted[k] for k in keys if k in wanted), None)  # its number there
     return [by_id[i] for i in ids], int(total)

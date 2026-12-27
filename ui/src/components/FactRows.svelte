@@ -4,6 +4,7 @@
   // be played or edited here.
   import { untrack, type Snippet } from 'svelte'
   import { api, ApiError, errorText } from '../lib/api'
+  import { ListPlus, ShoppingBag } from '@lucide/svelte'
   import * as f from '../lib/format'
   import type { Facts } from '../lib/friends.svelte'
   import { ROW as ROWS, ui } from '../lib/ui.svelte'
@@ -19,6 +20,8 @@
     onsort,
     label,
     isrc = false,
+    onwant,
+    stamp = 0,
     ontotal,
     ongone,
     empty,
@@ -32,6 +35,11 @@
     label: string
     /** Show the recording number too. */
     isrc?: boolean
+    /** Show what I have of each song, and put songs on the shopping list or take them off: the
+     * answer is the song's number there, null when it is off. */
+    onwant?: (song: Facts) => Promise<number | null | undefined>
+    /** Another number: read the shown rows again, staying where the list is. */
+    stamp?: number
     ontotal?: (n: number) => void
     /** The list no longer exists on the server. */
     ongone?: () => void
@@ -53,8 +61,23 @@
     { id: 'isrc', name: 'ISRC', width: 130, text: (s) => s.isrc ?? '' },
   ]
   const cols = $derived(COLS.filter((c) => c.id !== 'isrc' || isrc))
-  const grid = $derived(`minmax(250px, 1fr) ${cols.map((c) => `${c.width}px`).join(' ')}`)
-  const least = $derived(250 + cols.reduce((n, c) => n + c.width, 0))
+  function mine(s: Facts): string {
+    if (s.have === 'owned') return 'I have it'
+    if (s.have === 'owned_edit') return `Another edit: ${s.note}`
+    if (s.have === 'uncertain') return `Maybe: ${s.note}`
+    if (s.wanted) return 'On my list'
+    return s.have === 'missing' && s.note ? `Only the ${s.note}` : ''
+  }
+  let busy = $state<number | null>(null)
+  async function want(s: Facts) {
+    busy = s.id ?? null
+    const now = await onwant!(s)
+    if (now !== undefined) s.wanted = now
+    busy = null
+    version++
+  }
+  const grid = $derived(`minmax(250px, 1fr) ${onwant ? '52px 170px ' : ''}${cols.map((c) => `${c.width}px`).join(' ')}`)
+  const least = $derived(250 + (onwant ? 222 : 0) + cols.reduce((n, c) => n + c.width, 0))
 
   const PAGE = 200
   const ROW = $derived(ROWS[ui.density])
@@ -104,6 +127,16 @@
     })
   })
 
+  let seen = untrack(() => stamp)
+  $effect(() => {
+    if (stamp === seen) return
+    seen = stamp
+    run++
+    pages = new Map()
+    loading = new Set()
+    version++
+  })
+
   const first = $derived(Math.max(0, Math.floor(top / ROW) - 12))
   const last = $derived(Math.min(total ?? 0, Math.ceil((top + height) / ROW) + 12))
   $effect(() => {
@@ -137,6 +170,7 @@
   <div role="table" aria-label={label} aria-rowcount={(total ?? 0) + 1} style:min-width="{least}px" style:--cols={grid}>
     <div class="head" role="row" aria-rowindex={1}>
       <div role="columnheader" aria-sort={order('title') ?? order('artist')}>{@render head('title', 'Title')}{#if !onsort}{' · '}{/if}{@render head('artist', 'Artist')}</div>
+      {#if onwant}<div role="columnheader"><span class="sr-only">Shopping list</span></div><div role="columnheader">In my library</div>{/if}
       {#each cols as c (c.id)}<div role="columnheader" class={{ right: c.right }} aria-sort={order(c.id)}>{@render head(c.id, c.name)}</div>{/each}
     </div>
     <div class="body" role="rowgroup" style:height="{(total ?? 0) * ROW}px">
@@ -144,6 +178,15 @@
         <div class="row" role="row" aria-rowindex={i + 2} style:transform="translateY({i * ROW}px)">
           {#if s}
             <div class="song" role="cell"><span class="clip"><b>{s.title}</b>{#if s.mix}{' '}{s.mix}{/if}</span><span class="clip">{s.artist}</span></div>
+            {#if onwant}
+              <div role="cell">
+                {#if s.have !== 'owned' || s.wanted}
+                  {@const what = s.wanted ? 'On the shopping list. Take it off' : 'Add to the shopping list'}
+                  <button class={['icon ghost', { on: s.wanted }]} aria-pressed={!!s.wanted} title={what} aria-label="{s.title}: shopping list" disabled={busy === s.id} onclick={() => want(s)}>{#if s.wanted}<ShoppingBag size={17} />{:else}<ListPlus size={17} />{/if}</button>
+                {/if}
+              </div>
+              <div role="cell"><span class={['clip', { have: s.have === 'owned' }]} title={mine(s)}>{mine(s)}</span></div>
+            {/if}
             {#each cols as c (c.id)}
               <div role="cell" class={{ right: c.right, num: c.right }}>
                 {#if c.id === 'key'}{#if s.key}<KeyChip code={s.key} size="sm" />{/if}
@@ -228,6 +271,12 @@
   }
   .row:hover {
     background: var(--surface-2);
+  }
+  .row .on {
+    color: var(--accent);
+  }
+  .have {
+    color: var(--ok);
   }
   .song {
     display: grid;

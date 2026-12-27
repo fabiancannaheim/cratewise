@@ -214,10 +214,9 @@ _cache_lock = threading.Lock()
 _cache: dict[str, tuple[tuple[Any, ...], LibraryIndex]] = {}
 
 
-def library_index(conn: sqlite3.Connection) -> LibraryIndex:
-    """Cached per database until tracks change (scan, analysis, clean-up)."""
-    db = next((f for _s, n, f in conn.execute("PRAGMA database_list") if n == "main"), "")
-    sig = tuple(
+def library_signature(conn: sqlite3.Connection) -> tuple[Any, ...]:
+    """Changes when tracks do (scan, analysis, clean-up)."""
+    return tuple(
         conn.execute(
             "SELECT count(*), max(id), max(last_seen_at), sum(status = 'present'),"
             " total(length(coalesce(artist, '')) + length(coalesce(title, ''))"
@@ -228,6 +227,12 @@ def library_index(conn: sqlite3.Connection) -> LibraryIndex:
             " FROM tracks"
         ).fetchone()
     )
+
+
+def library_index(conn: sqlite3.Connection) -> LibraryIndex:
+    """Cached per database until tracks change."""
+    db = next((f for _s, n, f in conn.execute("PRAGMA database_list") if n == "main"), "")
+    sig = library_signature(conn)
     with _cache_lock:
         hit = _cache.get(db)
         if hit and hit[0] == sig and db:
@@ -345,11 +350,15 @@ def match_item(
     w: Want,
     idx: LibraryIndex,
     decisions: dict[str, list[tuple[int, str]]],
+    known: set[int] | None = None,
 ) -> Verdict:
+    """`known` collects every file that is, or may be, this song."""
     said_not: set[int] = set()
     for key in w.keys:
         for track_id, verdict in decisions.get(key, ()):
             if verdict == "same" and track_id in idx.tracks:
+                if known is not None:
+                    known.add(track_id)
                 return Verdict("owned", idx.tracks[track_id], "you confirmed this file", "user")
             if verdict == "not":
                 said_not.add(track_id)
@@ -375,6 +384,8 @@ def match_item(
         if status == "other":
             others.append((t, reason))
             continue
+        if known is not None:
+            known.add(t.id)
         better = _RANK[status] < _RANK[best.status] or (
             status == best.status and best.track is not None and t.quality > best.track.quality
         )

@@ -46,7 +46,7 @@ import numpy.typing as npt
 from make_fixtures import SR, ffmpeg, find_ffmpeg, long_path, tag_args, write_wav
 from PIL import Image, ImageDraw, ImageFilter
 
-from cratewise.core import friends, share
+from cratewise.core import compare, friends, share, wishlist
 from cratewise.db import open_database
 
 VERSION = 5
@@ -539,8 +539,11 @@ def pretend_to_ask(conn: sqlite3.Connection) -> None:
             )  # fmt: skip
 
 
-def friend_file(file: Path, name: str, songs: int, ident: str) -> None:
-    """The library of a made-up friend, as they would send it (M35)."""
+def friend_file(
+    file: Path, name: str, songs: int, ident: str, mine: sqlite3.Connection | None = None
+) -> None:
+    """The library of a made-up friend, as they would send it (M35). `mine`: a library they have
+    some songs of too, one in five as another mix."""
     rng = random.Random(songs)
     who = ["Mira Volant", "Oru Sund", "Kestrel & Fen", "Björk Ås", "夜の列車", "Tidal Works"]
     what = ["Night Ferry", "Paper Lanterns", "Slow Orbit", "Jóga", "Harbour Lights", "Ember"]
@@ -556,6 +559,15 @@ def friend_file(file: Path, name: str, songs: int, ident: str) -> None:
         }
         for i in range(songs)
     ]  # fmt: skip
+    if mine is not None:
+        own = mine.execute(
+            "SELECT artist, title, mix, duration_s AS duration FROM tracks"
+            " WHERE artist != '' AND title != '' ORDER BY id LIMIT ?",
+            (songs // 8,),
+        ).fetchall()
+        for i, r in enumerate(own):
+            other = {"mix": rng.choice(["Extended Mix", "Night Remix"])} if i % 5 == 0 else {}
+            rows[songs // 2 + i] |= {**dict(r), **other}
     clean = [s for s in map(share.clean_song, rows) if s]
     lists = [{"name": "Sunday closing", "songs": [4, 0, 2]}] if songs > 4 else []
     head = share.Header(ident * 32, name, "2026-12-20T18:00:00Z", 3)
@@ -595,9 +607,14 @@ def main(argv: list[str] | None = None) -> int:
         for home in ("home", "home-view"):
             shutil.copytree(out / "template", run / home)
         own_music(run, run / "home-view")
-        friend_file(run / f"Oru{share.SUFFIX}", "Oru", 400, "a")
         conn = open_database(run / "home-view" / "data" / "cratewise.sqlite3")
-        friends.load(conn, run / f"Oru{share.SUFFIX}")
+        friend_file(run / f"Oru{share.SUFFIX}", "Oru", 400, "a", conn)
+        fid = friends.load(conn, run / f"Oru{share.SUFFIX}")["friend"]
+        compare.run(conn, fid, lambda _done, _total: None)
+        some = [
+            s["id"] for have in ("theirs", "both") for s in friends.search(conn, fid, have=have)[0]
+        ]
+        wishlist.add_from_friend(conn, fid, [*some[:7], *some[-6:]])
         conn.close()
         (run / "first").mkdir()
         for stick in ("STICK", "STICK-view"):  # folders that play the USB stick (M18)

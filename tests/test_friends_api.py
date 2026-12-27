@@ -75,7 +75,7 @@ def test_two_programs_exchange_their_libraries(
     url = f"/api/friends/{friend['id']}"
     page = oru.get(f"{url}/tracks", params={"sort": "bpm", "desc": True, "limit": 2}).json()
     # The same names as in the preview: the page shows both with one table.
-    assert set(page["items"][0]) == {"id", *share.SONG}
+    assert set(page["items"][0]) == {"id", "have", "note", "wanted", *share.SONG}
     assert [t["title"] for t in page["items"]] == ["Song 2", "Song 1"] and page["total"] == 3
     assert oru.get(f"{url}/tracks", params={"sort": "path"}).status_code == 400
     assert oru.get("/api/tracks").json()["total"] == 4  # their own, unchanged
@@ -161,3 +161,39 @@ def test_the_same_through_a_shared_folder(
     assert mira.delete("/api/share/folder").json()["was"] == "removed"
     assert [p.name for p in cloud.iterdir()] == ["oru.cratewise-share"]
     assert oru.post("/api/share/look").json()["gone"] == [fid]
+
+
+def test_compare_and_shopping_list(two: tuple[TestClient, TestClient]) -> None:
+    mira, oru = two
+    fid = receive(oru, export(mira, "Mira"))["friend"]
+    url = f"/api/friends/{fid}"
+    assert oru.get(f"{url}/compare").json() == {"counts": None, "fresh": False, "job": None}
+    job = oru.post(f"{url}/compare").json()["job"]
+    for _ in range(200):
+        if oru.get(f"/api/jobs/{job}").json()["status"] == "completed":
+            break
+        time.sleep(0.05)
+    state = oru.post(f"{url}/compare").json()  # nothing has changed: no second job
+    assert (state["fresh"], state["job"]) == (True, None)
+    assert (state["counts"]["missing"], state["counts"]["mine"]) == (3, 4)
+    assert oru.get("/api/friends").json()[0]["counts"] == state["counts"]
+    assert oru.get(f"{url}/mine", params={"q": "named"}).json()["total"] == 1
+    assert oru.get(f"{url}/tracks", params={"have": "both"}).json()["total"] == 0
+    assert oru.get(f"{url}/tracks", params={"have": "x"}).status_code == 400
+    assert oru.get("/api/friends/99/compare").status_code == 404
+
+    song = oru.get(f"{url}/tracks", params={"have": "theirs"}).json()["items"][0]
+    assert (song["have"], song["wanted"]) == ("missing", None)
+    wish = {"friend": fid, "songs": [song["id"], song["id"]]}
+    (one,) = oru.post("/api/wishlist", json=wish).json()["added"]
+    assert oru.post("/api/wishlist", json=wish).json()["added"] == []
+    assert oru.post("/api/wishlist", json={"friend": fid, "songs": [999]}).status_code == 404
+    assert oru.get(f"{url}/tracks").json()["items"][0]["wanted"] == one
+    assert oru.get("/api/wishlist/count").json() == {"songs": 1}
+    (item,) = oru.get("/api/wishlist").json()
+    assert (item["title"], item["from_name"], item["have"]) == ("Song 0", "Mira", "missing")
+    assert item["beatport"].startswith("https://www.beatport.com/search?q=Mira+Song+0")
+    assert oru.post("/api/wishlist/remove", json={"ids": [one]}).json() == []
+    assert len(oru.post("/api/wishlist/restore", json={"ids": [one]}).json()) == 1
+    oru.delete(url)  # the list stays when the friend goes
+    assert len(oru.get("/api/wishlist").json()) == 1

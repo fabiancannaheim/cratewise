@@ -1,9 +1,9 @@
 <script lang="ts">
   // Friends whose libraries I can look through, and the way to share mine (M35).
-  import { FolderSync, Pencil, RefreshCw, Share2, Trash2, TriangleAlert, UserPlus, Users } from '@lucide/svelte'
+  import { FolderSync, Pencil, RefreshCw, Share2, ShoppingBag, Trash2, TriangleAlert, UserPlus, Users } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
-  import { date, plural } from '../lib/format'
+  import { count, date, plural } from '../lib/format'
   import type { Friend, ShareState } from '../lib/friends.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -15,6 +15,7 @@
   let friends = $state<Friend[] | null>(null)
   let error = $state<string | null>(null)
   let shared = $state<ShareState | null>(null)
+  let wanted = $state(0)
   let looking = $state(false)
   let adding = $state<string | null>(null)
 
@@ -27,6 +28,8 @@
     }
   }
   void load()
+  api.get<{ songs: number }>('/api/wishlist/count').then((w) => (wanted = w.songs)).catch(() => {})
+  const both = (f: Friend) => (f.counts && f.songs ? Math.round((100 * (f.counts.owned + f.counts.owned_edit)) / f.songs) : null)
 
   async function look() {
     looking = true
@@ -100,6 +103,7 @@
     </EmptyState>
   {:else}
     <PageHeader title="Friends" subtitle="Libraries you can look through. They never mix with your own.">
+      <a class="button big" href="#/shopping"><ShoppingBag size={18} /> Shopping list{#if wanted}<span class="num muted">{count(wanted)}</span>{/if}</a>
       <OpenFriendFile onread={read} />
       <a class="button big" href="#/share"><Share2 size={18} /> Share my library…</a>
     </PageHeader>
@@ -125,7 +129,7 @@
             <span class="face" aria-hidden="true">{[...f.name][0]?.toUpperCase()}</span>
             <span class="what">
               <b class="clip">{f.name}</b>
-              <span class="muted num">{plural(f.songs, 'song')}{#if f.playlists}{' · '}{plural(f.playlists, 'playlist')}{/if}{' · '}updated {date(f.updated_at)}</span>
+              <span class="muted num">{plural(f.songs, 'song')}{#if f.playlists}{' · '}{plural(f.playlists, 'playlist')}{/if}{#if both(f) !== null}{' · '}you have {both(f)} % of them{/if}{' · '}updated {date(f.updated_at)}</span>
               {#if problem(f.id)}<span class="trouble"><TriangleAlert size={15} /> Their newer file: {problem(f.id)!.why} Still showing the last good one.</span>
               {:else if shared?.gone.includes(f.id)}<span class="muted">No longer shared in the folder. You keep the last version.</span>{/if}
             </span>

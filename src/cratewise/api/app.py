@@ -176,6 +176,7 @@ def create_app(
     app.include_router(cues.all_router)
     app.include_router(friends.router)
     app.include_router(friends.share_router)
+    app.include_router(friends.wish_router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():

@@ -1370,3 +1370,15 @@ Decision:
   the export stops.
 - **All songs on a stick get their grid again once** (analysis version 2). Without that, the fix for a beat at the very start
   (D-072) reached only new songs.
+
+## D-076 Comparing with a friend, and a shopping list that lasts
+2026-12-27 · M35 F6
+- **The playlist rules decide**, the user's own decisions included. Another edit counts as "We both", another version (a remix, a
+  dub) as "Only they", with a note naming what I have.
+- **"Only I" counts songs, not files**: copies of one song are one row, and one copy they know is enough.
+- **A job, and its result is kept** until my library, a decision or their file changes. Opening the friend's page starts it.
+  Measured with made-up songs, half of them shared: 50,000 against 50,000 in 24 s.
+- **`wishlist` copies the facts of a song**, so the list stays when a friend goes or sends a newer file. A song moves to "You have
+  these now" only when exactly this edit is in the library: somebody may want the Extended Mix although they have the Radio Edit.
+- **The list is reached from Friends, not from the menu**, as long as only friends' songs are on it.
+- Not done: saying "same" or "not the same" for songs under "Not sure" on that page.

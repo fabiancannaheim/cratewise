@@ -45,8 +45,8 @@ FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 NET_KINDS = frozenset({"spotify_import", "identify", "sound_models", "discogs", "ai_facts"})
 # Copying to a slow stick takes a while: own lane too. It only reads the library.
 USB_KINDS = frozenset({"usb_export"})
-# Reading a friend's library: a few seconds, for somebody who is waiting. Touches no own song.
-FRIEND_KINDS = frozenset({"friend_file"})
+# A friend's library: seconds, for somebody who is waiting. Changes no own song.
+FRIEND_KINDS = frozenset({"friend_file", "friend_compare"})
 
 
 # Go on by themselves after the app was closed: they repeat nothing, cost nothing and need
@@ -478,6 +478,17 @@ def _friend_file_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> di
             Path(params["file"]).unlink(missing_ok=True)
 
 
+def _friend_compare_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core import compare
+
+    def progress(done: int, total: int) -> None:
+        ctx.progress(done, total)
+        ctx.checkpoint()
+
+    ctx.phase("Comparing with a friend's library")
+    return {"counts": compare.run(ctx.conn, int(params["friend"]), progress)}
+
+
 JOB_KINDS: dict[str, JobFn] = {
     "scan": _scan_job,
     "switch": _switch_job,
@@ -494,6 +505,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "genre_hints": _genre_hints_job,
     "ai_facts": _ai_facts_job,
     "friend_file": _friend_file_job,
+    "friend_compare": _friend_compare_job,
 }
 
 
