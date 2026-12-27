@@ -1409,3 +1409,10 @@ Decision:
 ## D-079 Ideas around the sound wave, also for producing
 2026-12-27 · ideas, asked for by the user (docs/PLAN_SOUND.md). Suggested order: S1 the parts of a song, S3 own track against
 references, then S5. Stems only after a trial.
+
+## D-080 The start screen
+2026-12-27 · asked for by the user ("Something that makes users go wow")
+- A record made of sound, drawn in `desktop/page/scene.js` without any library: bass in the middle, highs at the edge, a kick at 124 BPM
+  that runs outwards. It uses the colours of the waveform.
+- It never makes the start longer: Cratewise opens the moment it is ready. No progress is shown, because none is known.
+- An exception from "no glows": only here, not on the pages. With reduced motion it is one still picture. A slow computer gets fewer grooves.

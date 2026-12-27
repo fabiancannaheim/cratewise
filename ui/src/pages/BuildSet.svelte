@@ -228,6 +228,7 @@
                 <PlayCover name={t.title} trackId={t.id} seed={t.artist} size={40} on={playing(t.id)} onclick={() => listen(t, all)} />
                 {@render name(t)}
                 <span class="muted small change">{why.length ? '' : i ? step(i) : ''}</span>
+                {#if i && !why.length}<button class="small" title="Hear both songs play together" onclick={() => (hearing = i - 1)}><Headphones size={15} /> Hear it<span class="sr-only">: into {t.title}</span></button>{/if}
                 {@render facts(t)}
                 <button class={['icon ghost', { on: kept }]} aria-pressed={kept} title={kept ? 'Stays in the set. Click to let go' : 'Keep it here'} aria-label="Keep {t.title}" onclick={() => toggleKeep(t.id)}><Pin size={17} /></button>
                 <button class="icon ghost" title="Another song here" aria-label="Another song instead of {t.title}" aria-expanded={open?.id === t.id && !open.bridge} onclick={() => look(i, false)}><Replace size={17} /></button>
@@ -355,6 +356,7 @@
     font-size: var(--t-2);
   }
   .result {
+    container-type: inline-size;
     padding: var(--s-6) var(--s-7) var(--s-8);
     overflow: auto;
   }
@@ -363,6 +365,7 @@
     top: calc(-1 * var(--s-6));
     z-index: 3;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s-4);
     margin-bottom: var(--s-5);
@@ -370,7 +373,7 @@
     background: var(--bg);
   }
   .sum {
-    flex: 1;
+    flex: 1 1 15rem;
     min-width: 0;
   }
   h2,
@@ -434,6 +437,21 @@
   }
   .energy {
     width: 2.6rem;
+  }
+  @container (max-width: 640px) {
+    .song .energy,
+    .song .change,
+    .left .energy,
+    .others .energy {
+      display: none;
+    }
+    .song {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .song .what {
+      min-width: calc(100% - 9rem);
+    }
   }
   .step {
     display: flex;

@@ -894,4 +894,7 @@ test('hear the transitions: play, length, earlier, next, close', async ({ page }
   await page.keyboard.press('Escape')
   await expect(box).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'The set' })).toBeVisible()
+  // Every step between two songs has it, not only the hard ones.
+  const songs = await page.locator('ol .song').count()
+  await expect(page.getByRole('list', { name: 'The set' }).getByText('Hear it')).toHaveCount(songs - 1)
 })
