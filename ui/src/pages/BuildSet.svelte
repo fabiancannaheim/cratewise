@@ -6,6 +6,7 @@
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
   import { genreState, loadGenres } from '../lib/genres.svelte'
+  import { getReady } from '../lib/mix.svelte'
   import { fromList, play, player, toggle } from '../lib/player.svelte'
   import { createPlaylist } from '../lib/playlists'
   import { route } from '../lib/router.svelte'
@@ -81,6 +82,13 @@
     else play(t, { list: fromList(list) })
   }
   const all = $derived(songs.map((x) => x.track))
+  // The set has stood for a moment: its transitions get ready to be heard.
+  const standing = $derived(all.map((t) => t.id).join())
+  $effect(() => {
+    if (!standing) return
+    const timer = setTimeout(() => getReady(all), 3000)
+    return () => clearTimeout(timer)
+  })
 
   /** What stands out in the step from the song before. */
   function step(i: number): string {

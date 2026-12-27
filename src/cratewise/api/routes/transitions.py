@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.api.routes.cues import beats_of
@@ -21,6 +22,7 @@ router = APIRouter(prefix="/api", tags=["transitions"])
 Conn = Annotated[sqlite3.Connection, Depends(db)]
 Paths = Annotated[AppPaths, Depends(app_paths)]
 Shift = Annotated[int, Query(ge=-2000, le=2000)]
+MOST_AHEAD = 100  # songs prepared in the background; well under what the cache keeps
 
 
 def _side(conn: sqlite3.Connection, track_id: int, cue: str, d: dict[str, Any]) -> transitions.Side:
@@ -36,6 +38,25 @@ def _side(conn: sqlite3.Connection, track_id: int, cue: str, d: dict[str, Any]) 
         seconds, d["bpm"], beats, first, last,
         at[0] / 1000 if at and at[0] < seconds * 1000 else None,
     )  # fmt: skip
+
+
+class Ahead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(max_length=500)
+
+
+@router.post("/transitions/ahead")
+def transitions_ahead(body: Ahead, conn: Conn, paths: Paths) -> dict[str, int]:
+    """Find the beats of these songs in the background, so hearing them needs no waiting.
+    A new list takes the place of the one before."""
+    songs = []
+    for track_id in dict.fromkeys(body.track_ids[:MOST_AHEAD]):
+        try:
+            songs.append(beats_of(track_id, conn, paths))
+        except HTTPException:
+            continue  # gone, or without a tempo: said when it is asked for
+    cues.prepare_ahead(songs)
+    return {"songs": len(songs)}
 
 
 @router.get("/transitions/{first}/{second}")
