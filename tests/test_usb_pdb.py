@@ -32,7 +32,7 @@ def test_strings() -> None:
         assert pdb.read_dsql(pdb.dsql(s), 0) == s
     assert pdb.dsql("Björk")[0] == 0x90  # not ASCII: UTF-16LE
     # Long plain text has a form of its own in every real export.
-    assert pdb.dsql("x" * 123)[0] == 0xF9 and pdb.dsql("x" * 124)[:4] == b"\x40\x80\0\0"
+    assert pdb.dsql("x" * 126)[0] == 0xFF and pdb.dsql("x" * 127)[:4] == b"\x40\x83\0\0"
 
 
 def test_many_tracks_span_pages_and_read_back() -> None:
@@ -129,3 +129,58 @@ def test_faults_are_found() -> None:
     struct.pack_into("<I", wrong, 2 * pdb.PAGE + 12, 1)  # the page after the tracks
     assert "no room" in pdb.problems(bytes(wrong))[0]
     assert pdb.problems(good[: 20 * pdb.PAGE]) != []
+
+
+LONG_TEXTS = ["Ü" * n for n in range(1, 9)] + ["x" * n for n in range(125, 133)]
+
+
+@pytest.mark.parametrize("text", LONG_TEXTS)
+def test_long_texts_start_on_a_multiple_of_four(text: str) -> None:
+    """Players freeze on long texts that start anywhere else (D-060)."""
+    db = pdb.Database(
+        tracks=[
+            pdb.track_row(
+                pdb.Track(n + 1, text, f"/Contents/{'a' * n}{text}.mp3", f"{'a' * n}{text}.mp3",
+                          pdb.analyze_path(f"/Contents/{'a' * n}{text}.mp3"), artist_id=1,
+                          album_id=1, genre_id=1, label_id=1, key_id=1, comment="c" * n + text,
+                          mix_name=text)
+            )
+            for n in range(5)
+        ],
+        artists=[pdb.artist_row(1, text), pdb.artist_row(2, "short")],
+        albums=[pdb.album_row(1, text), pdb.album_row(2, "short")],
+        genres=[pdb.named_row(1, text)],
+        labels=[pdb.named_row(1, text)],
+        keys=[pdb.key_row(1, "Am")],
+        playlists=[pdb.playlist_row(1, text)],
+    )  # fmt: skip
+    data = db.build()
+    assert pdb.problems(data) == []
+    rows = pdb.read_rows(data)
+    for n, (_pos, row) in enumerate(rows[pdb.TRACKS]):
+        found = pdb.read_track(row)
+        assert (found["title"], found["mix_name"], found["comment"]) == (text, text, "c" * n + text)
+        assert found["file_path"] == f"/Contents/{'a' * n}{text}.mp3"
+    for table in (pdb.ARTISTS, pdb.ALBUMS, pdb.GENRES, pdb.PLAYLIST_TREE):
+        pos, row = rows[table][0]
+        (at,) = pdb._strings_at(table, row)
+        assert pdb.read_dsql(row, at) == text
+        assert row[at] not in pdb.LONG or (pos + at) % 4 == 0
+
+
+def test_a_long_text_in_the_wrong_place_is_found() -> None:
+    def crooked(index: int) -> bytes:  # as written until D-060: right behind the head
+        return struct.pack("<HHIBB", 0x60, index * 0x20, 1, 3, 10) + pdb.dsql("Ü")
+
+    assert "multiple of 4" in " ".join(pdb.problems(pdb.Database(artists=[crooked]).build()))
+
+
+@pytest.mark.parametrize("n", [1, 15, 16, 17, 40])
+def test_pages_note_the_row_written_last(n: int) -> None:
+    data = pdb.Database(genres=[pdb.named_row(i + 1, "g") for i in range(n)]).build()
+    page = data[4 * pdb.PAGE : 5 * pdb.PAGE]
+    assert struct.unpack_from("<HH", page, 0x20) == (1, n - 1)
+    groups = [
+        struct.unpack_from("<H", page, pdb.PAGE - 0x24 * g - 2)[0] for g in range(-(-n // 16))
+    ]
+    assert groups == [0] * ((n - 1) // 16) + [1 << (n - 1) % 16]
