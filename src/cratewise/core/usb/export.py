@@ -153,8 +153,8 @@ def _database_paths(root: Path) -> list[str]:
     return [str(pdb.read_track(r)["file_path"]) for _offset, r in rows]
 
 
-def safe_name(name: str, fallback: str = "Unknown", limit: int = 100) -> str:
-    """A file or folder name that FAT32 / exFAT accept and players can show."""
+def safe_name(name: str, fallback: str = "Unknown", limit: int = pdb.MAX_NAME) -> str:
+    """A file or folder name that FAT32 / exFAT accept, as short as Rekordbox makes them."""
     s = unicodedata.normalize("NFC", name)
     s = _BAD_CHARS.sub("_", s).strip().rstrip(". ")
     if not s:
@@ -162,7 +162,8 @@ def safe_name(name: str, fallback: str = "Unknown", limit: int = 100) -> str:
     if s.upper().split(".")[0] in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
                                    *(f"LPT{i}" for i in range(1, 10))}:  # fmt: skip
         s = "_" + s
-    return s[:limit].rstrip(". ") or fallback
+    cut = s.encode("utf-16-le")[: 2 * limit].decode("utf-16-le", "ignore")
+    return cut.rstrip(". ") or fallback
 
 
 def _on_stick(root: Path, posix: str) -> Path:
@@ -420,16 +421,21 @@ def _plan(
             and before.on_stick.casefold() not in taken
             and pdb.analyze_path(before.on_stick) not in taken
             and _is_ours(root, before.on_stick, old)
+            and pdb.names_fit(before.on_stick)  # until D-060 names could be longer
         )
         if before is not None and same:
             path = before.on_stick  # stays put, also when the artist's name was corrected
             old.entries[sid] = before
         else:
-            stem, ext = safe_name(t.source.stem, "Track", 120), t.source.suffix.lower()
+            ext = t.source.suffix.lower()
             folder = f"/Contents/{safe_name(t.artist)}/{safe_name(t.album, 'UnknownAlbum')}"
-            path, n = f"{folder}/{stem}{ext}", 2
-            while not free(path, sid):
-                path, n = f"{folder}/{stem} ({n}){ext}", n + 1
+            end, n = ext, 2
+            while True:  # the ending, and the number if one is needed, stay whole
+                stem = safe_name(t.source.stem, "Track", pdb.MAX_NAME - len(end))
+                path = f"{folder}/{stem}{end}"
+                if free(path, sid):
+                    break
+                end, n = f" ({n}){ext}", n + 1
             if not content:  # unchanged in the library, but gone from the stick
                 try:
                     content = _content_id(long_path(t.source))

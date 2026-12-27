@@ -27,7 +27,8 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
 - **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them
   straight onto a stick for Pioneer players, without Rekordbox. Uses Rekordbox's own beat grids where
   it has them. Exporting again copies only what's new. Sticks written by an earlier test version can
-  freeze the player: export to them again before you use them.
+  freeze the player: export to them again before you use them. Long file names are shortened on the stick,
+  as Rekordbox does.
 - **Safer clean-up:** other copies are only removed while the copy to keep is really there. History shows
   every action, however old, so all of them can be undone.
 - **Daily backup:** Cratewise copies its database (your genres, edits, playlists and decisions) once a

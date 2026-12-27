@@ -40,6 +40,7 @@ FILE_TYPES = {"mp3": 0x01, "m4a": 0x04, "aac": 0x04, "flac": 0x05, "wav": 0x0B, 
               "aiff": 0x0C}  # fmt: skip
 
 MAX_SHORT = 126  # ASCII; Rekordbox writes longer ones in the long form
+MAX_NAME = 48  # letters of a file or folder name, ending included: Rekordbox cuts longer ones
 MIN_TRACK_ROW = 224  # shorter track rows crash some players (rekordlib: 221, 4-byte steps)
 
 COLOR_NAMES = ("Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple")
@@ -521,12 +522,20 @@ def problems(data: bytes) -> list[str]:
         out.append("two tracks have the same id")
     if any(struct.unpack_from("<I", r, 4)[0] not in known for r in rows[PLAYLIST_ENTRIES]):
         out.append("a playlist has a track that isn't there")
+    if long := [r["file_path"] for r in tracks if not names_fit(str(r["file_path"]))]:
+        out.append(
+            f"{len(long)} files or folders have a longer name than Rekordbox gives: {long[0]}"
+        )
     for r in tracks:
         # Only the folders count: some exports say ".PIONEER".
         folders = analyze_path(str(r["file_path"])).split("/")[2:5]
         if str(r["analyze_path"]).split("/")[2:5] != folders:
             out.append(f"the player would look elsewhere for the analysis of {r['file_path']}")
     return out
+
+
+def names_fit(stick_path: str) -> bool:
+    return all(len(n.encode("utf-16-le")) <= 2 * MAX_NAME for n in stick_path.split("/"))
 
 
 def analyze_path(stick_path: str) -> str:

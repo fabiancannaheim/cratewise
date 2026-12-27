@@ -126,7 +126,10 @@ def test_safe_names() -> None:
     assert safe_name("  ...  ") == "Unknown"
     assert safe_name("CON") == "_CON"
     assert safe_name("Name. ") == "Name"
-    assert len(safe_name("x" * 300)) == 100
+    assert len(safe_name("x" * 300)) == 48
+    assert (
+        safe_name("🎧" * 30) == "🎧" * 24
+    )  # counted as the database stores them, never cut in two
     assert safe_name("Björk") == "Björk"  # NFC on the stick
 
 
@@ -517,6 +520,37 @@ def test_very_long_paths(tmp_path: Path, stick: Path) -> None:
     t = _track(a, "One", "A")
     t.source = folder / "a.wav"
     assert export(stick, [t], [("p", [0])]).copied == 1
+
+
+def test_long_names_are_cut_as_rekordbox_does(tmp_path: Path, stick: Path) -> None:
+    """No name in 4,200 tracks exported by Rekordbox is longer than 48 letters (D-060)."""
+    long = "A very long name that goes on and on and on until it has to stop"
+    files = [_wav(tmp_path / f"{long} {n}.wav", freq=200 + 50 * n) for n in range(12)]
+    tracks = [_track(f, f"T{n}", long) for n, f in enumerate(files)]
+    export(stick, tracks, [("p", list(range(12)))])
+    paths = [str(p) for p in _paths(stick)]
+    assert len({p.casefold() for p in paths}) == 12  # cut to the same name, still all there
+    assert all(len(n) <= 48 for p in paths for n in p.split("/"))
+    assert all(p.endswith(".wav") and stick.joinpath(*p.split("/")[1:]).is_file() for p in paths)
+    assert export(stick, tracks, [("p", list(range(12)))]).copied == 0
+
+
+def test_a_longer_name_from_before_is_replaced(
+    tmp_path: Path, stick: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = _wav(tmp_path / ("a" * 90 + ".wav"))
+    b = _wav(tmp_path / "b.wav", freq=440)
+    tracks = [_track(a, "One", "A"), _track(b, "Two", "A")]
+    with monkeypatch.context() as m:
+        m.setattr(pdb, "MAX_NAME", 200)
+        m.setattr(safe_name, "__defaults__", ("Unknown", 100))
+        export(stick, tracks, [("p", [0, 1])])
+    (before, kept) = _paths(stick)
+    assert "a" * 90 in str(before)
+    report = export(stick, tracks, [("p", [0, 1])])
+    assert report.copied == 1  # only the one with the long name
+    assert _paths(stick) == ["/Contents/A/Album/" + "a" * 44 + ".wav", kept]
+    assert not stick.joinpath(*str(before).split("/")[1:]).exists()
 
 
 def test_a_linked_folder_never_leads_off_the_stick(tmp_path: Path, stick: Path) -> None:

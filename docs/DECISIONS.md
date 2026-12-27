@@ -1200,3 +1200,8 @@ Decision:
 - `pdb.problems` refuses a database with a long text in the wrong place. It finds the fault in both
   sticks that froze and nothing in the real exports.
 - The writer is compared with real exports row by row, not only with an empty one.
+- **Names have 48 letters at most**, ending included, for files and folders. No name of the 4,192 exported
+  tracks we could look at is longer; ours had up to 109. We don't know that a player minds, so this
+  only removes a difference. Tracks with a longer name on a stick are copied again once.
+- Covers carry no comment from the original picture any more, for the same reason.
+- Rehearsed on a copy of the stick that froze: 27 files renamed, 37 kept, nothing left over, no fault.

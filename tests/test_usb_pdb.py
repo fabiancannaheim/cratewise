@@ -128,6 +128,7 @@ def test_faults_are_found() -> None:
     wrong = bytearray(good)
     struct.pack_into("<I", wrong, 2 * pdb.PAGE + 12, 1)  # the page after the tracks
     assert "no room" in pdb.problems(bytes(wrong))[0]
+    assert pdb.names_fit("/Contents/A/" + "x" * 48) and not pdb.names_fit("/Contents/A/" + "x" * 49)
     assert pdb.problems(good[: 20 * pdb.PAGE]) != []
 
 
@@ -137,11 +138,13 @@ LONG_TEXTS = ["Ü" * n for n in range(1, 9)] + ["x" * n for n in range(125, 133)
 @pytest.mark.parametrize("text", LONG_TEXTS)
 def test_long_texts_start_on_a_multiple_of_four(text: str) -> None:
     """Players freeze on long texts that start anywhere else (D-060)."""
+    # A name has 48 letters at most (D-060), so a long path is made of several folders.
+    paths = [f"/Contents/{'a' * n}/" + "/".join([text[:40]] * 4) + ".mp3" for n in range(1, 6)]
     db = pdb.Database(
         tracks=[
             pdb.track_row(
-                pdb.Track(n + 1, text, f"/Contents/{'a' * n}{text}.mp3", f"{'a' * n}{text}.mp3",
-                          pdb.analyze_path(f"/Contents/{'a' * n}{text}.mp3"), artist_id=1,
+                pdb.Track(n + 1, text, paths[n], f"{text[:40]}.mp3",
+                          pdb.analyze_path(paths[n]), artist_id=1,
                           album_id=1, genre_id=1, label_id=1, key_id=1, comment="c" * n + text,
                           mix_name=text)
             )
@@ -160,7 +163,7 @@ def test_long_texts_start_on_a_multiple_of_four(text: str) -> None:
     for n, (_pos, row) in enumerate(rows[pdb.TRACKS]):
         found = pdb.read_track(row)
         assert (found["title"], found["mix_name"], found["comment"]) == (text, text, "c" * n + text)
-        assert found["file_path"] == f"/Contents/{'a' * n}{text}.mp3"
+        assert found["file_path"] == paths[n]
     for table in (pdb.ARTISTS, pdb.ALBUMS, pdb.GENRES, pdb.PLAYLIST_TREE):
         pos, row = rows[table][0]
         (at,) = pdb._strings_at(table, row)
