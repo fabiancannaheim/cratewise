@@ -2,6 +2,7 @@
   // Virtualized track table: only the visible rows exist in the page, and rows are
   // fetched from the server in pages of 200 as you scroll. Works the same for 50 or
   // 50,000 tracks.
+  import { untrack } from 'svelte'
   import { api, type Track, type TrackPage } from '../lib/api'
   import type { Column } from '../lib/columns'
   import { play, player, type Neighbours } from '../lib/player.svelte'
@@ -13,6 +14,7 @@
   import KeyChip from './KeyChip.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import QualityIcon from './QualityIcon.svelte'
+  import { Ellipsis, ListPlus } from '@lucide/svelte'
 
   let {
     query,
@@ -28,6 +30,8 @@
     onresize,
     ontotal,
     onmenu,
+    onadd,
+    onplay,
     onreset,
   }: {
     query: string
@@ -39,11 +43,16 @@
     reload?: number
     activeId?: number | null
     onsort: (sort: string) => void
+    /** The list stands on another row (click or arrow keys). */
     onopen: (t: Track) => void
     onresize: (id: string, width: number) => void
-    ontotal?: (n: number) => void
-    /** Right-click on a row (after making sure it is selected). */
-    onmenu?: (e: MouseEvent, t: Track) => void
+    /** How many there are, and the first of them. */
+    ontotal?: (n: number, first: Track | undefined) => void
+    /** Right-click on a row, its menu button or the menu key (after making sure it is selected). */
+    onmenu?: (at: { x: number; y: number }, t: Track) => void
+    onadd?: (t: Track) => void
+    /** Enter: go to the song's panel. */
+    onplay?: (t: Track) => void
     onreset?: () => void
   } = $props()
 
@@ -53,9 +62,11 @@
   const filtered = $derived([...new URLSearchParams(query).keys()].some((k) => k !== 'sort' && k !== 'order'))
   const PAGE = 200
   const OVERSCAN = 15
-  const PLAY_W = 40
+  // The cover is the play button; without covers there is a column for it.
+  const PLAY_W = $derived(columns.some((c) => c.kind === 'art') ? 0 : 40)
 
   let pages = new Map<number, Track[]>()
+  let old = new Map<number, Track[]>() // shown until the fresh rows are there
   let loading = new Set<number>()
   let generation = 0
   let version = $state(0)
@@ -68,12 +79,13 @@
   let viewport: HTMLDivElement | undefined = $state()
 
   let space = $state(0)
-  // Title takes the room that is left, until the user sets its width.
+  // The title takes the room that is left, until the user sets its width.
+  const wide = $derived(columns.find((c) => c.id === 'song' || c.id === 'title')?.id)
   const spare = $derived(
-    widths.title ? 0 : Math.max(0, space - PLAY_W - columns.reduce((s, c) => s + (widths[c.id] ?? c.width * SCALE), 0)),
+    !wide || widths[wide] ? 0 : Math.max(0, space - PLAY_W - columns.reduce((s, c) => s + (widths[c.id] ?? c.width * SCALE), 0)),
   )
   function width(c: Column): number {
-    return (widths[c.id] ?? c.width * SCALE) + (c.id === 'title' ? spare : 0)
+    return (widths[c.id] ?? c.width * SCALE) + (c.id === wide ? spare : 0)
   }
   const totalWidth = $derived(PLAY_W + columns.reduce((s, c) => s + width(c), 0))
 
@@ -89,7 +101,7 @@
       if (gen !== generation) return
       pages.set(p, data.items)
       total = data.total
-      ontotal?.(data.total)
+      ontotal?.(data.total, pages.get(0)?.[0])
       error = null
       version++
     } catch (e) {
@@ -102,15 +114,31 @@
   // New filter/sort: start over at the top (and forget the selection: those rows may
   // not be in the new list).
   $effect(() => {
-    void [query, sort, desc, reload]
+    void [query, sort, desc]
     selected = new Set()
     generation++
     pages = new Map()
+    old = new Map()
     loading = new Set()
     cursor = -1
     if (viewport) viewport.scrollTop = 0
     scrollTop = 0
     loadPage(0)
+  })
+
+  // Something in the library changed: the same rows again, without losing the place.
+  let loaded = 0
+  $effect(() => {
+    if (reload === loaded) return
+    loaded = reload
+    generation++
+    old = pages
+    pages = new Map()
+    loading = new Set()
+    untrack(() => {
+      loadPage(0)
+      version++
+    })
   })
 
   const first = $derived(Math.max(0, Math.floor(scrollTop / ROW) - OVERSCAN))
@@ -123,11 +151,12 @@
   })
 
   function rowAt(i: number): Track | undefined {
-    return pages.get(Math.floor(i / PAGE))?.[i % PAGE]
+    const p = Math.floor(i / PAGE)
+    return (pages.get(p) ?? old.get(p))?.[i % PAGE]
   }
 
   /** Previous / next in this list, for the player. */
-  const neighbours: Neighbours = (id, step) => {
+  export const neighbours: Neighbours = (id, step) => {
     for (const [p, rows] of pages) {
       const k = rows.findIndex((r) => r.id === id)
       if (k >= 0) return rowAt(p * PAGE + k + step)
@@ -142,15 +171,33 @@
     return out
   })
 
+  /** To the previous or next row from the outside; returns it. */
+  export function step(by: 1 | -1): Track | undefined {
+    void rows
+    let from = cursor
+    for (const [p, list] of pages) {
+      const k = list.findIndex((r) => r.id === activeId)
+      if (k >= 0) from = p * PAGE + k
+    }
+    moveCursor(from + by)
+    return rowAt(cursor)
+  }
+  export function focus() {
+    viewport?.focus({ preventScroll: true })
+  }
+
+  function range(a: number, b: number, into: Set<number>) {
+    for (let k = Math.min(a, b); k <= Math.max(a, b); k++) {
+      const r = rowAt(k)
+      if (r) into.add(r.id)
+    }
+  }
+
   function click(e: MouseEvent, i: number, t: Track) {
     const next = new Set(selected)
     if (e.shiftKey && anchor >= 0) {
-      const [a, b] = anchor < i ? [anchor, i] : [i, anchor]
       if (!(e.ctrlKey || e.metaKey)) next.clear()
-      for (let k = a; k <= b; k++) {
-        const r = rowAt(k)
-        if (r) next.add(r.id)
-      }
+      range(anchor, i, next)
     } else if (e.ctrlKey || e.metaKey) {
       if (next.has(t.id)) next.delete(t.id)
       else next.add(t.id)
@@ -162,25 +209,28 @@
     }
     cursor = i
     selected = next
+    if (next.has(t.id)) onopen(t)
   }
 
-  function contextmenu(e: MouseEvent, i: number, t: Track) {
-    if (!onmenu) return
-    e.preventDefault()
+  function openMenu(at: { x: number; y: number }, i: number, t: Track) {
     if (!selected.has(t.id)) {
       selected = new Set([t.id])
       anchor = i
     }
     cursor = i
-    onmenu(e, t)
+    onopen(t)
+    onmenu?.(at, t)
   }
 
-  function moveCursor(to: number) {
+  function moveCursor(to: number, extend = false) {
     if (total === 0) return
     cursor = Math.max(0, Math.min(total - 1, to))
-    anchor = cursor
+    if (!extend || anchor < 0) anchor = cursor
     const t = rowAt(cursor)
-    if (t) selected = new Set([t.id])
+    const next = new Set<number>()
+    range(anchor, cursor, next)
+    if (t) selected = next
+    if (t) onopen(t)
     if (!viewport) return
     const top = cursor * ROW
     if (top < viewport.scrollTop) viewport.scrollTop = top
@@ -199,14 +249,24 @@
     }
     if (e.key in moves) {
       e.preventDefault()
-      moveCursor(moves[e.key])
+      moveCursor(moves[e.key], e.shiftKey)
       return
     }
     const t = cursor >= 0 ? rowAt(cursor) : undefined
     if (!t) return
     if (e.key === 'Enter') {
       e.preventDefault()
-      onopen(t)
+      onplay?.(t)
+    } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      e.preventDefault()
+      const box = viewport!.getBoundingClientRect()
+      openMenu({ x: box.left + 80, y: Math.min(box.bottom - 40, box.top + (cursor + 2) * ROW - scrollTop) }, cursor, t)
+    } else if (e.key === ' ' && e.ctrlKey) {
+      e.preventDefault()
+      const next = new Set(selected)
+      if (!next.delete(t.id)) next.add(t.id)
+      anchor = cursor
+      selected = next
     } else if (e.key === ' ') {
       e.preventDefault()
       play(t, { list: neighbours })
@@ -234,6 +294,16 @@
   const w = (c: Column) => liveWidths[c.id] ?? width(c)
 </script>
 
+{#snippet playButton(t: Track)}
+  <button
+    class={['playbtn', { playing: player.track?.id === t.id && player.playing }]}
+    tabindex="-1"
+    title="Preview"
+    onclick={(e) => (e.stopPropagation(), play(t, { list: neighbours }))}
+    ondblclick={(e) => e.stopPropagation()}><PlayIcon playing={player.track?.id === t.id && player.playing} size={16} /></button
+  >
+{/snippet}
+
 <div class="box">
 <div
   class="viewport"
@@ -243,19 +313,25 @@
   onscroll={(e) => (scrollTop = (e.target as HTMLElement).scrollTop)}
   tabindex="0"
   role="grid"
+  aria-label="Songs"
+  aria-multiselectable="true"
   aria-rowcount={total}
   onkeydown={keydown}
 >
   <div class="head" style="width: {totalWidth}px" role="row">
-    <div class="cell play" style="width: {PLAY_W}px" role="columnheader"><span class="sr-only">Play</span></div>
+    {#if PLAY_W}<div class="cell play" style="width: {PLAY_W}px" role="columnheader"><span class="sr-only">Play</span></div>{/if}
     {#each columns as c (c.id)}
       <div
         class={['cell th', { right: c.align === 'right', center: c.align === 'center' }]}
         style="width: {w(c)}px"
         role="columnheader"
-        aria-sort={sort === c.sort ? (desc ? 'descending' : 'ascending') : 'none'}
+        aria-sort={sort === c.sort || (c.kind === 'song' && sort === 'artist') ? (desc ? 'descending' : 'ascending') : 'none'}
       >
-        {#if c.sort}
+        {#if c.kind === 'song'}
+          {#each [['title', 'Title'], ['artist', 'Artist']] as [by, name] (by)}
+            <button class="sortbtn two" tabindex="-1" onclick={() => onsort(by)}>{name}{#if sort === by}<span class="arrow">{desc ? '▼' : '▲'}</span>{/if}</button>
+          {/each}
+        {:else if c.sort}
           <button class="sortbtn" tabindex="-1" onclick={() => c.sort && onsort(c.sort)}
             >{c.label}{#if sort === c.sort}<span class="arrow">{desc ? '▼' : '▲'}</span>{/if}</button
           >
@@ -280,23 +356,17 @@
       <!-- Keyboard use is handled by the grid itself (arrows, Enter, Space). -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
       <div
-        class={['row', { now: t && player.track?.id === t.id, odd: i % 2 === 1, sel: t && selected.has(t.id), cursor: i === cursor, active: t && t.id === activeId, gone: t && t.status !== 'present' }]}
+        class={['row', { now: t && player.track?.id === t.id, sel: t && selected.has(t.id), cursor: i === cursor, active: t && t.id === activeId, gone: t && t.status !== 'present' }]}
         style="transform: translateY({i * ROW}px)"
         role="row"
         aria-rowindex={i + 1}
+        aria-selected={!!t && selected.has(t.id)}
         onclick={(e) => t && click(e, i, t)}
-        ondblclick={() => t && onopen(t)}
-        oncontextmenu={(e) => t && contextmenu(e, i, t)}
+        ondblclick={() => t && play(t, { list: neighbours })}
+        oncontextmenu={(e) => t && onmenu && (e.preventDefault(), openMenu({ x: e.clientX, y: e.clientY }, i, t))}
       >
         {#if t}
-          <div class="cell play" style="width: {PLAY_W}px" role="gridcell">
-            <button
-              class={['playbtn', { playing: player.track?.id === t.id && player.playing }]}
-              title="Preview"
-              onclick={(e) => (e.stopPropagation(), play(t, { list: neighbours }))}
-              ondblclick={(e) => e.stopPropagation()}><PlayIcon playing={player.track?.id === t.id && player.playing} size={15} /></button
-            >
-          </div>
+          {#if PLAY_W}<div class="cell play" style="width: {PLAY_W}px" role="gridcell">{@render playButton(t)}</div>{/if}
           {#each columns as c (c.id)}
             <div
               class={['cell', c.id, { right: c.align === 'right', center: c.align === 'center' }]}
@@ -305,7 +375,9 @@
               title={c.kind ? undefined : c.value(t)}
             >
               {#if c.kind === 'art'}
-                <Artwork trackId={t.id} size={ROW - 10} seed={t.artist} radius="var(--radius-sm)" />
+                <span class="pic"><Artwork trackId={t.id} size={ROW - 10} seed={t.artist} radius="var(--radius-sm)" />{@render playButton(t)}</span>
+              {:else if c.kind === 'song'}
+                <span class="names"><b class="clip">{c.value(t)}{#if t.mix}{' '}<i>{t.mix}</i>{/if}</b><span class="clip">{t.artist ?? 'Unknown artist'}</span></span>
               {:else if c.kind === 'wave'}
                 <MiniWave trackId={t.id} width={w(c) - 12} />
               {:else if c.kind === 'key'}
@@ -321,6 +393,12 @@
               {/if}
             </div>
           {/each}
+          {#if onadd && onmenu}
+            <div class="quick" role="gridcell">
+              <button class="icon" tabindex="-1" title="Add to a playlist (P)" aria-label="Add {t.title ?? t.filename} to a playlist" onclick={(e) => (e.stopPropagation(), onadd(t))} ondblclick={(e) => e.stopPropagation()}><ListPlus size={17} /></button>
+              <button class="icon" tabindex="-1" title="More" aria-label="More for {t.title ?? t.filename}" onclick={(e) => (e.stopPropagation(), openMenu({ x: e.clientX, y: e.clientY }, i, t))} ondblclick={(e) => e.stopPropagation()}><Ellipsis size={17} /></button>
+            </div>
+          {/if}
         {:else}
           <div class="cell ghost" role="gridcell" aria-label="Loading"><i></i></div>
         {/if}
@@ -424,7 +502,69 @@
   .row .title {
     font-weight: 600;
   }
-  .row.now .title {
+  .names {
+    display: grid;
+    min-width: 0;
+    line-height: 1.35;
+  }
+  .names b {
+    font-size: var(--t-3);
+    font-weight: 600;
+    color: var(--text);
+  }
+  .names i {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  :global([data-density='compact']) .names {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-4);
+  }
+  :global([data-density='compact']) .names b {
+    flex: 0 1 auto;
+    font-size: var(--t-2);
+  }
+  .two + .two {
+    margin-left: var(--s-5);
+  }
+  .pic {
+    position: relative;
+    display: flex;
+  }
+  .pic .playbtn {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-sm);
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 0.88;
+  }
+  .pic .playbtn:hover:not(:disabled) {
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 1;
+  }
+  .quick {
+    position: sticky;
+    right: 0;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    margin-left: auto;
+    padding: 0 var(--s-3);
+    background: var(--surface-2);
+    visibility: hidden;
+  }
+  .row:hover .quick {
+    visibility: visible;
+  }
+  .sel .quick {
+    background: var(--accent-row);
+  }
+  .row.now .title,
+  .row.now .song b {
     color: var(--chart-hot);
   }
   .ghost i {
@@ -432,9 +572,6 @@
     height: 8px;
     border-radius: var(--radius-sm);
     background: var(--surface-3);
-  }
-  .row.odd {
-    background: var(--stripe);
   }
   .row:hover {
     background: var(--surface-2);
@@ -485,7 +622,7 @@
     visibility: hidden;
   }
   .row:hover .playbtn,
-  .row.sel .playbtn,
+  .row.cursor .playbtn,
   .playbtn.playing {
     visibility: visible;
   }

@@ -157,7 +157,7 @@ Every other page follows the same way. Every page must pass the six tests in UI_
 |---|---|
 | U8 ☑ | Foundation: seven text sizes, three densities, click targets, the menu |
 | U9 ☑ | Review as questions, with a real undo (migration 0016) |
-| U10 | Library: artist and title lead, a listening panel beside the list, filters in plain words, "12 songs selected" with what can be done for all |
+| U10 ☑ | Library: artist and title lead, a listening panel beside the list, filters in plain words, "12 songs selected" with what can be done for all |
 | U11 | Duplicates: only what differs, the copy to keep obvious |
 | U12 | Issues and Folders |
 | U13 | Playlists, one playlist, USB stick |

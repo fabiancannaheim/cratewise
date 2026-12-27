@@ -77,3 +77,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 18. **The new Review.** Answer about 20 questions with the keyboard only, without reading any help. Where did
     you hesitate? Undo a few (Z). In a group: T, take some out with X, Enter. Settings → Text and spacing: which
     of the three do you keep?
+19. **The new Library.** Find a song for a warm-up, hear it, and put it and two others into a playlist. Did you
+    miss a column or a detail? Is it right that the music goes on while you move through the list?

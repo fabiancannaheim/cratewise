@@ -16,7 +16,7 @@ Look, tokens and rules: `ui/src/app.css` and D-044. **Seven text sizes** (13 to 
 (52 / 42 / 32 px) and click targets (36 / 32 / 28 px) everywhere; `ui.density` in `lib/ui.svelte.ts`.
 
 The player bar at the bottom appears while something is loaded and steps aside when the
-Library's deck shows the same track. Keys: Space play / pause, ← / → 10 s (Shift: 30 s).
+Library's song panel shows the same song. Keys: Space play / pause, ← / → 10 s (Shift: 30 s).
 
 ## First run
 
@@ -26,26 +26,30 @@ with a server-side folder browser, since browsers can't pick folders by absolute
 
 ## Library
 
-- Three views, kept between visits (key V): **List**, **Split** (charts above the list, first
-  start) and **Explore** (song map and all charts on the whole page).
-- Every chart is a filter: tempo, year and energy (drag a range, click one bar, click the
-  selection to clear it), key wheel, genre rings and list, sound, formats. Each chart is counted
-  without its own filter; grey is the whole library, colour what matches now.
-- Song map: tempo across, energy up, colour is the key. Click a dot to play, drag to select.
-- One row of filters: search (`/`), Tempo, Key (with "also keys that mix"), Genre, Energy, Sound,
-  Year, More. Active ones become chips with a remove button. Filters live in the URL; saved views
-  keep them by name.
-- Virtualized table, 28 px rows, 50k tracks. Default columns: cover, artist, title, mix, waveform,
-  BPM, key, energy, length, format, quality, sound, year, label, genre, added; all fit at 1440 px.
-  More in the columns button. Several selected rows get a floating action bar.
-- Double-click or Enter loads a track on the deck.
+(U10, D-064) A list, and beside it a panel for the song the list stands on.
 
-## The deck (track detail)
+- **Row:** cover (it is the play button), title with the artist below, BPM, key, energy, genre, length. More
+  columns under "Columns"; who had chosen their own keeps them. Hover: add to a playlist, more.
+- **Search and questions:** Warm-up, Peak time, New releases, Without a genre, Needs a better copy. Each one
+  sets ordinary filters. **Filters** shows the exact ones ("Any tempo", "Any key" …); they stay visible
+  while one is set that no question stands for.
+- **Views:** List, Split (charts above), Explore (only charts). Saved views and columns beside them.
+- **Several songs:** Ctrl+click, Shift+click, Shift+arrows, Ctrl+Space, Ctrl+A. The panel then says how many
+  and offers what can be done for all: playlist, edit, genre, quarantine, analyze, identify, AI, copy paths.
+- **Keys:** see `ShortcutHelp.svelte`. Double click plays. Right click, Shift+F10 or "…" open the menu.
+- Filters live in the address, so a view can be linked, and the back button works.
+- When the library changes, the list keeps its place and selection.
 
-Below the list, so the filters never move: cover, play / previous / next, waveform with position,
-BPM, key, energy, loudness, genres. Tabs: Overview (sound check in plain words, tracks that mix
-well: compatible key within 3 % tempo), Details (editable tags, online identity), Sound
-(quality, spectrum), File (path, copies, playlists, issues, analysis runs).
+## The song panel (track detail)
+
+(U10, D-064; replaces the deck.) First to hear and to understand: cover, name, waveform, play, tempo, key,
+energy, genre, file and sound in one sentence. Folded below, each remembered: other copies, mixes well with,
+sounds like this, playlists, mood and moment, details, sound quality (with the proof), file.
+
+- It is the player while it shows the song that plays; otherwise the player bar at the bottom does. Moving
+  through the list doesn't stop the music.
+- I hides and shows it. Where there is little height, the cover moves beside the name.
+- Code: `TrackDetail.svelte`. The row's data is shown at once, the rest 140 ms after the list rests.
 
 ## Overview (first plan, see U4 below)
 

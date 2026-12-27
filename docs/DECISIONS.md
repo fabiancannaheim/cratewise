@@ -1251,3 +1251,13 @@ Decision:
 - **An answer for a group** only touches songs still asked about; another answer may have settled one.
 - `transaction()` can be nested now: an answer and its undo record are saved together or not at all.
 - Left out: answering many recordings at once. Two files with the same best guess still go together.
+
+## D-064 Library: a list with a song panel instead of 16 columns and a deck
+2026-12-27 · accepted (direction C, chosen by the user; selecting many was a condition)
+- **Seven columns instead of 16.** Saved column choices stay; only who never changed them gets the new ones.
+- **The panel replaces the deck below the list.** One place for a song instead of two, and the list keeps its
+  height. Everything the deck showed is there, folded; tabs became folds.
+- **It starts as a list;** charts are one click away (Split, Explore). Who had picked a view keeps it.
+- **Double click plays** (it opened the deck). The song under the cursor is in the panel anyway.
+- **The music goes on** while moving through the list: selecting songs for a playlist must not cut off what plays.
+- **After an edit or a job the list keeps its place** and the selection (before: back to the top).

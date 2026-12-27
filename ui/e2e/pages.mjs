@@ -15,21 +15,21 @@ export const PAGES = {
   soundmodels: { hash: 'settings?to=sound' },
   discogs: { hash: 'settings?to=discogs' },
   labels: { hash: 'settings?to=labels' },
-  mood: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Mood') },
+  mood: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Mood and moment') },
   moods: { hash: 'library', view: 'explore', ready: (page) => page.getByRole('group', { name: 'Moods' }).scrollIntoViewIfNeeded() },
-  moodfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Mood', exact: true }).first().click() },
+  moodfilter: { hash: 'library', ready: (page) => openFilter(page, 'Any mood') },
   askai: { hash: 'library', view: 'list', ready: (page) => openAskAi(page) },
   ai: { hash: 'settings?to=ai' },
   drawer: { hash: 'library', ready: (page) => openDeck(page) },
   deck: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true) },
   details: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true, 'Details') },
-  sound: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Sound') },
+  sound: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Sound quality') },
   proof: { hash: 'library', view: 'list', ready: (page) => openProof(page) },
   compare: { hash: 'duplicates', ready: (page) => openCompare(page) },
   file: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'File') },
-  keyfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Key', exact: true }).first().click() },
-  soundfilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Sound', exact: true }).first().click() },
-  genrefilter: { hash: 'library', ready: (page) => page.getByRole('button', { name: 'Genre', exact: true }).first().click() },
+  keyfilter: { hash: 'library', ready: (page) => openFilter(page, 'Any key') },
+  soundfilter: { hash: 'library', ready: (page) => openFilter(page, 'Any sound') },
+  genrefilter: { hash: 'library', ready: (page) => openFilter(page, 'Any genre') },
   nothing: { hash: 'library?q=zzzz' },
   overview: { hash: 'overview' },
   numbers: { hash: 'overview', ready: (page) => page.getByRole('button', { name: 'Show numbers' }).click() },
@@ -39,6 +39,8 @@ export const PAGES = {
   ownlist: { hash: 'playlists?id=2' },
   suggestorder: { hash: 'playlists?id=2', ready: (page) => openSuggestOrder(page) },
   clubcheck: { hash: 'playlists?id=1', ready: (page) => openClubCheck(page) },
+  manysongs: { hash: 'library', view: 'list', ready: (page) => selectSome(page) },
+  nopanel: { hash: 'library', view: 'list', ready: (page) => page.getByRole('button', { name: 'Song panel' }).click() },
   addto: { hash: 'library', ready: (page) => openAddTo(page) },
   usb: { hash: 'usb', ready: (page) => openUsb(page) },
   genres: { hash: 'genres' },
@@ -129,7 +131,7 @@ async function openUsb(page) {
 
 /** @param {Page} page @param {boolean} [playing] @param {string} [tab] */
 async function openDeck(page, playing = false, tab) {
-  await page.getByRole('grid').getByRole('gridcell').nth(3).dblclick()
+  await page.getByRole('grid').getByRole('gridcell').nth(3).click()
   const deck = page.getByRole('region', { name: 'Track' })
   await deck.getByRole('heading', { level: 2 }).waitFor()
   if (playing) {
@@ -137,7 +139,27 @@ async function openDeck(page, playing = false, tab) {
     await deck.getByRole('slider', { name: 'Position' }).click()
     await deck.getByRole('button', { name: 'Pause' }).click()
   }
-  if (tab) await deck.getByRole('tab', { name: tab }).click()
+  if (tab) await openPart(page, tab)
+}
+
+/** Unfold a part of the song panel. @param {Page} page @param {string} name */
+export async function openPart(page, name) {
+  const part = page.getByRole('region', { name: 'Track' }).getByRole('button', { name, exact: true })
+  if ((await part.getAttribute('aria-expanded')) === 'false') await part.click()
+}
+
+/** @param {Page} page @param {string} name */
+export async function openFilter(page, name) {
+  const filters = page.getByRole('button', { name: 'Filters', exact: true })
+  if ((await filters.count()) && (await filters.getAttribute('aria-expanded')) === 'false') await filters.click()
+  await page.getByRole('button', { name, exact: true }).click()
+}
+
+/** @param {Page} page */
+async function selectSome(page) {
+  await page.getByRole('grid').getByRole('gridcell').nth(3).click()
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowDown')
+  await page.getByRole('heading', { name: '6 songs selected' }).waitFor()
 }
 export const THEMES = /** @type {const} */ (['dark', 'light'])
 
@@ -189,7 +211,7 @@ function watch(page) {
 
 /** @param {Page} page */
 async function openProof(page) {
-  await openDeck(page, false, 'Sound')
+  await openDeck(page, false, 'Sound quality')
   await page.getByRole('button', { name: 'Show the proof' }).click()
   await page.getByRole('button', { name: /^Only above/ }).waitFor({ timeout: 30_000 })
 }
