@@ -199,6 +199,7 @@ class Server:
 
 JOB_WORDS = {
     "scan": "a scan",
+    "switch": "switching the music folder",
     "analyze": "an analysis",
     "apply_actions": "moving files to quarantine",
     "undo_actions": "an undo",

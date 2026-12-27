@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from cratewise.paths import is_under, long_path, path_key
 
 class RootError(ValueError):
     """A library folder can't be added/removed; the message is shown to the user."""
+
+    user_facing = True
 
 
 @dataclass(frozen=True)
@@ -95,6 +98,82 @@ def add_root(conn: sqlite3.Connection, path: str | os.PathLike[str]) -> Root:
     added = get_root(conn, int(cur.lastrowid or 0))
     assert added is not None
     return added
+
+
+def check_switch(
+    conn: sqlite3.Connection, old_id: int, paths: Sequence[str | os.PathLike[str]]
+) -> list[str]:
+    """Can the music folder `old_id` be replaced by these folders? Returns their full paths,
+    or raises RootError with the reason."""
+    roots = list_roots(conn)
+    old = next((r for r in roots if r.id == old_id), None)
+    if old is None:
+        raise RootError(f"No library folder with number {old_id}.")
+    if not old.enabled:
+        raise RootError(f"{old.path} is switched off, so there is nothing to switch from.")
+    wanted: dict[str, str] = {}
+    for p in paths:
+        full = normalize_root_path(p)
+        wanted[path_key(full)] = full
+    if not wanted:
+        raise RootError("Choose the new music folder first.")
+    for key, full in wanted.items():
+        if not long_path(Path(full)).is_dir():
+            raise RootError(f"Folder not found (or not a folder): {full}")
+        for other_key, other in wanted.items():
+            if other_key != key and is_under(other_key, key):
+                raise RootError(f"{other} is inside {full}. Choose only one of them.")
+        for r in roots:
+            if r.path_key == key:
+                # A folder that was switched off, or never read, may be used (again).
+                if r.id == old_id or (r.enabled and r.track_count):
+                    raise RootError(f"Already a library folder: {r.path}")
+            elif is_under(key, r.path_key):
+                raise RootError(f"{full} is inside the library folder {r.path}.")
+            elif is_under(r.path_key, key):
+                if r.id != old_id:
+                    raise RootError(
+                        f"{full} contains the library folder {r.path}. Forget that one first."
+                    )
+                if long_path(Path(r.path)).exists():
+                    raise RootError(
+                        f"The old folder {r.path} is inside {full}, so its files would show up"
+                        " twice. Move the old folder somewhere else in Explorer or Finder first,"
+                        " or choose the folders beside it one by one. Your answers are kept."
+                    )
+    return list(wanted.values())
+
+
+def prepare_switch(
+    conn: sqlite3.Connection, old_id: int, paths: Sequence[str | os.PathLike[str]]
+) -> list[int]:
+    """Record the new folders, switched off until their scan is written. Returns their ids."""
+    full_paths = check_switch(conn, old_id, paths)
+    ids = []
+    with transaction(conn):
+        for full in full_paths:
+            key = path_key(full)
+            conn.execute(
+                "INSERT INTO library_roots (path, path_key, added_at, enabled) VALUES (?, ?, ?, 0)"
+                " ON CONFLICT (path_key) DO NOTHING",
+                (full, key, utc_now()),
+            )
+            ids.append(
+                conn.execute("SELECT id FROM library_roots WHERE path_key = ?", (key,)).fetchone()[
+                    0
+                ]
+            )
+    return ids
+
+
+def drop_unused_roots(conn: sqlite3.Connection, root_ids: Sequence[int]) -> None:
+    """After a switch that didn't happen: forget the folders it recorded."""
+    with transaction(conn):
+        conn.executemany(
+            "DELETE FROM library_roots WHERE id = ? AND enabled = 0"
+            " AND NOT EXISTS (SELECT 1 FROM tracks WHERE root_id = library_roots.id)",
+            [(i,) for i in root_ids],
+        )
 
 
 def remove_root(conn: sqlite3.Connection, root_id: int) -> int:
