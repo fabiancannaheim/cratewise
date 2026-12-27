@@ -176,6 +176,14 @@ def test_songs_get_ready_in_the_background(
         assert {f.name.split("-")[0] for f in cache.glob("*.json")} == {str(good), str(last)}
 
 
+def test_the_background_waits_while_someone_is_asking() -> None:
+    done = threading.Event()
+    with cues.someone_waits():
+        cues.prepare_ahead([done.set])
+        assert not done.wait(0.4)
+    assert done.wait(10)
+
+
 def test_a_new_list_replaces_the_waiting_one() -> None:
     begun, go_on, done = threading.Event(), threading.Event(), threading.Event()
     heard: list[str] = []

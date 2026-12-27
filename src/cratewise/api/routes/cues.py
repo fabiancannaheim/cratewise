@@ -101,4 +101,6 @@ def beats_of(track_id: int, conn: sqlite3.Connection, paths: AppPaths) -> Prepar
 @router.get("/beats")
 def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
     """The waveform in detail and the beat grid. A few seconds the first time."""
-    return beats_of(track_id, conn, paths)()
+    prepare = beats_of(track_id, conn, paths)
+    with cues.someone_waits():
+        return prepare()

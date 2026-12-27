@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from typing import Any
 
@@ -286,3 +287,39 @@ def test_playlists_with_track(conn: Any) -> None:
     )  # fmt: skip
     assert pm.playlists_with_track(conn, IDS["cola"]) == []
     assert pm.playlists_with_track(conn, 99999) == []
+
+
+def test_quick_title_check_says_what_difflib_says() -> None:
+    from difflib import SequenceMatcher
+
+    rng = random.Random(5)
+    titles = ["paper lanterns", "strobe", "jóga", "夜明けの電車", "one more time again", "aa", "ab"]
+    close = 0
+    for _ in range(4000):
+        a = rng.choice(titles)
+        b = list(a)
+        for _ in range(rng.randrange(4)):
+            i = rng.randrange(len(b) + 1)
+            if rng.random() < 0.5:
+                b.insert(i, rng.choice("ab 電1"))
+            else:
+                del b[i : i + 1]
+        other = "".join(b)
+        want = bool(other) and (
+            SequenceMatcher(None, a, other, autojunk=False).ratio() >= pm.TITLE_CLOSE
+        )
+        assert pm._title_close(a, other) == want, (a, other)
+        close += want
+    assert 500 < close < 3500
+
+
+def test_the_index_takes_over_what_is_unchanged(conn: Any) -> None:
+    one, two = [r[0] for r in conn.execute("SELECT id FROM tracks ORDER BY id LIMIT 2")]
+    before = pm.build_index(conn)
+    conn.execute("UPDATE tracks SET title = 'Other' WHERE id = ?", (two,))
+    after = pm.build_index(conn, before)
+    assert after.tracks[one] is before.tracks[one]
+    assert after.tracks == pm.build_index(conn).tracks
+    assert [t.id for t in after.by_title["other"]] == [two]
+    conn.execute("DELETE FROM tracks WHERE id = ?", (one,))
+    assert one not in pm.build_index(conn, after).tracks

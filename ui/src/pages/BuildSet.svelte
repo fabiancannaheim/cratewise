@@ -1,6 +1,7 @@
 <script lang="ts">
   // Build a DJ set (M36): settings on the left, the draft on the right. Every change of a setting
   // makes a new draft; what the user chose by hand stays.
+  import { onDestroy } from 'svelte'
   import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, Headphones, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2 } from '@lucide/svelte'
   import { api, errorText, type Playlist } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
@@ -74,6 +75,7 @@
   const points = $derived(
     songs.map(({ track: t }, i) => ({ position: i, label: `${t.artist} – ${t.title}`, trackId: t.id, bpm: t.bpm ?? null, key: t.key_camelot ?? null, energy: t.energy ?? null })),
   )
+  let leftOpen = $state(false) // up to 300 rows: only drawn when looked at
   const left = $derived(Object.entries(draft.built?.left_out ?? {}) as [Why, number][])
 
   const playing = (id: number) => player.track?.id === id && player.playing
@@ -89,6 +91,7 @@
     const timer = setTimeout(() => getReady(all), 3000)
     return () => clearTimeout(timer)
   })
+  onDestroy(() => getReady([])) // nobody will ask for them now
 
   /** What stands out in the step from the song before. */
   function step(i: number): string {
@@ -248,11 +251,11 @@
         </ol>
       {/if}
       {#if left.length}
-        <details>
+        <details bind:open={leftOpen}>
           <summary>Left out: {f.plural(left.reduce((n, [, c]) => n + c, 0), 'song')}</summary>
           <ul class="why">{#each left as [why, n] (why)}<li><b class="num">{f.count(n)}</b> {WHY[why]}</li>{/each}</ul>
           <ul class="left" aria-label="Songs left out">
-            {#each draft.built.left_out_songs as t (t.id)}
+            {#each leftOpen ? draft.built.left_out_songs : [] as t (t.id)}
               <li>
                 <PlayCover name={t.title} trackId={t.id} seed={t.artist} size={32} on={playing(t.id)} onclick={() => listen(t, [t])} />
                 {@render name(t)}

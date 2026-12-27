@@ -14,13 +14,15 @@ import math
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from cratewise.core.audio import DecodeError, Signal, decode, resample
+from cratewise.core.binaries import quietly
 from cratewise.db import transaction, utc_now
 from cratewise.paths import long_path
 
@@ -297,6 +299,24 @@ _ahead_lock = threading.Lock()
 _ahead_thread: threading.Thread | None = None
 
 
+_asked = threading.Condition()
+_asked_now = 0
+
+
+@contextmanager
+def someone_waits() -> Iterator[None]:
+    """While this is open, no further song is prepared in the background."""
+    global _asked_now
+    with _asked:
+        _asked_now += 1
+    try:
+        yield
+    finally:
+        with _asked:
+            _asked_now -= 1
+            _asked.notify_all()
+
+
 def prepare_ahead(songs: Sequence[Callable[[], object]]) -> None:
     """Prepare these in the background, one after the other, instead of what still waited.
     Nobody waits for them, so a song that fails is left for when it is asked for."""
@@ -316,8 +336,11 @@ def _work_ahead() -> None:
                 _ahead_thread = None
                 return
             song = _ahead.pop(0)
+        with _asked:
+            _asked.wait_for(lambda: _asked_now == 0)
         try:
-            song()
+            with quietly():
+                song()
         except Exception as e:
             log.info("not prepared ahead: %s", e)
 

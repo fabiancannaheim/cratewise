@@ -424,3 +424,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-26 — M25, asked for by the user: every page for thousands of rows (D-056). Tabs on Review,
   folding groups, search, "Show more"; tested on 8,100 made-up tracks. Playlist matching runs once and
   is kept (3 s → 0.06 s at 80 playlists). M20 merged (PR #15).
+- 2026-12-27 — D-081, agreed with the user: tests with slow, mixed-up answers found a friend's page that stayed on "Loading";
+  reading the code found seven more places where a late answer could act on the wrong thing (Issues, Tidy folders, playlists,
+  genres, duplicates, set). Transitions get ready in the background. With 50,100 made-up songs the Library is ready in 2.7 s
+  (before 14 s). Next: S1 or S3 of docs/PLAN_SOUND.md (the user chooses), M38 needs a stick after a DJ session.

@@ -85,6 +85,7 @@ _ALIASES = (
 )
 
 
+@lru_cache(maxsize=20_000)
 def version_of(mix: str | None) -> str:
     """'' for the original production in any edit; otherwise what makes it different.
 
@@ -110,6 +111,9 @@ def durations_agree(a: float | None, b: float | None) -> bool:
 
 
 # ---------------------------------------------------------------------- library index
+
+
+_artist_names = lru_cache(maxsize=50_000)(artist_names)
 
 
 @dataclass
@@ -151,6 +155,7 @@ class LibTrack:
 @dataclass
 class LibraryIndex:
     tracks: dict[int, LibTrack] = field(default_factory=dict)
+    rows: dict[int, tuple[Any, ...]] = field(default_factory=dict)  # what each was made of
     by_isrc: dict[str, list[LibTrack]] = field(default_factory=lambda: defaultdict(list))
     by_title: dict[str, list[LibTrack]] = field(default_factory=lambda: defaultdict(list))
     by_artist: dict[str, list[LibTrack]] = field(default_factory=lambda: defaultdict(list))
@@ -166,48 +171,54 @@ _SQL = """
 """
 
 
-def build_index(conn: sqlite3.Connection) -> LibraryIndex:
+def build_index(conn: sqlite3.Connection, before: LibraryIndex | None = None) -> LibraryIndex:
+    """`before`: the index from before a change; what is still the same is taken from it."""
     idx = LibraryIndex()
-    for row in conn.execute(_SQL):
-        d = dict(row)
-        isrc = (d.pop("isrc") or "").strip().upper() or None
-        bpm, key, energy = d.pop("bpm"), d.pop("key_camelot"), d.pop("energy")
-        cand = Candidate(**d)
-        title, mix = cand.title or "", cand.mix
-        if title and not mix:  # mix still inside the title tag ("Song - Radio Edit")
-            title, mix = split_spotify_title(title)
-        main, every = artist_names(cand.artist or "")
-        version = version_of(mix)
-        t = LibTrack(
-            id=cand.id, artist=cand.artist or "", title=cand.title or "", mix=cand.mix,
-            duration_s=cand.duration_s, isrc=isrc, ext=cand.ext or "",
-            is_lossless=cand.is_lossless, bitrate_kbps=cand.bitrate_kbps, path=cand.path,
-            quality=score_track(cand)[0], title_n=normalize_title(title),
-            main=_without_remixers(main, version), all=_without_remixers(every, version),
-            mix_n=normalize_mix(mix), version=version, bpm=bpm, key_camelot=key,
-            energy=energy, has_artwork=cand.has_artwork,
-        )  # fmt: skip
-        idx.tracks[t.id] = t
-        if isrc:
-            idx.by_isrc[isrc].append(t)
-        if t.title_n and t.main:
-            idx.by_title[t.title_n].append(t)
-            for name in t.all:
-                idx.by_artist[name].append(t)
     extra: dict[int, set[str]] = defaultdict(set)
     for r in conn.execute(
         "SELECT track_id, value FROM track_values WHERE field = 'isrc'"
         " AND (source = 'user' OR status IN ('auto', 'accepted'))"
     ):
         extra[r[0]].add(str(r[1]).upper())
-    for tid, codes in extra.items():
-        lt = idx.tracks.get(tid)
-        if lt is None:
-            continue
-        lt.isrcs = frozenset(codes)
-        for code in codes - {lt.isrc}:
-            idx.by_isrc[code].append(lt)
+    old = before.rows if before else {}
+    for row in conn.execute(_SQL):
+        key = (*row, frozenset(extra.get(row["id"], ())))
+        had = old.get(row["id"])
+        t = before.tracks[row["id"]] if before and had == key else _lib_track(row, key[-1])
+        idx.rows[t.id] = key
+        idx.tracks[t.id] = t
+        if t.isrc:
+            idx.by_isrc[t.isrc].append(t)
+        if t.title_n and t.main:
+            idx.by_title[t.title_n].append(t)
+            for name in t.all:
+                idx.by_artist[name].append(t)
+    for tid in extra:
+        if lt := idx.tracks.get(tid):
+            for code in lt.isrcs - {lt.isrc}:
+                idx.by_isrc[code].append(lt)
     return idx
+
+
+def _lib_track(row: sqlite3.Row, isrcs: frozenset[str]) -> LibTrack:
+    d = dict(row)
+    isrc = (d.pop("isrc") or "").strip().upper() or None
+    bpm, key, energy = d.pop("bpm"), d.pop("key_camelot"), d.pop("energy")
+    cand = Candidate(**d)
+    title, mix = cand.title or "", cand.mix
+    if title and not mix:  # mix still inside the title tag ("Song - Radio Edit")
+        title, mix = split_spotify_title(title)
+    main, every = _artist_names(cand.artist or "")
+    version = version_of(mix)
+    return LibTrack(
+        id=cand.id, artist=cand.artist or "", title=cand.title or "", mix=cand.mix,
+        duration_s=cand.duration_s, isrc=isrc, ext=cand.ext or "",
+        is_lossless=cand.is_lossless, bitrate_kbps=cand.bitrate_kbps, path=cand.path,
+        quality=score_track(cand)[0], title_n=normalize_title(title),
+        main=_without_remixers(main, version), all=_without_remixers(every, version),
+        mix_n=normalize_mix(mix), version=version, bpm=bpm, key_camelot=key,
+        energy=energy, has_artwork=cand.has_artwork, isrcs=isrcs,
+    )  # fmt: skip
 
 
 _cache_lock = threading.Lock()
@@ -237,7 +248,7 @@ def library_index(conn: sqlite3.Connection) -> LibraryIndex:
         hit = _cache.get(db)
         if hit and hit[0] == sig and db:
             return hit[1]
-    idx = build_index(conn)
+    idx = build_index(conn, hit[1] if hit else None)
     with _cache_lock:
         _cache[db] = (sig, idx)
     return idx
@@ -297,19 +308,45 @@ def _artists(w: Want, t: LibTrack) -> str:
     return "overlap" if w.names & t.all else ""
 
 
-@lru_cache(maxsize=200_000)  # the same titles meet again on every visit to Playlists
+@lru_cache(maxsize=20_000)
+def _places(text: str) -> dict[str, int]:
+    """Per letter, where it stands in the text, as bits."""
+    out: dict[str, int] = {}
+    for i, c in enumerate(text):
+        out[c] = out.get(c, 0) | (1 << i)
+    return out
+
+
+def _in_common(a: str, b: str) -> int:
+    """How many letters both have in the same order (longest common subsequence), worked out
+    for all places of `a` at once with the bits of one number (Hyyrö 2004)."""
+    at = _places(a)
+    full = (1 << len(a)) - 1
+    row = full
+    for c in b:
+        hit = row & at.get(c, 0)
+        row = ((row + hit) | (row - hit)) & full
+    return len(a) - row.bit_count()
+
+
 def _title_close(a: str, b: str) -> bool:
+    """SequenceMatcher's ratio, asked only where it can be high enough: what it counts is never
+    more than the shorter text, nor than the letters in common in the same order."""
     if not a or not b:
         return False
     if a == b:
         return True
-    m = SequenceMatcher(None, a, b, autojunk=False)
-    # The first two are quick upper bounds of the real one: most titles stop there.
-    return (
-        m.real_quick_ratio() >= TITLE_CLOSE
-        and m.quick_ratio() >= TITLE_CLOSE
-        and m.ratio() >= TITLE_CLOSE
-    )
+    both = len(a) + len(b)
+    if 2.0 * min(len(a), len(b)) / both < TITLE_CLOSE:
+        return False
+    if 2.0 * _in_common(a, b) / both < TITLE_CLOSE:
+        return False
+    return _ratio(a, b) >= TITLE_CLOSE
+
+
+@lru_cache(maxsize=100_000)  # the same titles meet again on every visit to Playlists
+def _ratio(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
 @dataclass

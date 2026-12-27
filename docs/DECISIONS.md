@@ -1408,7 +1408,7 @@ Decision:
 - More than 8 % apart, or beats that aren't clear: a straight cut, and the page says why.
 - Finding the beats takes 4 to 5 seconds per full-length song, once. Both songs are read at the same time. A set that has stood
   for 3 seconds, or an open transitions window, has its songs (up to 100) prepared in the background, one by one; a new set takes the
-  place of the old list. The next transition is loaded while one plays. The cache keeps 400 songs (about 120 MB).
+  place of the old list, and leaving the page ends it. It pauses while the user waits for something, and its ffmpeg has low priority. The next transition is loaded while one plays. The cache keeps 400 songs (about 120 MB).
 - Nothing is saved and no file is changed. MP3s are read from the converted copy in the app's cache, as for cues.
 
 ## D-079 Ideas around the sound wave, also for producing
@@ -1421,3 +1421,13 @@ references, then S5. Stems only after a trial.
   that runs outwards. It uses the colours of the waveform.
 - It never makes the start longer: Cratewise opens the moment it is ready. No progress is shown, because none is known.
 - An exception from "no glows": only here, not on the pages. With reduced motion it is one still picture. A slow computer gets fewer grooves.
+
+## D-081 Slow answers, and 50,000 songs
+2026-12-27 · agreed with the user (bug hunt, transitions without waiting, full library)
+- **Late answers:** a page drops an answer that no longer belongs to what is shown, and empties a list whose buttons would act on the
+  wrong songs. `SLOW=1` (ui/e2e/slow.ts) delays and mixes up every answer; GitHub runs all click-through tests that way on Linux.
+- **Library index:** after a change only changed songs are read again. Measured with 50,100 made-up songs: 1.1 s instead of 4 s.
+- **Titles:** a bound that is never lower than difflib's ratio (letters in common in the same order) sorts out most pairs first. The
+  results are the same as before (7,760 playlist entries and 60,000 pairs compared).
+- Library page with 50,100 songs: ready after 2.7 s, before 14 s. Fast scrolling: 35 to 60 pictures a second in every density.
+  Measured on the user's computer with made-up songs, not with the real library.

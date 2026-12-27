@@ -66,7 +66,7 @@ def transition_get(
 ) -> dict[str, Any]:  # fmt: skip
     """How the first song goes over into the second. A few seconds for songs not seen before."""
     both = [beats_of(first, conn, paths), beats_of(second, conn, paths)]
-    with ThreadPoolExecutor(2, thread_name_prefix="cw-beats") as pool:
+    with cues.someone_waits(), ThreadPoolExecutor(2, thread_name_prefix="cw-beats") as pool:
         x, y = pool.map(lambda prepare: prepare(), both)
     a, b = _side(conn, first, "outro", x), _side(conn, second, "intro", y)
     return transitions.plan(a, b, bars, shift_a, shift_b)
@@ -89,11 +89,12 @@ def clip_get(
     if not long_path(source).is_file():
         raise HTTPException(404, f"The file isn't there any more: {source}")
     try:
-        if not seeks_exactly(row["container"], row["ext"]):
-            source = converted_preview(
-                source, paths.data_dir / "preview-cache", track_id, int(row["mtime_ns"] or 0)
-            )
-        data = clip(source, start_s, seconds, tempo)
+        with cues.someone_waits():
+            if not seeks_exactly(row["container"], row["ext"]):
+                source = converted_preview(
+                    source, paths.data_dir / "preview-cache", track_id, int(row["mtime_ns"] or 0)
+                )
+            data = clip(source, start_s, seconds, tempo)
     except PreviewError as e:
         raise HTTPException(415, f"Can't play this file: {e}") from e
     return Response(data, media_type="audio/wav", headers={"Cache-Control": "no-cache"})

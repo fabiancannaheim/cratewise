@@ -75,22 +75,35 @@ def similar(
         return []
     scores = vectors @ vectors[at[0]]
     order = np.argsort(-scores)
-    songs = {
-        r["id"]: (r["artist"] or "", r["title"] or r["filename"], r["mix"] or "")
-        for r in conn.execute("SELECT id, artist, title, mix, filename FROM tracks")
-    }
-    seen = {tuple(x.casefold() for x in songs[track_id])}
+    order = order[scores[order] <= SAME_RECORDING]
+    seen = set(_song_names(conn, [track_id]).values())
     out: list[tuple[int, float]] = []
-    for i in order:
-        tid, score = int(ids[i]), float(scores[i])
-        song = tuple(x.casefold() for x in songs[tid]) if tid in songs else None
-        if tid == track_id or song is None or song in seen or score > SAME_RECORDING:
-            continue
-        seen.add(song)
-        out.append((tid, round(score, 4)))
-        if len(out) == limit:
-            break
+    for start in range(0, len(order), 500):  # the first few are nearly always enough
+        part = [(int(ids[i]), float(scores[i])) for i in order[start : start + 500]]
+        names = _song_names(conn, [tid for tid, _ in part])
+        for tid, score in part:
+            song = names.get(tid)
+            if tid == track_id or song is None or song in seen:
+                continue
+            seen.add(song)
+            out.append((tid, round(score, 4)))
+            if len(out) == limit:
+                return out
     return out
+
+
+def _song_names(conn: sqlite3.Connection, ids: list[int]) -> dict[int, tuple[str, str, str]]:
+    marks = ",".join("?" * len(ids))
+    return {
+        r["id"]: (
+            (r["artist"] or "").casefold(),
+            (r["title"] or r["filename"]).casefold(),
+            (r["mix"] or "").casefold(),
+        )
+        for r in conn.execute(
+            f"SELECT id, artist, title, mix, filename FROM tracks WHERE id IN ({marks})", ids
+        )
+    }
 
 
 # ------------------------------------------------------------------------ the map
@@ -200,12 +213,15 @@ def track_sound(conn: sqlite3.Connection, track_id: int) -> dict[str, Any] | Non
     ).fetchone()
     if row is None or row["arousal"] is None:
         return None
-    total = conn.execute("SELECT COUNT(*) FROM tracks WHERE arousal IS NOT NULL").fetchone()[0]
-    values = {}
-    for c in COLUMNS:
-        (below,) = conn.execute(
-            f"SELECT COUNT(*) FROM tracks WHERE {c} < ? AND arousal IS NOT NULL", (row[c],)
-        ).fetchone()
-        values[c] = {"value": row[c], "rank": round(below / max(1, total - 1), 3)}
+    # All in one go: the table is read once, not once per value.
+    total, *below = conn.execute(
+        f"SELECT COUNT(*), {', '.join(f'COALESCE(SUM({c} < ?), 0)' for c in COLUMNS)}"
+        " FROM tracks WHERE arousal IS NOT NULL",
+        [row[c] for c in COLUMNS],
+    ).fetchone()
+    values = {
+        c: {"value": row[c], "rank": round(n / max(1, total - 1), 3)}
+        for c, n in zip(COLUMNS, below, strict=True)
+    }
     extra = json.loads(row["extra"] or "{}")
     return {"values": values, "styles": extra.get("styles", []), "themes": extra.get("themes", [])}
