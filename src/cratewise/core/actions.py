@@ -192,12 +192,22 @@ def move_file(src: Path, dst: Path, cross_volume: bool | None = None) -> None:
     _copy_verify_remove(src, dst)
 
 
+def _copy_to_disk(src: Path, dst: Path) -> None:
+    """Copy with dates, and wait until the drive really has it: the original goes next, and a
+    power cut must not take both."""
+    with _lp(src).open("rb") as a, _lp(dst).open("wb") as b:
+        shutil.copyfileobj(a, b, 1024 * 1024)
+        b.flush()
+        os.fsync(b.fileno())
+    shutil.copystat(_lp(src), _lp(dst))
+
+
 def _copy_verify_remove(src: Path, dst: Path) -> None:
     if _exists(dst):
         raise FileExistsError(errno.EEXIST, "target already exists", str(dst))
     tmp = dst.with_name(dst.name + PARTIAL_SUFFIX)
     try:
-        shutil.copy2(_lp(src), _lp(tmp))
+        _copy_to_disk(src, tmp)
         if not same_content(src, tmp):
             raise OSError(errno.EIO, "the copy doesn't match the original")
         _when_free(lambda: _rename_no_overwrite(tmp, dst))
@@ -488,12 +498,7 @@ def apply_batch(
             try:
                 checkpoint()
             except BaseException:  # cancelled: the files not reached yet stay where they are
-                with transaction(conn):
-                    conn.execute(
-                        "UPDATE action_log SET status='failed', error=? "
-                        "WHERE batch_id=? AND status='planned'",
-                        ("Cancelled before this file's turn; nothing changed.", batch_id),
-                    )
+                drop_planned(conn, batch_id)
                 _resolve_groups(conn, batch_id)
                 raise
         src, dst = Path(r["src_path"]), Path(r["dst_path"])
@@ -522,17 +527,52 @@ def apply_batch(
     return res
 
 
+def drop_planned(conn: sqlite3.Connection, batch_id: str) -> int:
+    """The batch was cancelled: its files not reached yet stay, and are free again."""
+    with transaction(conn):
+        cur = conn.execute(
+            "UPDATE action_log SET status='failed', error=? WHERE batch_id=? AND status='planned'",
+            ("Cancelled before this file's turn; nothing changed.", batch_id),
+        )
+    return cur.rowcount
+
+
 def _check_still_right(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
     """The plan may be some minutes old."""
     dst = Path(r["dst_path"])
     if _exists(dst):
         raise FileExistsError(errno.EEXIST, "There is another file at the new place now.")
     if r["action"] != "tidy":
+        for gid in _batch_groups(conn, r["batch_id"]):
+            keeper = conn.execute(
+                "SELECT t.path, t.status FROM duplicate_groups g"
+                " JOIN duplicate_members m ON m.group_id = g.id AND m.track_id = ?"
+                " LEFT JOIN tracks t ON t.id = g.keeper_track_id WHERE g.id = ?",
+                (r["track_id"], gid),
+            ).fetchone()
+            if keeper is not None and not _is_there(keeper["path"], keeper["status"]):
+                raise OSError(errno.ESTALE, "The copy to keep isn't there, so this one stays.")
         return
     if _known_to_other(conn, dst, r["track_id"]):
         raise FileExistsError(errno.EEXIST, "Another track is listed at the new place.")
     if not _is_at(conn, r["track_id"], Path(r["src_path"])):
         raise OSError(errno.ESTALE, "This track is somewhere else by now.")
+
+
+def _is_there(path: str | None, status: str | None) -> bool:
+    return path is not None and status == "present" and _lp(Path(path)).is_file()
+
+
+def groups_without_keeper(conn: sqlite3.Connection, group_ids: Iterable[int]) -> set[int]:
+    """Duplicate groups whose copy to keep isn't there now (deleted, damaged, or its drive
+    isn't connected). Their other copies may be the last ones."""
+    rows = conn.execute(
+        "SELECT g.id, t.path, t.status FROM duplicate_groups g"
+        " LEFT JOIN tracks t ON t.id = g.keeper_track_id"
+        " WHERE g.id IN (SELECT value FROM json_each(?))",
+        (json.dumps(list(group_ids)),),
+    )
+    return {r["id"] for r in rows if not _is_there(r["path"], r["status"])}
 
 
 def _is_at(conn: sqlite3.Connection, track_id: int | None, p: Path) -> bool:
@@ -812,7 +852,8 @@ def _recover_restore(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
 # ---------------------------------------------------------------------- history
 
 
-def list_batches(conn: sqlite3.Connection, limit: int = 200) -> list[dict[str, Any]]:
+def list_batches(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """All of them: what isn't listed can't be undone in the app."""
     rows = conn.execute(
         """SELECT b.*,
                   COUNT(a.id) AS files,
@@ -825,8 +866,7 @@ def list_batches(conn: sqlite3.Connection, limit: int = 200) -> list[dict[str, A
                                     THEN a.size_bytes END), 0)
                     AS bytes_in_quarantine
            FROM action_batches b LEFT JOIN action_log a ON a.batch_id = b.batch_id
-           GROUP BY b.batch_id ORDER BY b.created_at DESC, b.batch_id DESC LIMIT ?""",
-        (limit,),
+           GROUP BY b.batch_id ORDER BY b.created_at DESC, b.batch_id DESC""",
     ).fetchall()
     out = []
     for r in rows:

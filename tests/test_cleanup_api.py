@@ -248,3 +248,13 @@ def test_open_folder_command() -> None:
     assert desktop.open_folder_command(p, "win32") == ["explorer", str(p)]
     assert desktop.open_folder_command(p, "darwin") == ["open", str(p)]
     assert desktop.open_folder_command(p, "linux") == ["xdg-open", str(p)]
+
+
+def test_resolve_is_refused_when_the_copy_to_keep_is_gone(client: TestClient, music: Path) -> None:
+    job = client.post("/api/jobs", json={"kind": "find_duplicates"}, headers=WRITE).json()
+    wait_done(client, job["id"])
+    (music / "A - Song.mp3").unlink()
+    resp = client.post("/api/duplicates/plan", json={"kind": "exact"}, headers=WRITE)
+    assert resp.status_code == 400
+    assert "copy to keep isn't there" in resp.json()["detail"]
+    assert (music / "Copies" / "song copy.mp3").is_file()

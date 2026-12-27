@@ -17,6 +17,7 @@
   let loaded = $state(false)
   const STEP = 100
   let shown = $state(STEP) // files of the open action
+  let rows = $state<Record<string, number>>({}) // actions shown per month
 
   // One fold per month, the newest open; a filter by what was done.
   const KINDS = [
@@ -163,7 +164,7 @@
       <tr><th>When</th><th>What</th><th>Files</th><th>Size</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
     </thead>
     <tbody>
-      {#each group as b (b.batch_id)}
+      {#each group.slice(0, rows[key] ?? STEP) as b (b.batch_id)}
         <tr>
           <td class="nowrap">{f.date(b.created_at)}</td>
           <td>
@@ -212,6 +213,7 @@
       {/each}
     </tbody>
   </table>
+  {#if group.length > (rows[key] ?? STEP)}<button class="small more" onclick={() => (rows[key] = (rows[key] ?? STEP) + STEP * 5)}>Show more ({f.count(group.length - (rows[key] ?? STEP))} left)</button>{/if}
   </Section>
   {:else}<p class="muted">Nothing of this kind yet.</p>{/each}
   {:else if loaded}

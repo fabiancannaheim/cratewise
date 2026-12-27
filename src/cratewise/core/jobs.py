@@ -7,8 +7,10 @@
   they don't wait behind a long analysis, but they never run during a scan
   (`LIBRARY_LOCK`), so a scan can't mistake a file being moved for a missing one.
 - Pause/cancel are cooperative: checked between tracks.
-- After a crash or restart, jobs that were running are marked `interrupted`; resuming
-  simply runs them again, and the pipeline skips work that is already done.
+- After a crash, jobs that were running are marked `interrupted`; resuming simply runs them
+  again, and the pipeline skips work that is already done. A scan or analysis that ran when
+  the app was closed normally goes on by itself at the next start.
+- One program at a time works on a library (core/instance.py).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from cratewise.config import Config, ConfigError
+from cratewise.core.instance import InstanceLock
 from cratewise.db import connect, transaction, utc_now
 
 log = logging.getLogger(__name__)
@@ -33,6 +36,7 @@ log = logging.getLogger(__name__)
 ACTIVE_STATUSES = ("queued", "running", "paused")
 FINAL_STATUSES = ("completed", "failed", "cancelled", "interrupted")
 PROGRESS_INTERVAL_S = 0.3
+CLOSED = "Stopped when Cratewise closed. Resume to continue."
 
 # Held by scans and by file actions: the two must never overlap.
 LIBRARY_LOCK = threading.Lock()
@@ -41,6 +45,12 @@ FILE_ACTION_KINDS = frozenset({"apply_actions", "undo_actions"})
 NET_KINDS = frozenset({"spotify_import", "identify", "sound_models", "discogs", "ai_facts"})
 # Copying to a slow stick takes a while: own lane too. It only reads the library.
 USB_KINDS = frozenset({"usb_export"})
+
+
+# Go on by themselves after the app was closed: they repeat nothing, cost nothing and need
+# nobody (a USB stick, a paid question or a download does).
+CONTINUE_KINDS = frozenset({"scan", "analyze"})
+CONTINUE_KEY = "jobs.continue"  # in `settings`: written when closing, used up when starting
 
 
 class JobCancelled(Exception):
@@ -58,12 +68,17 @@ class JobControl:
         self._resume = threading.Event()
         self._resume.set()
         self._cancel = threading.Event()
+        self.closing = False  # stopped because the app closes, not by the user
 
     def pause(self) -> None:
         self._resume.clear()
 
     def resume(self) -> None:
         self._resume.set()
+
+    def close(self) -> None:
+        self.closing = not self.cancelled
+        self.cancel()
 
     def cancel(self) -> None:
         self._cancel.set()
@@ -103,10 +118,14 @@ class JobContext:
         if now - self._last_write < PROGRESS_INTERVAL_S and done != total:
             return
         self._last_write = now
-        self.conn.execute(
-            "UPDATE jobs SET done = ?, total = ?, errors = ? WHERE id = ?",
-            (done, total, self.errors, self.job_id),
-        )
+        try:
+            self.conn.execute(
+                "UPDATE jobs SET done = ?, total = ?, errors = ? WHERE id = ?",
+                (done, total, self.errors, self.job_id),
+            )
+        except sqlite3.OperationalError as e:  # another job writes: a number can wait
+            if "locked" not in str(e):
+                raise
 
     def error(
         self,
@@ -326,7 +345,12 @@ def _file_action_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> di
         ctx.progress(done, total)
 
     batch = str(params["batch_id"])
-    _wait_for_library(ctx, "Waiting for the scan to finish")
+    try:
+        _wait_for_library(ctx, "Waiting for the scan to finish")
+    except JobCancelled:
+        if not params.get("undo"):
+            actions.drop_planned(ctx.conn, batch)
+        raise
     try:
         if params.get("undo"):
             res = actions.undo(ctx.conn, batch, params.get("action_ids"), progress, ctx.checkpoint)
@@ -511,6 +535,30 @@ def list_job_errors(
     return [dict(r) for r in rows], total
 
 
+def _drop_batch(conn: sqlite3.Connection, job: dict[str, Any]) -> None:
+    """A file action that ends before it began: its files are free again."""
+    from cratewise.core.actions import drop_planned
+
+    if job["kind"] == "apply_actions":
+        drop_planned(conn, str(job["params"].get("batch_id")))
+
+
+def continue_closed(conn: sqlite3.Connection) -> list[int]:
+    """Queue again what ran when the app was closed. Once only: a job that brings the app
+    down isn't tried at every start."""
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (CONTINUE_KEY,)).fetchone()
+    if row is None:
+        return []
+    conn.execute("DELETE FROM settings WHERE key = ?", (CONTINUE_KEY,))
+    ids = []
+    for job_id in json.loads(row[0]):
+        job = get_job(conn, job_id)
+        if job and job["status"] == "interrupted" and job["kind"] in CONTINUE_KINDS:
+            requeue(conn, job_id)
+            ids.append(job_id)
+    return ids
+
+
 def recover_interrupted(conn: sqlite3.Connection) -> list[int]:
     """After a restart: running/paused jobs can't continue -> `interrupted`."""
     with transaction(conn):
@@ -521,9 +569,8 @@ def recover_interrupted(conn: sqlite3.Connection) -> list[int]:
             )
         ]
         conn.executemany(
-            "UPDATE jobs SET status = 'interrupted', finished_at = ?, "
-            "message = 'Stopped when Cratewise closed. Resume to continue.' WHERE id = ?",
-            [(utc_now(), i) for i in ids],
+            "UPDATE jobs SET status = 'interrupted', finished_at = ?, message = ? WHERE id = ?",
+            [(utc_now(), CLOSED, i) for i in ids],
         )
     return ids
 
@@ -581,6 +628,8 @@ def run_job(
         result = JOB_KINDS[job["kind"]](ctx, job["params"], cfg)
     except (JobCancelled, KeyboardInterrupt) as e:
         status, message = "cancelled", "Cancelled. Work already done is kept."
+        if control.closing and job["kind"] not in FILE_ACTION_KINDS:
+            status, message = "interrupted", CLOSED
         interrupted = isinstance(e, KeyboardInterrupt)
     except Exception as e:
         status = "failed"
@@ -604,6 +653,8 @@ def run_job(
             job_id,
         ),
     )
+    if status == "failed":
+        _drop_batch(conn, job)
     if interrupted:
         raise KeyboardInterrupt
     return status
@@ -628,14 +679,17 @@ class JobRunner:
         self._controls: dict[int, JobControl] = {}
         self._lock = threading.Lock()
         self._threads: list[threading.Thread] = []
+        self._instance = InstanceLock(db_file.parent)
 
     def _conn(self) -> sqlite3.Connection:
         return connect(self.db_file)
 
     def start(self) -> None:
+        self._instance.acquire()  # before anything counts as left over from a crash
         conn = self._conn()
         try:
             recover_interrupted(conn)
+            continue_closed(conn)
             recover_file_actions(conn)
             queued = [
                 (r[0], r[1])
@@ -656,12 +710,41 @@ class JobRunner:
 
     def stop(self, timeout: float = 10.0) -> None:
         with self._lock:
+            going = [i for i, c in self._controls.items() if not (c.paused or c.cancelled)]
+        self._remember(going)
+        with self._lock:
             for control in self._controls.values():
-                control.cancel()
+                control.close()
         for q in self._queues.values():
             q.put(None)
         for t in self._threads:
             t.join(timeout)
+        if not any(t.is_alive() for t in self._threads):  # else it ends with the program
+            self._instance.release()
+
+    def _remember(self, job_ids: list[int]) -> None:
+        """Which running jobs go on at the next start (written first: a job may take longer
+        to stop than the app waits)."""
+        if not self._threads or not job_ids:
+            return
+        try:
+            conn = self._conn()
+            try:
+                running = [
+                    i
+                    for i in job_ids
+                    if (job := get_job(conn, i))
+                    and job["status"] == "running"
+                    and job["kind"] in CONTINUE_KINDS
+                ]
+                conn.execute(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                    (CONTINUE_KEY, json.dumps(running)),
+                )
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            log.exception("can't note which jobs to continue")
 
     def _enqueue(self, job_id: int, kind: str) -> None:
         with self._lock:
@@ -719,6 +802,7 @@ class JobRunner:
                         "UPDATE jobs SET status = 'cancelled', finished_at = ? WHERE id = ?",
                         (utc_now(), job_id),
                     )
+                    _drop_batch(conn, job)
             else:
                 raise JobError(f"unknown action '{action}'")
         finally:
@@ -754,6 +838,7 @@ class JobRunner:
                         "WHERE id = ?",
                         (f"Can't read the settings file: {e}", utc_now(), job_id),
                     )
+                    _drop_batch(conn, job)
                     continue
                 run_job(conn, job_id, cfg, ctl)
             except Exception:

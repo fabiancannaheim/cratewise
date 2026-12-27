@@ -26,6 +26,7 @@ from typing import Any, TextIO
 
 from cratewise import __version__
 from cratewise.config import HOME_ENV, AppPaths, ConfigError, load_config
+from cratewise.core.jobs import CONTINUE_KINDS
 
 HOST = "127.0.0.1"
 # An open page keeps a connection for job progress; don't wait for it when stopping.
@@ -75,8 +76,9 @@ def setup_logging(log_dir: Path, to_console: bool) -> Path:
 # --- finding a port ---------------------------------------------------------------
 
 
-def running_cratewise(port: int, timeout: float = 1.0) -> bool:
-    """Does a Cratewise server already answer on this port?"""
+def running_cratewise(port: int, timeout: float = 5.0) -> bool:
+    """Does a Cratewise server already answer on this port? Patient: one that is busy with an
+    analysis can take a moment."""
     url = f"http://{HOST}:{port}/api/health"
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
@@ -133,8 +135,9 @@ class Server:
 
         self.port = port
         self.paths = paths
+        self._app = create_app(paths=paths, desktop=desktop)
         config = uvicorn.Config(
-            create_app(paths=paths, desktop=desktop),
+            self._app,
             host=HOST,
             port=port,
             log_config=None,
@@ -151,6 +154,7 @@ class Server:
         except (Exception, SystemExit) as e:
             log.exception("The server failed")
             self.error = str(e)
+        self.error = self._app.state.problem or self.error
 
     @property
     def url(self) -> str:
@@ -213,8 +217,10 @@ def quit_question(kinds: list[str]) -> str | None:
     what = ", ".join(dict.fromkeys(JOB_WORDS.get(k, k.replace("_", " ")) for k in kinds))
     if any(k in ("apply_actions", "undo_actions") for k in kinds):
         detail = "Files already moved stay recorded in History and can still be undone."
+    elif all(k in CONTINUE_KINDS for k in kinds):
+        detail = "Work already done is kept; it goes on by itself next time."
     else:
-        detail = "Work already done is kept; it continues where it stopped next time."
+        detail = "Work already done is kept. You can resume it on the Jobs page next time."
     return f"Cratewise is busy ({what}).\n\nQuit anyway? {detail}"
 
 
@@ -286,7 +292,8 @@ def run_window(server: Server, log_file: Path, open_browser: bool = True) -> Non
         elif not server.alive:
             messagebox.showerror(
                 "Cratewise stopped",
-                f"The server stopped unexpectedly. Details are in the log file:\n{log_file}",
+                server.error
+                or f"The server stopped unexpectedly. Details are in the log file:\n{log_file}",
                 parent=root,
             )
             root.destroy()
