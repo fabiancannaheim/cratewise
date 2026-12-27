@@ -53,6 +53,7 @@ export const PAGES = {
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
+  switchfolder: { hash: 'settings', ready: (page) => page.getByRole('button', { name: 'Switch…' }).first().click() },
   advanced: { hash: 'settings', ready: (page) => page.getByRole('button', { name: /^Advanced/ }).click() },
 }
 

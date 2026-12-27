@@ -1,5 +1,6 @@
 // The things a DJ does all the time, on the demo library. These change Cratewise's data
 // and move demo files, so they run one after another on their own copy.
+import { cpSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 const rows = (page: Page) => page.getByRole('grid')
@@ -379,4 +380,26 @@ test('club check of a playlist', async ({ page }) => {
   await page.goto('/#/usb')
   await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
   await expect(page.getByRole('region', { name: 'Club check' })).toBeVisible()
+})
+
+test('switch to a copy of the music folder and back: nothing is lost', async ({ page }, info) => {
+  const before = await present(page)
+  const root = (await (await page.request.get('/api/roots')).json())[0].path as string
+  const copy = info.outputPath('Real library')
+  cpSync(root, copy, { recursive: true, filter: (p) => !p.includes('_cratewise_quarantine') })
+
+  for (const [from, to] of [[root, copy], [copy, root]]) {
+    await page.goto('/#/settings')
+    const row = page.getByRole('listitem').filter({ has: page.getByText(from, { exact: true }) })
+    await row.getByRole('button', { name: 'Switch…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Switch to another folder' })
+    await expect(dialog.getByRole('button', { name: 'Switch', exact: true })).toBeDisabled()
+    await dialog.getByRole('textbox', { name: 'Folder' }).fill(to)
+    await dialog.getByRole('checkbox', { name: /^Analyze the new tracks/ }).uncheck()
+    await dialog.getByRole('button', { name: 'Switch', exact: true }).click()
+    await expect(page.getByText(/^Switched\. \d+ tracks kept what Cratewise knew, 0 new\.$/)).toBeVisible({ timeout: 20_000 })
+    await expect(row.getByRole('button', { name: 'Switch…' })).toHaveCount(0)
+    expect(await present(page)).toBe(before)
+    await page.reload()
+  }
 })

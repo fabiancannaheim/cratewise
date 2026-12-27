@@ -10,15 +10,17 @@ from functools import cache
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from cratewise.api.deps import app_paths, db
+from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths, ConfigError, config_from_dict, load_config, save_config
 from cratewise.core.binaries import find_tool, no_window
 from cratewise.core.desktop import list_folders
+from cratewise.core.jobs import JobRunner
 from cratewise.core.library import (
     RootError,
     add_root,
+    check_switch,
     list_roots,
     remove_root,
     set_root_enabled,
@@ -30,6 +32,7 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 Conn = Annotated[sqlite3.Connection, Depends(db)]
 Paths = Annotated[AppPaths, Depends(app_paths)]
+Runner = Annotated[JobRunner, Depends(runner)]
 
 UI_PREFIX = "ui."  # UI preferences live in the `settings` table under this prefix
 
@@ -118,6 +121,26 @@ def roots_patch(root_id: int, body: RootPatch, conn: Conn) -> dict[str, Any]:
         return asdict(set_root_enabled(conn, root_id, body.enabled))
     except RootError as e:
         raise HTTPException(404, str(e)) from e
+
+
+class RootSwitch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paths: list[str] = Field(min_length=1, max_length=50)
+    analyze: bool = False
+
+
+@router.post("/roots/{root_id}/switch", status_code=202)
+def roots_switch(root_id: int, body: RootSwitch, conn: Conn, jobs: Runner) -> dict[str, Any]:
+    """Other folders take the place of this one. Files found there again keep their answers
+    and results. Music files are only read."""
+    try:
+        paths = check_switch(conn, root_id, body.paths)
+    except RootError as e:
+        raise HTTPException(400, str(e)) from e
+    job_id = jobs.submit("switch", {"replace": root_id, "paths": paths})
+    if body.analyze:
+        jobs.submit("analyze", {})
+    return {"job_id": job_id}
 
 
 @router.delete("/roots/{root_id}")

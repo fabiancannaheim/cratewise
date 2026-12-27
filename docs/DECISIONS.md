@@ -1123,3 +1123,17 @@ faults. USER_TESTS 13 asks for the first real ones.
 - **Answering 20 or more genre questions at once asks first.** "All" means all, not only the listed ones.
 - **Playlist matching runs once** for all who ask at the same moment and is kept until library, answers
   or playlist change. Before, the sidebar and the page each worked it out (3 s each at 80 playlists).
+
+## D-057 Switching the music folder: a scan in which everything old counts as moved
+2026-12-27 · accepted (the user: answers given on the test copy should not be lost)
+- **Same files keep their row,** found by size and quick hash exactly like a moved file. So every
+  answer, edit, label, playlist entry and result comes along without copying any of them.
+- **The old folder is switched off, not forgotten.** Tracks only found there become "missing": they
+  leave all lists, and switching back brings them back with their answers.
+- **Written in one go at the end,** folders included. Stopped, failed, folder empty or not reachable:
+  nothing changed.
+- **A new folder around the old one is refused** while the old one still exists, because its files
+  would show up twice.
+- **Files waiting to be moved, and files in quarantine, stay with the old folder,** so undo works.
+- **Limit:** a file whose tags were changed since the copy was made has other bytes and counts as new.
+- Fixed on the way: a damaged file that was moved or renamed no longer counts as fine.

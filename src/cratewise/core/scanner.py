@@ -20,6 +20,11 @@ Safety rules:
   inside it "missing".
 - The whole scan result for missing files is written only at the very end, so an
   interrupted scan never marks anything missing.
+
+Switching to other music folders (`replaces`) is a scan of the new folders in which every
+file of the old ones counts as moved away, whether it is still there or not. The same files
+in the new folders therefore keep their rows with all answers and results. It is written in
+one go at the end, together with switching the old folders off: all or nothing.
 """
 
 from __future__ import annotations
@@ -37,7 +42,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from cratewise.core.library import Root, list_roots
+from cratewise.core.library import Root, RootError, list_roots
 from cratewise.db import transaction, utc_now
 from cratewise.paths import is_case_insensitive, is_cloud_placeholder, is_under, long_path, path_key
 
@@ -74,6 +79,7 @@ class ScanResult:
     moved: int = 0
     returned: int = 0  # previously missing, found again at the same place
     now_missing: int = 0  # newly marked missing in this scan
+    left_behind: int = 0  # switching folders: tracks of the old ones not found in the new ones
     cloud_only: int = 0  # online-only placeholders seen (not downloaded)
     unreadable: int = 0
     problems: list[ScanProblem] = field(default_factory=list)
@@ -259,6 +265,7 @@ class _Writer:
 
     conn: sqlite3.Connection
     now: str
+    all_at_once: bool = False  # write nothing before the final transaction
     inserts: list[tuple[object, ...]] = field(default_factory=list)
     updates: list[tuple[object, ...]] = field(default_factory=list)
     moves: list[tuple[object, ...]] = field(default_factory=list)
@@ -286,6 +293,8 @@ class _Writer:
         self._maybe_flush()
 
     def _maybe_flush(self) -> None:
+        if self.all_at_once:
+            return
         if len(self.inserts) + len(self.updates) + len(self.moves) >= WRITE_BATCH:
             self.flush()
 
@@ -347,15 +356,26 @@ def scan(
     root_ids: Iterable[int] | None = None,
     progress: ProgressFn | None = None,
     exclude_dirs: Sequence[str] = (),
+    replaces: Iterable[int] = (),
 ) -> ScanResult:
-    """Scan enabled music folders (or only `root_ids`) and update the database."""
+    """Scan enabled music folders (or only `root_ids`) and update the database.
+
+    With `replaces`, the folders `root_ids` take the place of those (see the module text).
+    """
     started = time.monotonic()
     wanted = None if root_ids is None else set(root_ids)
-    roots = [r for r in list_roots(conn) if r.enabled and (wanted is None or r.id in wanted)]
+    old_roots = set(replaces)
+    if old_roots and (not wanted or wanted & old_roots):
+        raise ValueError("switching needs new folders that differ from the old ones")
+    roots = [
+        r
+        for r in list_roots(conn)
+        if (r.enabled or old_roots) and (wanted is None or r.id in wanted)
+    ]
     excludes = ExcludeMatcher(exclude_globs, dirs=exclude_dirs)
     result = ScanResult()
     known = _load_known(conn)
-    writer = _Writer(conn, utc_now())
+    writer = _Writer(conn, utc_now(), all_at_once=bool(old_roots))
 
     seen: set[str] = set()
     failed_dir_keys: list[str] = []
@@ -414,9 +434,28 @@ def scan(
             else:
                 to_hash.append(_HashJob(f, k))
     report(PHASE_WALK, result.files_seen, None)
+    if old_roots:
+        if result.roots_offline:
+            raise RootError(f"{result.roots_offline[0]} can't be reached. Nothing was changed.")
+        if not result.files_seen:
+            raise RootError("There is no music in the new folder. Nothing was changed.")
 
     # 2) Known files that weren't found are candidates for "moved" or "missing".
+    # Files Cratewise is about to move keep their row: the move looks them up by it.
+    being_moved = (
+        {
+            r[0]
+            for r in conn.execute(
+                "SELECT track_id FROM action_log WHERE status IN ('planned', 'moving', 'restoring')"
+            )
+        }
+        if old_roots
+        else set()
+    )
+
     def protected(k: _Known) -> bool:
+        if k.root_id in old_roots:
+            return k.id in being_moved
         return k.root_id not in scanned_root_ids or any(is_under(k.key, d) for d in failed_dir_keys)
 
     gone = [
@@ -424,6 +463,7 @@ def scan(
         for k in known.values()
         if k.key not in seen and k.status != "quarantined" and not protected(k)
     ]
+    gone.sort(key=lambda k: k.status == "missing")  # rather one that was still there
     by_hash: dict[tuple[int | None, str], list[_Known]] = defaultdict(list)
     by_name: dict[tuple[int | None, str], list[_Known]] = defaultdict(list)
     for k in gone:
@@ -463,7 +503,9 @@ def scan(
             return
         moved_from = take(by_hash.get((f.size, content_hash or ""), []), f.filename)
         if moved_from is not None:
-            writer.move(moved_from.id, f, "present")
+            # The same bytes that couldn't be decoded there can't be decoded here.
+            keep = "unreadable" if moved_from.status == "unreadable" else "present"
+            writer.move(moved_from.id, f, keep)
             result.moved += 1
         else:
             writer.insert(f, content_hash, "present")
@@ -522,6 +564,12 @@ def scan(
         conn.executemany(
             "UPDATE tracks SET status='missing' WHERE id=?", [(i,) for i in newly_missing]
         )
+        if old_roots:
+            conn.executemany(
+                "UPDATE library_roots SET enabled = ? WHERE id = ?",
+                [(0, i) for i in old_roots] + [(1, r.id) for r in roots],
+            )
+    result.left_behind = sum(k.root_id in old_roots and k.id not in matched for k in gone)
     result.now_missing = len(newly_missing)
     result.seconds = time.monotonic() - started
     return result

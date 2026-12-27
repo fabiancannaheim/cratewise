@@ -153,7 +153,13 @@ JobFn = Callable[[JobContext, dict[str, Any], Config], dict[str, Any]]
 # ---------------------------------------------------------------------- job kinds
 
 
+def _switch_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """Other music folders take the place of one; the same files keep all answers."""
+    return _scan_job(ctx, params, cfg)
+
+
 def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core import library
     from cratewise.core.scanner import PHASE_HASH, scan
 
     def progress(phase: str, done: int, total: int | None) -> None:
@@ -165,11 +171,18 @@ def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str,
     if cfg.library.quarantine_dir.strip():
         exclude_dirs.append(cfg.library.quarantine_dir.strip())
     _wait_for_library(ctx, "Waiting for a file action to finish")
+    old, new_ids = params.get("replace"), params.get("root_ids")
     try:
+        if old is not None:
+            new_ids = library.prepare_switch(ctx.conn, old, params["paths"])
         res = scan(
-            ctx.conn, cfg.library.exclude_globs, params.get("root_ids"), progress,
-            exclude_dirs=exclude_dirs,
+            ctx.conn, cfg.library.exclude_globs, new_ids, progress,
+            exclude_dirs=exclude_dirs, replaces=() if old is None else (old,),
         )  # fmt: skip
+    except BaseException:
+        if old is not None and new_ids:
+            library.drop_unused_roots(ctx.conn, new_ids)
+        raise
     finally:
         LIBRARY_LOCK.release()
     for p in res.problems:
@@ -426,6 +439,7 @@ def _usb_export_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dic
 
 JOB_KINDS: dict[str, JobFn] = {
     "scan": _scan_job,
+    "switch": _switch_job,
     "analyze": _analyze_job,
     "find_duplicates": _find_duplicates_job,
     "find_issues": _find_issues_job,
