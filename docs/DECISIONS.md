@@ -1182,7 +1182,7 @@ Still different: no `exportExt.pdb`, no `*SETTING.DAT`. Older exports lack them 
   would have under 1 GB left. It is on the same drive, so it helps against mistakes, not a dead drive.
 
 ## D-060 USB export: long texts start on a multiple of 4
-2026-12-27 · accepted (hardware test open). Corrects D-058, D-046 and D-039.
+2026-12-27 · accepted, confirmed on the user's XDJ-1000MK2 the same day (stick without tags). Corrects D-058, D-046 and D-039.
 Context: the second stick, written with the fixes of D-058, froze the XDJ-1000MK2 as well.
 - **The fault:** a text over 126 letters, or with any letter outside ASCII (ü, é), is stored in a long
   form, and that has to start on a multiple of 4 bytes. Ours started right behind the text before it.
@@ -1191,7 +1191,7 @@ Context: the second stick, written with the fixes of D-058, froze the XDJ-1000MK
   user's own players, every one of about 1,600 long texts keeps the rule, and the zeros before them explain
   the place of all 88,000 track texts. Others tested it on hardware: two XDJ-700 loaded an aligned
   stick and froze on the same one unaligned (rbxport issue 483), and a CDJ-2000 stopped freezing with
-  the same fix (DjManager issue 3). On the XDJ-1000MK2 itself it isn't proven until the user tries it.
+  the same fix (DjManager issue 3). The user's XDJ-1000MK2 now plays such a stick.
 - **Why it was missed:** the exports compared byte for byte in D-046 and D-058 had no such text, and
   reading our own file back works with any start.
 - Also as in Rekordbox now: which rows of a page were written last, the order of the fixed tables, and the

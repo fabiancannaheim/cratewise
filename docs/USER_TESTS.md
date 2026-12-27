@@ -19,7 +19,7 @@ is built and tested. Tick them off or just tell Claude what happened.
    how many were accepted, asked and not found, and whether a few accepted ones are right.
    From 1 January 2027 AcoustID refuses lookups without the personal ("user") key. It is free
    for non-commercial use: sign in at https://acoustid.org/api-key and copy it.
-2. **USB stick.** At home, not before a gig. Start with a playlist of 2 or 3 tracks, then a bigger one.
+2. **USB stick.** ☑ Works on the XDJ-1000MK2 without tags (2026-12-27). At home, not before a gig. Start with a playlist of 2 or 3 tracks, then a bigger one.
    If the player freezes again: switch it off and on, and export the same playlist to the same stick
    (formatted again) with Rekordbox. Does that one work? Then Claude can compare the two. In the app: Playlists → open one with about 20
    tracks → "Export to USB…". Eject it, put it in the XDJ-1000MK2. Is it recognised? Do the
