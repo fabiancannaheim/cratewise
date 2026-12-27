@@ -125,9 +125,11 @@ Right-click a row for play / details / show in folder / copy paths / analyze aga
 
 ## Overview (U4, D-028; D-044)
 
-Share of the library in good shape, what to do next, then the shape of the library: tempo, keys,
-energy, years, genres, growth, sound, formats, labels. A click opens the Library with that
-filter. "Show numbers" turns all charts into plain tables.
+First page of the menu (D-066). On top the whole library by tempo, drawn like a waveform: calm songs
+outside, intense ones inside. Then the share in good shape with what to do next, the latest songs to
+play, genres and where each sits in tempo, keys, years in the colours of the genres, energy, sound,
+formats, labels, growth. A click opens the Library with that filter. "Show numbers" turns all charts
+into plain tables.
 
 What got filled (M24, D-054): per detail the share in the files, the share now, who added it, what
 is missing and how much of that waits on Review.
@@ -137,12 +139,22 @@ is missing and how much of that waits on Review.
 On a playlist a button, on the USB page by itself: how many tracks are ready, which to look at and
 why, "Listen at 1:05" three seconds before the fault, and "Check now" for tracks not checked yet.
 
-## Duplicates and Issues (U5, D-030)
+## Duplicates and Issues (U11, U12, D-066)
 
-Duplicates: comparison cards (copies side by side, differences highlighted, mini
-waveforms, keep / resolve / not duplicates) and a progress ring. Issues: problem groups
-with an explanation, a suggested fix and fitting bulk actions (shopping list, quarantine,
-ignore); missing tags get suggestions from another copy or a Beatport link.
+Duplicates: the songs to settle on the left, the chosen one large beside them. Each copy shows its
+format, cover, waveform and only what differs; the one to keep has a frame and says why. Keys: J/K
+move, 1 to 9 keep another copy, Enter settles, N not duplicates (with undo), H hear the difference,
+Space plays. "Settle many at once" does all exact or all sure ones after a preview.
+
+Issues: the kinds of problem on the left, the most serious first and opened by itself. Beside it what
+it means, what to do, one main action, and the songs with cover and play. Where the fault has a place
+in the song, the waveform shows it and a click plays from there. Ignoring can be undone. Missing tags
+get suggestions from another copy or a Beatport link.
+
+## Loading and errors (D-066)
+
+`components/Loading.svelte` stands wherever a list or page will be: grey rows while loading, and what
+went wrong with "Try again" when it failed. "Nothing here" is only said when that is known.
 
 ## Playlists (U6, D-031)
 

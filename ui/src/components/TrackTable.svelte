@@ -8,6 +8,7 @@
   import { play, player, type Neighbours } from '../lib/player.svelte'
   import { ROW as ROWS, ui } from '../lib/ui.svelte'
   import Artwork from './Artwork.svelte'
+  import Loading from './Loading.svelte'
   import MiniWave from './MiniWave.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
   import FormatBadge from './FormatBadge.svelte'
@@ -28,6 +29,8 @@
     onsort,
     onopen,
     onresize,
+    onmove,
+    oncolumn,
     ontotal,
     onmenu,
     onadd,
@@ -45,7 +48,12 @@
     onsort: (sort: string) => void
     /** The list stands on another row (click or arrow keys). */
     onopen: (t: Track) => void
-    onresize: (id: string, width: number) => void
+    /** No width: back to the usual one. */
+    onresize: (id: string, width?: number) => void
+    /** A column was dragged to another place: the new order. */
+    onmove?: (ids: string[]) => void
+    /** Right-click on a column's name. */
+    oncolumn?: (at: { x: number; y: number }, c: Column) => void
     /** How many there are, and the first of them. */
     ontotal?: (n: number, first: Track | undefined) => void
     /** Right-click on a row, its menu button or the menu key (after making sure it is selected). */
@@ -292,7 +300,78 @@
     liveWidths = {}
   }
   const w = (c: Column) => liveWidths[c.id] ?? width(c)
+
+  // Moving a column: take its name and pull. The column follows the pointer and the others
+  // make room at once; the cells read their shift from --m-<id> on the grid.
+  let held: { id: string; x: number; scroll: number; pointer: number; at: number } | null = null
+  let moving = $state<{ id: string; dx: number; to: number } | null>(null)
+  let dropped = false // the click that ends a drag must not sort
+  const lefts = $derived.by(() => {
+    let x = PLAY_W
+    return columns.map((c) => (x += w(c)) - w(c))
+  })
+  const shifts = $derived.by(() => {
+    if (!moving) return ''
+    const from = columns.findIndex((c) => c.id === moving!.id)
+    const by = w(columns[from])
+    return columns
+      .map((c, i) => {
+        const s = i === from ? moving!.dx : i > from && i <= moving!.to ? -by : i < from && i >= moving!.to ? by : 0
+        return `--m-${c.id}:${Math.round(s)}px`
+      })
+      .join(';')
+  })
+  function grab(e: PointerEvent, c: Column) {
+    dropped = false
+    if (e.button !== 0 || !onmove) return
+    held = { id: c.id, x: e.clientX, scroll: viewport!.scrollLeft, pointer: e.pointerId, at: e.clientX }
+  }
+  function pull(e: PointerEvent) {
+    if (!held) return
+    held.at = e.clientX
+    if (!moving) {
+      if (Math.abs(e.clientX - held.x) < 5) return
+      ;(e.currentTarget as HTMLElement).setPointerCapture(held.pointer)
+      follow()
+    } else place()
+  }
+  function place() {
+    if (!held) return
+    const from = columns.findIndex((c) => c.id === held!.id)
+    const by = w(columns[from])
+    const dx = Math.max(-lefts[from], Math.min(totalWidth - lefts[from] - by, held.at - held.x + viewport!.scrollLeft - held.scroll))
+    const left = lefts[from] + dx
+    const mid = (i: number) => lefts[i] + w(columns[i]) / 2
+    let to = from
+    while (to < columns.length - 1 && left + by > mid(to + 1)) to++
+    while (to > 0 && to <= from && left < mid(to - 1)) to--
+    moving = { id: held.id, dx, to }
+  }
+  /** Near the edge the list scrolls along. */
+  function follow() {
+    if (!held || !viewport) return
+    const box = viewport.getBoundingClientRect()
+    if (held.at < box.left + 40) viewport.scrollLeft -= 12
+    else if (held.at > box.right - 40) viewport.scrollLeft += 12
+    place()
+    requestAnimationFrame(follow)
+  }
+  function letGo(cancel = false) {
+    if (moving) {
+      dropped = true
+      const ids = columns.map((c) => c.id)
+      const from = ids.indexOf(moving.id)
+      if (!cancel && moving.to !== from) {
+        ids.splice(moving.to, 0, ids.splice(from, 1)[0])
+        onmove?.(ids)
+      }
+    }
+    held = null
+    moving = null
+  }
 </script>
+
+<svelte:window onkeydown={(e) => moving && e.key === 'Escape' && (e.stopPropagation(), letGo(true))} />
 
 {#snippet playButton(t: Track)}
   <button
@@ -306,7 +385,8 @@
 
 <div class="box">
 <div
-  class="viewport"
+  class={['viewport', { moving }]}
+  style={shifts}
   bind:this={viewport}
   bind:clientHeight={height}
   bind:clientWidth={space}
@@ -322,9 +402,17 @@
     {#if PLAY_W}<div class="cell play" style="width: {PLAY_W}px" role="columnheader"><span class="sr-only">Play</span></div>{/if}
     {#each columns as c (c.id)}
       <div
-        class={['cell th', { right: c.align === 'right', center: c.align === 'center' }]}
-        style="width: {w(c)}px"
+        class={['cell th', { right: c.align === 'right', center: c.align === 'center', held: moving?.id === c.id, movable: onmove }]}
+        style="width: {w(c)}px; translate: var(--m-{c.id})"
+        title={onmove ? 'Drag to move' : undefined}
+        onpointerdown={(e) => grab(e, c)}
+        onpointermove={pull}
+        onpointerup={() => letGo()}
+        onpointercancel={() => letGo(true)}
+        onclickcapture={(e) => dropped && (e.stopPropagation(), (dropped = false))}
+        oncontextmenu={(e) => oncolumn && (e.preventDefault(), oncolumn({ x: e.clientX, y: e.clientY }, c))}
         role="columnheader"
+        tabindex="-1"
         aria-sort={sort === c.sort || (c.kind === 'song' && sort === 'artist') ? (desc ? 'descending' : 'ascending') : 'none'}
       >
         {#if c.kind === 'song'}
@@ -346,6 +434,8 @@
           onpointerdown={(e) => startResize(e, c)}
           onpointermove={moveResize}
           onpointerup={endResize}
+          ondblclick={() => onresize(c.id)}
+          title="Drag to resize, double-click for the usual width"
         ></span>
       </div>
     {/each}
@@ -369,8 +459,8 @@
           {#if PLAY_W}<div class="cell play" style="width: {PLAY_W}px" role="gridcell">{@render playButton(t)}</div>{/if}
           {#each columns as c (c.id)}
             <div
-              class={['cell', c.id, { right: c.align === 'right', center: c.align === 'center' }]}
-              style="width: {w(c)}px"
+              class={['cell', c.id, { right: c.align === 'right', center: c.align === 'center', held: moving?.id === c.id }]}
+              style="width: {w(c)}px; translate: var(--m-{c.id})"
               role="gridcell"
               title={c.kind ? undefined : c.value(t)}
             >
@@ -407,10 +497,12 @@
   </div>
 </div>
   {#if error}
-    <div class="msg error">Couldn't load tracks: {error}</div>
+    <div class="wait"><Loading {error} onretry={() => ((error = null), loadPage(0))} /></div>
+  {:else if version === 0}
+    <div class="wait"><Loading rows={10} height="{ROW - 12}px" /></div>
   {:else if total === 0 && version > 0}
     <div class="msg">
-      <p><strong>No tracks match these filters.</strong></p>
+      <p><strong>No songs match these filters.</strong></p>
       <p class="muted">Remove one of them above, or start over.</p>
       {#if onreset && query}<button onclick={onreset}>Show the whole library</button>{/if}
     </div>
@@ -456,8 +548,44 @@
     font-weight: 500;
     user-select: none;
   }
+  .th:focus {
+    outline: none;
+  }
+  .movable {
+    cursor: grab;
+    touch-action: none;
+  }
+  .movable:hover {
+    color: var(--text);
+  }
+  /* A column on its way: it lies on top, the others slide aside. */
+  .moving {
+    cursor: grabbing;
+  }
+  .moving .cell:not(.held) {
+    transition: translate var(--fast) var(--ease);
+  }
+  .moving .held {
+    position: relative;
+    z-index: 1;
+    align-self: stretch;
+    background: var(--surface-3);
+    color: var(--text);
+  }
+  .moving .th,
+  .moving .sortbtn {
+    cursor: grabbing;
+  }
+  .wait {
+    position: absolute;
+    inset: calc(var(--control) + var(--s-3)) 0 auto;
+    padding: 0 var(--s-5);
+  }
   .sortbtn {
     all: unset;
+    align-self: stretch;
+    display: inline-flex;
+    align-items: center;
     cursor: pointer;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -45,7 +45,7 @@ Decision: v1 only moves files to a quarantine folder, logged before execution, u
 The user empties the quarantine manually.
 
 ## D-006 Rekordbox metadata is not a priority
-2026-12-19 · accepted
+2026-12-19 · accepted; cue points: changed by D-065
 Context: the user doesn't use cue points; only beatgrids/quantize, which Rekordbox
 re-analyzes on import.
 Decision: v1 doesn't read or preserve Rekordbox data. Rekordbox XML export comes in v3.
@@ -1261,3 +1261,22 @@ Decision:
 - **Double click plays** (it opened the deck). The song under the cursor is in the panel anyway.
 - **The music goes on** while moving through the list: selecting songs for a playlist must not cut off what plays.
 - **After an edit or a job the list keeps its place** and the selection (before: back to the top).
+
+## D-065 Hot cues, memory points and loops become a milestone (M34)
+2026-12-27 · accepted (asked for by the user; replaces the part of D-006 about cue points)
+- **Set in Cratewise, written to the stick by the export.** Audio files stay untouched; cues live in our database.
+- **Own page like Review,** one song at a time, because a cue needs a zoomed waveform and the beat grid.
+- **Writing to the stick comes last,** after the stick without cues has passed on the player, off by
+  default, and compared with a stick from Rekordbox first. Same way as the tags (D-062).
+- Plan, format and open points: docs/PLAN_CUES.md.
+
+## D-066 Overview first; Duplicates and Issues one at a time; honest loading
+2026-12-27 · accepted (order of the menu and new looks asked for by the user)
+- **Overview leads the menu.** The program still opens on the Library, where the work happens.
+- **One song or one problem fills the page,** the rest waits in a list beside it, instead of a column of cards
+  and a mixed table. Everything the old pages could do is still there.
+- **A track counts once per genre chart,** for its strongest genre. The genre rings still count every genre.
+- **Bars in the tempo and year charts grow with the square root,** as before: otherwise a few tempos
+  flatten the rest. The colours show the shares within a bar.
+- **Columns are dragged by their name;** the arrows in the column list and a right-click menu do the same
+  without dragging.

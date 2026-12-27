@@ -79,3 +79,7 @@ is built and tested. Tick them off or just tell Claude what happened.
     of the three do you keep?
 19. **The new Library.** Find a song for a warm-up, hear it, and put it and two others into a playlist. Did you
     miss a column or a detail? Is it right that the music goes on while you move through the list?
+20. **The new Overview, Duplicates and Issues.** Overview: drag over 120 to 126 BPM, what happens? Duplicates: settle
+    five songs with the keyboard only. Was it always clear which copy stays, and why? Issues: is the first
+    problem shown really the one you'd fix first?
+21. **Move columns.** Library: drag "Genre" beside the title, then start the program again. Is it still there?

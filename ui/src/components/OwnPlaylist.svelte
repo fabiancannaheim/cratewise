@@ -350,7 +350,7 @@
   li {
     position: relative;
     display: grid;
-    grid-template-columns: 20px 28px 28px 32px minmax(0, 1fr) 48px 44px 64px 80px 48px 28px;
+    grid-template-columns: 28px 28px 28px 32px minmax(0, 1fr) 48px 44px 64px 80px 48px 28px;
     gap: var(--s-4);
     align-items: center;
     height: 44px;

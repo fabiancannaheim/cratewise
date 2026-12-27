@@ -22,7 +22,7 @@
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Ellipsis, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
+    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Ellipsis, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
     PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
   } from '@lucide/svelte'
 
@@ -32,6 +32,7 @@
   let saved = $state<SavedView[]>([])
   let selected = $state(new Set<number>())
   let total = $state(0)
+  let counted = $state(false) // the number is known
   let reload = $state(0)
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let editIds = $state<number[] | null>(null)
@@ -179,8 +180,9 @@
     api.put('/api/ui-settings/library_columns', layout).catch(() => {})
   }
 
-  function onresize(id: string, width: number) {
-    layout.widths = { ...layout.widths, [id]: Math.round(width) }
+  function onresize(id: string, width?: number) {
+    const { [id]: _, ...rest } = layout.widths
+    layout.widths = width ? { ...rest, [id]: Math.round(width) } : rest
     saveLayout()
   }
 
@@ -197,6 +199,27 @@
     ;[v[i], v[j]] = [v[j], v[i]]
     layout.visible = v
     saveLayout()
+  }
+
+  /** The table shows only the columns it knows; the others keep their place at the end. */
+  function onmove(ids: string[]) {
+    layout.visible = [...ids, ...layout.visible.filter((id) => !ids.includes(id))]
+    saveLayout()
+  }
+
+  let headMenu = $state.raw<{ x: number; y: number; items: MenuItem[] } | null>(null)
+  function columnMenu(at: { x: number; y: number }, id: string) {
+    const i = layout.visible.indexOf(id)
+    headMenu = {
+      ...at,
+      items: [
+        { label: 'Move to the left', icon: ArrowLeft, onclick: () => moveColumn(id, -1), disabled: i === 0 },
+        { label: 'Move to the right', icon: ArrowRight, onclick: () => moveColumn(id, 1), disabled: i === layout.visible.length - 1 },
+        { label: 'Hide this column', icon: EyeOff, onclick: () => toggleColumn(id), disabled: layout.visible.length === 1 },
+        'separator',
+        { label: 'Usual width', icon: Columns3, onclick: () => onresize(id) },
+      ],
+    }
   }
 
   function resetColumns() {
@@ -381,7 +404,7 @@
   </header>
 
 {#snippet tools()}
-    <span class="total"><strong class="num">{total.toLocaleString()}</strong> {total === 1 ? 'song' : 'songs'}</span>
+    <span class="total">{#if total || counted}<strong class="num">{total.toLocaleString()}</strong> {total === 1 ? 'song' : 'songs'}{/if}</span>
     <div class="seg" role="group" aria-label="View">
       {#each VIEWS as v (v.id)}
         <button aria-pressed={view === v.id} title="{v.hint} (V)" aria-label={v.label} onclick={() => setView(v.id)}><v.icon size={16} /><span>{v.label}</span></button>
@@ -405,6 +428,7 @@
       {#snippet face()}<span class="tool"><Columns3 size={15} /></span>{/snippet}
       {#snippet children()}
         <div class="pop">
+          <p class="muted">Drag a column’s name in the list to move it.</p>
           {#each layout.visible as id, i (id)}
             {@const name = COLUMN_BY_ID.get(id)?.label}
             <div class="line">
@@ -446,7 +470,9 @@
         {onsort}
         onopen={openDetail}
         {onresize}
-        ontotal={(n, t) => ((total = n), (first = t))}
+        {onmove}
+        oncolumn={(at, c) => columnMenu(at, c.id)}
+        ontotal={(n, t) => ((total = n), (first = t), (counted = true))}
         onplay={toPanel}
         onadd={(t) => (listIds = selected.has(t.id) ? [...selected] : [t.id])}
         onmenu={openMenu}
@@ -489,6 +515,7 @@
 </div>
 
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
+{#if headMenu}<Menu {...headMenu} onclose={() => (headMenu = null)} />{/if}
 {#if editIds}<EditDialog ids={editIds} onclose={() => (editIds = null)} />{/if}
 {#if listIds}<AddToPlaylist ids={listIds} onclose={() => (listIds = null)} />{/if}
 {#if aiIds}<AskAiDialog ids={aiIds} onclose={() => (aiIds = null)} />{/if}

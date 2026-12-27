@@ -16,6 +16,8 @@
     height = 120,
     mirror = false,
     color = () => 'var(--chart-now)',
+    parts,
+    thick,
     name = String,
     every = 10,
     ticks,
@@ -27,6 +29,10 @@
     height?: number
     mirror?: boolean
     color?: (x: number) => string
+    /** What a bar is made of, from its edge (top, or outside when mirrored) inwards. */
+    parts?: (x: number) => { n: number; color: string }[]
+    /** The widest a bar may get, in px. */
+    thick?: number
     /** How a value is written in the tooltip. */
     name?: (x: number) => string
     /** Axis label at every multiple of this. */
@@ -47,7 +53,7 @@
   // Square root: a few hundred tracks at 125 BPM must not flatten everything else.
   const size = (n: number) => (n ? Math.max(2, Math.sqrt(n / max) * (plot - 6)) : 0)
   const gap = $derived(band > 7 ? 2 : band > 3 ? 1 : 0)
-  const bar = $derived(Math.min(mirror ? 7 : 26, Math.max(1, band - gap)))
+  const bar = $derived(Math.min(thick ?? (mirror ? 7 : 26), Math.max(1, band - gap)))
   const range = $derived.by(() => {
     if (drag) return [Math.min(drag.from, drag.to), Math.max(drag.from, drag.to)].map((i) => data[i]?.x)
     return selected
@@ -58,6 +64,18 @@
   function rect(i: number, n: number) {
     const h = size(n)
     return { x: i * band + (band - bar) / 2, y: mirror ? (plot - h) / 2 : plot - h, w: bar, h }
+  }
+  /** The bar's parts as nested rectangles: each covers what lies further in. */
+  function layers(i: number) {
+    const list = parts?.(data[i].x) ?? []
+    const sum = list.reduce((s, p) => s + p.n, 0)
+    const full = size(data[i].now)
+    let left = sum
+    return list.filter((p) => p.n).map((p) => {
+      const h = (full * left) / sum
+      left -= p.n
+      return { h, y: mirror ? (plot - h) / 2 : plot - h, color: p.color }
+    })
   }
   function at(e: PointerEvent) {
     const r = el.getBoundingClientRect()
@@ -137,6 +155,11 @@
           rx={Math.min(3, bar / 2)}
           style:fill={shown === i ? 'var(--chart-hot)' : color(d.x)}
         />
+        {#if parts && shown !== i}
+          {#each layers(i) as p, k (k)}
+            <rect class={{ off: !inside(d.x) }} x={now.x} y={p.y} width={now.w} height={p.h} rx={Math.min(3, bar / 2)} style:fill={p.color} />
+          {/each}
+        {/if}
         {#if d.x % every === 0 && (ticks || ((i + 0.5) * band > 12 && (i + 0.5) * band < width - 12))}
           <text
             x={ticks && i === 0 ? 0 : ticks && i === data.length - 1 ? width : (i + 0.5) * band}

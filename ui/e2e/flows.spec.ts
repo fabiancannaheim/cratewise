@@ -139,7 +139,7 @@ test('hear the difference between copies, with the page keys off', async ({ page
 test('resolve a duplicate, then undo it', async ({ page }) => {
   const before = await present(page)
   await page.goto('/#/duplicates')
-  await page.getByRole('button', { name: /^Keep starred, quarantine/ }).first().click()
+  await page.getByRole('button', { name: /^Keep copy \d, quarantine/ }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Nothing is deleted')).toBeVisible()
   await dialog.getByRole('button', { name: /^Move \d+ file/ }).click()
@@ -151,6 +151,77 @@ test('resolve a duplicate, then undo it', async ({ page }) => {
   expect(await present(page)).toBe(before)
   await page.goto('/#/history')
   await expect(page.getByText(/put back/).first()).toBeVisible()
+})
+
+test('choose another copy, say they are no duplicates, and undo', async ({ page }) => {
+  await page.goto('/#/duplicates')
+  const stage = page.getByRole('region', { name: /copies$/ })
+  const song = await stage.getAttribute('aria-label')
+  await expect(stage.getByRole('article', { name: 'Copy 1, to keep' })).toBeVisible()
+  await page.keyboard.press('2')
+  await expect(stage.getByRole('article', { name: 'Copy 2, to keep' })).toContainText('Your choice.')
+  await page.keyboard.press('1')
+  await expect(stage.getByRole('article', { name: 'Copy 1, to keep' })).toBeVisible()
+  await page.keyboard.press('n')
+  await expect(page.getByText('Kept both: not duplicates.')).toBeVisible()
+  await expect(stage).not.toHaveAttribute('aria-label', song!)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByRole('region', { name: song! })).toBeVisible()
+})
+
+test('issues start with the most serious one; ignore and undo', async ({ page }) => {
+  await page.goto('/#/issues')
+  const main = page.getByRole('region', { name: 'Unreadable' })
+  await expect(main.getByRole('heading', { name: /^Unreadable/ })).toBeVisible()
+  await main.getByRole('button', { name: 'Ignore', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Cut off' })).toBeVisible() // the next one comes by itself
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(main).toBeVisible()
+  await page.getByRole('navigation', { name: 'Problems' }).getByRole('button', { name: /^Low bitrate/ }).click()
+  const low = page.getByRole('region', { name: 'Low bitrate' })
+  await low.getByRole('checkbox', { name: /^Select all/ }).check()
+  await expect(low.getByRole('button', { name: /^Quarantine 16/ })).toBeVisible()
+})
+
+test('move a column by dragging its name', async ({ page }) => {
+  await openLibrary(page)
+  const names = async () => (await page.getByRole('columnheader').allInnerTexts()).map((x) => x.replace(/[▲▼\s]+/g, ' ').trim()).filter(Boolean)
+  const drag = async (from: string, to: string, drop = true) => {
+    const a = (await page.getByRole('columnheader', { name: from }).boundingBox())!
+    const b = (await page.getByRole('columnheader', { name: to }).boundingBox())!
+    await page.mouse.move(a.x + 14, a.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2, b.y + 12, { steps: 8 })
+    if (!drop) await page.keyboard.press('Escape')
+    await page.mouse.up()
+  }
+  const before = await names()
+  expect(before.slice(1)).toEqual(['BPM', 'Key', 'Energy', 'Genre', 'Length'])
+  await drag('Genre', 'BPM')
+  await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
+  await expect(page.getByRole('columnheader', { name: 'Genre' })).toHaveAttribute('aria-sort', 'none') // moved, not sorted
+  await page.reload()
+  await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
+  await drag('Genre', 'Length', false) // Escape: stays
+  expect((await names())[1]).toBe('Genre')
+  // The same from its menu, for the keyboard.
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('columnheader', { name: 'Genre' }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Move to the right' }).click()
+  }
+  await expect.poll(names).toEqual(before)
+})
+
+test('a failed load says so and offers another try', async ({ page }) => {
+  for (const [hash, call] of [['duplicates', 'duplicates'], ['issues', 'issues'], ['history', 'actions'], ['playlists', 'playlists'], ['genres', 'genres'], ['library', 'tracks']]) {
+    await page.route(`**/api/${call}**`, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"Broken for the test"}' }))
+    await page.route(`**/api/${call}/**`, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"Broken for the test"}' }))
+    await page.goto(`/#/${hash}`)
+    await expect(page.locator('main').getByRole('heading', { name: 'This didn’t load' }), hash).toBeVisible()
+    await page.unrouteAll()
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByRole('heading', { name: 'This didn’t load' }), hash).toHaveCount(0)
+  }
 })
 
 test('quarantine the track that is playing', async ({ page }) => {

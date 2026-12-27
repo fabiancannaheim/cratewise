@@ -11,6 +11,7 @@
   import Library from './pages/Library.svelte'
   import Overview from './pages/Overview.svelte'
   import Jobs from './pages/Jobs.svelte'
+  import Loading from './components/Loading.svelte'
   import Settings from './pages/Settings.svelte'
   import Duplicates from './pages/Duplicates.svelte'
   import Issues from './pages/Issues.svelte'
@@ -79,7 +80,7 @@
         <button onclick={loadRoots}>Try again</button>
       </div>
     {:else if roots === null}
-      <div class="page"></div>
+      <div class="page"><Loading rows={8} /></div>
     {:else if roots.length === 0 && route.page !== 'settings' && route.page !== 'playlists'}
       <Welcome onadded={loadRoots} />
     {:else if route.page === 'library'}

@@ -139,7 +139,33 @@ def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
             f" FROM tracks NOT INDEXED WHERE {present} AND mtime_ns IS NOT NULL"
             " GROUP BY 1 ORDER BY 1",
         ),
+        "tempo_energy": _tempo_energy(conn),
+        "tempo_genre": _per_genre(conn, "CAST(ROUND(bpm) AS INTEGER)"),
+        "year_genre": _per_genre(conn, "year"),
     }
+
+
+def _tempo_energy(conn: sqlite3.Connection) -> list[list[int | None]]:
+    """[BPM, energy in five steps (0-4, None = not known), tracks]."""
+    rows = conn.execute(
+        "SELECT CAST(ROUND(bpm) AS INTEGER), MIN(4, CAST(energy * 5 AS INTEGER)), COUNT(*)"
+        " FROM tracks NOT INDEXED WHERE status = 'present' AND bpm IS NOT NULL"
+        " GROUP BY 1, 2 ORDER BY 1, 2"
+    )
+    return [[r[0], r[1], r[2]] for r in rows]
+
+
+def _per_genre(conn: sqlite3.Connection, what: str) -> list[list[int]]:
+    """[genre id, value, tracks]. A track counts once, for its strongest genre (the first in
+    `genre_names`); genre 0 = none."""
+    ids = {r[0]: int(r[1]) for r in conn.execute("SELECT name, id FROM genres")}
+    seen: Counter[tuple[int, int]] = Counter()
+    for names, value, n in conn.execute(
+        f"SELECT genre_names, {what}, COUNT(*) FROM tracks NOT INDEXED"
+        f" WHERE status = 'present' AND {what} IS NOT NULL GROUP BY 1, 2"
+    ):
+        seen[ids.get((names or "").split(", ")[0], 0), int(value)] += n
+    return [[genre, value, n] for (genre, value), n in sorted(seen.items())]
 
 
 FILLED_FIELDS = ("artist", "title", "album", "label", "catalog_no", "year")

@@ -50,17 +50,16 @@
       <a href={href('settings', { to: 'discogs' })}>Fill more with Discogs</a>
     </header>
     <table>
-      <thead><tr><th>Detail</th><th class="num">Before</th><th class="num">Now</th><th><span class="sr-only">Share</span></th><th>Added by</th><th class="num">Missing</th></tr></thead>
+      <thead class="sr-only"><tr><th>Detail</th><th>Share</th><th>Now, and before</th><th>Added by</th><th>Missing</th></tr></thead>
       <tbody>
         {#each rows as r (r.field)}
           <tr>
             <th scope="row">{r.label}</th>
-            <td class="num muted">{pct(r.file, r.total)}</td>
-            <td class="num"><strong>{pct(r.file + added(r), r.total)}</strong></td>
             <td class="share"><span class="bar" aria-hidden="true"><i class="file" style:flex-grow={r.file}></i><i class="added" style:flex-grow={added(r)}></i><i class="none" style:flex-grow={r.missing}></i></span></td>
-            <td class="muted">{Object.entries(r.filled).map(([s, n]) => `${NAMES[s] ?? s} ${count(n)}`).join(' · ') || '–'}</td>
+            <td class="now"><strong>{pct(r.file + added(r), r.total)}</strong>{#if added(r)}{' '}<span class="muted">was {pct(r.file, r.total)}</span>{/if}</td>
+            <td class="muted">{Object.entries(r.filled).map(([s, n]) => `${count(n)} from ${NAMES[s] ?? s}`).join(', ')}</td>
             <td class="num">
-              {count(r.missing)}{#if r.waiting}<span class="muted">{' · '}<a href={href('review', r.field === 'genre' ? { kind: 'genre' } : { kind: 'detail', field: r.field })}>{count(r.waiting)} to review</a></span>{/if}
+              {#if r.missing}{count(r.missing)} missing{:else}<span class="muted">complete</span>{/if}{#if r.waiting}<span class="muted">{', '}<a href={href('review', r.field === 'genre' ? { kind: 'genre' } : { kind: 'detail', field: r.field })}>{count(r.waiting)} to review</a></span>{/if}
             </td>
           </tr>
         {/each}
@@ -71,10 +70,6 @@
 {/if}
 
 <style>
-  section {
-    padding: var(--s-6) 0;
-    border-top: 1px solid var(--border);
-  }
   header {
     display: flex;
     align-items: baseline;
@@ -99,26 +94,30 @@
   }
   th,
   td {
-    padding: var(--s-3) var(--s-4) var(--s-3) 0;
+    height: var(--control);
+    padding: 0 var(--s-6) 0 0;
     text-align: left;
     white-space: nowrap;
   }
-  thead th {
-    color: var(--muted);
-    font-size: var(--t-2);
-    font-weight: 400;
+  tbody th {
+    width: 1%;
+    font-weight: 600;
+  }
+  .now strong {
+    display: inline-block;
+    min-width: 3.2em;
+    font-weight: 600;
   }
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .share {
-    width: 40%;
-    padding: 0 var(--s-6);
+    width: 38%;
   }
   .bar {
     display: flex;
-    height: 10px;
+    height: 14px;
     gap: var(--s-1);
   }
   .bar i {

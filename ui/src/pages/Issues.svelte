@@ -1,11 +1,15 @@
 <script lang="ts">
-  // Issues grouped by problem (UI_PLAN 4.7, D-030): each group explains itself in plain
-  // words, says what to do about it, and offers the actions that make sense for it.
+  // Files that need attention, one kind of problem at a time, the most serious first (D-030,
+  // UI_PLAN U12): what it means, what to do, and the songs, each to be heard where it matters.
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
+  import Artwork from '../components/Artwork.svelte'
   import FormatBadge from '../components/FormatBadge.svelte'
+  import Loading from '../components/Loading.svelte'
+  import MiniWave from '../components/MiniWave.svelte'
+  import Select from '../components/Select.svelte'
   import {
     Archive,
     ClipboardList,
@@ -14,6 +18,8 @@
     ExternalLink,
     Info,
     Lightbulb,
+    Layers,
+    ListChecks,
     OctagonX,
     PanelRightOpen,
     RefreshCw,
@@ -21,7 +27,7 @@
     TriangleAlert,
   } from '@lucide/svelte'
   import { toast } from '../lib/toast.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { api, errorText, type IssueItem, type IssueKind } from '../lib/api'
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
@@ -103,6 +109,9 @@
   }
 
   let kinds = $state<IssueKind[]>([])
+  let failed = $state<string | null>(null)
+  let known = $state(false) // the counts are there
+  let listed = $state(false) // the list belongs to what is chosen
   let items = $state<IssueItem[]>([])
   let total = $state(0)
   let selected = $state(new Set<number>())
@@ -117,8 +126,12 @@
     return k < 0 || !playable[k + step] ? undefined : asPlaying(playable[k + step])
   }
 
-  const kind = $derived(route.params.get('kind') ?? '')
   const status = $derived(route.params.get('status') === 'ignored' ? 'ignored' : 'open')
+  // Nothing chosen: the most serious problem there is, and the next one once it is empty.
+  const ORDER: Record<string, number> = { problem: 0, warning: 1, info: 2 }
+  const sorted = $derived([...kinds].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]))
+  const chosen = $derived(route.params.get('kind'))
+  const kind = $derived(chosen === 'all' ? '' : (chosen ?? sorted.find((k) => (status === 'open' ? k.open : k.ignored))?.kind ?? ''))
   const current = $derived(kinds.find((k) => k.kind === kind))
   const help = $derived(kind ? HELP[kind] : undefined)
 
@@ -138,12 +151,17 @@
   async function loadKinds() {
     try {
       kinds = await api.get<IssueKind[]>('/api/issues/summary')
+      known = true
+      failed = null
     } catch (e) {
-      say(errorText(e), true)
+      if (known) say(errorText(e), true)
+      else failed = errorText(e)
     }
   }
 
+  let ticket = 0
   async function load(append = false) {
+    const mine = ++ticket
     loading = true
     try {
       const page = await api.get<{ items: IssueItem[]; total: number }>('/api/issues', {
@@ -152,19 +170,30 @@
         limit: PAGE,
         offset: append ? items.length : 0,
       })
+      if (mine !== ticket) return
+      listed = true
       items = append ? [...items, ...page.items] : page.items
       total = page.total
       if (!append) selected = new Set()
     } catch (e) {
-      say(errorText(e), true)
+      if (mine !== ticket) return
+      if (append) say(errorText(e), true)
+      else failed = errorText(e)
     } finally {
-      loading = false
+      if (mine === ticket) loading = false
     }
+  }
+  function retry() {
+    failed = null
+    loadKinds()
+    load()
   }
 
   $effect(() => {
     void [kind, status]
-    load()
+    if (!known) return
+    listed = false
+    untrack(() => void load())
   })
 
   onMount(() => {
@@ -205,7 +234,15 @@
       total -= ids.length
       selected = new Set()
       loadKinds()
-      say(next === 'ignored' ? `Ignored ${ids.length}. They stay hidden, even after the next check.` : 'Shown again.')
+      const undo = async () => {
+        try {
+          await api.put('/api/issues/status', { ids, status: next === 'open' ? 'ignored' : 'open' })
+          await Promise.all([loadKinds(), load()])
+        } catch (e) {
+          say(errorText(e), true)
+        }
+      }
+      toast(next === 'ignored' ? `Ignored ${ids.length}. They stay hidden, even after the next check.` : 'Shown again.', { action: { label: 'Undo', run: undo } })
     } catch (e) {
       say(errorText(e), true)
     }
@@ -233,7 +270,7 @@
     const lines = [...new Set(list.map((i) => `${i.artist || '?'} – ${i.title || i.filename}${i.mix ? ` (${i.mix})` : ''}`))]
     try {
       await navigator.clipboard.writeText(lines.join('\n'))
-      say(`Copied ${lines.length} track${lines.length === 1 ? '' : 's'} as a shopping list.`)
+      say(`Copied ${lines.length} song${lines.length === 1 ? '' : 's'} as a shopping list.`)
     } catch {
       say("Couldn't copy to the clipboard.", true)
     }
@@ -260,7 +297,7 @@
   const countFor = (k: IssueKind) => (status === 'open' ? k.open : k.ignored)
   const totalOpen = $derived(kinds.reduce((s, k) => s + k.open, 0))
   const totalIgnored = $derived(kinds.reduce((s, k) => s + k.ignored, 0))
-  const visibleKinds = $derived(kinds.filter((k) => countFor(k) || kind === k.kind))
+  const visibleKinds = $derived(sorted.filter((k) => countFor(k) || kind === k.kind))
   const suggested = $derived(items.filter((i) => i.suggestion).length)
 </script>
 
@@ -272,153 +309,127 @@
 {/snippet}
 
 <div class="page issues">
-  <PageHeader title="Issues" subtitle="Files that need attention, grouped by problem, with what to do about each.">
-    <label class="small toggle">
-      <input
-        type="checkbox"
-        checked={status === 'ignored'}
-        onchange={(e) => go({ status: (e.target as HTMLInputElement).checked ? 'ignored' : '' })}
-      />
-      Show ignored
-    </label>
-    <button onclick={recheck}><RefreshCw size={15} /> Check again</button>
+  <PageHeader title="Issues" subtitle="Files that need attention, the most serious first.">
+    <Select label="Show" value={status} options={[{ value: 'open', label: `Open (${f.count(totalOpen)})` }, { value: 'ignored', label: `Ignored (${f.count(totalIgnored)})` }]} onchange={(v) => go({ status: v === 'ignored' ? v : '', kind: '' })} />
+    <button onclick={recheck}><RefreshCw size={16} /> Check again</button>
   </PageHeader>
 
-  <div class="layout">
-    <nav class="groups" aria-label="Problems">
-      <button class={['group', { active: !kind }]} onclick={() => go({ kind: '' })}>
-        <span class="g-ico"><Sparkles size={16} /></span>
-        <span class="g-name">All problems</span>
-        <span class="g-n">{f.count(status === 'open' ? totalOpen : totalIgnored)}</span>
-      </button>
+  {#if failed || !known}
+    <Loading error={failed} onretry={retry} rows={8} />
+  {:else if !visibleKinds.length}
+    <EmptyState
+      icon={Sparkles}
+      title={status === 'open' ? 'No issues' : 'Nothing ignored'}
+      text={status === 'open' ? 'Every file is fine. New problems show up here after the next scan or analysis.' : undefined}
+    />
+  {:else}
+  <div class="desk">
+    <nav aria-label="Problems">
       {#each visibleKinds as k (k.kind)}
-        <button class={['group', { active: kind === k.kind }]} onclick={() => go({ kind: k.kind })}>
-          <span class="g-ico">{@render sevIcon(k.severity, 16)}</span>
-          <span class="g-name">{k.label}</span>
-          <span class="g-n">{f.count(countFor(k))}</span>
-          {#if HELP[k.kind]}<span class="g-what">{HELP[k.kind].what}</span>{/if}
+        <button class={{ on: kind === k.kind }} aria-current={kind === k.kind ? 'true' : undefined} onclick={() => go({ kind: k.kind })}>
+          {@render sevIcon(k.severity, 18)}<span class="clip">{k.label}</span><span class="num">{f.count(countFor(k))}</span>
         </button>
       {/each}
+      <button class={['all', { on: !kind }]} aria-current={!kind ? 'true' : undefined} onclick={() => go({ kind: 'all' })}>
+        <Layers size={18} /><span class="clip">All together</span><span class="num">{f.count(status === 'open' ? totalOpen : totalIgnored)}</span>
+      </button>
     </nav>
 
-    <div class="main">
-      {#if current && help}
-        <section class="card explain">
-          <div class="ex-head">
-            {@render sevIcon(current.severity, 20)}
-            <h2>{current.label}</h2>
-            <span class="muted">{f.count(total)} {status === 'ignored' ? 'ignored' : 'open'}</span>
-          </div>
+    <section class="main" aria-label={current?.label ?? 'All together'}>
+      <header>
+        <h2>{current?.label ?? 'All together'} <span class="num">{f.count(total)}</span></h2>
+        {#if help}
           <p>{help.what}</p>
-          <p class="fix"><Lightbulb size={15} /> <span>{help.fix}</span></p>
+          <p class="fix"><Lightbulb size={18} /> {help.fix}</p>
           {#if kind === 'missing_tags' && suggested}
-            <p class="muted small">Suggestions found for {f.count(suggested)} of the {f.count(items.length)} shown.</p>
+            <p class="muted">Suggestions found for {f.count(suggested)} of the {f.count(items.length)} shown.</p>
           {/if}
-        </section>
-      {/if}
+        {/if}
+      </header>
 
-      <div class="toolbar">
-        {#if items.length}
-          <span class="muted"
-            >{selected.size ? `${f.count(selected.size)} selected` : `${f.count(items.length)} shown`}{items.length < total
-              ? ` of ${f.count(total)}`
-              : ''}:</span
-          >
+      {#if items.length}
+        <div class="acts">
           {#if status === 'open'}
+            {#if kind === 'missing_tags' && !selected.size}
+              <a class="button primary" href={href('review', { kind: 'detail' })}><ListChecks size={16} /> Review the suggestions</a>
+            {/if}
             {#if help?.shopping}
-              <button class="small" onclick={copyShoppingList}><ClipboardList size={14} /> Copy as shopping list</button>
+              <button class="primary" onclick={copyShoppingList}><ClipboardList size={16} /> Copy as shopping list</button>
             {/if}
             {#if help?.quarantine || selected.size}
-              <button class="small" onclick={quarantineTargets}><Archive size={14} /> Quarantine…</button>
+              <button class={{ primary: !help?.shopping && !!help?.quarantine }} onclick={quarantineTargets}><Archive size={16} /> {selected.size ? `Quarantine ${f.count(selected.size)}…` : 'Quarantine…'}</button>
             {/if}
-            <button class="small" disabled={!selected.size && !kind} onclick={ignoreTargets}
-              ><EyeOff size={14} /> {selected.size ? 'Ignore' : `Ignore all ${targets.length}`}</button
+            <button disabled={!selected.size && !kind} onclick={ignoreTargets}
+              ><EyeOff size={16} /> {selected.size ? `Ignore ${f.count(selected.size)}` : targets.length === 1 ? 'Ignore' : `Ignore all ${f.count(targets.length)}`}</button
             >
           {:else}
-            <button class="small" onclick={() => setStatus(targets.map((i) => i.id), 'open')}>Show again</button>
+            <button class="primary" onclick={() => setStatus(targets.map((i) => i.id), 'open')}><Eye size={16} /> Show {selected.size || 'all'} again</button>
           {/if}
-        {/if}
-      </div>
+          {#if selected.size}<span class="muted">{f.count(selected.size)} selected</span><button class="ghost" onclick={() => (selected = new Set())}>Clear</button>{/if}
+        </div>
+      {/if}
 
-      <div class="table-wrap">
-        {#if items.length}
-          <table class="plain">
-            <thead>
-              <tr>
-                <th class="cb">
-                  <input
-                    type="checkbox"
-                    checked={items.length > 0 && selected.size === items.length}
-                    onchange={toggleAll}
-                    aria-label="Select all"
-                  />
-                </th>
-                <th class="cb"><span class="sr-only">Play</span></th>
-                <th>Track</th>
-                <th>{kind === 'missing_tags' ? 'Suggested fix' : 'Problem'}</th>
-                <th>Format</th>
-                <th><span class="sr-only">Actions</span></th>
+      {#if !listed}
+        <Loading />
+      {:else if items.length}
+        <table>
+          <thead class="sr-only">
+            <tr><th>Select</th><th>Song</th><th>{kind === 'missing_tags' ? 'Suggested fix' : 'Problem'}</th><th>Format</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            {#if items.length > 1}
+              <tr class="pickall"><td colspan="5"><label><input type="checkbox" checked={selected.size === items.length} indeterminate={selected.size > 0 && selected.size < items.length} onchange={toggleAll} /> Select all {f.count(items.length)}{items.length < total ? ` shown of ${f.count(total)}` : ''}</label></td></tr>
+            {/if}
+            {#each items as i (i.id)}
+              {@const on = player.track?.id === i.track_id && player.playing}
+              {@const name = i.title || i.filename}
+              <tr class={{ sel: selected.has(i.id) }}>
+                <td class="cb"><label><input type="checkbox" checked={selected.has(i.id)} onchange={() => toggle(i.id)} aria-label="Select {name}" /></label></td>
+                <td class="track">
+                  <div>
+                    <button class="pic" onclick={() => play(asPlaying(i), { list: neighbours })} disabled={i.kind === 'missing_file'} aria-label="{on ? 'Pause' : 'Listen to'} {name}">
+                      <Artwork trackId={i.track_id} size={44} seed={i.artist} radius="var(--radius-sm)" /><span class={['disc', { on }]}><PlayIcon playing={on} size={16} /></span>
+                    </button>
+                    <span class="who" title={i.path}><b class="clip">{name}{#if i.mix}{' '}<i>{i.mix}</i>{/if}</b><span class="clip">{i.artist || 'Unknown artist'}</span></span>
+                  </div>
+                </td>
+                <td class="problem">
+                  {#if i.suggestion}
+                    {@render suggestion(i)}
+                  {:else}
+                    {#if !kind}{@render sevIcon(i.severity, 16)}{/if}
+                    <span>{i.details.text ?? i.kind}</span>
+                    {#if typeof i.details.at === 'number' && i.kind !== 'missing_file' && i.duration_s}
+                      {@const at = i.details.at}
+                      <button class="spot" onclick={() => listenAt(i, at)}>
+                        <MiniWave trackId={i.track_id} width={220} height={28} /><i style:left="{(100 * at) / i.duration_s}%"></i>
+                        <span>Listen there</span>
+                      </button>
+                    {/if}
+                  {/if}
+                </td>
+                <td class="fmt"><FormatBadge ext={i.ext} lossless={null} />{i.bitrate_kbps ? ` ${i.bitrate_kbps} kbps` : ''}</td>
+                <td class="more">
+                  <a class="button icon" href={href('library', { track: i.track_id })} title="Show in the library" aria-label="Show {name} in the library"><PanelRightOpen size={17} /></a>
+                  {#if status === 'open'}
+                    <button class="icon" onclick={() => setStatus([i.id], 'ignored')} title="Ignore" aria-label="Ignore {name}"><EyeOff size={17} /></button>
+                  {:else}
+                    <button class="icon" onclick={() => setStatus([i.id], 'open')} title="Show again" aria-label="Show {name} again"><Eye size={17} /></button>
+                  {/if}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {#each items as i (i.id)}
-                <tr class={{ sel: selected.has(i.id) }}>
-                  <td class="cb">
-                    <input type="checkbox" checked={selected.has(i.id)} onchange={() => toggle(i.id)} aria-label="Select" />
-                  </td>
-                  <td class="cb">
-                    <button
-                      class="icon playbtn"
-                      onclick={() => play(asPlaying(i), { list: neighbours })}
-                      disabled={i.kind === 'missing_file'}
-                      title="Listen"
-                      aria-label="Listen"><PlayIcon playing={player.track?.id === i.track_id && player.playing} size={12} /></button
-                    >
-                  </td>
-                  <td class="track">
-                    <div>{i.artist || '?'} – {i.title || i.filename}{#if i.mix}{' '}<span class="muted">({i.mix})</span>{/if}</div>
-                    <div class="path" title={i.path}>{i.filename}</div>
-                  </td>
-                  <td><div class="problem">
-                    {#if !kind}<span class="kind-ico">{@render sevIcon(i.severity, 14)}</span>{/if}
-                    {#if i.suggestion}
-                      {@render suggestion(i)}
-                    {:else}
-                      <span>{i.details.text ?? i.kind}{#if typeof i.details.at === 'number' && i.kind !== 'missing_file'}{' '}<button class="link" onclick={() => listenAt(i, i.details.at as number)}>Listen there</button>{/if}</span>
-                    {/if}
-                  </div></td>
-                  <td class="nowrap"><FormatBadge ext={i.ext} lossless={null} /> {i.bitrate_kbps ? `${i.bitrate_kbps} kbps` : ''}</td>
-                  <td class="nowrap actions">
-                    <a class="icon-link" href={href('library', { track: i.track_id })} title="Details" aria-label="Details"
-                      ><PanelRightOpen size={15} /></a
-                    >
-                    {#if status === 'open'}
-                      <button class="icon" onclick={() => setStatus([i.id], 'ignored')} title="Ignore" aria-label="Ignore"
-                        ><EyeOff size={15} /></button
-                      >
-                    {:else}
-                      <button class="icon" onclick={() => setStatus([i.id], 'open')} title="Show again" aria-label="Show again"
-                        ><Eye size={15} /></button
-                      >
-                    {/if}
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          {#if items.length < total}
-            <button class="more" disabled={loading} onclick={() => load(true)}>Show more ({f.count(total - items.length)} left)</button>
-          {/if}
-        {:else if !loading}
-          <EmptyState
-            icon={Sparkles}
-            title={status === 'open' ? 'No issues here' : 'Nothing ignored'}
-            text={status === 'open' ? 'Nice. New problems show up here after the next scan or analysis.' : undefined}
-          />
+            {/each}
+          </tbody>
+        </table>
+        {#if items.length < total}
+          <button class="next" disabled={loading} onclick={() => load(true)}>Show more ({f.count(total - items.length)} left)</button>
         {/if}
-      </div>
-    </div>
+      {:else}
+        <EmptyState icon={Sparkles} title="Nothing left here" text="Choose another problem on the left." />
+      {/if}
+    </section>
   </div>
+  {/if}
 </div>
 
 {#snippet fromCopy(c: { track_id: number; artist: string; title: string; mix: string | null })}
@@ -451,193 +462,228 @@
     flex-direction: column;
     height: 100%;
   }
-  .toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-2);
-    color: var(--muted);
+  p {
+    margin: 0;
   }
-  .layout {
-    display: grid;
-    grid-template-columns: 290px minmax(0, 1fr);
-    gap: var(--s-5);
+  .desk {
     flex: 1;
+    display: grid;
+    grid-template-columns: clamp(210px, 19vw, 280px) minmax(0, 1fr);
+    gap: var(--s-8);
     min-height: 0;
   }
-  .groups {
+  nav {
     display: flex;
     flex-direction: column;
-    gap: var(--s-2);
+    gap: var(--s-1);
     overflow: auto;
-    padding-bottom: var(--s-5);
   }
-  .group {
+  nav button {
     display: grid;
-    grid-template-columns: 22px 1fr auto;
-    align-items: center;
-    gap: var(--s-1) var(--s-3);
-    text-align: left;
-    padding: var(--s-4) var(--s-4);
-    border-radius: var(--radius-lg);
+    flex: none;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--s-4);
+    min-height: var(--control-l);
+    padding: 0 var(--s-5);
     background: none;
-    white-space: normal;
-    justify-content: stretch;
+    text-align: left;
+    font-weight: 500;
   }
-  .group:hover:not(:disabled) {
-    background: var(--surface);
+  nav button:hover:not(:disabled) {
+    background: var(--surface-2);
   }
-  .group.active {
+  nav button.on {
     background: var(--accent-row);
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-  .g-ico {
-    display: grid;
-    place-items: center;
-  }
-  .g-name {
     font-weight: 600;
   }
-  .g-n {
-    font-variant-numeric: tabular-nums;
+  nav .num {
     color: var(--muted);
-    font-size: var(--t-2);
   }
-  .g-what {
-    grid-column: 2 / -1;
-    font-size: var(--t-2);
-    font-weight: 400;
+  nav .all {
+    margin-top: var(--s-5);
     color: var(--muted);
-    line-height: 1.35;
   }
   .main {
     display: flex;
     flex-direction: column;
-    min-height: 0;
+    gap: var(--s-6);
     min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 var(--s-2) var(--s-7);
   }
-  .explain {
-    padding: var(--s-5) var(--s-6);
-    margin-bottom: var(--s-4);
-  }
-  .ex-head {
-    display: flex;
-    align-items: center;
-    gap: var(--s-4);
-  }
-  .ex-head h2 {
-    margin: 0;
-  }
-  .explain p {
-    margin: var(--s-3) 0 0;
-  }
-  .fix {
-    display: flex;
-    gap: var(--s-3);
-    align-items: flex-start;
-    color: var(--text);
-    background: var(--surface-2);
-    border-radius: var(--radius);
-    padding: var(--s-3) var(--s-4);
-  }
-  .fix :global(svg) {
-    color: var(--warn);
-    margin-top: var(--s-1);
+  .main > :global(*) {
     flex: none;
   }
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--s-3);
-    min-height: 34px;
-    margin-bottom: var(--s-2);
-    flex-wrap: wrap;
+  header {
+    display: grid;
+    gap: var(--s-4);
+    max-width: 78ch;
   }
-  .table-wrap {
-    overflow: auto;
-    flex: 1;
-    min-height: 0;
+  h2 {
+    margin: 0;
+    font-size: var(--t-6);
+    line-height: 1.15;
+  }
+  h2 .num {
+    font-weight: 400;
+    color: var(--faint);
+  }
+  .fix {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s-4);
+    color: var(--muted);
+  }
+  .fix :global(svg) {
+    margin-top: var(--s-1);
+    color: var(--warn);
+  }
+  .acts {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4);
+    padding: var(--s-4) 0;
+    background: var(--bg);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  td {
+    height: 64px;
+    padding: 0 var(--s-6) 0 0;
+  }
+  .pickall td {
+    height: var(--control);
+    color: var(--muted);
+  }
+  tr:not(.pickall):hover td {
+    background: var(--surface);
+  }
+  tr.sel td,
+  tr.sel:hover td {
+    background: var(--accent-row);
+  }
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-4);
+    min-height: var(--control);
+    padding-left: var(--s-4);
+    cursor: pointer;
   }
   .cb {
     width: 1%;
+    padding-right: var(--s-4);
   }
   .track {
-    max-width: 300px;
-  }
-  td:has(.problem) {
-    min-width: 230px;
+    width: 36%;
+    max-width: 0;
   }
   .track > div {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+  }
+  .who {
+    display: grid;
+    min-width: 0;
+    color: var(--muted);
+  }
+  .who b {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .who i {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .pic {
+    position: relative;
+    flex: none;
+    height: auto;
+    padding: 0;
+    background: none;
+  }
+  .disc {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 0;
+  }
+  tr:hover .pic:enabled .disc,
+  .pic:focus-visible .disc,
+  .disc.on {
+    opacity: 0.88;
+  }
+  .problem > :global(svg) {
+    margin-right: var(--s-3);
+    vertical-align: -3px;
+  }
+  .spot {
+    position: relative;
+    display: block;
+    width: 220px;
+    height: 28px;
+    min-height: 28px;
+    margin: var(--s-3) 0;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+  }
+  .spot > i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--bad-fill);
+  }
+  .spot span {
+    position: absolute;
+    left: calc(100% + var(--s-5));
+    white-space: nowrap;
+    text-decoration: underline;
+  }
+  .fmt {
+    width: 1%;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .more {
+    width: 1%;
+    padding-right: var(--s-3);
     white-space: nowrap;
   }
-  .path {
-    font-size: var(--t-2);
-    color: var(--faint);
-  }
-  .problem {
-    display: flex;
-    gap: var(--s-3);
-    align-items: flex-start;
-  }
-  .kind-ico {
-    margin-top: var(--s-1);
+  .next {
+    align-self: center;
   }
   .suggest {
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: var(--s-1);
   }
   .sugg {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s-1) var(--s-2);
-    font-size: var(--t-2);
-  }
-  .sugg > * {
-    white-space: nowrap;
+    gap: var(--s-1) var(--s-3);
   }
   .sugg :global(svg:first-child) {
+    flex: none;
     color: var(--warn);
   }
   .sugg a {
     display: inline-flex;
     align-items: center;
     gap: var(--s-1);
-  }
-  .nowrap {
-    white-space: nowrap;
-  }
-  .actions {
-    text-align: right;
-    width: 1%;
-  }
-  .actions .icon {
-    width: 26px;
-    height: 26px;
-  }
-  .icon-link {
-    display: inline-grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--radius);
-    color: var(--muted);
-    vertical-align: middle;
-  }
-  .icon-link:hover {
-    background: var(--surface-3);
-    color: var(--text);
-  }
-  tr.sel td {
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-  .playbtn {
-    width: 24px;
-    height: 24px;
-  }
-  .more {
-    margin: var(--s-4) 0;
   }
 </style>

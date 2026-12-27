@@ -18,9 +18,13 @@ export const counts = $state<{
 });
 
 let pending: Promise<void> | null = null;
+let first = true;
 
 export function refreshCounts(): Promise<void> {
   pending ??= (async () => {
+    // The first count after a start matches every playlist (seconds): the page goes first.
+    if (first) await new Promise((r) => setTimeout(r, 1500));
+    first = false;
     try {
       const [s, pl, rv] = await Promise.all([
         api.get<Stats>("/api/stats"),

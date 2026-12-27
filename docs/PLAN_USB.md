@@ -9,7 +9,7 @@ test. Where this plan and D-046 differ (3.1: no `master.db`), D-046 is right.
 > it exactly the same like if it would have been exported with rekordbox."
 
 The user plays on an **XDJ-1000MK2**. On the player they use the **beatgrid** (quantize)
-and the **BPM**. They don't use cue points or hot cues (CLAUDE.md).
+and the **BPM**. Hot cues, memory points and loops follow with M34 (docs/PLAN_CUES.md).
 
 Today (M10) the route is: Cratewise → M3U8 → import into Rekordbox → Rekordbox analyses →
 export to USB. M18 removes the Rekordbox step for playlists built in Cratewise. Rekordbox
@@ -106,7 +106,7 @@ milliseconds, quantize feels wrong. Three sources, in order of preference:
 Other ANLZ content:
 - Waveforms come from Cratewise's own decode, as the existing overview waveform does but
   at Rekordbox's resolutions (mono preview and detail; colour from the 3-band energy).
-- Cues aren't written (not used by the user); song structure (`PSSI`) is skipped.
+- Cues aren't written yet (planned: docs/PLAN_CUES.md); song structure (`PSSI`) is skipped.
 - Optional: copy Rekordbox's own waveforms too, if 3.1 is available.
 
 ## 4. What gets exported

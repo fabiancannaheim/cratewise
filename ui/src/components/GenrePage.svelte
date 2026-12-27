@@ -1,6 +1,7 @@
 <script lang="ts">
   // One genre (PLAN_GENRES.md 7.3): where it sits, its other names, where its tracks
   // come from, the genres below it, small charts and its tracks.
+  import Loading from './Loading.svelte'
   import { Library, Pencil, Play } from '@lucide/svelte'
   import { api, errorText, type Counted, type Track, type TrackPage } from '../lib/api'
   import { genreState, loadGenres, SOURCE_NAMES, type GenreDetail } from '../lib/genres.svelte'
@@ -76,7 +77,7 @@
 </script>
 
 {#if error}
-  <p class="error">{error}</p>
+  <Loading {error} onretry={() => load(id, only)} />
 {:else if detail && node}
   <header class="head">
     <nav class="paths small" aria-label="Where this genre sits">
@@ -162,7 +163,7 @@
     </table>
   </section>
 {:else}
-  <p class="muted">Loading…</p>
+  <Loading />
 {/if}
 
 {#snippet crumb(name: string)}

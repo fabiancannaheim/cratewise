@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from '../components/Loading.svelte'
   import { History as HistoryIcon } from '@lucide/svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import { ask } from '../lib/ask.svelte'
@@ -15,6 +16,7 @@
   let open = $state<string | null>(null)
   let files = $state<BatchFile[]>([])
   let loaded = $state(false)
+  let failed = $state<string | null>(null)
   const STEP = 100
   let shown = $state(STEP) // files of the open action
   let rows = $state<Record<string, number>>({}) // actions shown per month
@@ -51,8 +53,10 @@
         api.get<{ folder: string | null; exists: boolean }>('/api/actions/quarantine'),
       ])
       if (open) await loadFiles(open)
+      failed = null
     } catch (e) {
-      say(errorText(e), true)
+      if (batches.length) say(errorText(e), true)
+      else failed = errorText(e)
     } finally {
       loaded = true
     }
@@ -216,7 +220,9 @@
   {#if group.length > (rows[key] ?? STEP)}<button class="small more" onclick={() => (rows[key] = (rows[key] ?? STEP) + STEP * 5)}>Show more ({f.count(group.length - (rows[key] ?? STEP))} left)</button>{/if}
   </Section>
   {:else}<p class="muted">Nothing of this kind yet.</p>{/each}
-  {:else if loaded}
+  {:else if failed || !loaded}
+    <Loading error={failed} onretry={load} />
+  {:else}
     <EmptyState icon={HistoryIcon} title="Nothing moved yet" text="Files you remove on Duplicates or Issues, or tidy on Folders, are listed here, and you can put them back at any time." />
   {/if}
 </div>

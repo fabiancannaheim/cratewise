@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from '../components/Loading.svelte'
   import { FileSpreadsheet, Heart, LayoutGrid, List, ListMusic, Plus, X } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
@@ -25,12 +26,11 @@
   import Mosaic from '../components/Mosaic.svelte'
   import Section from '../components/Section.svelte'
   import Select from '../components/Select.svelte'
-  import Skeleton from '../components/Skeleton.svelte'
   import PlaylistView from '../components/PlaylistView.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
 
   let all = $state<Playlist[] | null>(null)
-  let listError = $state(false)
+  let listError = $state<string | null>(null)
   const imported = $derived((all ?? []).filter((p) => p.source !== 'own'))
 
   // Many playlists: find by name, order, and a compact list instead of tiles.
@@ -75,10 +75,10 @@
   async function loadImported() {
     try {
       all = await api.get<Playlist[]>('/api/playlists')
-      listError = false
+      listError = null
     } catch (e) {
-      listError = true
-      say(errorText(e), true)
+      if (all) say(errorText(e), true)
+      listError = errorText(e)
     }
   }
 
@@ -395,7 +395,7 @@
       </div>
       </div>
     </Section>
-    {:else if !listError}<Skeleton lines={6} />{/if}
+    {:else}<Loading error={listError} onretry={loadImported} height="92px" rows={5} />{/if}
   {/if}
 </div>
 

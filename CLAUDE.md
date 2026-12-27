@@ -84,7 +84,8 @@ more duplicates"). Don't ask about things that are already decided in these docs
 
 ## Things the user has told us
 
-- They do **not** use cue points, hot cues or memory cues. They use Rekordbox mainly to
+- They have **not** used cue points so far, but want to set hot cues, memory points and loops in
+  Cratewise and have them on the CDJ/XDJ (2026-12-27, docs/PLAN_CUES.md). They use Rekordbox mainly to
   quantize (beatgrids) and get BPM on their CDJs. Rekordbox metadata preservation is
   therefore not a priority.
 - Their library is 10+ years old, disorganized, with many duplicates (MP3 vs lossless,

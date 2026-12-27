@@ -88,6 +88,6 @@
     display: flex;
   }
   .tools button {
-    width: 22px;
+    width: 28px;
   }
 </style>

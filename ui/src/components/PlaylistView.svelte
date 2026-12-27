@@ -1,6 +1,7 @@
 <script lang="ts">
   // One playlist. Your own: OwnPlaylist. Imported: matched against the library (M9, docs/PLAN_V2.md).
   // Left: the song as Spotify has it. Right: your file, with one-click fixes.
+  import Loading from './Loading.svelte'
   import { ArrowLeft, Heart, ListMusic, ClipboardList, Download, FileSpreadsheet, ListPlus, RefreshCw, Usb } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { toast } from '../lib/toast.svelte'
@@ -256,7 +257,7 @@
 <div class="view">
   <button class="ghost back" onclick={onback}><ArrowLeft size={14} /> All playlists</button>
 
-  {#if error}<p class="error">{error}</p>{/if}
+  {#if error && detail}<p class="error" role="alert">{error}</p>{/if}
 
   {#if detail?.source === 'own'}
     <OwnPlaylist {detail} onchange={(d) => (detail = d)} onreload={() => load(id)} ondeleted={onback} />
@@ -446,8 +447,8 @@
         <li class="muted empty">Nothing here.</li>
       {/each}
     </ol>
-  {:else if !error}
-    <p class="muted">Matching with your library…</p>
+  {:else}
+    <Loading {error} onretry={() => load(id)} rows={8} />
   {/if}
 </div>
 

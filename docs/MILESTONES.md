@@ -278,6 +278,14 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [x] Checked before writing; same bytes as real files where we have them.
 - [ ] The XDJ-1000MK2 loads the stick and filters by tag (USER_TESTS 17), after the stick without tags works.
 
+## M34 — Hot cues, memory points and loops (planned, docs/PLAN_CUES.md, D-065; asked for by the user on 2026-12-27)
+
+- [ ] Set, move, name, colour and remove them on a large waveform, by mouse alone and by keyboard alone; undo.
+- [ ] Snapped to the beat within 1 ms of our grid; exact to the millisecond without snapping.
+- [ ] They survive a rescan, a new analysis, a moved file, a restored backup, and resolving duplicates.
+- [ ] The cue lists on the stick are the same bytes Rekordbox writes for the same cues.
+- [ ] XDJ-1000MK2: A to H jump to the right beat with colour and name, loops run. Only after USER_TESTS 2 passed.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

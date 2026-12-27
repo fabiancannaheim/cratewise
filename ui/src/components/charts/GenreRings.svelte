@@ -162,7 +162,7 @@
   button {
     position: relative;
     width: 100%;
-    min-height: 27px;
+    min-height: 28px;
     padding: 0 0 var(--s-2);
     justify-content: space-between;
     font-weight: 400;
