@@ -452,7 +452,7 @@
     min-width: 260px;
   }
   .progress-text .big {
-    font-size: var(--t-4);
+    font-size: var(--t-3);
   }
   .bulk {
     display: flex;
@@ -523,7 +523,7 @@
     font-size: var(--t-2);
   }
   .song {
-    font-size: var(--t-4);
+    font-size: var(--t-3);
     margin-right: var(--s-3);
   }
   .leaves {

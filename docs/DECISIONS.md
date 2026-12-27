@@ -1237,3 +1237,17 @@ Decision:
   report of anyone trying a home-made one on this player.
 - So it is a switch, off at first. First the stick has to work without tags.
 - The file carries a mark of ours, so a stick Rekordbox wrote to is still recognised and refused.
+
+## D-063 UI round 2: calmer pages, a choice of density, Review as questions with a real undo
+2026-12-27 · accepted (the user chose the direction from three working prototypes)
+- **Text and space:** seven sizes instead of eight, body 16 px and nothing under 13. Who wants more rows
+  picks Cozy or Compact (about the old look). One setting for the whole app, kept on this computer like the theme.
+- **Menu:** names and numbers beside the icons, 9 entries instead of 13. No page was removed.
+- **Review:** suggestions with the same answer are one question. The menu counts questions: 37 can be done, 815
+  can't. Unconfirmed web findings are never answered in bulk.
+- **Undo:** every answer stores the rows it touched before and after (`review_answers`, the last 1,000).
+  Undo works after a restart. A song that changed since the answer stays as it is: the newer word wins.
+  Suggestions from the library are stored too, because an answer deletes them for good.
+- **An answer for a group** only touches songs still asked about; another answer may have settled one.
+- `transaction()` can be nested now: an answer and its undo record are saved together or not at all.
+- Left out: answering many recordings at once. Two files with the same best guess still go together.

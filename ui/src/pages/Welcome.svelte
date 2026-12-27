@@ -61,11 +61,11 @@
   }
   h1 {
     margin: 0 0 var(--s-3);
-    font-size: var(--t-8);
+    font-size: var(--t-6);
   }
   .lead {
     margin: 0 0 var(--s-7);
-    font-size: var(--t-5);
+    font-size: var(--t-4);
     color: var(--muted);
   }
   label {
@@ -77,7 +77,7 @@
     margin: var(--s-6) 0 var(--s-7);
     padding: 0 var(--s-7);
     min-height: 40px;
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   ul {
     list-style: none;

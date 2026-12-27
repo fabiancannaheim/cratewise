@@ -23,7 +23,7 @@
   import { href } from '../lib/router.svelte'
   import { prefs, setKeyNotation } from '../lib/prefs.svelte'
   import { toast } from '../lib/toast.svelte'
-  import { toggleTheme, ui } from '../lib/ui.svelte'
+  import { DENSITIES, setDensity, toggleTheme, ui } from '../lib/ui.svelte'
 
   let { onrootschanged }: { onrootschanged: () => void } = $props()
 
@@ -56,7 +56,16 @@
   function jump(id: string) {
     if (id === 'advanced-part') advanced = true
     here = id
+    goal = id
     document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }
+  // Parts above it may still be loading and push it away: it is held until the user moves on.
+  let goal: string | null = null
+  const leave = () => (goal = null)
+  function hold(col: HTMLElement) {
+    const grown = new ResizeObserver(() => goal && document.getElementById(goal)?.scrollIntoView({ block: 'start' }))
+    grown.observe(col)
+    return () => grown.disconnect()
   }
   /** The part at the top of the window is the marked one. */
   function scrolled(e: Event) {
@@ -209,6 +218,11 @@
 {#snippet addFolder()}
   <div class="line"><FolderPicker bind:value={newRoot} /><button disabled={!newRoot.trim()} onclick={addRoot}><FolderPlus size={14} /> Add folder</button></div>
 {/snippet}
+{#snippet density()}
+  <div class="seg" role="group" aria-label="Text and spacing">
+    {#each DENSITIES as d (d)}<button aria-pressed={ui.density === d} onclick={() => setDensity(d)}>{d[0].toUpperCase() + d.slice(1)}</button>{/each}
+  </div>
+{/snippet}
 {#snippet themes()}
   <div class="seg" role="group" aria-label="Theme">
     <button aria-pressed={!ui.light} onclick={() => ui.light && toggleTheme()}>Dark</button>
@@ -282,6 +296,7 @@
   <input id="port" type="number" min="1" max="65535" bind:value={port} onchange={save} />
 {/snippet}
 
+<svelte:window onwheel={leave} onpointerdown={leave} onkeydown={leave} ontouchmove={leave} />
 <div class="page" onscroll={scrolled}>
   <div class="both">
   <nav aria-label="Settings">
@@ -289,7 +304,7 @@
       <a href={href('settings', { to: p.id })} class={{ on: here === p.id }} aria-current={here === p.id ? 'true' : undefined} onclick={(e) => (e.preventDefault(), jump(p.id))}>{p.label}</a>
     {/each}
   </nav>
-  <div class="col">
+  <div class="col" {@attach hold}>
     <PageHeader title="Settings" subtitle="Changes are saved right away." />
 
     {#if failed}
@@ -315,6 +330,7 @@
 
     <section id="display">
       <h2>Display</h2>
+      {@render row('Text and spacing', 'Comfortable reads well at arm’s length; Compact shows the most rows.', density)}
       {@render row('Theme', null, themes)}
       {@render row('Key names', `A minor is shown as ${showKey('8A')}, C major as ${showKey('8B')}.`, notation)}
     </section>
@@ -452,7 +468,7 @@
   }
   h2 {
     margin: 0 0 var(--s-4);
-    font-size: var(--t-6);
+    font-size: var(--t-4);
   }
   header h2 {
     margin: 0;
@@ -474,7 +490,7 @@
   .about h3,
   .about label {
     margin: 0;
-    font-size: var(--t-4);
+    font-size: var(--t-3);
     font-weight: 600;
   }
   .about p {
@@ -560,6 +576,6 @@
     transform: rotate(180deg);
   }
   .files {
-    font-size: var(--t-4);
+    font-size: var(--t-3);
   }
 </style>

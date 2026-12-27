@@ -10,7 +10,7 @@ const tokensOnly = (/** @type {string} */ v) => [...v.matchAll(LENGTH)].every((m
 
 /** @type {[RegExp, (v: string) => boolean, string][]} */
 const RULES = [
-  [/^font-size$/, only(/^(var\(--t-[1-8]\)|inherit)$/), 'use the type scale: var(--t-1) … var(--t-8)'],
+  [/^font-size$/, only(/^(var\(--t-[1-7]\)|inherit)$/), 'use the type scale: var(--t-1) … var(--t-7)'],
   [/^font$/, only(/^inherit$/), 'use font-size, font-weight … with tokens'],
   [/^font-weight$/, only(/^(400|500|600|700|inherit)$/), 'use 400, 500, 600 or 700'],
   [/^(padding|margin|gap|row-gap|column-gap)(-.+)?$/, tokensOnly, 'use the spacing scale: var(--s-1) … var(--s-9)'],

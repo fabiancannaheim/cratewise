@@ -152,7 +152,7 @@
   }
   .centre .big {
     fill: var(--text);
-    font-size: var(--t-6);
+    font-size: var(--t-4);
     font-weight: 700;
   }
 </style>

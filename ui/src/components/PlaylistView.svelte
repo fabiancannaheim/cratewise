@@ -519,7 +519,7 @@
   .placeholder {
     display: grid;
     place-items: center;
-    font-size: var(--t-8);
+    font-size: var(--t-6);
     color: var(--muted);
     background: var(--surface-4);
   }
@@ -532,7 +532,7 @@
     color: var(--muted);
   }
   h1 {
-    font-size: var(--t-7);
+    font-size: var(--t-5);
     margin: var(--s-1) 0 var(--s-2);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -542,14 +542,14 @@
     text-align: right;
   }
   .pct {
-    font-size: var(--t-8);
+    font-size: var(--t-6);
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     color: var(--ok);
   }
   .pct span {
-    font-size: var(--t-5);
+    font-size: var(--t-4);
     margin-left: var(--s-1);
   }
   .summary {

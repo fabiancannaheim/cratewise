@@ -37,6 +37,11 @@ export function num(v: number | null | undefined, digits = 1): string {
 }
 
 /** Energy is stored 0–1 (rank within the library); shown as 0–10. */
+/** Energy in a word: what it feels like next to the rest of the library. */
+export function feel(e: number): string {
+  return e < 0.25 ? 'Calm' : e < 0.5 ? 'Easy' : e < 0.75 ? 'Driving' : 'Intense'
+}
+
 export function energy(v: number | null | undefined): string {
   return v === null || v === undefined ? '' : (v * 10).toFixed(1)
 }

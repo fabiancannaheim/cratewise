@@ -119,6 +119,17 @@ def test_undo_leaves_later_changes_alone(conn: sqlite3.Connection) -> None:
     assert names[a] is None and "Deep House" in names[b] and "Tech House" in names[b]
 
 
+def test_a_song_settled_elsewhere_is_left_alone(conn: sqlite3.Connection) -> None:
+    deep, techno = genre(conn, "Deep House"), genre(conn, "Techno")
+    a, b = add(conn, "a"), add(conn, "b")
+    hint(conn, deep, a)
+    hint(conn, techno, b)
+    assert review.answer_genre(conn, deep, [a, b], []) is not None  # b isn't asked about here
+    names = dict(conn.execute("SELECT id, genre_names FROM tracks").fetchall())
+    assert names == {a: "Deep House", b: None}
+    assert review.answer_genre(conn, deep, [a], []) is None
+
+
 def test_undo_when_the_genre_or_song_is_gone(conn: sqlite3.Connection) -> None:
     mine = genres.create(conn, "Rave Tools")
     gid = mine if isinstance(mine, int) else genre(conn, "Rave Tools")
@@ -237,7 +248,7 @@ def test_api(conn: sqlite3.Connection) -> None:
         ]
         assert c.get("/api/review/questions").json()["last"]["id"] == numbers[1]
         assert post("answer", kind="genre", yes=[a]).status_code == 400
-        assert post("answer", kind="genre", genre_id=999_999, yes=[a]).status_code == 400
+        assert post("answer", kind="genre", genre_id=999_999, yes=[a]).json() == {"answer": None}
         assert post("answer", kind="detail").status_code == 400
         assert post("answer", kind="recording", no=[a]).json() == {"answer": None}
         # A new program start: the answers are still there to take back.

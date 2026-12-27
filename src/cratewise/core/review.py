@@ -227,11 +227,19 @@ def _store(conn: sqlite3.Connection, kind: str, changes: dict[int, Any]) -> int 
 def answer_genre(
     conn: sqlite3.Connection, genre_id: int, yes: Iterable[int], no: Iterable[int]
 ) -> int | None:
-    """These songs are this genre, those aren't. Returns the answer's number, for undo."""
-    good = sorted(set(yes))
-    bad = sorted(set(no) - set(good))
-    ids = good + bad
+    """These songs are this genre, those aren't. Only songs still asked about: another answer
+    may have settled one meanwhile. Returns the answer's number, for undo."""
     with transaction(conn):
+        waiting = {
+            r[0]
+            for r in conn.execute(
+                "SELECT track_id FROM track_genres WHERE genre_id = ? AND status = 'review'",
+                (genre_id,),
+            )
+        }
+        good = sorted(set(yes) & waiting)
+        bad = sorted((set(no) & waiting) - set(good))
+        ids = good + bad
         before, hints = _user_genres(conn, ids), _hints(conn, ids)
         if good:
             genres.set_track_genre(conn, good, genre_id, "accepted")

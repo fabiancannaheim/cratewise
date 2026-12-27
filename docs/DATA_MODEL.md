@@ -326,3 +326,8 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
   quote found on the page, 0.3 = not confirmed).
 - `ai_spending`: one row per question with searches, tokens and dollars. `assumed = 1`: no answer
   came back, so the most it can have cost is booked. Never deleted; the monthly limit adds it up.
+
+## Answers on Review (migration 0016, U9, D-063)
+
+- `review_answers`: one row per answer: `kind` (genre, detail, recording), `changes` (JSON: per track the
+  rows before and after), `undone_at`. The last 1,000 are kept.

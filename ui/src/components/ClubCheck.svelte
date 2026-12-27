@@ -97,7 +97,7 @@
   }
   h2 {
     margin: 0 0 var(--s-4);
-    font-size: var(--t-4);
+    font-size: var(--t-3);
   }
   p {
     display: flex;

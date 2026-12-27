@@ -294,7 +294,7 @@
     background: var(--bg);
   }
   .invite strong {
-    font-size: var(--t-5);
+    font-size: var(--t-4);
     color: var(--text);
   }
   .invite a {

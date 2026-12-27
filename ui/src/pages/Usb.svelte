@@ -310,7 +310,7 @@
   }
   h2 {
     margin: 0 0 var(--s-4);
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   /* The stick stays in view beside a long list of playlists. */
   .stay {
@@ -337,7 +337,7 @@
   }
   h3 {
     margin: var(--s-6) 0 var(--s-4);
-    font-size: var(--t-4);
+    font-size: var(--t-3);
   }
   .go {
     display: flex;
@@ -487,7 +487,7 @@
     display: flex;
     align-items: center;
     gap: var(--s-4);
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   .done :global(svg) {
     color: var(--ok);
@@ -504,7 +504,7 @@
   }
   .facts dd {
     margin: 0;
-    font-size: var(--t-6);
+    font-size: var(--t-4);
     font-variant-numeric: tabular-nums;
   }
 </style>

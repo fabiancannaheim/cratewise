@@ -5,6 +5,7 @@
   import { api, type Track, type TrackPage } from '../lib/api'
   import type { Column } from '../lib/columns'
   import { play, player, type Neighbours } from '../lib/player.svelte'
+  import { ROW as ROWS, ui } from '../lib/ui.svelte'
   import Artwork from './Artwork.svelte'
   import MiniWave from './MiniWave.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
@@ -46,12 +47,13 @@
     onreset?: () => void
   } = $props()
 
-  const ROW = 28
+  const ROW = $derived(ROWS[ui.density])
+  const SCALE = $derived({ comfortable: 1.16, cozy: 1.06, compact: 1 }[ui.density]) // default widths follow the text
   /** More than the sort order narrows the list. */
   const filtered = $derived([...new URLSearchParams(query).keys()].some((k) => k !== 'sort' && k !== 'order'))
   const PAGE = 200
   const OVERSCAN = 15
-  const PLAY_W = 28
+  const PLAY_W = 40
 
   let pages = new Map<number, Track[]>()
   let loading = new Set<number>()
@@ -68,10 +70,10 @@
   let space = $state(0)
   // Title takes the room that is left, until the user sets its width.
   const spare = $derived(
-    widths.title ? 0 : Math.max(0, space - PLAY_W - columns.reduce((s, c) => s + (widths[c.id] ?? c.width), 0)),
+    widths.title ? 0 : Math.max(0, space - PLAY_W - columns.reduce((s, c) => s + (widths[c.id] ?? c.width * SCALE), 0)),
   )
   function width(c: Column): number {
-    return (widths[c.id] ?? c.width) + (c.id === 'title' ? spare : 0)
+    return (widths[c.id] ?? c.width * SCALE) + (c.id === 'title' ? spare : 0)
   }
   const totalWidth = $derived(PLAY_W + columns.reduce((s, c) => s + width(c), 0))
 
@@ -292,7 +294,7 @@
               class={['playbtn', { playing: player.track?.id === t.id && player.playing }]}
               title="Preview"
               onclick={(e) => (e.stopPropagation(), play(t, { list: neighbours }))}
-              ondblclick={(e) => e.stopPropagation()}><PlayIcon playing={player.track?.id === t.id && player.playing} size={12} /></button
+              ondblclick={(e) => e.stopPropagation()}><PlayIcon playing={player.track?.id === t.id && player.playing} size={15} /></button
             >
           </div>
           {#each columns as c (c.id)}
@@ -303,7 +305,7 @@
               title={c.kind ? undefined : c.value(t)}
             >
               {#if c.kind === 'art'}
-                <Artwork trackId={t.id} size={22} seed={t.artist} radius="var(--radius-sm)" />
+                <Artwork trackId={t.id} size={ROW - 10} seed={t.artist} radius="var(--radius-sm)" />
               {:else if c.kind === 'wave'}
                 <MiniWave trackId={t.id} width={w(c) - 12} />
               {:else if c.kind === 'key'}
@@ -353,6 +355,7 @@
     scrollbar-gutter: stable; /* the free width is known before the list has rows */
     height: 100%;
     outline: none;
+    font-size: var(--t-2);
     background: var(--bg);
   }
   .viewport:focus-visible .cursor {
@@ -364,7 +367,7 @@
     top: 0;
     z-index: 2;
     display: flex;
-    height: 28px;
+    height: var(--control);
     background: var(--bg);
     border-bottom: 1px solid var(--border);
   }
@@ -407,7 +410,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    height: 28px;
+    height: var(--row);
     display: flex;
     align-items: center;
     color: var(--muted);
@@ -471,10 +474,12 @@
     justify-content: center;
   }
   .playbtn {
+    width: 100%;
+    height: 100%;
     min-height: 0;
     border: none;
     background: none;
-    padding: 0 var(--s-2);
+    padding: 0;
     color: var(--muted);
     font-size: var(--t-2);
     visibility: hidden;

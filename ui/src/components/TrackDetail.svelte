@@ -399,7 +399,7 @@
     grid-template-columns: 208px minmax(260px, 1fr) minmax(0, 2.1fr);
     grid-template-rows: 92px minmax(0, 1fr);
     gap: var(--s-5) var(--s-7);
-    height: 324px;
+    height: clamp(324px, 44vh, 392px);
     padding: var(--s-6) var(--s-6) 0;
     background: var(--surface-2);
     border-top: 1px solid var(--border-strong);
@@ -429,7 +429,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--s-6);
-    padding-right: var(--s-6);
+    padding-right: var(--s-8);
   }
   .clock {
     width: 108px;
@@ -438,7 +438,7 @@
     gap: var(--s-1);
   }
   .clock strong {
-    font-size: var(--t-6);
+    font-size: var(--t-4);
     font-weight: 600;
     line-height: 1.1;
   }
@@ -457,7 +457,7 @@
   }
   h2 {
     margin: 0;
-    font-size: var(--t-7);
+    font-size: var(--t-5);
     font-weight: 700;
     letter-spacing: -0.012em;
     line-height: 1.12;
@@ -470,7 +470,7 @@
   }
   .who p {
     margin: var(--s-2) 0 0;
-    font-size: var(--t-4);
+    font-size: var(--t-3);
     color: var(--muted);
   }
   .big {
@@ -484,7 +484,7 @@
   }
   .big dd {
     margin: 0;
-    font-size: var(--t-7);
+    font-size: var(--t-5);
     font-weight: 600;
     line-height: 1.15;
   }
@@ -675,7 +675,7 @@
       gap: var(--s-6);
     }
     .big dd {
-      font-size: var(--t-6);
+      font-size: var(--t-4);
     }
   }
 </style>

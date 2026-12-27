@@ -6,9 +6,14 @@ width. Keyboard friendly.
 
 ## Navigation
 
-A rail on the left: Library, Overview, Playlists, USB, Genres · Duplicates, Issues, Review,
-Folders (tidy), History · Jobs, Settings, command palette, theme. Counts show what waits; a running job shows
-its progress there. Look, tokens and rules: `ui/src/app.css` and D-044.
+A menu on the left (U8, D-063): Library, Playlists, USB stick, Review, **Clean up** (Duplicates, Issues,
+Folders), Overview, Genres · **Activity** (Jobs, History), Settings, Find (command palette), theme. Clean up
+and Activity unfold when one of their pages is open. Numbers show what waits; Review counts questions, not
+songs. A running job shows its progress at Activity.
+
+Look, tokens and rules: `ui/src/app.css` and D-044. **Seven text sizes** (13 to 52 px) and **three densities**
+(Settings → Text and spacing: Comfortable, Cozy, Compact; also in the palette). They set text, rows
+(52 / 42 / 32 px) and click targets (36 / 32 / 28 px) everywhere; `ui.density` in `lib/ui.svelte.ts`.
 
 The player bar at the bottom appears while something is loaded and steps aside when the
 Library's deck shows the same track. Keys: Space play / pause, ← / → 10 s (Shift: 30 s).
@@ -93,9 +98,9 @@ binary locations (ffmpeg/fpcalc, detected versions), DB/log locations, port.
 Every page must work with thousands of rows. Check with `npm run demo:big`, then
 `npm run shots -- --big --pages bigreview,biggenres,bigplaylists`.
 
-- Different kinds of things: **tabs** with counts (Review: Details, Genres, Recordings; History).
+- Different kinds of things: **tabs** with counts (History).
 - Groups: **`Section.svelte`**, folds and remembers it (Playlists, USB, History per month, Set flow).
-- Many groups with many rows: a **list beside the rows** (Issues, Review → Genres, Settings).
+- Many groups with many rows: a **list beside the rows** (Issues, Settings).
 - More than about 10 entries: a search box. More than about 50 rows: "Show more".
 - Filters and bulk buttons don't scroll away.
 
@@ -187,7 +192,7 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   (show / only this / leave out / no genre / tag contains), **Genre…** for a selection (G).
 - **Drawer → Details:** genre chips (× = not this genre), + Genre, tempo suggestions
   with Yes / No, "Not:" list with take-back, the tag text.
-- **Review:** genre suggestions grouped by genre, Yes / No (to all).
+- **Review:** one question per genre, for all its songs (see Review below).
 
 ## Identify online (M12, D-038)
 
@@ -195,9 +200,8 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   sends; the AcoustID keys (password fields; "saved in the system password store", never
   shown again; Remove); counts (identified, to check, not found, failed, not tried);
   **Identify new tracks** / **Look up all again**; "What was sent" (the request log).
-- **Review → "Is this the right recording?":** the file(s), why it's not certain, the
-  candidate recordings (MusicBrainz links, length, match %), **This one** / **None of
-  these**; files with the same best guess answer together.
+- **Review → "Which recording is this?":** the candidates side by side (match %, length, link),
+  what differs from the file in colour; files with the same best guess answer together.
 - **Drawer → Found online:** the recording and release (links), how it was found,
   **Not this recording**, **Look up again**, or why nothing was found.
 - **Library:** right-click → **Identify online** for the selection. Palette: "Identify new
@@ -210,8 +214,22 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   (back to the tag). "Also for the N other copies" is on by default.
 - **Library:** select tracks → **Edit…** (or E): set one detail, leave it empty, or use
   the tag again.
-- **Review page** (sidebar, blue count): one card per track with the suggestions (now →
-  suggested, from where), Accept / reject, Accept all.
+- **Review:** see the next section.
 - **Settings → Your edits and found details:** values per source, Forget / Remove all.
 - **Settings → Music folders → "Switch…":** other folders take the place of one; says what comes along
   before it starts, and how many tracks kept their answers afterwards (D-057).
+
+## Review (U9, D-063)
+
+One question at a time, by ear and by key. A question is often for many songs with the same answer.
+
+- **Start page:** how many questions, about how long, by kind; **Start** (Enter); "See all as a list" to
+  scan and answer without opening; "Suggest genres"; undo of the last answer, also after a restart.
+- **A question:** large cover and waveform, now → suggested, the reason in plain words. Y yes, N no,
+  S later, Space listen, ← → another song of the group, Z undo, Esc back. While music plays, the next
+  song goes on playing from its middle.
+- **Take some out** (T): all covers of the group; X takes out what doesn't belong, Enter answers for all:
+  "Yes to 89, no to 3". **One by one** (O): the same group song by song; single details can be unticked.
+- What the web search couldn't confirm is only asked song by song, with its page and quote.
+- **Links:** `#/review?kind=genre|detail|recording`, `?field=label`, `?track=12`.
+- Code: `lib/review.svelte.ts` (questions, answers in order, undo), `components/review/`, `core/review.py`.

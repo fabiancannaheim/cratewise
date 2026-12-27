@@ -102,7 +102,7 @@
     </div>
   {:else if id.state === 'review'}
     <p class="small">Not certain: {id.reason}</p>
-    <a class="button small" href={href('review', { tab: 'recordings' })}>Answer on Review</a>
+    <a class="button small" href={href('review', { kind: 'recording', track: trackId })}>Answer on Review</a>
   {:else}
     <p class="small muted">
       {#if id.state === 'failed'}The lookup failed: {id.reason} It's tried again next time.{:else}{id.reason}{/if}

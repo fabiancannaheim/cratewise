@@ -58,7 +58,7 @@
   }
   h2 {
     margin: 0;
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   h2 button {
     display: inline-flex;

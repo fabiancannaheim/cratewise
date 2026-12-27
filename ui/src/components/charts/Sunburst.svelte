@@ -355,7 +355,7 @@
   .cname {
     fill: var(--text);
     font-weight: 700;
-    font-size: var(--t-4);
+    font-size: var(--t-3);
   }
   .ccount,
   .chint {

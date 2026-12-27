@@ -99,7 +99,7 @@
     margin: 0;
   }
   .big {
-    font-size: var(--t-5);
+    font-size: var(--t-4);
     font-weight: 600;
   }
   p {
