@@ -2,7 +2,7 @@
   // One playlist the user made (M22): play it, put it in order, take tracks out.
   // Ordering uses pointer events: the desktop window keeps the browser's own drag and drop
   // for files. With the keyboard: focus the grip, then arrow up / down.
-  import { Download, GripVertical, ListMusic, Pencil, Trash2, Usb, X } from '@lucide/svelte'
+  import { Download, GripVertical, ListMusic, Pencil, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
   import { api, download, errorText, type MatchedItem, type PlaylistDetail } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
@@ -20,6 +20,7 @@
   import KeyChip from './KeyChip.svelte'
   import Mosaic from './Mosaic.svelte'
   import Section from './Section.svelte'
+  import SuggestOrder from './SuggestOrder.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import ChartCard from './charts/ChartCard.svelte'
   import SetFlow from './charts/SetFlow.svelte'
@@ -39,6 +40,7 @@
   const ROW = 44
   let list: HTMLOListElement | undefined = $state()
   let saving = $state(false)
+  let suggesting = $state(false)
   let find = $state('')
   const fits = (it: MatchedItem) => `${it.artist ?? ''} ${it.title ?? ''} ${it.mix ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())
   let from = $state<number | null>(null) // the row being dragged
@@ -90,6 +92,27 @@
     const [x] = order.splice(a, 1)
     order.splice(b > a ? b - 1 : b, 0, x)
     return arrange(order)
+  }
+
+  /** Take over a suggested order. Undo puts back the one before. */
+  async function reorder(positions: number[]) {
+    const back = positions.map((_, i) => positions.indexOf(i))
+    const id = detail.id
+    const order = (d: PlaylistDetail) => JSON.stringify(d.items.map((it) => [it.match.track?.id, it.artist, it.title]))
+    if (!(await arrange(positions))) return
+    const saved = order(detail)
+    const undo = async () => {
+      try {
+        // By then the page may show another playlist, or this one was changed again.
+        const now = await api.get<PlaylistDetail>(`/api/playlists/${id}`)
+        if (order(now) !== saved) return toast('The playlist changed in the meantime, so its order stays as it is now.')
+        await api.put(`/api/playlists/${id}/tracks`, { positions: back, expected: back.length })
+      } catch (e) {
+        toast(errorText(e), { tone: 'error' })
+      }
+      onreload()
+    }
+    toast('New order saved.', { timeout: 12000, action: { label: 'Undo', run: undo } })
   }
 
   function grab(e: PointerEvent, i: number) {
@@ -190,11 +213,13 @@
       <button class="primary" disabled={!here.length} onclick={() => start(here[0])}><PlayIcon playing={false} size={13} /> Play</button>
       <button disabled={!here.length} onclick={() => exportToUsb([detail.id])}><Usb size={15} /> Export to USB…</button>
       <button disabled={!here.length} onclick={exportM3u8} title="An M3U8 playlist file with your files in this order"><Download size={15} /> Export for Rekordbox</button>
+      <button disabled={here.length < 3 || here.length > 1000} onclick={() => (suggesting = true)}><WandSparkles size={14} /> Suggest an order…</button>
       <button onclick={rename}><Pencil size={14} /> Rename…</button>
       <button class="icon" onclick={destroy} title="Delete the playlist" aria-label="Delete the playlist"><Trash2 size={15} /></button>
     </div>
   </div>
 </header>
+{#if suggesting}<SuggestOrder {detail} onuse={(p) => ((suggesting = false), reorder(p))} onclose={() => (suggesting = false)} />{/if}
 
 {#if here.length}{#key detail.id}<div class="check"><ClubCheck playlists={[detail.id]} /></div>{/key}{/if}
 

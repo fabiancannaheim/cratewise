@@ -494,4 +494,7 @@ export type MissingRow = {
   bandcamp: string
   other_version: string | null
 }
+/** How well neighbouring tracks go together, in one order (M32). */
+export type OrderQuality = { key_clashes: number; tempo_jumps: number; artist_repeats: number; energy_step: number | null }
+export type SuggestedOrder = { positions: number[]; before: OrderQuality; after: OrderQuality }
 export type PlaylistDetail = Playlist & { items: MatchedItem[]; counts: MatchCounts }

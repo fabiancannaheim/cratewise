@@ -103,7 +103,10 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M20 Club check | ◐ built (D-055), without clicks; USER_TESTS 13 |
 | M25 Pages for big libraries | ◐ merged; waiting for the user's look (USER_TESTS 14) |
 | M26 Switch the music folder | ◐ built (D-057); USER_TESTS 15 |
+| M32 Suggested order | ◐ built (D-061); USER_TESTS 16 |
+| M33 Tags on the USB stick | ◐ built, off by default (D-062); USER_TESTS 17, after the stick without tags works |
 | M21 Upgrade loop | ☐ |
+| M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 
 ## Reminders: the user still has to test
 

@@ -66,7 +66,7 @@ Spotify. Not necessarily a programmer.
 | 3c | Better files (accepted, docs/PLAN_UPGRADE.md, D-041) | M19 proof you can see and hear (cutoff, confidence, spectrogram, "listen above the cutoff", A/B); M20 club check (cut-off downloads, bass lost in mono, clicks, dropouts, long silences, quiet tracks; "check this playlist"); M21 upgrade loop (spot the bought file, same recording?, really better?, swap into playlists, quarantine the old one, before/after), after the whole Enrich plan |
 | 4 | Flow | Inbox folder workflow (rename, tag, dedupe, file), tag writing, Rekordbox XML playlist export (smart playlists by genre/mood/BPM) |
 | 5 | Connect | Beatport/Bandcamp shopping list, further integrations (Discogs/MusicBrainz moved to version 3; writing the repaired tags is version 4) |
-| 6 | Play | Set builder (next-track suggestions by BPM, Camelot key, energy, mood), backup/USB sync helper |
+| 6 | Play | Set builder (M32 suggests an order for a playlist, D-061; next-track suggestions open), backup/USB sync helper |
 
 Each roadmap item must be addable as a plugin or new module **without changing the core
 data model in breaking ways**. Design version 1 with that in mind (see ARCHITECTURE.md).

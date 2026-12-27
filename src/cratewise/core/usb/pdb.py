@@ -103,14 +103,14 @@ def _pad4(b: bytes) -> bytes:
 LONG = (0x40, 0x90)  # first byte of the long forms
 
 
-def _aligned(at: int, string: bytes) -> bytes:
+def aligned(at: int, string: bytes) -> bytes:
     """The string with the zeros that go before it when it follows `at` bytes of its row. A
     long string (over 126 letters, or any letter outside ASCII) has to start on a multiple of
     4: players read it in steps of 4 bytes and freeze on others (D-060). Rows start on one."""
     return b"\0" * (-at % 4) + string if string[0] in LONG else string
 
 
-def _room(fixed: int, strings: Sequence[bytes]) -> int:
+def row_room(fixed: int, strings: Sequence[bytes]) -> int:
     """How many bytes a track, artist or album row takes at least: the fixed part and every
     string in steps of 4, and 4 more. True for all 7,000 such rows of the real exports looked
     at. A track without any text gets 224, and shorter ones are known to crash players."""
@@ -202,28 +202,28 @@ def track_row(t: Track) -> RowFn:
         offsets = []
         base = 0x5E + 2 * len(strings)
         for s in strings:
-            string = _aligned(base + len(body), dsql(s))
+            string = aligned(base + len(body), dsql(s))
             body += string
             offsets.append(base + len(body) - len(dsql(s)))
         row = head + struct.pack("<21H", *offsets) + body
-        return row.ljust(_room(base, [dsql(s) for s in strings]), b"\0")
+        return row.ljust(row_room(base, [dsql(s) for s in strings]), b"\0")
 
     return build
 
 
 def artist_row(id_: int, name: str) -> RowFn:
-    s = _aligned(10, dsql(name))
+    s = aligned(10, dsql(name))
     at = 10 + len(s) - len(dsql(name))
-    room = _room(10, [dsql(name)])
+    room = row_room(10, [dsql(name)])
     return lambda index: (struct.pack("<HHIBB", 0x60, index * 0x20, id_, 3, at) + s).ljust(
         room, b"\0"
     )
 
 
 def album_row(id_: int, name: str, artist_id: int = 0) -> RowFn:
-    s = _aligned(0x16, dsql(name))
+    s = aligned(0x16, dsql(name))
     at = 0x16 + len(s) - len(dsql(name))
-    room = _room(0x16, [dsql(name)])
+    room = row_room(0x16, [dsql(name)])
     return lambda index: (
         struct.pack("<HHIIIIBB", 0x80, index * 0x20, 0, artist_id, id_, 0, 3, at) + s
     ).ljust(room, b"\0")
@@ -319,7 +319,9 @@ def _header(index: int, type_: int, next_page: int, seq: int, flags: int) -> byt
     return p
 
 
-def _data_page(index: int, type_: int, next_page: int, seq: int, page: _Page) -> bytes:
+def _data_page(
+    index: int, type_: int, next_page: int, seq: int, page: _Page, at_once: bool
+) -> bytes:
     """Rekordbox notes which rows of a page it wrote last: how many, the first one's number,
     and a bit for each. The fixed tables were written in one go, the others row by row."""
     p = _header(index, type_, next_page, seq, 0x24)
@@ -327,7 +329,7 @@ def _data_page(index: int, type_: int, next_page: int, seq: int, page: _Page) ->
     rc = n | (n << 13)
     p[0x18:0x1B] = rc.to_bytes(3, "little")
     free = PAGE - HEAP - page.used - (((n - 1) // 16 + 1) * 4 + 2 * n)
-    first_new = 0 if type_ in FIXED else n - 1
+    first_new = 0 if at_once else n - 1
     struct.pack_into("<HHHHHH", p, 0x1C, free, page.used, n - first_new, first_new, 0, 0)
     pos = HEAP
     for row in page.rows:
@@ -357,6 +359,46 @@ def _index_page(index: int, type_: int, next_page: int, first_data: int | None) 
 
 
 # ---------------------------------------------------------------------- the database
+
+
+def build(count: int, rows: dict[int, Sequence[RowFn]], fixed: Sequence[int]) -> bytes:
+    """A database file with tables 0 to `count` - 1. The `fixed` ones are written first."""
+    filled = {t: _fill(rows.get(t, ())) for t in range(count)}
+    # Pages 2t+1 (index) and 2t+2 (first data page, or the table's empty page). The fixed
+    # tables come first, as in Rekordbox: they get the empty pages 41 to 45 and the lowest
+    # sequence numbers. Everything else goes after that.
+    nxt = 2 * count + 1
+    data_pages: dict[int, list[int]] = {}
+    empty: dict[int, int] = {}
+    order = [*fixed, *(t for t in range(count) if t not in fixed)]
+    for t in order:
+        data_pages[t] = []
+        empty[t] = 2 * t + 2
+        for k in range(len(filled[t])):
+            data_pages[t].append(nxt if k else 2 * t + 2)
+            nxt += bool(k)
+        if filled[t]:
+            empty[t] = nxt
+            nxt += 1
+    file_pages = max([2 * count - 1] + [p for ps in data_pages.values() for p in ps]) + 1
+    out = [bytes(PAGE)] * file_pages
+    seq = 0
+    for t in order:
+        idx = 2 * t + 1
+        dps = data_pages[t]
+        out[idx] = _index_page(idx, t, dps[0] if dps else empty[t], dps[0] if dps else None)
+        for k, (pno, page) in enumerate(zip(dps, filled[t], strict=True)):
+            follow = dps[k + 1] if k + 1 < len(dps) else empty[t]
+            seq += 1
+            out[pno] = _data_page(pno, t, follow, seq, page, t in fixed)
+    header = bytearray(PAGE)
+    struct.pack_into("<IIIIIII", header, 0, 0, PAGE, count, nxt, 5, seq + 4, 0)
+    for t in range(count):
+        dps = data_pages[t]
+        last = dps[-1] if dps else 2 * t + 1
+        struct.pack_into("<IIII", header, 0x1C + 16 * t, t, empty[t], 2 * t + 1, last)
+    out[0] = bytes(header)
+    return b"".join(out)
 
 
 @dataclass
@@ -391,43 +433,7 @@ class Database:
         }
 
     def build(self) -> bytes:
-        rows = self.tables()
-        filled = {t: _fill(rows.get(t, ())) for t in range(NUM_TABLES)}
-        # Pages 2t+1 (index) and 2t+2 (first data page, or the table's empty page). The fixed
-        # tables come first, as in Rekordbox: they get the empty pages 41 to 45 and the lowest
-        # sequence numbers. Everything else goes after that.
-        nxt = 2 * NUM_TABLES + 1
-        data_pages: dict[int, list[int]] = {}
-        empty: dict[int, int] = {}
-        order = [*FIXED, *(t for t in range(NUM_TABLES) if t not in FIXED)]
-        for t in order:
-            data_pages[t] = []
-            empty[t] = 2 * t + 2
-            for k in range(len(filled[t])):
-                data_pages[t].append(nxt if k else 2 * t + 2)
-                nxt += bool(k)
-            if filled[t]:
-                empty[t] = nxt
-                nxt += 1
-        file_pages = max([2 * NUM_TABLES] + [p for ps in data_pages.values() for p in ps]) + 1
-        out = [bytes(PAGE)] * file_pages
-        seq = 0
-        for t in order:
-            idx = 2 * t + 1
-            dps = data_pages[t]
-            out[idx] = _index_page(idx, t, dps[0] if dps else empty[t], dps[0] if dps else None)
-            for k, (pno, page) in enumerate(zip(dps, filled[t], strict=True)):
-                follow = dps[k + 1] if k + 1 < len(dps) else empty[t]
-                seq += 1
-                out[pno] = _data_page(pno, t, follow, seq, page)
-        header = bytearray(PAGE)
-        struct.pack_into("<IIIIIII", header, 0, 0, PAGE, NUM_TABLES, nxt, 5, seq + 4, 0)
-        for t in range(NUM_TABLES):
-            dps = data_pages[t]
-            last = dps[-1] if dps else 2 * t + 1
-            struct.pack_into("<IIII", header, 0x1C + 16 * t, t, empty[t], 2 * t + 1, last)
-        out[0] = bytes(header)
-        return b"".join(out)
+        return build(NUM_TABLES, self.tables(), FIXED)
 
 
 # ---------------------------------------------------------------------- reading
@@ -493,18 +499,17 @@ def _cramped(data: bytes) -> list[int]:
             if n + 1 < len(starts):
                 end = min(end, starts[n + 1][0])
             sizes = [bytes(_string_size(row, at)) for at in _strings_at(t, row)]
-            if end - pos < _room(fixed, sizes):
+            if end - pos < row_room(fixed, sizes):
                 out.append(t)
                 break
     return out
 
 
-def problems(data: bytes) -> list[str]:
-    """What in a finished database breaks the rules that real Rekordbox exports keep. Players
-    don't check, they crash. Calibrated on real exports (scripts/check_export.py)."""
+def page_problems(data: bytes, count: int) -> list[str]:
+    """Faults in how the pages hang together, for either database."""
     out: list[str] = []
     page_len, num = struct.unpack_from("<II", data, 4)
-    if page_len != PAGE or num != NUM_TABLES or len(data) % PAGE:
+    if page_len != PAGE or num != count or len(data) % PAGE:
         return ["wrong page size or number of tables"]
     next_unused = struct.unpack_from("<I", data, 12)[0]
     for t in range(num):
@@ -532,7 +537,13 @@ def problems(data: bytes) -> list[str]:
                     out.append(f"table {t}: no room to go on")
                 break
             index = follow
-    if out:
+    return out
+
+
+def problems(data: bytes) -> list[str]:
+    """What in a finished database breaks the rules that real Rekordbox exports keep. Players
+    don't check, they crash. Calibrated on real exports (scripts/check_export.py)."""
+    if out := page_problems(data, NUM_TABLES):
         return out
     rows = {t: [r for _pos, r in found] for t, found in read_rows(data).items()}
     for t, places in read_rows(data).items():

@@ -39,7 +39,14 @@ export interface UsbResult {
   missing: number
 }
 
-export const usb = $state({ picked: [] as number[] })
+const TAGS_KEY = 'cratewise.usb.tags'
+
+export const usb = $state({ picked: [] as number[], tags: localStorage.getItem(TAGS_KEY) === '1' })
+
+export function setTags(on: boolean): void {
+  usb.tags = on
+  localStorage.setItem(TAGS_KEY, on ? '1' : '0')
+}
 
 /** Open the USB page, with these playlists ticked as well. */
 export function exportToUsb(playlists: number[] = []): void {

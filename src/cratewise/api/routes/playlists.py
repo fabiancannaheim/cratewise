@@ -20,7 +20,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import club, own_playlists, playlist_export, playlist_match, playlists, spotify
+from cratewise.core import (
+    club,
+    own_playlists,
+    playlist_export,
+    playlist_match,
+    playlists,
+    set_order,
+    spotify,
+)
 from cratewise.core.usb import library
 
 router = APIRouter(prefix="/api", tags=["playlists"])
@@ -189,6 +197,13 @@ class Arrange(BaseModel):
     expected: int  # how many entries the page showed
 
 
+class SuggestOrder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    shape: set_order.Shape = "smooth"
+    keep_first: bool = False
+    keep_last: bool = False
+
+
 @contextmanager
 def _friendly() -> Iterator[None]:
     try:
@@ -249,6 +264,17 @@ def playlist_arrange(
     with _friendly():
         own_playlists.arrange(conn, playlist_id, body.positions, body.expected)
     return playlist_get(playlist_id, conn)
+
+
+@router.post("/playlists/{playlist_id}/suggest-order")
+def playlist_suggest_order(
+    playlist_id: int, body: Annotated[SuggestOrder, Body()], conn: Conn
+) -> dict[str, Any]:
+    """An order that mixes better (M32). Nothing is changed until the page saves it."""
+    with _friendly():
+        return own_playlists.suggest_order(
+            conn, playlist_id, body.shape, body.keep_first, body.keep_last
+        )
 
 
 @router.get("/playlists/{playlist_id}")

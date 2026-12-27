@@ -140,7 +140,7 @@ def test_rows_get_the_room_rekordbox_gives_them(monkeypatch: pytest.MonkeyPatch)
     empty = pdb.track_row(pdb.Track(1, "", "", "", ""))(0)
     assert len(empty) == 224  # shorter ones are known to crash players
     assert pdb.problems(_database(3).build()) == []
-    monkeypatch.setattr(pdb, "_room", lambda _fixed, _strings: 0)
+    monkeypatch.setattr(pdb, "row_room", lambda _fixed, _strings: 0)
     packed = _database(3).build()
     monkeypatch.undo()
     assert [p[:8] for p in pdb.problems(packed)] == ["table 0:", "table 2:"]  # no albums in it

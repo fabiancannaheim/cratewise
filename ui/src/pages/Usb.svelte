@@ -6,7 +6,7 @@
   import { api, errorText, type Job, type Playlist } from '../lib/api'
   import { bytes, count, plural } from '../lib/format'
   import { ACTIVE, eta, jobState } from '../lib/jobs.svelte'
-  import { usb, usbSummary, type Stick, type UsbPreview, type UsbResult } from '../lib/usb.svelte'
+  import { setTags, usb, usbSummary, type Stick, type UsbPreview, type UsbResult } from '../lib/usb.svelte'
   import ClubCheck from '../components/ClubCheck.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import PageHeader from '../components/PageHeader.svelte'
@@ -89,7 +89,7 @@
     try {
       const j = await api.post<Job>('/api/jobs', {
         kind: 'usb_export',
-        params: { stick: stick.path, stick_id: stick.id, playlists: usb.picked },
+        params: { stick: stick.path, stick_id: stick.id, playlists: usb.picked, tags: usb.tags },
       })
       jobId = j.id
     } catch (e) {
@@ -277,6 +277,10 @@
       {/if}
       {#if usb.picked.length}<ClubCheck playlists={usb.picked} auto />{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
+          <label class="tags">
+            <input type="checkbox" checked={usb.tags} onchange={(e) => setTags(e.currentTarget.checked)} />
+            <span>With tags <span class="muted small">Genre, mood, time of day and set role, for the Track Filter on the player. Nobody has tried this on a player yet: export without tags first, and see that the stick works.</span></span>
+          </label>
           <div class="go">
             <button class="primary" disabled={!ready} onclick={start}>{preview?.tracks ? `Export ${plural(preview.tracks, 'track')}` : 'Export'}</button>
             {#if stick && !usb.picked.length}<span class="muted">Tick a playlist first.</span>{/if}
@@ -294,6 +298,15 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--s-6);
     align-items: start;
+  }
+  .tags {
+    display: flex;
+    gap: var(--s-3);
+    align-items: baseline;
+    margin-top: var(--s-5);
+  }
+  .tags .muted {
+    display: block;
   }
   h2 {
     margin: 0 0 var(--s-4);

@@ -266,6 +266,18 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [x] Music files are only read (tested: contents and dates unchanged). Switching back works.
 - [ ] The user has switched from the test copy to the real library.
 
+## M32 — A suggested order for playlists (D-061; asked for by the user on 2026-12-27)
+
+- [x] Own playlists: "Suggest an order…" with four shapes; first and last track can stay.
+- [x] Before and after in numbers, the set flow and the list; nothing saved without a click; undo.
+- [ ] The user tried it on a playlist they know and would play it like that (USER_TESTS 16).
+
+## M33 — Tags on the USB stick (D-062; asked for by the user on 2026-12-27)
+
+- [x] Genre, mood, time of day and set role as "My Tag"; a switch on the USB page, off by default.
+- [x] Checked before writing; same bytes as real files where we have them.
+- [ ] The XDJ-1000MK2 loads the stick and filters by tag (USER_TESTS 17), after the stick without tags works.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;

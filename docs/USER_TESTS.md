@@ -71,3 +71,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 15. **Switch to the real library**, when you are ready: Settings → Music folders → "Switch…" beside the
     test copy, choose your real folders. The message says how many tracks kept their answers. Look at
     one track you answered on the test copy: is its genre still there?
+16. **A suggested order.** Open one of your own playlists → "Suggest an order…" → Peak. Would you play it
+    like that? Which transition is wrong, and why? Undo puts the old order back.
+17. **Tags on the stick, only after a stick without tags works.** USB → tick "With tags" → export. On the
+    player: hold TRACK FILTER for over a second. Are the tags there, and does choosing one filter the list?
