@@ -30,6 +30,7 @@
   import Friends from './pages/Friends.svelte'
   import Friend from './pages/Friend.svelte'
   import Share from './pages/Share.svelte'
+  import Shopping from './pages/Shopping.svelte'
   import AskDialog from './components/AskDialog.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
@@ -91,7 +92,7 @@
       </div>
     {:else if roots === null}
       <div class="page"><Loading rows={8} /></div>
-    {:else if roots.length === 0 && !['settings', 'playlists', 'friends', 'friend'].includes(route.page)}
+    {:else if roots.length === 0 && !['settings', 'playlists', 'friends', 'friend', 'shopping'].includes(route.page)}
       <Welcome onadded={loadRoots} />
     {:else if route.page === 'library'}
       <Library />
@@ -125,6 +126,8 @@
       <Friends />
     {:else if route.page === 'friend'}
       <Friend />
+    {:else if route.page === 'shopping'}
+      <Shopping />
     {:else if route.page === 'share'}
       <Share />
     {:else}

@@ -1,6 +1,6 @@
 # Plan: share my library with friends (M35)
 
-Status: **accepted** (2026-12-27, D-070). F1 to F5 are built. Asked for by the user.
+Status: **accepted** (2026-12-27, D-070). F1 to F6 are built. Asked for by the user.
 Only facts about songs are shared, never audio.
 
 ## 1. What the user gets
@@ -116,7 +116,7 @@ belong to other tables and other addresses.
 | F3 | Friends page and a friend's library | 50,000 songs scroll, search and sort as fast as my own |
 | F4 | "Share my library" with preview, send and open a file | two installs exchange a file both ways |
 | F5 | Shared folder: update, look, stop | the same by folder; stopping removes the file |
-| F6 | Compare and shopping list | 50,000 against 50,000 runs in the background; time measured and written down |
+| F6 | Compare and shopping list | 50,000 against 50,000 runs in the background; time measured and written down: 24 s on the user's PC, other pages waited 0.15 s at most |
 
 One pull request per step or two; F4 is the first that is useful to the user.
 

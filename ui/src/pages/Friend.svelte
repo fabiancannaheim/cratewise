@@ -1,10 +1,12 @@
 <script lang="ts">
   // A friend's library: search, filter and sort it like the own one, but only to look at.
-  import { ArrowLeft, Search, SearchX, Users } from '@lucide/svelte'
+  import { ArrowLeft, Check, Search, SearchX, ShoppingBag, Users } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import { count, date, plural } from '../lib/format'
-  import type { Friend, FriendAbout } from '../lib/friends.svelte'
-  import { replaceParams, route } from '../lib/router.svelte'
+  import type { Compared, Facts, Friend, FriendAbout } from '../lib/friends.svelte'
+  import { jobState, whenJobDone } from '../lib/jobs.svelte'
+  import { toast } from '../lib/toast.svelte'
+  import { navigate, replaceParams, route } from '../lib/router.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import FactRows from '../components/FactRows.svelte'
   import Loading from '../components/Loading.svelte'
@@ -27,15 +29,69 @@
       if (of === id) error = errorText(e)
     }
   }
+  // Which of these songs I have. Worked out in the background when a library has changed.
+  let compared = $state<Compared | null>(null)
+  let stamp = $state(0)
+  let off = () => {}
+  const working = $derived(jobState.jobs.find((j) => j.id === compared?.job))
+  async function compare(of: number) {
+    off()
+    try {
+      const got = await api.post<Compared>(`/api/friends/${of}/compare`)
+      if (of !== id) return
+      compared = got
+      if (got.job === null) return
+      off = whenJobDone(got.job, async () => {
+        const done = await api.get<Compared>(`/api/friends/${of}/compare`).catch(() => null)
+        if (of !== id) return
+        compared = done
+        stamp++
+      })
+    } catch {
+      if (of === id) compared = null // the songs are still worth looking at
+    }
+  }
   $effect(() => {
     friend = undefined
+    compared = null
     void load(id)
+    void compare(id)
+    return () => off()
   })
+  const GROUPS = [
+    { id: '', name: 'All' },
+    { id: 'theirs', name: 'Only they' },
+    { id: 'both', name: 'We both' },
+    { id: 'mine', name: 'Only I' },
+    { id: 'unsure', name: 'Not sure' },
+  ]
+  function inGroup(group: string): number | undefined {
+    const c = compared?.counts
+    if (!group) return friend?.songs
+    if (!c) return undefined
+    return group === 'theirs' ? c.missing : group === 'both' ? c.owned + c.owned_edit : group === 'mine' ? c.mine : c.uncertain
+  }
+  async function want(s: Facts): Promise<number | null | undefined> {
+    try {
+      if (s.wanted) {
+        await api.post('/api/wishlist/remove', { ids: [s.wanted] })
+        toast(`Off the shopping list: ${s.title}`)
+        return null
+      }
+      const { added } = await api.post<{ added: number[] }>('/api/wishlist', { friend: id, songs: [s.id] })
+      toast(`On the shopping list: ${s.title}`, { action: { label: 'Show the list', run: () => navigate('shopping') } })
+      return added[0]
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
 
   // What is looked for is in the address, so Back and a reload keep it.
   const q = $derived(route.params.get('q') ?? '')
-  const genre = $derived(route.params.get('genre') ?? '')
-  const list = $derived(route.params.get('list') ?? '')
+  const genre = $derived(route.params.get('have') === 'mine' ? '' : (route.params.get('genre') ?? ''))
+  const have = $derived(route.params.get('have') ?? '')
+  const mine = $derived(have === 'mine')
+  const list = $derived(mine ? '' : (route.params.get('list') ?? ''))
   const sort = $derived(route.params.get('sort') ?? (list ? 'place' : 'artist'))
   const desc = $derived(route.params.get('desc') === 'true')
   function set(change: Record<string, string>) {
@@ -54,7 +110,7 @@
     typed = ''
     set({ q: '', genre: '', list: '', sort: '', desc: '' })
   }
-  const params = $derived({ ...(q && { q }), ...(genre && { genre }), ...(list && { playlist: list }) })
+  const params = $derived({ ...(q && { q }), ...(genre && { genre }), ...(list && { playlist: list }), ...(have && !mine && { have }) })
   const narrowed = $derived(!!(q || genre || list))
 </script>
 
@@ -73,30 +129,47 @@
         <p class="muted num">{plural(friend.songs, 'song')} · updated {date(friend.updated_at)}</p>
       </div>
       <p class="tag"><Users size={16} /> A friend's library, only to look at</p>
+      <a class="button" href="#/shopping"><ShoppingBag size={17} /> Shopping list</a>
     </header>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which songs">
+        {#each GROUPS as g (g.id)}
+          {@const n = inGroup(g.id)}
+          <button aria-pressed={have === g.id} disabled={!!g.id && !compared?.counts} onclick={() => set({ have: g.id, sort: '', desc: '' })}>{g.name}{#if n !== undefined}<span class="num n">{count(n)}</span>{/if}</button>
+        {/each}
+      </div>
+      <span class="muted num" role="status">
+        {#if working && compared?.job}Comparing with my library{#if working.total}, {Math.floor((100 * working.done) / working.total)} %{/if}…{/if}
+      </span>
+      {#if compared && !compared.job && !compared.counts}<button onclick={() => compare(id)}>Compare with my library</button>{/if}
+    </div>
     <div class="bar" role="search">
-      <label class="find"><Search size={16} /><input type="search" placeholder="Search {friend.name}'s songs" aria-label="Search {friend.name}'s songs" bind:value={typed} oninput={search} /></label>
-      {#if about?.genres.length}
+      <label class="find"><Search size={16} /><input type="search" placeholder="Search {mine ? 'my' : `${friend.name}'s`} songs" aria-label="Search {mine ? 'my' : `${friend.name}'s`} songs" bind:value={typed} oninput={search} /></label>
+      {#if about?.genres.length && !mine}
         <Select label="Genre" value={genre} filter onchange={(v) => set({ genre: v })} options={[{ value: '', label: 'Any genre' }, ...about.genres.map((g) => ({ value: g.name, label: g.name, hint: count(g.songs) }))]} />
       {/if}
-      {#if about?.playlists.length}
+      {#if about?.playlists.length && !mine}
         <Select label="Playlist" value={list} filter={about.playlists.length > 12} onchange={(v) => set({ list: v, sort: '', desc: '' })} options={[{ value: '', label: 'All songs' }, ...about.playlists.map((p) => ({ value: String(p.id), label: p.name, hint: count(p.songs) }))]} />
       {/if}
       {#if narrowed}<button class="ghost" onclick={reset}>Reset</button>{/if}
       <span class="muted num sum" role="status">{#if narrowed && total !== null}{plural(total, 'song')}{/if}</span>
     </div>
     <FactRows
-      url="/api/friends/{id}/tracks"
+      url="/api/friends/{id}/{mine ? 'mine' : 'tracks'}"
+      {stamp}
+      onwant={mine ? undefined : want}
       {params}
       {sort}
       {desc}
-      label="{friend.name}'s songs"
+      label={mine ? `My songs that ${friend.name} doesn't have` : `${friend.name}'s songs`}
       onsort={(by) => set({ sort: by, desc: sort === by && !desc ? 'true' : '' })}
       ontotal={(n) => (total = n)}
     >
       {#snippet empty()}
         {#if narrowed}
           <EmptyState icon={SearchX} title="No songs match" text="Try fewer words, or start over."><button onclick={reset}>Show all songs</button></EmptyState>
+        {:else if have}
+          <EmptyState icon={Check} title={have === 'theirs' ? 'You have every song of theirs' : have === 'mine' ? 'They have every song of yours' : have === 'both' ? 'No song in common' : 'Nothing to be unsure about'} text="The other groups show the rest." />
         {:else}
           <EmptyState icon={Users} title="No songs in this library" text="Ask your friend for a new file once Cratewise has read their music." />
         {/if}
@@ -165,6 +238,11 @@
   .find input {
     width: 100%;
     padding-left: var(--s-8);
+  }
+  .n {
+    margin-left: var(--s-3);
+    font-weight: 400;
+    color: var(--muted);
   }
   .sum {
     margin-left: auto;

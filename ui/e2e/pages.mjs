@@ -59,6 +59,7 @@ export const PAGES = {
   cues: { hash: 'library', ready: (page) => openCues(page) },
   friends: { hash: 'friends' },
   friend: { hash: 'friend?id=1', ready: (page) => page.getByRole('table').getByRole('row').nth(3).waitFor() },
+  shopping: { hash: 'shopping', ready: (page) => page.getByRole('list', { name: 'To get' }).waitFor() },
   share: { hash: 'share', ready: (page) => page.getByRole('table', { name: 'Songs in the file' }).getByRole('row').nth(3).waitFor() },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },

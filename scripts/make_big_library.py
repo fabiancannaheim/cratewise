@@ -175,7 +175,9 @@ def main(argv: list[str] | None = None) -> int:
         add_playlists(conn, rng)
         add_history(conn)
     file = RUN / f"Lena{share.SUFFIX}"
-    friend_file(file, "Lena with the enormous record collection from the old harbour", 50_000, "b")
+    friend_file(
+        file, "Lena with the enormous record collection from the old harbour", 50_000, "b", conn
+    )
     friends.load(conn, file)
     n = conn.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
     conn.close()

@@ -101,3 +101,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 28. **Cues on the player.** Set hot cues A to H, a loop and two memory points for one song in Cratewise, export with "With
     cues" ticked. On the XDJ at home: does the stick load, do the buttons jump exactly to the beat, are the
     colours right, does the loop run, do CUE/LOOP CALL reach the memory points?
+29. **Compare with a friend.** Open a friend's file, look at "Only they" and "Not sure". Are the groups right? Put three songs on the
+    shopping list and open one on Beatport: is it the right song?

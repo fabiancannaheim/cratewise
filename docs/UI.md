@@ -282,3 +282,7 @@ are tokens (`--cue-*`), the same in both themes, with dark letters on them.
   out", with every field and a search.
 - **Shared folder:** on Share, "In a shared folder" instead of "As a file"; then the folder, its state and "Stop sharing…". On Friends:
   "New in the shared folder" with Add, a line under a friend whose file is damaged or gone, "Look now".
+- **Comparing:** a friend's page has the groups All, Only they, We both, Only I, Not sure, each with its number, and the column "In my
+  library". One button per song puts it on the shopping list or takes it off.
+- **Shopping list** (`#/shopping`, from Friends): Beatport and Bandcamp search per song, "Copy as text", take off with Undo, and "You have
+  these now" at the end.

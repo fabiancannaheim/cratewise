@@ -13,7 +13,11 @@ export type Friend = {
   loaded_at: string
   songs: number
   playlists: number
+  counts: Overlap | null
 }
+/** How our libraries overlap, in songs; `mine`: only I have them. */
+export type Overlap = { owned: number; owned_edit: number; uncertain: number; missing: number; mine: number }
+export type Compared = { counts: Overlap | null; fresh: boolean; job: number | null }
 export type FriendAbout = {
   playlists: { id: number; name: string; songs: number }[]
   genres: { name: string; songs: number }[]
@@ -33,6 +37,28 @@ export type Facts = {
   duration?: number | null
   format?: string | null
   isrc?: string | null
+  /** In my library: this song, another edit of it, maybe, or not. `note` says what I have. */
+  have?: 'owned' | 'owned_edit' | 'uncertain' | 'missing' | null
+  note?: string | null
+  /** Its number on the shopping list. */
+  wanted?: number | null
+  id?: number
+}
+export type Wish = {
+  id: number
+  artist: string
+  title: string
+  mix: string | null
+  bpm: number | null
+  key: string | null
+  duration: number | null
+  from_name: string | null
+  have: 'owned' | 'owned_edit' | 'uncertain' | 'missing'
+  note: string | null
+  text: string
+  query: string
+  beatport: string
+  bandcamp: string
 }
 
 /** My name, and the shared folder if I use one. */

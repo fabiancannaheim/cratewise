@@ -117,7 +117,7 @@ def bandcamp_search(q: str) -> str:
     return "https://bandcamp.com/search?q=" + urllib.parse.quote_plus(q) + "&item_type=t"
 
 
-def _label(artist: str | None, title: str | None, mix: str | None) -> str:
+def song_label(artist: str | None, title: str | None, mix: str | None) -> str:
     return f"{artist or '?'} {DASH} {title or '?'}" + (f" ({mix})" if mix else "")
 
 
@@ -138,9 +138,9 @@ def missing(
             "position": it["position"], "status": m["status"], "artist": it["artist"],
             "title": it["title"], "mix": it["mix"], "album": it["album"], "isrc": it["isrc"],
             "duration_s": it["duration_s"], "url": it["url"],
-            "label": _label(it["artist"], it["title"], it["mix"]), "query": q,
+            "label": song_label(it["artist"], it["title"], it["mix"]), "query": q,
             "beatport": beatport_search(q), "bandcamp": bandcamp_search(q),
-            "other_version": _label(other["artist"], other["title"], other.get("mix"))
+            "other_version": song_label(other["artist"], other["title"], other.get("mix"))
             if other else None,
         })  # fmt: skip
     return out

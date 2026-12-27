@@ -18,13 +18,14 @@ from starlette.concurrency import run_in_threadpool
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths
-from cratewise.core import friends, share, share_folder
+from cratewise.core import compare, friends, share, share_folder, wishlist
 from cratewise.core.jobs import JobRunner
 from cratewise.core.matching import fold
 from cratewise.core.tracks import QueryError
 
 router = APIRouter(prefix="/api/friends", tags=["friends"])
 share_router = APIRouter(prefix="/api/share", tags=["friends"])
+wish_router = APIRouter(prefix="/api/wishlist", tags=["friends"])
 Conn = Annotated[sqlite3.Connection, Depends(db)]
 Paths = Annotated[AppPaths, Depends(app_paths)]
 Runner = Annotated[JobRunner, Depends(runner)]
@@ -89,6 +90,7 @@ def friends_tracks(
     q: str = "",
     genre: str = "",
     playlist: int | None = None,
+    have: str = "",
     sort: str = "artist",
     desc: bool = False,
     limit: Annotated[int, Query(ge=1, le=1000)] = 100,
@@ -96,7 +98,7 @@ def friends_tracks(
 ) -> dict[str, Any]:
     try:
         items, total = friends.search(
-            conn, friend_id, q, genre, sort, desc, limit, offset, playlist
+            conn, friend_id, q, genre, sort, desc, limit, offset, playlist, have
         )
     except QueryError as e:
         raise HTTPException(400, str(e)) from e
@@ -110,6 +112,89 @@ def friends_about(friend_id: int, conn: Conn) -> dict[str, Any]:
         "playlists": friends.playlists(conn, friend_id),
         "genres": friends.genres(conn, friend_id),
     }
+
+
+GONE = "This friend isn't in the list any more."
+
+
+@router.get("/{friend_id}/compare")
+def friends_compared(friend_id: int, conn: Conn) -> dict[str, Any]:
+    """How our libraries overlap, as far as it is known."""
+    state = compare.state(conn, friend_id)
+    if state is None:
+        raise HTTPException(404, GONE)
+    return state
+
+
+@router.post("/{friend_id}/compare", status_code=202)
+def friends_compare(friend_id: int, conn: Conn, jobs: Runner) -> dict[str, Any]:
+    """Compare in the background, unless that is under way or nothing has changed."""
+    state = friends_compared(friend_id, conn)
+    if not state["fresh"] and state["job"] is None:
+        state["job"] = jobs.submit("friend_compare", {"friend": friend_id})
+    return state
+
+
+@router.get("/{friend_id}/mine")
+def friends_only_mine(
+    friend_id: int,
+    conn: Conn,
+    q: str = "",
+    sort: str = "artist",
+    desc: bool = False,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict[str, Any]:
+    """My songs that this friend doesn't have."""
+    try:
+        items, total = compare.only_mine(conn, friend_id, q, sort, desc, limit, offset)
+    except QueryError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+# ---------------------------------------------------------------------- shopping list
+
+
+class Wanted(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    friend: int
+    songs: list[int] = Field(min_length=1, max_length=500)
+
+
+class Wishes(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[int] = Field(min_length=1, max_length=5000)
+
+
+@wish_router.get("")
+def wishes(conn: Conn) -> list[dict[str, Any]]:
+    return wishlist.items(conn)
+
+
+@wish_router.get("/count")
+def wishes_count(conn: Conn) -> dict[str, int]:
+    return {"songs": len(wishlist.listed(conn))}
+
+
+@wish_router.post("")
+def wish(body: Wanted, conn: Conn) -> dict[str, Any]:
+    added = wishlist.add_from_friend(conn, body.friend, body.songs)
+    if added is None:
+        raise HTTPException(404, "This song isn't in their library any more. Reload the page.")
+    return {"added": added}
+
+
+@wish_router.post("/remove")
+def wish_remove(body: Wishes, conn: Conn) -> list[dict[str, Any]]:
+    wishlist.remove(conn, body.ids)
+    return wishlist.items(conn)
+
+
+@wish_router.post("/restore")
+def wish_restore(body: Wishes, conn: Conn) -> list[dict[str, Any]]:
+    wishlist.restore(conn, body.ids)
+    return wishlist.items(conn)
 
 
 # ---------------------------------------------------------------------- sharing
