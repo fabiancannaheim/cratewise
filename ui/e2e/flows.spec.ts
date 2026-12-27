@@ -465,7 +465,13 @@ test('suggest an order for a playlist, use it, and undo it', async ({ page }) =>
 
 test('playlists: play one from its cover, import a list, forget it', async ({ page }) => {
   await page.goto('/#/playlists')
+  // A click on the cover opens it, its play button plays it.
+  const tile = page.getByRole('listitem').filter({ hasText: 'Warm-up' })
+  await tile.click({ position: { x: 100, y: 40 } })
+  await expect(page.getByRole('heading', { name: 'Warm-up' })).toBeVisible()
+  await page.getByRole('button', { name: 'All playlists' }).click()
   await page.getByRole('button', { name: 'Listen to Warm-up' }).click()
+  await expect(page).toHaveURL(/#\/playlists$/)
   await expect(page.getByRole('region', { name: 'Player' }).or(page.locator('footer'))).toContainText(/\w/)
   await page.getByRole('button', { name: 'Import…' }).click()
   await page.locator('input[type=file]').setInputFiles({

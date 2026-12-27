@@ -26,6 +26,7 @@
   import Menu, { below, type MenuItem } from '../components/Menu.svelte'
   import Mosaic from '../components/Mosaic.svelte'
   import PlayCover from '../components/PlayCover.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
   import EnergyShape from '../components/charts/EnergyShape.svelte'
   import { exportToUsb } from '../lib/usb.svelte'
   import Section from '../components/Section.svelte'
@@ -271,9 +272,10 @@
 
 {#snippet card(p: Playlist)}
   <li class="pl">
-    {#if mine(p)}
-      <PlayCover name={p.name} size="fill" onclick={() => playPlaylist(p.id)}>{@render cover(p, 'fill')}</PlayCover>
-    {:else}{@render cover(p, 'fill')}{/if}
+    <div class="cover">
+      {@render cover(p, 'fill')}
+      {#if mine(p)}<button class="listen" title="Play" aria-label="Listen to {p.name}" onclick={() => playPlaylist(p.id)}><PlayIcon size={20} /></button>{/if}
+    </div>
     <div class="shape">{#if p.shape?.length}<EnergyShape values={p.shape} />{/if}</div>
     <div class="body">
       <button class="open" title={p.name} onclick={() => open(p.id)}>{p.name}</button>
@@ -286,7 +288,7 @@
 
 {#snippet line(p: Playlist)}
   <tr>
-    <td class="clip"><span class="who"><span class="mini">{@render cover(p, 32)}</span><button class="link" onclick={() => open(p.id)}>{p.name}</button></span></td>
+    <td><span class="who"><span class="mini">{#if mine(p)}<PlayCover name={p.name} size={32} onclick={() => playPlaylist(p.id)}>{@render cover(p, 32)}</PlayCover>{:else}{@render cover(p, 32)}{/if}</span><button class="link open-row" onclick={() => open(p.id)}>{p.name}</button></span></td>
     <td class="num">{f.count(p.track_count)}</td>
     <td>{#if p.shape?.length}<EnergyShape values={p.shape} height={20} />{/if}</td>
     <td class="when muted">{new Date(p.imported_at).toLocaleDateString()}</td>
@@ -485,8 +487,8 @@
     width: 3.5rem;
     text-align: right;
   }
-  .clip,
-  .clip button {
+  .who .link {
+    min-width: 0;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -516,8 +518,75 @@
     padding: 0;
     list-style: none;
   }
+  /* The whole tile opens the playlist: the name's button is stretched over it. The play and
+     "more" buttons lie above that. */
   .pl {
+    position: relative;
     min-width: 0;
+  }
+  .open::after,
+  .open-row::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+  }
+  .open:focus-visible,
+  .open-row:focus-visible {
+    outline: none;
+  }
+  .open:focus-visible::after,
+  .open-row:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .lines tbody tr {
+    position: relative;
+    cursor: pointer;
+  }
+  .open-row:focus-visible::after {
+    outline-offset: -2px;
+  }
+  .mini,
+  .lines .end button,
+  .body .icon {
+    position: relative;
+    z-index: 1;
+  }
+  .cover {
+    position: relative;
+  }
+  .listen {
+    position: absolute;
+    left: var(--s-4);
+    bottom: var(--s-4);
+    z-index: 1;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 0;
+    transition:
+      opacity var(--fast) var(--ease),
+      background var(--fast) var(--ease);
+  }
+  .listen:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .pl:hover .listen,
+  .pl:focus-within .listen {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .listen {
+      opacity: 1;
+    }
+  }
+  .pl:hover .open {
+    text-decoration: underline;
   }
   .img {
     display: block;

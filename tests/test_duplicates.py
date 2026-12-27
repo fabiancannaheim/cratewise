@@ -248,6 +248,16 @@ def test_find_duplicates_writes_groups_and_reasons(conn: sqlite3.Connection) -> 
     assert json.loads(members[1]["reasons"])[0] == {"text": "320 kbps", "points": 32.0}
 
 
+def test_the_suggested_copy_comes_first(conn: sqlite3.Connection) -> None:
+    """Equally good copies: the order on screen follows the suggestion, not the scan."""
+    _add(conn, "Old laptop/Downloads/Song.mp3", content_hash="same")
+    keep = _add(conn, "House/Song.mp3", content_hash="same")
+    d.find_duplicates(conn)
+    (group,), _ = d.list_groups(conn)
+    assert group["keeper_track_id"] == keep
+    assert group["members"][0]["id"] == keep
+
+
 def test_quarantined_and_disabled_tracks_are_ignored(conn: sqlite3.Connection) -> None:
     _add(conn, "a.mp3", content_hash="h", size_bytes=10)
     _add(conn, "b.mp3", content_hash="h", size_bytes=10, status="quarantined")

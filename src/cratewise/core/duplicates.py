@@ -579,7 +579,7 @@ def list_groups(
     rows = conn.execute(
         f"""SELECT m.group_id, m.score, m.reasons, {cols}
             FROM duplicate_members m JOIN tracks t ON t.id = m.track_id
-            WHERE m.group_id IN ({marks}) ORDER BY m.score DESC, t.id""",
+            WHERE m.group_id IN ({marks}) ORDER BY m.score DESC, length(t.path), t.id""",
         list(by_id),
     ).fetchall()
     for r in rows:
