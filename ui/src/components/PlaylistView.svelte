@@ -2,7 +2,7 @@
   // One playlist. Your own: OwnPlaylist. Imported: matched against the library (M9, docs/PLAN_V2.md).
   // One row per song. What your file is gets said only where it differs or something is to do.
   import Loading from './Loading.svelte'
-  import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, Usb } from '@lucide/svelte'
+  import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, Usb, WandSparkles } from '@lucide/svelte'
   import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
   import { onMount } from 'svelte'
@@ -35,7 +35,7 @@
   import FlowSection from './charts/FlowSection.svelte'
   import { flowOf, type FlowPoint } from './charts/SetFlow.svelte'
   import { ROW, ui } from '../lib/ui.svelte'
-  import { href } from '../lib/router.svelte'
+  import { href, navigate } from '../lib/router.svelte'
   import { exportToUsb } from '../lib/usb.svelte'
   import { ask } from '../lib/ask.svelte'
   import { createPlaylist, tracks } from '../lib/playlists'
@@ -160,7 +160,7 @@
   const more = $derived.by<MenuItem[]>(() => {
     if (!detail) return []
     const { missing, uncertain } = detail.counts
-    const list: MenuItem[] = [{ label: `Export for Rekordbox (${mine})`, icon: Download, onclick: () => exportM3u8(), disabled: exporting || !mine }]
+    const list: MenuItem[] = [{ label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(id) }), disabled: mine < 3 }, { label: `Export for Rekordbox (${mine})`, icon: Download, onclick: () => exportM3u8(), disabled: exporting || !mine }]
     if (uncertain) list.push({ label: `…with the ${uncertain} to check (${mine + uncertain})`, onclick: () => exportM3u8(true), disabled: exporting })
     list.push({ label: 'Set cues in these songs', icon: MapPin, onclick: () => openCues(playable[0].id, playable.map((t) => t.id)), disabled: !playable.length })
     list.push('separator', { label: 'Copy the shopping list', icon: ClipboardList, onclick: () => copyShopping(), disabled: !missing })

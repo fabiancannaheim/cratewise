@@ -116,6 +116,15 @@ def _ranks(values: NDArray[np.float64]) -> NDArray[np.float64]:
     return out
 
 
+def wanted_energy(place: NDArray[np.float64], shape: Shape) -> NDArray[np.float64]:
+    """0-1 for places 0-1: rise, wind down, or up to three quarters and half way down again."""
+    if shape == "build":
+        return place
+    if shape == "wind":
+        return 1 - place
+    return np.where(place <= 0.75, place / 0.75, 1 - (place - 0.75) * 2)
+
+
 def shape_costs(songs: Sequence[Song], shape: Shape) -> Matrix:
     """[song, place]: how far the song's energy is from what the shape wants there. Compared
     inside the playlist, so a calm playlist has its peak too."""
@@ -131,12 +140,7 @@ def shape_costs(songs: Sequence[Song], shape: Shape) -> Matrix:
     known = [i for i, s in enumerate(songs) if s.energy is not None]
     if len(known) < 2:
         return out
-    if shape == "build":
-        wanted = place
-    elif shape == "wind":
-        wanted = 1 - place
-    else:  # up to the peak at three quarters, then half way down again
-        wanted = np.where(place <= 0.75, place / 0.75, 1 - (place - 0.75) * 2)
+    wanted = wanted_energy(place, shape)
     energy = _ranks(np.array([songs[i].energy for i in known], dtype=np.float64))
     out[known] += SHAPE * np.abs(energy[:, None] - _ranks(wanted)[None, :])
     return out

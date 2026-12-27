@@ -1,6 +1,6 @@
 <script lang="ts">
   import Loading from '../components/Loading.svelte'
-  import { ArrowLeft, Ellipsis, FileSpreadsheet, FolderOpen, Heart, Import, LayoutGrid, List, ListMusic, Play, Plus, Trash2, Usb } from '@lucide/svelte'
+  import { ArrowLeft, Ellipsis, FileSpreadsheet, FolderOpen, Heart, Import, LayoutGrid, List, ListMusic, Play, Plus, Trash2, Usb, WandSparkles } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -18,7 +18,7 @@
   import * as f from '../lib/format'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { remember, remembered } from '../lib/folds.svelte'
-  import { replaceParams, route } from '../lib/router.svelte'
+  import { navigate, replaceParams, route } from '../lib/router.svelte'
   import { ownedShare } from '../lib/match'
   import { askNewPlaylist, playPlaylist, tracks } from '../lib/playlists'
   import Coverage from '../components/Coverage.svelte'
@@ -89,6 +89,7 @@
         { label: 'Open', icon: FolderOpen, onclick: () => open(p.id) },
         { label: 'Play', icon: Play, onclick: () => playPlaylist(p.id), disabled: !mine(p) },
         { label: 'Export to USB…', icon: Usb, onclick: () => exportToUsb([p.id]), disabled: !mine(p) },
+        { label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(p.id) }), disabled: mine(p) < 3 },
         'separator',
         { label: own ? 'Delete this playlist' : 'Forget this playlist', icon: Trash2, onclick: () => forget(p), danger: true },
       ],
@@ -391,6 +392,7 @@
     {:else}
     <PageHeader title="Playlists">
       <button onclick={() => showImport(true)}><Import size={16} /> Import…</button>
+      <a class="button" href="#/set"><WandSparkles size={16} /> Build a set…</a>
       <button class="primary" onclick={askNewPlaylist}><Plus size={16} /> New playlist</button>
     </PageHeader>
 

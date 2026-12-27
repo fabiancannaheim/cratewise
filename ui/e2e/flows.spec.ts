@@ -807,3 +807,55 @@ test('a shared folder: start, find a friend, stop', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'See what your friends play' })).toBeVisible()
 })
+
+test('build a set: settings, keep, swap, never, undo, save', async ({ page }) => {
+  await page.goto('/#/playlists')
+  await page.getByRole('link', { name: 'Build a set…' }).click()
+  const set = page.getByRole('list', { name: 'The set' })
+  const names = () => set.locator('.song b').allTextContents()
+  await page.getByLabel('Length, minutes').fill('10')
+  await page.getByLabel('Per song, minutes').fill('1')
+  await expect.poll(async () => (await names()).length).toBeGreaterThan(8)
+  await page.getByRole('radio', { name: /^Rise/ }).check()
+  await expect(page.locator('.result')).toHaveAttribute('aria-busy', 'false')
+  await page.waitForTimeout(600) // the draft for the last setting
+  const first = await names()
+
+  // What is kept stays in every other draft.
+  await page.getByRole('button', { name: `Keep ${first[2]}`, exact: true }).click()
+  await page.getByRole('button', { name: 'Another draft' }).click()
+  await expect.poll(names).not.toEqual(first)
+  expect((await names())[2]).toBe(first[2])
+
+  const before = await names()
+  await page.getByRole('button', { name: `Another song instead of ${before[4]}`, exact: true }).click()
+  const others = page.getByRole('list', { name: 'Other songs for this place' })
+  const other = (await others.locator('b').first().textContent())!
+  await others.getByRole('button', { name: /^Take/ }).first().click()
+  await expect.poll(async () => (await names())[4]).toBe(other)
+  await expect(page.getByRole('button', { name: `Keep ${other}`, exact: true }).first()).toHaveAttribute('aria-pressed', 'true')
+
+  const swapped = await names()
+  await page.getByRole('button', { name: `More for ${swapped[6]}`, exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Never in this set' }).click()
+  await expect.poll(async () => (await names())[6]).not.toBe(swapped[6])
+  expect((await names()).filter((_, i) => i !== 6)).toEqual(swapped.filter((_, i) => i !== 6))
+  await page.getByText(/^Left out:/).click()
+  await expect(page.getByText('never in this set').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(names).toEqual(swapped)
+  await page.getByRole('button', { name: `More for ${swapped[3]}`, exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Play it first' }).click()
+  await expect.poll(async () => (await names())[0]).toBe(swapped[3])
+
+  // The draft is still there after a look elsewhere; saved, it is an own playlist.
+  const done = await names()
+  await page.goto('/#/library')
+  await page.goto('/#/set')
+  await expect.poll(names).toEqual(done)
+  await page.getByRole('button', { name: 'Use this…' }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Friday set')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Friday set' })).toBeVisible()
+  await expect.poll(() => page.locator('ol .title a').allTextContents()).toHaveLength(done.length)
+})

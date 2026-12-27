@@ -1382,3 +1382,16 @@ Decision:
   these now" only when exactly this edit is in the library: somebody may want the Extended Mix although they have the Radio Edit.
 - **The list is reached from Friends, not from the menu**, as long as only friends' songs are on it.
 - Not done: saying "same" or "not the same" for songs under "Not sure" on that page.
+
+## D-077 Building a set
+2026-12-27 · accepted (the user agreed to the plan: "Yes that sounds great!"), M36
+- **Length:** the wanted minutes divided by "per song, minutes" (5 to start with, changeable). A shorter song counts with its own length.
+- **What stays out:** other tempos (half and double time count as the same), copies and other edits of a song in the set, under 45 seconds,
+  over 20 minutes (recordings), banned ones. The page says how many and why. From more than 500 songs a fair share from calm to intense is drawn.
+- **Choosing and ordering are one search** with the costs of D-061, plus a charge for the same artist twice in a set and for staying in one
+  key. Checked against "Suggest an order" when all songs are used: as good. 90 minutes out of 50,000 songs took about a second.
+- **"Another draft"** gives every song and step a little random liking. Without it the search found the same set again.
+- **What the user does by hand stays:** a swapped, moved or added song is kept in every later draft. "Never" fills only that place.
+- **A bridge** comes from the whole library, whatever the tempo range, and only if both its steps are easy.
+- **A draft isn't stored**; it lasts until the app is closed. "Use this" makes an ordinary own playlist.
+- The weights are our judgement, not measured. Whether it is a good set, only a DJ can say (USER_TESTS 30).

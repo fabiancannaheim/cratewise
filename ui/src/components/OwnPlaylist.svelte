@@ -11,7 +11,7 @@
   import { fileFormat } from '../lib/match'
   import { fromList, play, player, type Playing } from '../lib/player.svelte'
   import { tracks } from '../lib/playlists'
-  import { href } from '../lib/router.svelte'
+  import { href, navigate } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import { ROW, ui } from '../lib/ui.svelte'
   import { exportToUsb } from '../lib/usb.svelte'
@@ -195,6 +195,7 @@
 
   let menu = $state<{ x: number; y: number } | null>(null)
   const more = $derived<MenuItem[]>([
+    { label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(detail.id) }), disabled: here.length < 3 },
     { label: 'Export for Rekordbox', icon: Download, onclick: exportM3u8, disabled: !here.length },
     { label: 'Set cues in these songs', icon: MapPin, onclick: () => openCues(here[0].match.track!.id, here.map((it) => it.match.track!.id)), disabled: !here.length },
     { label: 'Rename…', icon: Pencil, onclick: rename },

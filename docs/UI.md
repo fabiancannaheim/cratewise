@@ -286,3 +286,5 @@ are tokens (`--cue-*`), the same in both themes, with dark letters on them.
   library". One button per song puts it on the shopping list or takes it off.
 - **Shopping list** (`#/shopping`, from Friends): Beatport and Bandcamp search per song, "Copy as text", take off with Undo, and "You have
   these now" at the end.
+- **Build a set** (`#/set`, from Playlists and a playlist's menu): settings on the left, the draft on the right with its flow, start times and
+  hard transitions. Per song: keep, another song here, more (first, last, earlier, later, never). "Left out" at the end.
