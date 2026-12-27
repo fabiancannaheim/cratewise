@@ -70,7 +70,7 @@ def test_running_cratewise_false_when_nothing_listens() -> None:
 def test_quit_question() -> None:
     assert launcher.quit_question([]) is None
     q = launcher.quit_question(["analyze"])
-    assert q is not None and "an analysis" in q and "continues where it stopped" in q
+    assert q is not None and "an analysis" in q and "goes on by itself" in q
     q = launcher.quit_question(["apply_actions"])
     assert q is not None and "History" in q
 

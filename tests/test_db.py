@@ -39,7 +39,7 @@ def test_pragmas(tmp_path: Path) -> None:
     conn = connect(tmp_path / "db.sqlite3")
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
-    assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+    assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 30000
 
 
 def test_fresh_database_gets_all_v1_tables(tmp_path: Path) -> None:

@@ -7,6 +7,7 @@ import { BIG_PAGES, openPage, THEMES } from './pages.mjs'
 for (const theme of THEMES)
   for (const name of Object.keys(BIG_PAGES))
     test(`${name} (${theme})`, async ({ page }) => {
+      test.slow() // the checker alone takes over 20 s on the longest playlist
       const errors: string[] = []
       page.on('pageerror', (e) => errors.push(e.message))
       await page.emulateMedia({ reducedMotion: 'reduce' })

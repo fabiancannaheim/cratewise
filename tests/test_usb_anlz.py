@@ -9,7 +9,7 @@ import struct
 import numpy as np
 from numpy.typing import NDArray
 
-from cratewise.core.usb import anlz
+from cratewise.core.usb import anlz, pdb
 
 RATE = 44100
 
@@ -60,9 +60,12 @@ def test_silence_and_tiny_files_dont_break() -> None:
     assert dict(anlz.read_tags(f.ext))["PWV3"][16:20] == struct.pack(">I", 1)
 
 
-def test_analysis_folder_is_stable_and_valid() -> None:
-    p = anlz.analyze_path("/Contents/a/b.mp3")
-    assert p == anlz.analyze_path("/Contents/a/b.mp3") != anlz.analyze_path("/Contents/a/c.mp3")
-    parts = p.split("/")
-    assert parts[:3] == ["", "PIONEER", "USBANLZ"] and parts[-1] == "ANLZ0000.DAT"
-    assert len(parts[3]) == 4 and len(parts[4]) == 8
+def test_analysis_folder_follows_rekordboxs_rule() -> None:
+    """Paths and folders from real exports: the player works the folder out by itself."""
+    folder = "/Contents/Reboot/www.electronicfresh.com"
+    for file, expected in (
+        ("03. Reboot - Assign The Source (Remaster).mp3", "P002/0000D534"),
+        ("01. Reboot - Bako (Original Mix).mp3", "P01F/00004BC5"),
+    ):
+        found = pdb.analyze_path(f"{folder}/{file}")
+        assert found == f"/PIONEER/USBANLZ/{expected}/ANLZ0000.DAT"

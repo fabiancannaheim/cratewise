@@ -19,7 +19,8 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Collection, Iterable, Sequence
+from collections import deque
+from collections.abc import Callable, Collection, Iterable, Sequence
 from concurrent.futures import (
     FIRST_COMPLETED,
     Executor,
@@ -359,7 +360,26 @@ def default_workers(cost: str) -> int:
     return max(1, cores // 2)
 
 
+def _threads(n: int) -> Executor:
+    return ThreadPoolExecutor(max_workers=n, thread_name_prefix="cw-analyze")
+
+
+def _processes(n: int) -> Executor:
+    return ProcessPoolExecutor(
+        max_workers=n, mp_context=get_context("spawn"), initializer=end_with_parent
+    )
+
+
 PHASE_LABELS = {"cheap": "Reading file info and tags", "audio": "Analyzing audio"}
+
+
+CRASHED = "The analysis crashed on this file, so it was left out."
+# So many crashes without a single track that works: it isn't the files.
+HOPELESS = 10
+
+
+def _all_failed(item: _Work, error: str) -> list[_Outcome]:
+    return [_Outcome(a, "failed", error=error) for a in item.analyzers]
 
 
 def _execute(
@@ -367,36 +387,75 @@ def _execute(
     work: list[_Work],
     writer: _ResultWriter,
     hooks: Hooks,
-    executor: Executor,
+    make_executor: Callable[[int], Executor],
     n_workers: int,
 ) -> None:
+    """A file that kills its worker process takes the whole pool with it. The tracks that were
+    under way are then tried again one at a time, so only the culprit is left out."""
     total = len(work)
     hooks.progress(0, total)
     pending: dict[Future[list[_Outcome]], _Work] = {}
-    queue = iter(work)
-    done = 0
+    queue = deque(work)
+    suspects: deque[_Work] = deque()
+    done = crashes = 0
+    executor = make_executor(n_workers)
+    alone = False  # the pool has one worker and one track at a time
+
+    def finish(item: _Work, outcomes: list[_Outcome]) -> None:
+        nonlocal done
+        writer.add(item, outcomes)
+        done += 1
+
+    def renew(workers: int) -> None:
+        nonlocal executor
+        executor.shutdown(wait=True, cancel_futures=True)
+        executor = make_executor(workers)
+
     try:
-        while len(pending) < n_workers * 2 and (item := next(queue, None)) is not None:
-            pending[executor.submit(analyze_track, item)] = item
-        while pending:
-            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+        while pending or suspects or queue:
+            if alone and not suspects and not pending:
+                alone = False
+                renew(n_workers)
+            source, room = (suspects, 1) if alone else (queue, n_workers * 2)
+            broken = False
+            while source and len(pending) < room and not broken:
+                try:
+                    pending[executor.submit(analyze_track, source[0])] = source[0]
+                    source.popleft()
+                except BrokenProcessPool:  # noticed before a result said so
+                    broken = True
+            finished = wait(pending, return_when=FIRST_COMPLETED).done
+            lost: list[_Work] = []
             for fut in finished:
                 item = pending.pop(fut)
                 try:
-                    outcomes = fut.result()
+                    finish(item, fut.result())
                 except BrokenProcessPool:
-                    raise
-                except Exception as e:  # e.g. a worker crashed hard on one file
-                    outcomes = [
-                        _Outcome(a, "failed", error=f"worker crashed: {type(e).__name__}: {e}")
-                        for a in item.analyzers
-                    ]
-                writer.add(item, outcomes)
-                done += 1
+                    broken = True
+                    lost.append(item)
+                except Exception as e:  # a bug in an analyzer, or an answer that can't travel
+                    finish(item, _all_failed(item, f"worker crashed: {type(e).__name__}: {e}"))
+            if broken:
+                for fut in wait(pending).done:  # a broken pool ends them all at once
+                    item = pending.pop(fut)
+                    if fut.exception() is None:
+                        finish(item, fut.result())
+                    else:
+                        lost.append(item)
+                if alone and lost:
+                    crashes += 1
+                    finish(lost[0], _all_failed(lost[0], CRASHED))
+                    if crashes >= HOPELESS and crashes == done:
+                        raise RuntimeError(
+                            "The analysis crashes on every file, so it was stopped. "
+                            "Restart the computer and try again."
+                        )
+                else:
+                    suspects.extend(lost)
+                alone = True
+                renew(1)
             hooks.progress(done, total)
             hooks.checkpoint()  # pause blocks here; cancel raises
-            while len(pending) < n_workers * 2 and (nxt := next(queue, None)) is not None:
-                pending[executor.submit(analyze_track, nxt)] = nxt
     finally:
         executor.shutdown(wait=True, cancel_futures=True)
         # Whatever finished is valid: keep it, even when the job was cancelled.
@@ -448,14 +507,8 @@ def run_analysis(
         if set_phase is not None:
             set_phase(PHASE_LABELS[phase])
         n = workers or default_workers(phase)
-        executor: Executor
-        if phase == "cheap" or n == 1:
-            executor = ThreadPoolExecutor(max_workers=n, thread_name_prefix="cw-analyze")
-        else:
-            executor = ProcessPoolExecutor(
-                max_workers=n, mp_context=get_context("spawn"), initializer=end_with_parent
-            )
-        _execute(conn, work, writer, hooks, executor, n)
+        in_threads = phase == "cheap" or n == 1
+        _execute(conn, work, writer, hooks, _threads if in_threads else _processes, n)
 
     result.tracks_analyzed = len(analyzed)
     # Files that came back from "missing" keep their old failed fileinfo run.

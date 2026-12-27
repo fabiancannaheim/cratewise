@@ -148,6 +148,17 @@ def duplicates_plan(body: ResolveBody, conn: Conn, paths: Paths, store: Plans) -
     groups, tracks = duplicates.files_to_resolve(
         conn, body.group_ids, body.kind, body.min_confidence
     )
+    unsafe = actions.groups_without_keeper(conn, groups)
+    if unsafe:
+        groups = [g for g in groups if g not in unsafe]
+        tracks = duplicates.files_to_resolve(conn, groups)[1]
+        if not tracks:
+            raise HTTPException(
+                400,
+                "The copy to keep isn't there right now (deleted, damaged, or its drive isn't "
+                "connected), so the other copies stay. Connect the drive or run a scan, or "
+                "choose another copy to keep.",
+            )
     if not tracks:
         raise HTTPException(400, "Nothing to resolve: no other copies left in these groups.")
     n = len(groups)
@@ -156,6 +167,10 @@ def duplicates_plan(body: ResolveBody, conn: Conn, paths: Paths, store: Plans) -
         plan = actions.plan_quarantine(
             conn, tracks, _configured_quarantine(paths), label, "duplicates", groups
         )
+        if unsafe:
+            plan.notes.append(
+                f"{len(unsafe)} group(s) are left out: their copy to keep isn't there right now."
+            )
     except actions.ActionError as e:
         raise HTTPException(400, str(e)) from e
     return _plan_response(plan, store)
@@ -272,7 +287,7 @@ def actions_batches(conn: Conn) -> list[dict[str, Any]]:
 
 
 def _batch_or_404(conn: sqlite3.Connection, batch_id: str) -> dict[str, Any]:
-    for b in actions.list_batches(conn, limit=100_000):
+    for b in actions.list_batches(conn):
         if b["batch_id"] == batch_id:
             return b
     raise HTTPException(404, f"No batch {batch_id}.")

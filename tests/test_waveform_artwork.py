@@ -268,6 +268,13 @@ def test_thumbnail_is_remade_when_the_file_changes(tmp_path: Path) -> None:
     assert second is not None and second != first and not first.exists()
 
 
+def test_no_comment_is_copied_into_a_cover() -> None:
+    out = io.BytesIO()
+    Image.new("RGB", (300, 300), (9, 99, 200)).save(out, "JPEG", comment=b"made by someone")
+    small = artwork.make_thumbnail(out.getvalue(), 80)
+    assert small and b"made by" in out.getvalue() and b"made by" not in small
+
+
 def test_not_an_image_is_no_artwork() -> None:
     assert artwork.make_thumbnail(b"garbage", 64) is None
     assert artwork.nearest_size(10) == 64 and artwork.nearest_size(100) == 160

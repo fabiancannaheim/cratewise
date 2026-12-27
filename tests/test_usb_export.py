@@ -126,7 +126,10 @@ def test_safe_names() -> None:
     assert safe_name("  ...  ") == "Unknown"
     assert safe_name("CON") == "_CON"
     assert safe_name("Name. ") == "Name"
-    assert len(safe_name("x" * 300)) == 100
+    assert len(safe_name("x" * 300)) == 48
+    assert (
+        safe_name("🎧" * 30) == "🎧" * 24
+    )  # counted as the database stores them, never cut in two
     assert safe_name("Björk") == "Björk"  # NFC on the stick
 
 
@@ -314,6 +317,88 @@ def test_covers_are_written_once(tmp_path: Path, stick: Path) -> None:
     assert not list((stick / "PIONEER").rglob("*.jpg"))
 
 
+def _covers(stick: Path) -> dict[str, bytes]:
+    rows = pdb.read_rows((stick / "PIONEER" / "rekordbox" / "export.pdb").read_bytes())
+    paths = [pdb.read_dsql(r, 4) for _p, r in rows[pdb.ARTWORK]]
+    return {p: stick.joinpath(*Path(p).parts[1:]).read_bytes() for p in paths}
+
+
+def test_covers_keep_their_number(tmp_path: Path, stick: Path) -> None:
+    """Named as Rekordbox does. A number is never used for another picture while the earlier
+    database may still point at it."""
+
+    def track(name: str) -> ExportTrack:
+        a = _wav(tmp_path / f"{name}.wav")
+        return _track(a, name, name, cover=lambda n: name.encode() * n)
+
+    export(stick, [track("a"), track("b")], [("p", [0, 1])])
+    assert _covers(stick) == {
+        "/PIONEER/Artwork/00001/a1.jpg": b"a" * 80,
+        "/PIONEER/Artwork/00001/a2.jpg": b"b" * 80,
+    }
+    export(stick, [track("c"), track("b")], [("p", [0, 1])])
+    assert _covers(stick) == {
+        "/PIONEER/Artwork/00001/a2.jpg": b"b" * 80,
+        "/PIONEER/Artwork/00001/a3.jpg": b"c" * 80,
+    }
+    assert not (stick / "PIONEER" / "Artwork" / "00001" / "a1.jpg").exists()
+
+
+def test_a_stick_from_before_the_fix_is_repaired(tmp_path: Path, stick: Path) -> None:
+    """Earlier versions wrote other analysis folders, cover names and no number of tracks."""
+    a = _wav(tmp_path / "a.wav")
+    t = _track(a, "One", "A", cover=lambda n: b"x" * n)
+    export(stick, [t], [("p", [0])])
+    pioneer = stick / "PIONEER"
+    right = pdb.analyze_path("/Contents/A/Album/a.wav")
+    old = {right: "/PIONEER/USBANLZ/P33E/000C3F18/ANLZ0000.DAT",
+           right.replace(".DAT", ".EXT"): "/PIONEER/USBANLZ/P33E/000C3F18/ANLZ0000.EXT",
+           "/PIONEER/Artwork/00001/a1.jpg": "/PIONEER/Artwork/157A1/7b7c147c.jpg",
+           "/PIONEER/Artwork/00001/a1_m.jpg": "/PIONEER/Artwork/157A1/7b7c147c_m.jpg"}  # fmt: skip
+    marker = pioneer / "cratewise-export.json"
+    data = json.loads(marker.read_text(encoding="utf-8"))
+    del data["covers"]
+    for new, before in old.items():
+        target = stick.joinpath(*Path(before).parts[1:])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        stick.joinpath(*Path(new).parts[1:]).rename(target)
+        data["files"][before] = data["files"].pop(new)
+    marker.write_text(json.dumps(data), encoding="utf-8")
+
+    report = export(stick, [t], [("p", [0])])
+    assert report.copied == 0  # the music isn't copied again
+    assert pdb.problems((pioneer / "rekordbox" / "export.pdb").read_bytes()) == []
+    for new, before in old.items():
+        assert stick.joinpath(*Path(new).parts[1:]).is_file()
+        assert not stick.joinpath(*Path(before).parts[1:]).exists()
+
+
+def test_two_tracks_never_share_an_analysis(
+    tmp_path: Path, stick: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whole = pdb.analyze_path
+    monkeypatch.setattr(  # a.wav and b.wav lead to the same folder
+        pdb, "analyze_path", lambda p: whole(p.replace("/B/Album/b.wav", "/A/Album/a.wav"))
+    )
+    a, b = _wav(tmp_path / "a.wav"), _wav(tmp_path / "b.wav", freq=330)
+    export(stick, [_track(a, "One", "A")], [("p", [0])])
+    export(stick, [_track(a, "One", "A"), _track(b, "Two", "B")], [("p", [0, 1])])
+    assert _paths(stick) == ["/Contents/A/Album/a.wav", "/Contents/B/Album/b (2).wav"]
+
+
+def test_a_faulty_database_never_reaches_the_stick(
+    tmp_path: Path, stick: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b = _wav(tmp_path / "a.wav"), _wav(tmp_path / "b.wav", freq=330)
+    export(stick, [_track(a, "One", "A")], [("p", [0])])
+    before = _digest(stick / "PIONEER" / "rekordbox" / "export.pdb")
+    monkeypatch.setattr(pdb, "problems", lambda _data: ["page 3 is broken"])
+    with pytest.raises(ExportError, match="page 3 is broken"):
+        export(stick, [_track(b, "Two", "B")], [("p", [0])])
+    assert _digest(stick / "PIONEER" / "rekordbox" / "export.pdb") == before
+    assert (stick / "Contents" / "A" / "Album" / "a.wav").exists()
+
+
 # ---------------------------------------------------------------------- found by the safety review
 
 
@@ -435,6 +520,37 @@ def test_very_long_paths(tmp_path: Path, stick: Path) -> None:
     t = _track(a, "One", "A")
     t.source = folder / "a.wav"
     assert export(stick, [t], [("p", [0])]).copied == 1
+
+
+def test_long_names_are_cut_as_rekordbox_does(tmp_path: Path, stick: Path) -> None:
+    """No name in 4,200 tracks exported by Rekordbox is longer than 48 letters (D-060)."""
+    long = "A very long name that goes on and on and on until it has to stop"
+    files = [_wav(tmp_path / f"{long} {n}.wav", freq=200 + 50 * n) for n in range(12)]
+    tracks = [_track(f, f"T{n}", long) for n, f in enumerate(files)]
+    export(stick, tracks, [("p", list(range(12)))])
+    paths = [str(p) for p in _paths(stick)]
+    assert len({p.casefold() for p in paths}) == 12  # cut to the same name, still all there
+    assert all(len(n) <= 48 for p in paths for n in p.split("/"))
+    assert all(p.endswith(".wav") and stick.joinpath(*p.split("/")[1:]).is_file() for p in paths)
+    assert export(stick, tracks, [("p", list(range(12)))]).copied == 0
+
+
+def test_a_longer_name_from_before_is_replaced(
+    tmp_path: Path, stick: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = _wav(tmp_path / ("a" * 90 + ".wav"))
+    b = _wav(tmp_path / "b.wav", freq=440)
+    tracks = [_track(a, "One", "A"), _track(b, "Two", "A")]
+    with monkeypatch.context() as m:
+        m.setattr(pdb, "MAX_NAME", 200)
+        m.setattr(safe_name, "__defaults__", ("Unknown", 100))
+        export(stick, tracks, [("p", [0, 1])])
+    (before, kept) = _paths(stick)
+    assert "a" * 90 in str(before)
+    report = export(stick, tracks, [("p", [0, 1])])
+    assert report.copied == 1  # only the one with the long name
+    assert _paths(stick) == ["/Contents/A/Album/" + "a" * 44 + ".wav", kept]
+    assert not stick.joinpath(*str(before).split("/")[1:]).exists()
 
 
 def test_a_linked_folder_never_leads_off_the_stick(tmp_path: Path, stick: Path) -> None:

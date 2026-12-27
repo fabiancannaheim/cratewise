@@ -57,6 +57,7 @@ HASH_WORKERS = 8  # reading is I/O-bound (disk/NAS latency), threads help
 WRITE_BATCH = 500
 
 # Phase names passed to the progress callback.
+CHEAP_ANALYZERS = ("fileinfo", "tags")  # quick, and tags can change without the hash noticing
 PHASE_WALK = "walk"
 PHASE_HASH = "hash"
 ProgressFn = Callable[[str, int, int | None], None]
@@ -269,6 +270,7 @@ class _Writer:
     inserts: list[tuple[object, ...]] = field(default_factory=list)
     updates: list[tuple[object, ...]] = field(default_factory=list)
     moves: list[tuple[object, ...]] = field(default_factory=list)
+    redated: list[tuple[object, ...]] = field(default_factory=list)
 
     def insert(self, f: FoundFile, content_hash: str | None, status: str) -> None:
         self.inserts.append(
@@ -291,6 +293,13 @@ class _Writer:
             )
         )  # fmt: skip
         self._maybe_flush()
+
+    def same_sound(self, k: _Known, f: FoundFile) -> None:
+        """A file found again elsewhere with another date (copied, synced, another drive): what
+        was heard in it stays true, only file info and tags are read again. Not for a new date
+        at the same place: that is what an edit looks like, and the hash only takes samples."""
+        if k.mtime_ns != f.mtime_ns:
+            self.redated.append((f.mtime_ns, k.id, k.mtime_ns, *CHEAP_ANALYZERS))
 
     def _maybe_flush(self) -> None:
         if self.all_at_once:
@@ -321,7 +330,13 @@ class _Writer:
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             self.inserts,
         )
-        self.inserts, self.updates, self.moves = [], [], []
+        marks = ", ".join("?" * len(CHEAP_ANALYZERS))
+        self.conn.executemany(
+            "UPDATE analysis_runs SET file_mtime_ns = ? WHERE track_id = ? AND file_mtime_ns = ?"
+            f" AND analyzer NOT IN ({marks})",
+            self.redated,
+        )
+        self.inserts, self.updates, self.moves, self.redated = [], [], [], []
 
 
 @dataclass(frozen=True)
@@ -505,6 +520,7 @@ def scan(
         if moved_from is not None:
             # The same bytes that couldn't be decoded there can't be decoded here.
             keep = "unreadable" if moved_from.status == "unreadable" else "present"
+            writer.same_sound(moved_from, f)
             writer.move(moved_from.id, f, keep)
             result.moved += 1
         else:

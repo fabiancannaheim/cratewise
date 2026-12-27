@@ -17,7 +17,6 @@ Rekordbox's (low = red, mid = green, high = blue); the beat grid is what matters
 from __future__ import annotations
 
 import struct
-import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -34,13 +33,6 @@ class Beat:
     time_s: float
     bpm: float
     beat_in_bar: int  # 1..4, 1 = downbeat
-
-
-def analyze_path(stick_path: str) -> str:
-    """Where a track's analysis lives on the stick. Rekordbox derives the folder from a
-    hash of the path; any unique folder works because the track row stores it."""
-    h = zlib.crc32(stick_path.encode("utf-8"))
-    return f"/PIONEER/USBANLZ/P{h >> 20 & 0xFFF:03X}/{h & 0xFFFFF:08X}/ANLZ0000.DAT"
 
 
 # ---------------------------------------------------------------------- tags

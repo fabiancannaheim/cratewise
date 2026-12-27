@@ -45,6 +45,8 @@ use the built UI. Run `tests/test_tracks_perf.py` on its own. Numbers to beat: d
 ## Current milestone
 
 M18 — USB export for the XDJ-1000MK2 (docs/PLAN_USB.md, D-046): built, with dialog and job.
+**The first real stick froze the player (2026-12-27); fixed after a comparison with real exports
+(D-058), the second try froze too; the likely cause is fixed (D-060), third try open.** Nothing else about M18 counts as done before that.
 Experimental until the user tried a stick on the player.
 M13 — sound models (D-047): built; tried on 450 tracks of the test copy. Merged.
 M14 — Discogs (D-048): merged. Full pass: 34 minutes, 256 of 427 test tracks found.
@@ -57,7 +59,11 @@ Order agreed with the user on 2026-12-26: quarantine waits for busy files (done)
 and USB page (built, D-052), M23 "Tidy folders" (merged, D-053),
 M24 better genres and "What got filled" (merged, D-054). M20 club check
 (merged, D-055). M25 pages for big libraries (merged, D-056). M26 switch the music folder (built 2026-12-27,
-D-057), put before M21 by the user. After that M21.
+D-057, merged), put before M21 by the user. **Review of the whole repo (2026-12-27):** ten faults and
+gaps found, all fixed (D-059), tests in `tests/test_robust.py`. After that M21.
+Ideas from the review, not decided: FLAC to AIFF for the stick, "What did I play?" from the stick's
+history (an export overwrites it today), an inbox for new downloads, self-filling playlists,
+filtering genre suggestions by reason, a faster start.
 M12 is built and waits for the user's test. The genre map got its polish (D-040,
 2026-12-26), waiting for the user's look. Still
 open from earlier: M9's check on a real playlist (≥ 90 % agreement).

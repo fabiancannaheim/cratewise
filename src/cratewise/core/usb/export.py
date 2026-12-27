@@ -153,8 +153,8 @@ def _database_paths(root: Path) -> list[str]:
     return [str(pdb.read_track(r)["file_path"]) for _offset, r in rows]
 
 
-def safe_name(name: str, fallback: str = "Unknown", limit: int = 100) -> str:
-    """A file or folder name that FAT32 / exFAT accept and players can show."""
+def safe_name(name: str, fallback: str = "Unknown", limit: int = pdb.MAX_NAME) -> str:
+    """A file or folder name that FAT32 / exFAT accept, as short as Rekordbox makes them."""
     s = unicodedata.normalize("NFC", name)
     s = _BAD_CHARS.sub("_", s).strip().rstrip(". ")
     if not s:
@@ -162,7 +162,8 @@ def safe_name(name: str, fallback: str = "Unknown", limit: int = 100) -> str:
     if s.upper().split(".")[0] in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
                                    *(f"LPT{i}" for i in range(1, 10))}:  # fmt: skip
         s = "_" + s
-    return s[:limit].rstrip(". ") or fallback
+    cut = s.encode("utf-16-le")[: 2 * limit].decode("utf-16-le", "ignore")
+    return cut.rstrip(". ") or fallback
 
 
 def _on_stick(root: Path, posix: str) -> Path:
@@ -191,6 +192,7 @@ class _Marker:
     # (`_content_id`; two of them while a file is being replaced). Empty for analysis
     # files and covers: they have names only Cratewise gives.
     files: dict[str, list[str]] = field(default_factory=dict)
+    covers: dict[str, int] = field(default_factory=dict)  # hash of the picture -> its number
 
 
 def _content_id(file: Path) -> str:
@@ -244,6 +246,7 @@ def _read_marker(root: Path) -> _Marker:
             f: [str(c) for c in content]
             for f, content in data.get("files", {}).items() if _is_own_path(f)
         }  # fmt: skip
+        m.covers = {str(c): int(n) for c, n in data.get("covers", {}).items() if 0 < int(n) < 2**24}
     except FileNotFoundError:
         pass
     except (ValueError, AttributeError, TypeError, ArithmeticError, RecursionError) as e:
@@ -368,10 +371,15 @@ def _plan(
     except Exception:  # check_stick says more about it
         in_use = set()
     taken: set[str] = set()
+    # Two paths can lead to the same analysis folder (1 in 200,000): then one gets a new name.
+    analysis_of = {pdb.analyze_path(e.on_stick): i for i, e in old.entries.items()}
 
     def free(path: str, sid: str) -> bool:
         k = path.casefold()
         if k in taken or k in in_use or by_path.get(k, sid) != sid:
+            return False
+        folder = pdb.analyze_path(path)
+        if folder in taken or analysis_of.get(folder, sid) != sid:
             return False
         # A file that isn't from us stays where it is.
         return _is_ours(root, path, old) or not _on_stick(root, path).exists()
@@ -411,24 +419,30 @@ def _plan(
         same = (
             before is not None
             and before.on_stick.casefold() not in taken
+            and pdb.analyze_path(before.on_stick) not in taken
             and _is_ours(root, before.on_stick, old)
+            and pdb.names_fit(before.on_stick)  # until D-060 names could be longer
         )
         if before is not None and same:
             path = before.on_stick  # stays put, also when the artist's name was corrected
             old.entries[sid] = before
         else:
-            stem, ext = safe_name(t.source.stem, "Track", 120), t.source.suffix.lower()
+            ext = t.source.suffix.lower()
             folder = f"/Contents/{safe_name(t.artist)}/{safe_name(t.album, 'UnknownAlbum')}"
-            path, n = f"{folder}/{stem}{ext}", 2
-            while not free(path, sid):
-                path, n = f"{folder}/{stem} ({n}){ext}", n + 1
+            end, n = ext, 2
+            while True:  # the ending, and the number if one is needed, stay whole
+                stem = safe_name(t.source.stem, "Track", pdb.MAX_NAME - len(end))
+                path = f"{folder}/{stem}{end}"
+                if free(path, sid):
+                    break
+                end, n = f" ({n}){ext}", n + 1
             if not content:  # unchanged in the library, but gone from the stick
                 try:
                     content = _content_id(long_path(t.source))
                 except OSError:
                     report.failed.append(f"{t.name}: the file isn't there any more")
                     continue
-        taken.add(path.casefold())
+        taken |= {path.casefold(), pdb.analyze_path(path)}
         out.append(_Planned(i, t, sid, path, size, mtime_ns, same, content))
     return out
 
@@ -457,7 +471,7 @@ def changes(root: Path, tracks: Sequence[ExportTrack]) -> Changes:
 
 
 def _analysis_files(path: str) -> tuple[str, str]:
-    dat = anlz.analyze_path(path)
+    dat = pdb.analyze_path(path)
     return dat, dat.removesuffix(".DAT") + ".EXT"
 
 
@@ -534,6 +548,7 @@ def _export(
         data: dict[str, Any] = {
             "app": "Cratewise", "version": 2, "date": day.isoformat(),
             "playlists": list(names), "files": dict(sorted(content.items())),
+            "covers": covers if finished else {**old.covers, **covers},
             "tracks": [
                 {"id": i, "on_stick": e.on_stick, "size": e.size, "mtime_ns": e.mtime_ns,
                  "analysis_key": e.analysis_key, "bpm": e.bpm, "grid": e.grid}
@@ -543,6 +558,7 @@ def _export(
         text = json.dumps(data, ensure_ascii=False, indent=1)
         _write_atomic(pioneer / MARKER, text.encode("utf-8"))
 
+    covers: dict[str, int] = {}  # hash of the picture -> artwork id
     checkpoint()
     save_list([])
     for name in old.files:  # half-copied when the stick was pulled out
@@ -554,7 +570,6 @@ def _export(
     artists, albums, genres, labels, keys = _Ids(), _Ids(), _Ids(), _Ids(), _Ids()
     written: dict[int, int] = {}  # index in `tracks` -> track id on the stick
     album_artist: dict[int, int] = {}
-    covers: dict[str, int] = {}  # hash of the picture -> artwork id
     try:
         for n, p in enumerate(plan):
             t = p.track
@@ -607,7 +622,7 @@ def _export(
                         filename=PurePosixPath(p.path).name, analyze_path=dat,
                         artist_id=a_id, album_id=al_id, genre_id=genres.get(t.genre),
                         label_id=labels.get(t.label), key_id=keys.get(t.key),
-                        artwork_id=_cover(root, t, covers, files, db),
+                        artwork_id=_cover(root, t, covers, files, old),
                         sample_rate=t.sample_rate, sample_depth=t.sample_depth,
                         bitrate=t.bitrate, file_size=p.size, duration_s=round(t.duration_s),
                         tempo=entry.bpm, year=t.year, mix_name=t.mix, comment=t.comment,
@@ -645,9 +660,18 @@ def _export(
         listed = [written[i] for i in members if i in written]
         db.entries.extend(pdb.entry_row(n, tid, p_id) for n, tid in enumerate(listed, start=1))
 
+    db.artwork = [pdb.artwork_row(n, _cover_files(n)[0]) for n in sorted(covers.values())]
+
     names = [name for name, _ in playlists]
     save_list(names)
-    _write_atomic(pioneer / "rekordbox" / "export.pdb", db.build())
+    database = db.build()
+    # A player doesn't complain about a wrong database, it freezes. So look before writing.
+    if wrong := pdb.problems(database):
+        raise ExportError(
+            "Cratewise made a faulty list for the player and didn't put it on the stick: "
+            f"{wrong[0]}. Please report this."
+        )
+    _write_atomic(pioneer / "rekordbox" / "export.pdb", database)
 
     # The new database is in place: now what it no longer mentions can go.
     # Files of tracks that couldn't be read this time stay: maybe they can next time.
@@ -661,12 +685,18 @@ def _export(
     return report
 
 
+def _cover_files(number: int) -> tuple[str, str]:
+    """Small and large picture, named and sorted into folders as Rekordbox does."""
+    base = f"/PIONEER/Artwork/{number // 20 + 1:05d}/a{number}"
+    return f"{base}.jpg", f"{base}_m.jpg"
+
+
 def _cover(
     root: Path,
     t: ExportTrack,
     covers: dict[str, int],
     files: dict[str, list[str]],
-    db: pdb.Database,
+    old: _Marker,
 ) -> int:
     """Put the track's cover on the stick; its artwork id, 0 without one."""
     if t.cover is None:
@@ -681,14 +711,17 @@ def _cover(
     digest = hashlib.sha256(small).hexdigest()
     if digest in covers:
         return covers[digest]
-    # Named by content: an unchanged cover isn't written again, and a cover the earlier
-    # database points at never changes under it.
-    base = f"/PIONEER/Artwork/{digest[:5].upper()}/{digest[5:13]}"
-    for path, data in ((f"{base}.jpg", small), (f"{base}_m.jpg", big or small)):
+    # A picture keeps its number at a re-export, and a new one never gets a number that was
+    # used: so a cover the earlier database points at never changes under it.
+    number = old.covers.get(digest, 0)
+    if not number:
+        number = max([0, *old.covers.values(), *covers.values()]) + 1
+        while any(_on_stick(root, f).exists() for f in _cover_files(number)):
+            number += 1  # not from us, or left over from a stick pulled out half-way
+    for path, data in zip(_cover_files(number), (small, big or small), strict=True):
         files[path] = []
         target = _on_stick(root, path)
         if not (target.is_file() and target.stat().st_size == len(data)):
             _write_atomic(target, data)
-    covers[digest] = len(covers) + 1
-    db.artwork.append(pdb.artwork_row(covers[digest], f"{base}.jpg"))
-    return covers[digest]
+    covers[digest] = number
+    return number

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,7 +16,8 @@ from cratewise.api.routes import cleanup, jobs, online, playlists, settings, tra
 from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
 from cratewise.config import AppPaths, load_config
-from cratewise.core import genres, labels
+from cratewise.core import backup, genres, labels
+from cratewise.core.instance import AlreadyRunning
 from cratewise.core.jobs import JobRunner
 from cratewise.db import open_database
 
@@ -74,15 +76,27 @@ def create_app(
             conn.close()
         runner = JobRunner(app_paths.db_file, lambda: load_config(app_paths.config_file))
         app.state.runner = runner
+        saving: threading.Thread | None = None
         if start_jobs:
-            runner.start()
+            try:
+                runner.start()
+            except AlreadyRunning as e:
+                app.state.problem = str(e)
+                raise
+            saving = threading.Thread(
+                target=backup.daily, args=(app_paths.db_file,), name="cw-backup", daemon=True
+            )
+            saving.start()
         try:
             yield
         finally:
             runner.stop()
+            if saving is not None:
+                saving.join(10)
 
     app = FastAPI(title="Cratewise", version=__version__, lifespan=lifespan)
     app.state.paths = app_paths
+    app.state.problem = None  # why the server couldn't start, in words for the user
     app.state.desktop = desktop  # shown in the app's own window, not in a browser
 
     @app.middleware("http")
