@@ -78,6 +78,14 @@ The way to settle them, as for the tags on the stick (D-062): the user sets know
 on one test song and exports it to a stick. We read that stick, never write to it, and compare byte for
 byte with what we would write.
 
+**Read from the user's Rekordbox stick (2026-12-27, one song with hot cues A and B):**
+
+- A and B stand in `PCOB` of the `.DAT` file and in `PCO2` of the `.EXT` file. The `PCOB` lists of the `.EXT` file are there but empty.
+- `PCPT`: status 0, then 0x00010000, both order fields 0xffff, type 1, 0x03e8, time, 0xffffffff for "no loop".
+- `PCP2` without a name is 0x58 bytes: colour code 0 with the colour itself as red, green, blue (A ff0017, B 00c4ff).
+- Both lie on the grid Rekordbox wrote for the song to the millisecond.
+- Not seen yet: D to H, a name, a memory point, a loop. They follow the published description until a stick shows them.
+
 ## 6. Steps
 
 | Step | What | Done when |

@@ -40,3 +40,10 @@ one of four shapes. It never leaves a song out and knows no length.
 ## Not planned
 
 Mixing by itself, stems, writing to recordings or music files.
+
+## Found on the user's sticks (2026-12-27, read only)
+
+- Rekordbox stick: table 11 of `export.pdb` holds one row per history ("HISTORY 001" ...), table 12 the songs (song, history,
+  place). Five lists, 51 songs, still there after Rekordbox opened the stick.
+- Cratewise stick after a few songs that were only skipped through: both tables untouched since the export, and the songs were
+  not marked green. So the player had not counted them as played. A longer session has to show whether it does.
