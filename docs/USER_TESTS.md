@@ -85,3 +85,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 21. **Move columns.** Library: drag "Genre" beside the title, then start the program again. Is it still there?
 22. **The new Playlists.** Can you tell a warm-up from a peak-time list by its energy bars? Open an imported playlist:
     find a missing song and a song where your file is another edit. Did you look for a button that is now under "…"?
+23. **The new Genres.** Open a genre you know well: does the page sound like it (tempo, keys, artists)? Genres →
+    Unknown names: answer five. Was the first guess right?
+24. **Folders, Activity, Settings.** Folders → "Show what would move": is the picture clear enough to say yes or no?
+    Settings: find the text size, and where to connect Spotify, without searching.

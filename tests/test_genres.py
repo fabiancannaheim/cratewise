@@ -222,6 +222,7 @@ def test_unmapped_suggests_a_split(conn: sqlite3.Connection, music: Path) -> Non
     rows = {r["raw"]: r for r in genres.unmapped(conn)}
     split = rows["Afro House / Tribal House"]
     assert split["tracks"] == 3 and len(split["examples"]) == 3
+    assert set(split["examples"][0]) >= {"id", "title", "mix", "duration_s", "has_artwork"}
     assert split["suggestions"][0]["names"] == ["Afro House", "Tribal House"]
     assert rows["Deep Hause"]["suggestions"][0]["names"] == ["Deep House"]
 

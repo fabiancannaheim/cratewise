@@ -68,7 +68,7 @@
             {/if}
           </span>
           <span class="num"><b>{f.middle}</b><span class="sr-only"> BPM in the middle,</span></span>
-          <span class="num muted">{f.n.toLocaleString()}<span class="sr-only"> tracks</span></span>
+          <span class="num muted">{f.n.toLocaleString()}<span class="sr-only"> songs</span></span>
         </a>
       </li>
     {/each}
@@ -76,7 +76,7 @@
   <div class="axis" aria-hidden="true">
     <span></span>
     <span class="scale">{#each ticks as t (t)}<i style:left="{x(t)}px">{t}</i>{/each}</span>
-    <span class="num">BPM</span><span class="num">Tracks</span>
+    <span class="num">BPM</span><span class="num">Songs</span>
   </div>
 {:else}<p class="muted">No genres with a tempo yet.</p>{/if}
 

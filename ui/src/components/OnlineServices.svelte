@@ -24,7 +24,7 @@
 
   const ABOUT: Record<string, { what: string; sent: string; link: string }> = {
     acoustid: {
-      what: 'Recognises a track from its sound fingerprint.',
+      what: 'Recognises a song from its sound fingerprint.',
       sent: 'the fingerprint of the first 2 minutes, the length, your keys',
       link: 'https://acoustid.org/',
     },
@@ -34,7 +34,7 @@
       link: 'https://musicbrainz.org/',
     },
     coverart: {
-      what: 'Covers for tracks that have none.',
+      what: 'Covers for songs that have none.',
       sent: 'MusicBrainz release IDs',
       link: 'https://coverartarchive.org/',
     },
@@ -154,7 +154,7 @@
 </script>
 
 {#if st}
-  <p class="muted small">
+  <p class="muted">
     Everything here is off until you switch it on. Never sent: your audio, file names or folders, your name or email, or
     your playlists.
   </p>
@@ -165,14 +165,14 @@
           <input type="checkbox" class="switch" checked={s.enabled} onchange={(e) => toggle(s.name, (e.target as HTMLInputElement).checked)} />
           <strong>{s.label}</strong>
         </label>
-        <span class="small">{ABOUT[s.name].what}</span>
-        <span class="small muted">Sends: {ABOUT[s.name].sent}. <a href={ABOUT[s.name].link} target="_blank" rel="noreferrer">Website</a></span>
+        <span>{ABOUT[s.name].what}</span>
+        <span class="muted">Sends: {ABOUT[s.name].sent}. <a href={ABOUT[s.name].link} target="_blank" rel="noreferrer">Website</a></span>
       </li>
     {/each}
   </ul>
 
   {#if on('acoustid')}
-  <h3>AcoustID keys</h3>
+  <h2>AcoustID keys</h2>
   <div class="keys">
     {#each Object.entries(st.keys) as [name, k] (name)}
       <label for={`key-${name}`}>{k.label}</label>
@@ -191,10 +191,10 @@
               onchange={() => saveKey(name)}
               onkeydown={(e) => e.key === 'Enter' && saveKey(name)}
             />
-            <button class="small" disabled={!draft[name]?.trim() || saving[name]} onclick={() => saveKey(name)}>
+            <button disabled={!draft[name]?.trim() || saving[name]} onclick={() => saveKey(name)}>
               {#if saving[name]}<LoaderCircle size={13} class="spin" />{:else}<KeyRound size={13} />{/if} Save
             </button>
-            {#if k.set}<button class="small" onclick={() => removeKey(name)} aria-label={`Remove ${k.label}`}><Trash2 size={13} /></button>{/if}
+            {#if k.set}<button onclick={() => removeKey(name)} aria-label={`Remove ${k.label}`}><Trash2 size={13} /></button>{/if}
           </div>
           {#if keyError[name]}
             <span class="small tone-bad" role="alert"><CircleAlert size={13} /> Not saved: {keyError[name]}</span>
@@ -203,20 +203,20 @@
           {/if}
           {#if name === 'acoustid_user' && on('acoustid') && Object.values(st.keys).every((x) => x.set)}
             <div class="check small">
-              <button class="small" disabled={check.state === 'busy'} onclick={checkKey}><ShieldCheck size={13} /> Check key</button>
+              <button disabled={check.state === 'busy'} onclick={checkKey}><ShieldCheck size={13} /> Check key</button>
               {#if check.state === 'busy'}<span class="muted" aria-live="polite">{check.text}</span>
               {:else if check.state === 'ok'}<span class="tone-ok" aria-live="polite"><Check size={13} /> {check.text}</span>
               {:else if check.state === 'bad'}<span class="tone-bad" role="alert"><CircleAlert size={13} /> {check.text}</span>{/if}
             </div>
           {/if}
         {/if}
-        <div class="small muted">{KEY_HELP[name].hint} <a href={KEY_HELP[name].link} target="_blank" rel="noreferrer">Open AcoustID</a></div>
+        <div class="muted">{KEY_HELP[name].hint} <a href={KEY_HELP[name].link} target="_blank" rel="noreferrer">Open AcoustID</a></div>
       </div>
     {/each}
   </div>
   {/if}
 
-  <h3>Identify tracks</h3>
+  <h2>Identify songs</h2>
   <dl class="counts">
     <div><dd>{identified.toLocaleString()}</dd><dt>identified</dt></div>
     <div><dd>{(idn.review ?? 0).toLocaleString()}</dd><dt>{#if idn.review}<a href={href('review', { kind: 'recording' })}>to check</a>{:else}to check{/if}</dt></div>
@@ -224,23 +224,23 @@
     {#if idn.failed}<div><dd>{idn.failed.toLocaleString()}</dd><dt>failed</dt></div>{/if}
     <div><dd>{(idn.not_tried ?? 0).toLocaleString()}</dd><dt>not tried yet</dt></div>
   </dl>
-  <p class="small muted">
+  <p class="muted">
     Found details only fill empty or junk tags; your tags and your own edits always win. A different remix or version is never
-    accepted. About 3 seconds per track (the services' speed limits).
+    accepted. About 3 seconds per song (the services' speed limits).
   </p>
   <div class="btns">
-    <button class="primary" disabled={!ready} onclick={() => identify(false)}><ScanSearch size={15} /> Identify new tracks</button>
+    <button class="primary" disabled={!ready} onclick={() => identify(false)}><ScanSearch size={15} /> Identify new songs</button>
     <button disabled={!ready} onclick={() => identify(true)} title="Everything you haven't confirmed or rejected yourself">Look up all again</button>
-    {#if keyMissing}<span class="small muted">Paste both AcoustID keys above first (or switch AcoustID off).</span>
-    {:else if !ready}<span class="small muted">Switch on MusicBrainz first. AcoustID also finds tracks by their sound.</span>{/if}
+    {#if keyMissing}<span class="muted">Paste both AcoustID keys above first (or switch AcoustID off).</span>
+    {:else if !ready}<span class="muted">Switch on MusicBrainz first. AcoustID also finds songs by their sound.</span>{/if}
   </div>
 
   <details ontoggle={(e) => (e.target as HTMLDetailsElement).open && !log && loadLog()}>
     <summary class="small">What was sent ({sent.toLocaleString()} {sent === 1 ? 'request' : 'requests'})</summary>
-    <p class="small muted">Identifies itself as <span class="mono">{st.user_agent}</span>. Keys are never logged.</p>
+    <p class="muted">Identifies itself as <span class="mono">{st.user_agent}</span>. Keys are never logged.</p>
     {#if log}
       <table class="plain small">
-        <thead><tr><th>When</th><th>Service</th><th>What</th><th>Track</th><th>Answer</th><th class="num">ms</th></tr></thead>
+        <thead><tr><th>When</th><th>Service</th><th>What</th><th>Song</th><th>Answer</th><th class="num">ms</th></tr></thead>
         <tbody>
           {#each log as r (r.id)}
             <tr>
@@ -280,9 +280,10 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--s-4);
   }
   .services li {
+    padding: var(--s-5) 0;
+    border-top: 1px solid var(--border);
     display: grid;
     grid-template-columns: 200px 1fr;
     gap: var(--s-1) var(--s-5);
@@ -297,9 +298,9 @@
     grid-row: span 2;
     align-self: start;
   }
-  h3 {
-    font-size: var(--t-3);
-    margin: var(--s-6) 0 var(--s-3);
+  h2 {
+    font-size: var(--t-4);
+    margin: var(--s-7) 0 var(--s-4);
   }
   .keys {
     display: grid;

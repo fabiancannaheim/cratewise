@@ -271,7 +271,7 @@
   async function reanalyze() {
     try {
       await api.post('/api/jobs', { kind: 'analyze', params: { track_ids: [...selected], force: true } })
-      toast(`Re-analysis of ${selected.size} track${selected.size === 1 ? '' : 's'} queued.`)
+      toast(`Re-analysis of ${selected.size} song${selected.size === 1 ? '' : 's'} queued.`)
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
@@ -281,7 +281,7 @@
     try {
       // These files are looked up again, unless the user already decided on them.
       await api.post('/api/jobs', { kind: 'identify', params: { track_ids: [...selected], again: true } })
-      toast(`Identifying ${selected.size} track${selected.size === 1 ? '' : 's'} online…`)
+      toast(`Identifying ${selected.size} song${selected.size === 1 ? '' : 's'} online…`)
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }

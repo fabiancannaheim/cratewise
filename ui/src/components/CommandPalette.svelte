@@ -38,7 +38,7 @@
   type Cmd = {
     id: string
     label: string
-    group: 'Go to' | 'Problems' | 'Actions' | 'Tracks'
+    group: 'Go to' | 'Problems' | 'Actions' | 'Songs'
     icon: Component<{ size?: number }>
     words?: string
     hint?: string
@@ -82,12 +82,12 @@
     { id: 'i-tags', group: 'Problems', label: 'Files with missing tags', icon: TriangleAlert, words: 'issues artist title beatport', run: go('issues', { kind: 'missing_tags' }) },
     { id: 'i-clip', group: 'Problems', label: 'Heavy clipping', icon: TriangleAlert, words: 'issues loud', run: go('issues', { kind: 'clipping' }) },
     { id: 'i-cut', group: 'Problems', label: 'Cut-off files', icon: TriangleAlert, words: 'issues truncated broken download short', run: go('issues', { kind: 'truncated' }) },
-    { id: 'i-quiet', group: 'Problems', label: 'Quiet tracks', icon: TriangleAlert, words: 'issues loudness gain volume', run: go('issues', { kind: 'quiet' }) },
+    { id: 'i-quiet', group: 'Problems', label: 'Quiet songs', icon: TriangleAlert, words: 'issues loudness gain volume', run: go('issues', { kind: 'quiet' }) },
     { id: 'i-bpm', group: 'Problems', label: 'BPM differs from tag', icon: TriangleAlert, words: 'issues tempo', run: go('issues', { kind: 'bpm_mismatch' }) },
     { id: 'a-scan', group: 'Actions', label: 'Scan music folders', icon: FolderSearch, words: 'new files rescan', run: () => startJob('scan', 'Scan') },
-    { id: 'a-analyze', group: 'Actions', label: 'Analyze new tracks', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },
+    { id: 'a-analyze', group: 'Actions', label: 'Analyze new songs', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },
     { id: 'a-dupes', group: 'Actions', label: 'Search for duplicates again', icon: ScanSearch, words: 'find copies', run: () => startJob('find_duplicates', 'Duplicate search') },
-    { id: 'a-identify', group: 'Actions', label: 'Identify new tracks online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
+    { id: 'a-identify', group: 'Actions', label: 'Identify new songs online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
     { id: 'a-tidy', group: 'Actions', label: 'Tidy folders', icon: FolderTree, words: 'move gather year organize sort files', run: go('tidy') },
     { id: 'a-usb', group: 'Actions', label: 'Export playlists to USB stick', icon: Usb, words: 'stick cdj xdj pioneer rekordbox player', run: () => exportToUsb() },
     { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings') },
@@ -136,7 +136,7 @@
       : commands.filter((c) => c.group !== 'Problems' && !c.id.startsWith('g-'))
     const found: Cmd[] = tracks.map((t) => ({
       id: `t-${t.id}`,
-      group: 'Tracks',
+      group: 'Songs',
       label: `${t.artist ?? '?'} – ${t.title ?? t.filename}${t.mix ? ` (${t.mix})` : ''}`,
       icon: Search,
       hint: f.duration(t.duration_s),
@@ -221,7 +221,7 @@
           bind:value={query}
           oninput={search}
           onkeydown={keydown}
-          placeholder="Go to a page, find a track, or run an action…"
+          placeholder="Go to a page, find a song, or run an action…"
           role="combobox"
           aria-expanded="true"
           aria-controls="cmd-list"
@@ -257,7 +257,7 @@
       <div class="foot faint">
         <span><kbd>↑</kbd> <kbd>↓</kbd> choose</span>
         <span><kbd>Enter</kbd> open</span>
-        <span>Tracks open in the library and start playing</span>
+        <span>Songs open in the library and start playing</span>
       </div>
     </div>
   </div>

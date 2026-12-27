@@ -131,7 +131,7 @@
     api
       .get<{ title: string | null; filename: string }>(`/api/tracks/${id}`)
       .then((t) => (likeTitle = t.title ?? t.filename))
-      .catch(() => (likeTitle = 'a track'))
+      .catch(() => (likeTitle = 'a song'))
   })
   // Filters no question stands for have to be seen, or the list would be a riddle.
   const own = $derived([...params.keys()].some((k) => !['sort', 'desc', 'track', 'q'].includes(k) && !IDEAS.some((i) => isOn(i) && k in i.set)))

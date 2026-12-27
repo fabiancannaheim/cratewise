@@ -26,7 +26,7 @@
   async function forget(r: SourceCount) {
     const question =
       r.source === 'user'
-        ? `Remove all ${r.n.toLocaleString()} of your own edits? The tracks show their tags again. This can't be undone.`
+        ? `Remove all ${r.n.toLocaleString()} of your own edits? The songs show their tags again. This can't be undone.`
         : `Forget all ${r.n.toLocaleString()} values from ${sourceName(r.source)}, including the ones you accepted?`
     if (!(await ask({ title: r.source === 'user' ? 'Remove your own edits?' : `Forget ${sourceName(r.source)}?`, text: question, action: r.source === 'user' ? 'Remove edits' : 'Forget values', danger: true }))) return
     try {
@@ -42,11 +42,11 @@
 </script>
 
 {#if loaded && !rows.length}
-  <p class="muted small">Nothing yet. Edit a detail in a track's drawer, or accept suggestions on the Review page.</p>
+  <p class="muted small">Nothing yet. Change a detail beside a song in the Library, or accept suggestions on Review.</p>
 {:else}
   <table class="plain">
     <thead>
-      <tr><th>Source</th><th class="num">Values</th><th class="num">Tracks</th><th class="num">To review</th><th>Latest</th><th><span class="sr-only">Forget</span></th></tr>
+      <tr><th>Source</th><th class="num">Values</th><th class="num">Songs</th><th class="num">To review</th><th>Latest</th><th><span class="sr-only">Forget</span></th></tr>
     </thead>
     <tbody>
       {#each rows as r (r.source)}

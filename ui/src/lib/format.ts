@@ -68,7 +68,27 @@ export function bitrate(t: {
 export function date(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+/** "14:05" */
+export function time(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { timeStyle: 'short' })
+}
+
+/** "Today", "Yesterday", "Monday, 21 December" */
+export function day(iso: string): string {
+  const d = new Date(iso)
+  const today = new Date()
+  const ago = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000)
+  if (ago === 0) return 'Today'
+  if (ago === 1) return 'Yesterday'
+  return d.toLocaleDateString('en-GB', {
+    weekday: ago < 7 ? 'long' : undefined,
+    day: 'numeric',
+    month: 'long',
+    year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+  })
 }
 
 export function fileDate(ns: number | null | undefined): string {

@@ -79,23 +79,26 @@ Tabs per issue kind with counts. Table of affected tracks with the issue detail
 (e.g. "cutoff 16.1 kHz → probably 128 kbps MP3"). Actions: ignore, quarantine, open in
 Library.
 
-## History
+## Folders (U12, D-068)
 
-All action batches, newest first: when, what, how many files, size, status. Expand to
-see files. "Undo batch" and per-file "Restore". Button to open the quarantine folder,
-with a note: "To free disk space, delete folders in here yourself once you're sure."
+Two questions (where, and how it looks inside), then "Show what would move" draws the folders before and
+after with their sizes. Only then comes "Move N files…". Every single move is one click further.
 
-## Jobs
+## History (U16, D-068)
 
-Current and past jobs with progress, ETA, errors (expandable list with paths and error
-messages, "Retry failed"). Buttons: Scan now, Analyze missing, Re-analyze all with
-outdated analyzers, Find duplicates, Pause/Resume/Cancel.
+What waits in the quarantine folder is summed up on top (files, size, "Open the folder"). Below, every
+action by month with "Undo"; open one to see its files and put single ones back.
 
-## Settings
+## Activity: Jobs (U16, D-068)
 
-Library roots (add/remove/disable), quarantine folder, preferred formats order,
-preferred folders for keeper scoring, analysis workers, analyzed excerpt length,
-binary locations (ffmpeg/fpcalc, detected versions), DB/log locations, port.
+What runs is large: progress, time left, Pause, Cancel. What waits stands under "Next". Finished work is a
+diary by day, files with an error unfold with their reason. "Look for new music" scans and then listens;
+"…" has the single steps (scan only, analyze only, try failed songs again, find duplicates).
+
+## Settings (U16, D-068)
+
+One topic at a time, listed on the left in three groups: your music, connections, the program. Links go
+to a topic (`#/settings?to=discogs`). Every change is saved right away.
 
 ## Long lists (M25, D-056)
 
@@ -158,8 +161,8 @@ went wrong with "Try again" when it failed. "Nothing here" is only said when tha
 
 ## Playlists (U13, D-067)
 
-Tiles: the cover plays the playlist, below it how the energy runs, the name, and how many of the songs
-are there. "…" has open, play, export, delete. A list view remains. Importing (Spotify, CSV) is a page of
+Tiles: a click anywhere opens the playlist, the round button on the cover plays it. Below the cover how the
+energy runs, the name, and how many of the songs are there. "…" has open, play, export, delete. A list view remains. Importing (Spotify, CSV) is a page of
 its own behind "Import…".
 
 One playlist: cover, name and actions on top (play, export to USB, make my own / suggest an order, club
@@ -206,10 +209,11 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   - **Rings**: the zoomable sunburst; names follow the rings and are shortened to fit;
     hatched = no more specific genre, grey = no genre.
   - Both have the table view.
-  **Edit tree** (rename, add below, other names, parents, merge, delete; drag to move,
-  Ctrl-drag to add a parent), **Unmapped** (tag names to map, with suggestions and a
-  count of tracks that change). Each genre has a page (`#/genres?g=id`) with its paths,
-  other names, sources, the genres below, tempo, keys, top artists and labels, tracks.
+  **Edit** (the tree; "…" on a row: rename, add inside, other names and places, merge, delete; drag to
+  move, Ctrl-drag to be in both places) and **Unknown names** (names in your files the tree doesn't know:
+  three songs to listen to, the best guess as one click, Undo). "Open a genre…" goes straight to one.
+- **One genre** (`#/genres?g=id`, U14): covers, Play, the genres inside with their sizes, its songs, and beside
+  them tempo, keys, artists and labels. Other names and where the genre comes from are folded.
 - **Library:** Genre column (two names + "+n"), "Genre tag" column, **Genre ▾** filter
   (show / only this / leave out / no genre / tag contains), **Genre…** for a selection (G).
 - **Drawer → Details:** genre chips (× = not this genre), + Genre, tempo suggestions

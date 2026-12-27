@@ -1,10 +1,15 @@
 <script lang="ts">
+  // What Cratewise is doing and has done. What runs now is large, with its progress and a way
+  // to stop it; what waits stands below; finished work is a diary by day.
+  import { AudioLines, CircleAlert, CircleCheck, CircleSlash, Clock, Copy, Ellipsis, Pause, Play, RotateCcw, ScanSearch, X } from '@lucide/svelte'
+  import EmptyState from '../components/EmptyState.svelte'
+  import Menu, { below, type MenuItem } from '../components/Menu.svelte'
   import { usbSummary, type UsbResult } from '../lib/usb.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
   import { api, errorText, type Job, type JobError } from '../lib/api'
   import { dollars } from '../lib/ai'
-  import { date } from '../lib/format'
+  import { day, plural, time } from '../lib/format'
   import { ACTIVE, eta, jobState, JOB_LABELS } from '../lib/jobs.svelte'
 
   const FEW = 20
@@ -12,7 +17,32 @@
   let open = $state<number | null>(null)
   let errors = $state<{ items: JobError[]; total: number } | null>(null)
 
-  const busy = $derived(jobState.jobs.some((j) => ACTIVE.includes(j.status)))
+  const active = $derived(jobState.jobs.filter((j) => ACTIVE.includes(j.status)))
+  // Files can be moved while an analysis runs: then two are under way.
+  const now = $derived(active.filter((j) => j.status !== 'queued'))
+  const waiting = $derived(active.filter((j) => j.status === 'queued').reverse())
+  const past = $derived(jobState.jobs.filter((j) => !ACTIVE.includes(j.status)))
+  const days = $derived.by(() => {
+    const m = new Map<string, Job[]>()
+    for (const j of all ? past : past.slice(0, FEW)) {
+      const d = day(j.started_at ?? j.created_at)
+      m.set(d, [...(m.get(d) ?? []), j])
+    }
+    return [...m]
+  })
+  const name = (j: Job) => (JOB_LABELS[j.kind] ?? j.kind) + (j.params.track_ids ? ' of chosen songs' : j.params.retry_failed ? ', once more' : '')
+
+  async function look() {
+    await start('scan')
+    await start('analyze')
+  }
+  let menu = $state<{ x: number; y: number } | null>(null)
+  const more: MenuItem[] = [
+    { label: 'Only look for new files', icon: ScanSearch, onclick: () => start('scan') },
+    { label: 'Only listen to new and changed songs', icon: AudioLines, onclick: () => start('analyze') },
+    { label: 'Try failed songs again', icon: RotateCcw, onclick: () => start('analyze', { retry_failed: true }) },
+    { label: 'Find duplicates', icon: Copy, onclick: () => start('find_duplicates') },
+  ]
 
   async function start(kind: string, params: Record<string, unknown> = {}) {
     try {
@@ -58,7 +88,7 @@
     if (job.kind === 'analyze') {
       const n = r.tracks_analyzed as number | undefined
       const s = r.seconds as number | undefined
-      return `${(n ?? 0).toLocaleString()} tracks analyzed${s && n ? ` in ${Math.round(s / 60)} min` : ''}`
+      return `${(n ?? 0).toLocaleString()} songs analyzed${s && n ? ` in ${Math.round(s / 60)} min` : ''}`
     }
     if (job.kind === 'find_duplicates') {
       const g = (r.groups as number | undefined) ?? 0
@@ -78,7 +108,7 @@
       const cost = `${found.toLocaleString()} suggestion${found === 1 ? '' : 's'} for ${dollars((r.usd as number | undefined) ?? 0)}`
       return r.stopped ? `${cost}. ${r.stopped}` : cost
     }
-    if (job.kind === 'discogs') return `${((r.found as number | undefined) ?? 0).toLocaleString()} of ${((r.tracks as number | undefined) ?? 0).toLocaleString()} tracks found`
+    if (job.kind === 'discogs') return `${((r.found as number | undefined) ?? 0).toLocaleString()} of ${((r.tracks as number | undefined) ?? 0).toLocaleString()} songs found`
     if (job.kind === 'sound_models') return 'sound models ready'
     if (job.kind === 'usb_export') return usbSummary(r as unknown as UsbResult)
     if (job.kind === 'spotify_import') {
@@ -97,144 +127,168 @@
     return s < 120 ? `${s} s` : `${Math.round(s / 60)} min`
   }
 
-  const tone: Record<string, string> = {
-    completed: 'tone-ok',
-    failed: 'tone-bad',
-    interrupted: 'tone-warn',
-    cancelled: 'tone-muted',
-  }
-
-  const STATUS_LABELS: Record<string, string> = {
-    queued: 'Waiting', running: 'Running', paused: 'Paused', completed: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted',
+  const STATUS: Record<string, { label: string; tone: string; icon: typeof CircleCheck }> = {
+    completed: { label: 'Done', tone: 'tone-ok', icon: CircleCheck },
+    failed: { label: 'Failed', tone: 'tone-bad', icon: CircleAlert },
+    interrupted: { label: 'Interrupted', tone: 'tone-warn', icon: CircleAlert },
+    cancelled: { label: 'Stopped', tone: 'tone-muted', icon: CircleSlash },
   }
 </script>
 
-<div class="page">
-  <PageHeader title="Jobs" subtitle="Scans and analyses run here in the background; you can keep working meanwhile." />
-  <div class="buttons">
-    <button class="primary" onclick={() => start('scan')}>Scan now</button>
-    <button onclick={() => start('analyze')} title="New tracks, changed files and analyzers that got better"
-      >Analyze new &amp; outdated</button
-    >
-    <button onclick={() => start('analyze', { retry_failed: true })}>Retry failed analyses</button>
-    <button onclick={() => start('find_duplicates')}>Find duplicates</button>
-    {#if busy}<span class="muted">Jobs run one after another; new ones wait in the queue (moving files doesn't wait for an analysis).</span>{/if}
-  </div>
+{#if menu}<Menu {...menu} items={more} onclose={() => (menu = null)} />{/if}
 
-  <table class="plain">
-    <thead>
-      <tr><th>#</th><th>Job</th><th>Status</th><th>Progress</th><th>Result</th><th>Started</th><th>Took</th><th><span class="sr-only">Actions</span></th></tr>
-    </thead>
-    <tbody>
-      {#each all ? jobState.jobs : jobState.jobs.slice(0, FEW) as job (job.id)}
-        <tr>
-          <td class="muted">{job.id}</td>
-          <td>{JOB_LABELS[job.kind] ?? job.kind}{job.params.track_ids ? ' (selected tracks)' : ''}{job.params
-              .retry_failed
-              ? ' (retry)'
-              : ''}</td>
-          <td class={tone[job.status] ?? ''}>{STATUS_LABELS[job.status] ?? job.status}</td>
-          <td class="progress-cell">
-            {#if job.total && job.status === 'completed'}
-              <span class="muted num">{job.done.toLocaleString()} {job.kind === 'scan' || job.kind === 'switch' ? 'files' : 'done'}</span>
-            {:else if job.total}
-              <div class="progress"><div style="width: {(100 * job.done) / job.total}%"></div></div>
-              <span class="muted small">{job.done.toLocaleString()} / {job.total.toLocaleString()} {eta(job)}</span>
-            {:else if ACTIVE.includes(job.status)}
-              <span class="muted small">{job.message ?? 'waiting…'}</span>
-            {/if}
-          </td>
-          <td>
-            {summary(job)}
-            {#if job.errors}
-              <button class="link" onclick={() => toggle(job)}
-                >{job.errors.toLocaleString()} error{job.errors === 1 ? '' : 's'}</button
-              >
-            {/if}
-          </td>
-          <td class="muted small">{date(job.started_at ?? job.created_at)}</td>
-          <td class="muted small">{duration(job)}</td>
-          <td class="ctl">
-            {#if job.status === 'running'}
-              <button class="small" onclick={() => control(job, 'pause')}>Pause</button>
-            {:else if job.status === 'paused'}
-              <button class="small" onclick={() => control(job, 'resume')}>Resume</button>
-            {/if}
-            {#if ACTIVE.includes(job.status)}
-              <button class="small" onclick={() => control(job, 'cancel')}>Cancel</button>
-            {/if}
-          </td>
-        </tr>
-        {#if open === job.id}
-          <tr>
-            <td></td>
-            <td colspan="7">
-              {#if !errors}
-                <span class="muted">Loading…</span>
-              {:else}
-                <div class="scroll">
-                <table class="plain errors">
-                  <tbody>
+<div class="page">
+  <PageHeader title="Activity" subtitle="Work in the background. You can keep using Cratewise meanwhile.">
+    <button class="icon" title="More to start" aria-label="More to start" aria-haspopup="menu" onclick={(e) => (menu = below(e))}><Ellipsis size={18} /></button>
+    <button class={{ primary: !active.length }} onclick={look}><ScanSearch size={16} /> Look for new music</button>
+  </PageHeader>
+
+  {#each now as job (job.id)}
+    <section class="now" aria-label="Running now">
+      <div class="line">
+        <h2>{name(job)}</h2>
+        {#if job.status === 'running'}<button onclick={() => control(job, 'pause')}><Pause size={15} /> Pause</button>
+        {:else}<button class="primary" onclick={() => control(job, 'resume')}><Play size={15} /> Resume</button>{/if}
+        <button onclick={() => control(job, 'cancel')}><X size={15} /> Cancel</button>
+      </div>
+      <progress class="bar" max="1" value={job.total ? job.done / job.total : undefined} aria-label={name(job)}></progress>
+      <div class="line muted">
+        {#if job.total}<strong class="pct">{Math.floor((100 * job.done) / job.total)} %</strong> {job.done.toLocaleString()} of {job.total.toLocaleString()}{:else}{job.message ?? 'Starting…'}{/if}
+        <span class="space"></span>
+        {job.status === 'paused' ? 'Paused. It goes on where it stopped.' : eta(job)}
+      </div>
+    </section>
+  {/each}
+  {#if waiting.length}
+    <section>
+      <h2 class="day">Next</h2>
+      <ul>
+        {#each waiting as job (job.id)}
+          <li><span class="mark tone-muted"><Clock size={18} /></span><strong>{name(job)}</strong><span class="muted sum">Starts when the work before it is done</span><button onclick={() => control(job, 'cancel')}>Cancel</button></li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
+  {#each days as [d, jobs] (d)}
+    <section>
+      <h2 class="day">{d}</h2>
+      <ul>
+        {#each jobs as job (job.id)}
+          {@const st = STATUS[job.status] ?? STATUS.completed}
+          <li>
+            <span class={['mark', st.tone]} title={st.label}><st.icon size={18} /><span class="sr-only">{st.label}</span></span>
+            <strong>{name(job)}</strong>
+            <span class="sum">
+              {#if job.status !== 'completed'}<span class={st.tone}>{st.label}.</span>{' '}{/if}<span class="muted">{summary(job)}</span>
+              {#if job.errors}<button class="link" aria-expanded={open === job.id} onclick={() => toggle(job)}>{plural(job.errors, 'file')} with an error</button>{/if}
+            </span>
+            <span class="muted when" title="Took {duration(job)}">{duration(job)}<span class="clock">{time(job.started_at ?? job.created_at)}</span></span>
+            {#if open === job.id}
+              <div class="errors">
+                {#if !errors}<span class="muted">Loading…</span>
+                {:else}
+                  <ul>
                     {#each errors.items as e (e.id)}
-                      <tr>
-                        <td class="mono path" title={e.path}>{e.path}</td>
-                        <td class="muted">{e.analyzer ?? ''}</td>
-                        <td class="error">{e.error}</td>
-                      </tr>
+                      {@const cut = (e.path ?? '').search(/[^\\/]*$/)}
+                      <li><strong title={e.path}>{(e.path ?? '').slice(cut)}</strong><span class="muted path">{(e.path ?? '').slice(0, cut)}</span><span class="tone-bad">{e.error}</span></li>
                     {/each}
-                  </tbody>
-                </table>
-                </div>
-                {#if errors.total > errors.items.length}
-                  <p class="muted">… and {errors.total - errors.items.length} more.</p>
+                  </ul>
+                  {#if errors.total > errors.items.length}<p class="muted">And {errors.total - errors.items.length} more.</p>{/if}
+                  {#if job.kind === 'analyze'}<button onclick={() => start('analyze', { retry_failed: true })}><RotateCcw size={15} /> Try these again</button>{/if}
                 {/if}
-                {#if job.kind === 'analyze'}
-                  <button class="small" onclick={() => start('analyze', { retry_failed: true })}>Retry failed</button>
-                {/if}
-              {/if}
-            </td>
-          </tr>
-        {/if}
-      {:else}
-        <tr><td colspan="8" class="muted">No jobs yet.</td></tr>
-      {/each}
-    </tbody>
-  </table>
-  {#if jobState.jobs.length > FEW}<button class="more" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show older ones (${jobState.jobs.length - FEW})`}</button>{/if}
-  <p class="muted small">
-    Pausing stops after the tracks in progress; resuming continues where it stopped. A cancelled or interrupted
-    analysis keeps everything finished so far; “Analyze new &amp; outdated” picks up the rest.
-  </p>
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {:else}
+    {#if !active.length}<EmptyState icon={AudioLines} title="Nothing done yet" text="Look for new music, and Cratewise reads your folders and listens to every song." />{/if}
+  {/each}
+  {#if past.length > FEW}<button class="more" onclick={() => (all = !all)}>{all ? 'Show fewer' : `Show older (${past.length - FEW})`}</button>{/if}
 </div>
 
 <style>
-  .buttons {
+  .now {
+    margin-bottom: var(--s-7);
+    padding: var(--s-6) var(--s-7);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .line {
     display: flex;
-    gap: var(--s-3);
     align-items: center;
-    margin-bottom: var(--s-5);
+    gap: var(--s-4);
   }
-  .progress-cell {
-    min-width: 180px;
+  .now h2 {
+    flex: 1;
+    margin: 0;
+    font-size: var(--t-5);
   }
-  .ctl {
-    white-space: nowrap;
+  .bar {
+    width: 100%;
+    margin: var(--s-6) 0 var(--s-4);
+  }
+  .pct {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .space {
+    flex: 1;
+  }
+  .day {
+    margin: var(--s-7) 0 var(--s-2);
+    font-size: var(--t-3);
+    color: var(--muted);
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  section > ul > li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 14rem) minmax(0, 1fr) auto;
+    gap: var(--s-2) var(--s-5);
+    align-items: center;
+    min-height: var(--row);
+    padding: var(--s-3) 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+  }
+  .sum {
+    overflow-wrap: anywhere;
+  }
+  .when {
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
-  .scroll {
+  .clock {
+    display: inline-block;
+    min-width: 5.5rem;
+  }
+  .errors {
+    grid-column: 2 / -1;
+    padding: var(--s-4) 0 var(--s-5);
+  }
+  .errors ul {
     max-height: 50vh;
+    margin-bottom: var(--s-4);
     overflow: auto;
   }
-  .more {
-    margin-top: var(--s-4);
-  }
-  .errors td {
-    padding: var(--s-1) var(--s-3);
+  .errors li {
+    display: grid;
+    padding: var(--s-3) 0;
+    overflow-wrap: anywhere;
   }
   .path {
-    max-width: 480px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: var(--t-2);
+  }
+  .more {
+    margin-top: var(--s-6);
   }
 </style>

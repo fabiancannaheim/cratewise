@@ -1289,3 +1289,19 @@ Decision:
 - **Exports with uncertain songs** are menu entries of their own instead of a tick box that was easy to miss.
 - **Energy per playlist** comes from the server in at most 24 steps, kept with the other playlist numbers.
 - **Songs, not tracks,** in what these pages say. The other pages follow with their step.
+
+## D-068 The last pages: one question or one topic at a time
+2026-12-27 · accepted (the user asked for all pages in the new design)
+- **A click on a playlist opens it,** its round button plays it (asked for by the user; the cover used to play).
+- **Settings show one topic,** not twelve in one scroll. "Advanced" is a topic too, no longer a fold.
+- **"Look for new music" scans and analyzes.** Nobody wants the one without the other; both single steps are in "…".
+- **Folders: the picture of before and after comes first,** the list of single files behind a click.
+- **An unknown genre name takes the best guess with one click,** without a preview, because Undo takes it back.
+  Any other choice still shows first how many songs change.
+- **Of equally good copies the suggested one stands first** on Duplicates (before: the one scanned first).
+
+## D-069 The window never keeps an old start page
+2026-12-27 · accepted (after an update the user still saw the old design)
+- The server sent no rule for keeping files, so the window reused the start page of the version before, and that
+  names the old scripts. Now the start page is asked for every time; files in `assets/` may be kept for good.
+- The desktop window opens the page under a new address at every start, which also gets past pages kept already.

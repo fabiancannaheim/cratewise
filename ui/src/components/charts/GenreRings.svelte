@@ -100,7 +100,7 @@
       />
     {/each}
     <text x={c} y={c - 1} class="big">{(hot?.n ?? arcs.filter((x) => x.id === x.family).length).toLocaleString()}</text>
-    <text x={c} y={c + 14}>{hot ? 'tracks' : 'families'}</text>
+    <text x={c} y={c + 14}>{hot ? 'songs' : 'families'}</text>
   </svg>
   <ul>
     {#each list as { g, k } (g.id)}

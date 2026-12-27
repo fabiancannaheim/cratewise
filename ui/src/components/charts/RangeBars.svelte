@@ -124,7 +124,7 @@
   style:height="{height}px"
   role="group"
   tabindex="0"
-  aria-label="{label}. {shown !== null && data[shown] ? `${name(data[shown].x)}: ${data[shown].now} tracks` : 'Arrow keys to read, Enter to select'}"
+  aria-label="{label}. {shown !== null && data[shown] ? `${name(data[shown].x)}: ${data[shown].now} songs` : 'Arrow keys to read, Enter to select'}"
   onpointerdown={down}
   onpointermove={move}
   onpointerup={up}

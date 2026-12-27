@@ -6,13 +6,11 @@
   import { ask } from '../lib/ask.svelte'
   import { bytes } from '../lib/format'
   import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
-  import { route } from '../lib/router.svelte'
-  import { toast } from '../lib/toast.svelte'
+    import { toast } from '../lib/toast.svelte'
 
   type Status = { dump: string | null; found: number; tracks: number }
   let st = $state<Status | null>(null)
   let starting = $state(false)
-  let box: HTMLDivElement
   const job = $derived(jobState.jobs.find((j) => j.kind === 'discogs' && ['queued', 'running', 'paused'].includes(j.status)))
   const month = (dump: string) =>
     new Date(Number(dump.slice(0, 4)), Number(dump.slice(4, 6)) - 1).toLocaleDateString('en', { month: 'long', year: 'numeric' })
@@ -25,7 +23,7 @@
     }
   }
   onMount(() => {
-    load().then(() => route.params.get('to') === 'discogs' && box.closest('section')?.scrollIntoView())
+    load()
     return whenJobFinishes(load)
   })
 
@@ -49,11 +47,11 @@
   }
 </script>
 
-<div bind:this={box}>
+<div>
 <p class="muted">
   Fills in missing labels, catalogue numbers, years and genres. Discogs gives its whole database away every month
   (<a href="https://data.discogs.com/" target="_blank" rel="noreferrer">data.discogs.com</a>). Cratewise reads it once while
-  it downloads and keeps only what fits your tracks. No account needed, and nothing about your music is sent.
+  it downloads and keeps only what fits your songs. No account needed, and nothing about your music is sent.
 </p>
 {#if job}
   <div class="row" aria-live="polite">
@@ -62,10 +60,10 @@
   </div>
 {:else if st}
   {#if st.dump}
-    <p><span class="tone-ok"><Check size={14} /></span> {st.found.toLocaleString()} of {st.tracks.toLocaleString()} tracks found in the data of {month(st.dump)}.</p>
+    <p><span class="tone-ok"><Check size={14} /></span> {st.found.toLocaleString()} of {st.tracks.toLocaleString()} songs found in the data of {month(st.dump)}.</p>
   {/if}
   <div class="row">
-    <button class={st.dump ? '' : 'primary'} disabled={starting || !st.tracks} onclick={start}><Download size={15} /> {st.dump ? 'Look again' : 'Look up my tracks'}</button>
+    <button class={st.dump ? '' : 'primary'} disabled={starting || !st.tracks} onclick={start}><Download size={15} /> {st.dump ? 'Look again' : 'Look up my songs'}</button>
     {#if st.dump}<button onclick={forget}><Trash2 size={14} /> Remove what was found</button>{/if}
   </div>
   <p class="muted small">Downloads about 11 GB and takes half an hour or more, depending on your connection. None of it stays on your disk.</p>

@@ -49,7 +49,7 @@
 </script>
 
 <div class="genre-pop">
-      <GenrePicker label="Show tracks of genre" placeholder="Show a genre…" onpick={(g) => include(g.id)} exclude={[...incl, ...only]} />
+      <GenrePicker label="Show songs of genre" placeholder="Show a genre…" onpick={(g) => include(g.id)} exclude={[...incl, ...only]} />
       {#if incl.length || only.length}
         <div class="group">
           <span class="muted small">Showing (any of)</span>

@@ -19,7 +19,7 @@
     { id: 'voice', low: 'instrumental', high: 'vocal' },
   ]
   const more = (rank: number, high: string) =>
-    rank >= 0.5 ? `more ${high} than ${Math.round(rank * 100)} % of your tracks` : `less ${high} than ${Math.round((1 - rank) * 100)} % of your tracks`
+    rank >= 0.5 ? `more ${high} than ${Math.round(rank * 100)} % of your songs` : `less ${high} than ${Math.round((1 - rank) * 100)} % of your songs`
 </script>
 
 <h3>How it sounds <small>compared with your library</small></h3>

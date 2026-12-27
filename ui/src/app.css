@@ -681,6 +681,25 @@ dl.facts dd {
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
+progress {
+  height: 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  appearance: none;
+  background: var(--surface-4);
+  accent-color: var(--accent);
+}
+progress::-webkit-progress-bar {
+  background: var(--surface-4);
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+  transition: inline-size var(--slow) var(--ease);
+}
+progress::-moz-progress-bar {
+  background: var(--accent);
+}
 .progress > div {
   height: 100%;
   background: var(--text);

@@ -46,7 +46,14 @@ export type Unmapped = {
   norm: string;
   source: string;
   tracks: number;
-  examples: { id: number; artist: string | null; title: string | null }[];
+  examples: {
+    id: number;
+    artist: string | null;
+    title: string | null;
+    mix: string | null;
+    duration_s: number | null;
+    has_artwork: number;
+  }[];
   suggestions: { kind: "split" | "similar"; ids: number[]; names: string[] }[];
 };
 
