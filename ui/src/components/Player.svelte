@@ -72,7 +72,7 @@
 
 <style>
   footer {
-    grid-column: 2;
+    grid-column: 3;
     display: grid;
     grid-template-columns: minmax(180px, 250px) auto auto minmax(120px, 1fr) auto auto auto auto;
     gap: var(--s-5);

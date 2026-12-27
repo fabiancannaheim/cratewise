@@ -14,6 +14,7 @@
         [['←', '→'], 'Jump 10 s back / forward'],
         [['Shift', '← →'], 'Jump 30 s'],
         [['Esc'], 'Close a dialog, or back to the list'],
+        [['Drag'], 'The line between two parts of a page: wider or narrower. Double-click: back to normal'],
       ],
     },
     {

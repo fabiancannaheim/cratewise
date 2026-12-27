@@ -13,6 +13,8 @@
   import FilterBar from '../components/FilterBar.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import TrackDetail from '../components/TrackDetail.svelte'
+  import Splitter from '../components/Splitter.svelte'
+  import { paneWidth } from '../lib/panes.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
   import Popover from '../components/Popover.svelte'
   import AddToPlaylist from '../components/AddToPlaylist.svelte'
@@ -452,7 +454,7 @@
     <ExplorePanel {params} {query} {reload} update={change} onopen={showSong} />
   {/if}
 
-  <div class={['desk', { beside }]}>
+  <div class={['desk', { beside }]} style:--side={paneWidth('song', 'clamp(320px, 26vw, 420px)', 280, 480)}>
   {#if view === 'explore'}
     <ExplorePanel {params} {query} {reload} full update={change} onopen={showSong} />
   {:else}
@@ -481,6 +483,7 @@
     </div>
   {/if}
 
+  {#if beside}<Splitter name="song" label="Width of the song panel" sizes="after" min={280} rest={480} />{/if}
   {#if many}
     <section class="side many" aria-label="Selected songs">
       <h2 tabindex="-1"><span class="num">{selected.size.toLocaleString()}</span> songs selected</h2>
@@ -538,12 +541,11 @@
     grid-template-rows: minmax(0, 1fr);
   }
   .desk.beside {
-    grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 420px);
+    grid-template-columns: minmax(0, 1fr) 1px var(--side);
   }
   .side {
     min-width: 0;
     min-height: 0;
-    border-left: 1px solid var(--border);
     container: song / size;
   }
   .many {

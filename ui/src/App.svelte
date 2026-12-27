@@ -5,6 +5,8 @@
   import { loadPrefs } from './lib/prefs.svelte'
   import { route } from './lib/router.svelte'
   import Sidebar from './components/Sidebar.svelte'
+  import Splitter from './components/Splitter.svelte'
+  import { paneWidth } from './lib/panes.svelte'
   import Player from './components/Player.svelte'
   import Toaster from './components/Toaster.svelte'
   import Welcome from './pages/Welcome.svelte'
@@ -68,8 +70,9 @@
 <svelte:window onkeydown={keydown} />
 
 <a class="skip" href="#main" onclick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>Skip to content</a>
-<div class="shell">
+<div class="shell" style:--menu={paneWidth('menu', 'var(--rail)', 170, 800)}>
   <Sidebar />
+  <Splitter name="menu" label="Width of the menu" sizes="before" min={170} rest={800} />
   <main id="main" tabindex="-1">
     {#key route.page}
     <div class="fade">
@@ -128,12 +131,17 @@
 <style>
   .shell {
     display: grid;
-    grid-template-columns: var(--rail) 1fr;
+    grid-template-columns: var(--menu) 0 1fr;
     grid-template-rows: 1fr auto;
     height: 100vh;
     min-width: 1024px;
   }
+  .shell > :global(.splitter) {
+    grid-area: 1 / 2 / 3 / 3;
+    background: transparent;
+  }
   main {
+    grid-column: 3;
     min-width: 0;
     min-height: 0;
     position: relative; /* hidden labels inside belong to this frame, not to the page */

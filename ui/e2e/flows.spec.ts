@@ -593,3 +593,43 @@ test('activity: look for new music', async ({ page }) => {
   await page.getByRole('button', { name: 'More to start' }).click()
   await expect(page.getByRole('menuitem', { name: 'Try failed songs again' })).toBeVisible()
 })
+
+test('the song panel, the lists and the menu take the width I drag them to', async ({ page }) => {
+  await openLibrary(page)
+  const line = page.getByRole('separator', { name: 'Width of the song panel' })
+  const width = async () => Number(await line.getAttribute('aria-valuenow'))
+  const normal = await width()
+  const box = (await line.boundingBox())!
+  await page.mouse.move(box.x, 400)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 60, 400)
+  await page.mouse.move(box.x - 120, 400)
+  await page.mouse.up()
+  await expect.poll(width).toBe(normal + 120)
+  await page.reload() // remembered
+  await expect.poll(width).toBe(normal + 120)
+  await line.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(width).toBe(normal + 96)
+  await page.keyboard.press('End') // the list keeps its room
+  expect((await rows(page).boundingBox())!.width).toBeGreaterThan(470)
+  await line.dblclick()
+  await expect.poll(width).toBe(normal)
+
+  const menu = page.getByRole('separator', { name: 'Width of the menu' })
+  const before = Number(await menu.getAttribute('aria-valuenow'))
+  await menu.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(menu).toHaveAttribute('aria-valuenow', String(before + 24))
+  await page.keyboard.press('Enter')
+  await expect(menu).toHaveAttribute('aria-valuenow', String(before))
+  for (const [where, name] of [['duplicates', 'Width of the list of songs'], ['issues', 'Width of the list of problems']]) {
+    await page.goto(`/#/${where}`)
+    const list = page.getByRole('separator', { name })
+    await expect(list).not.toHaveAttribute('aria-valuenow', '0') // measured once it stands
+    const was = Number(await list.getAttribute('aria-valuenow'))
+    await list.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(list).toHaveAttribute('aria-valuenow', String(was + 24))
+  }
+})
