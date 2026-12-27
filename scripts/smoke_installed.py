@@ -17,7 +17,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-LOADED = ('"GET / HTTP', '"GET /api/roots')
+LOADED = ('"GET /?start=', '"GET /api/roots')
 
 
 def wait_for(what: Callable[[], bool], seconds: float) -> bool:
