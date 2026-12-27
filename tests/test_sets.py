@@ -70,6 +70,20 @@ def test_never_means_every_edit_of_the_song(conn: sqlite3.Connection) -> None:
     assert club in ids(sets.build(conn, sets.Wish("library", minutes=600, ban=(1,), must=(club,))))
 
 
+def test_another_draft_is_never_the_same(conn: sqlite3.Connection) -> None:
+    keep = {0: 1}
+    now = ids(sets.build(conn, sets.Wish("library", minutes=600, keep=keep)))
+    for seed in range(1, 5):
+        got = ids(
+            sets.build(conn, sets.Wish("library", minutes=600, keep=keep, seed=seed, unlike=now))
+        )
+        assert got != now and got[0] == 1
+        now = got
+    # With every song kept there is no other: the same one comes back.
+    same = sets.Wish("library", minutes=600, keep=dict(enumerate(now)), unlike=now, seed=9)
+    assert ids(sets.build(conn, same)) == now
+
+
 def test_too_few_songs(conn: sqlite3.Connection) -> None:
     got = sets.build(conn, sets.Wish("library", minutes=600))
     assert len(got["songs"]) == 40 and not got["enough"]

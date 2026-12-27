@@ -19,6 +19,7 @@ from cratewise.core.sound_map import embeddings
 
 TOO_SHORT_S, TOO_LONG_S = 45, 20 * 60  # a sample; a recording or a mix
 SHOWN_LEFT_OUT = 300
+DRAFT_TRIES = 5
 Source = Literal["playlist", "genre", "library"]
 
 
@@ -35,6 +36,7 @@ class Wish:
     must: tuple[int, ...] = ()
     ban: tuple[int, ...] = ()
     seed: int = 0
+    unlike: Sequence[int] = ()  # "another draft": not this one again
     places: int | None = None  # exactly so many songs, whatever the length
 
 
@@ -146,11 +148,17 @@ def build(conn: sqlite3.Connection, wish: Wish) -> dict[str, Any]:
     places = min(places, set_builder.MAX_PLACES)
     at = {i: n for n, i in enumerate(drawn)}
     kept = {p: at[i] for p, i in wish.keep.items() if i in at}
-    order = set_builder.choose(
-        _songs(conn, [fit[i] for i in drawn]), places, wish.shape, kept,
-        [at[i] for i in wish.must if i in at], wish.seed,
-    )  # fmt: skip
-    chosen = [drawn[n] for n in order]
+    songs = _songs(conn, [fit[i] for i in drawn])
+    must = [at[i] for i in wish.must if i in at]
+    chosen: list[int] = []
+    for again in range(DRAFT_TRIES if wish.unlike else 1):
+        # The same set can be the best one again: then chance gets a bigger say.
+        order = set_builder.choose(
+            songs, places, wish.shape, kept, must, wish.seed + 1000 * again, 1 + again
+        )
+        chosen = [drawn[n] for n in order]
+        if chosen != list(wish.unlike):
+            break
     used = set(chosen)
     return {
         **describe(conn, chosen, wish.per_song),

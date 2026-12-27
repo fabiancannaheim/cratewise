@@ -1390,7 +1390,8 @@ Decision:
   over 20 minutes (recordings), banned ones. The page says how many and why. From more than 500 songs a fair share from calm to intense is drawn.
 - **Choosing and ordering are one search** with the costs of D-061, plus a charge for the same artist twice in a set and for staying in one
   key. Checked against "Suggest an order" when all songs are used: as good. 90 minutes out of 50,000 songs took about a second.
-- **"Another draft"** gives every song and step a little random liking. Without it the search found the same set again.
+- **"Another draft"** gives every song and step a little random liking. Without it the search found the same set again. If it still does, chance gets a
+  bigger say, up to five times; if there is no other set, the page says so.
 - **What the user does by hand stays:** a swapped, moved or added song is kept in every later draft. "Never" fills only that place, and means the
   song: no other copy or edit of it comes instead.
 - **A bridge** comes from the whole library, whatever the tempo range, and only if both its steps are easy.

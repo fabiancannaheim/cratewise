@@ -39,6 +39,7 @@ class Wish(BaseModel):
     ban: Ids = []
     seed: int = Field(default=0, ge=0)
     places: int | None = Field(default=None, ge=1, le=500)
+    unlike: list[int] = Field(default=[], max_length=500)
 
     @model_validator(mode="after")
     def _range(self) -> Wish:

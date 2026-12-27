@@ -92,6 +92,7 @@ def choose(
     kept: Mapping[int, int] | None = None,
     must: Sequence[int] = (),
     seed: int = 0,
+    chance_share: float = 1.0,
 ) -> list[int]:
     """The songs' indexes for a set with this many places. `kept`: place -> song that stays there;
     `must`: songs that are in it, wherever they fit. Another seed gives another draft."""
@@ -108,9 +109,9 @@ def choose(
     there = _place_costs(songs, places, shape)
     if seed:
         chance = np.random.default_rng(seed)
-        there += LIKING * chance.random((len(songs), 1))
+        there += chance_share * LIKING * chance.random((len(songs), 1))
         by_step = np.triu(chance.random(near.shape), 1)
-        near += STEP_LIKING * (by_step + by_step.T)
+        near += chance_share * STEP_LIKING * (by_step + by_step.T)
     d: list[list[float]] = near.tolist()
     t: list[list[float]] = there.tolist()
     artist = [s.artist.casefold() for s in songs]
