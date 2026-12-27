@@ -6,6 +6,7 @@
   import { keysMix } from '../lib/keys'
   import Dialog from './Dialog.svelte'
   import KeyChip from './KeyChip.svelte'
+  import Transitions from './Transitions.svelte'
   import SetFlow, { flowOf } from './charts/SetFlow.svelte'
 
   let { detail, onuse, onclose }: { detail: PlaylistDetail; onuse: (positions: number[]) => void; onclose: () => void } = $props()
@@ -36,6 +37,8 @@
   })
 
   const items = $derived(result ? result.positions.map((p) => detail.items[p]) : [])
+  const inLibrary = $derived(items.flatMap((it) => it.match.track ?? []))
+  let hearing = $state(false)
   const same = $derived(!!result && result.positions.every((p, i) => p === i))
   const points = $derived(flowOf(items))
   const noEnergy = $derived(!detail.items.some((it) => it.match.track?.energy != null))
@@ -114,10 +117,12 @@
 
   {#snippet buttons()}
     {#if same && !busy}<span class="muted note">This is the order you have already.</span>{/if}
+    <button disabled={busy || inLibrary.length < 2} onclick={() => (hearing = true)}>Hear the transitions</button>
     <button onclick={onclose}>Cancel</button>
     <button class="primary" disabled={busy || !result || same} onclick={() => onuse(result!.positions)}>Use this order</button>
   {/snippet}
 </Dialog>
+{#if hearing}<Transitions songs={inLibrary} onclose={() => (hearing = false)} />{/if}
 
 <style>
   .shapes {

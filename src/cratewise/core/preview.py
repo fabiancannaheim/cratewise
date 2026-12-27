@@ -8,14 +8,17 @@ The library file itself is only ever read.
 
 from __future__ import annotations
 
+import io
 import subprocess
 import threading
+import wave
 from pathlib import Path
 
 from cratewise.core.binaries import find_tool, no_window
 from cratewise.paths import long_path
 
 CACHE_LIMIT_BYTES = 1 << 30  # converted previews kept (oldest removed first)
+CLIP_RATE = 44100
 
 # (container, codec) combinations browsers play directly, with their content type.
 _DIRECT: dict[str, str] = {"mp3": "audio/mpeg", "flac": "audio/flac", "ogg": "audio/ogg"}
@@ -94,3 +97,32 @@ def converted_preview(source: Path, cache_dir: Path, track_id: int, mtime_ns: in
         tmp.replace(target)
         _prune(cache_dir, target)
         return target
+
+
+def clip(source: Path, start_s: float, seconds: float, tempo: float = 1.0) -> bytes:
+    """`seconds` of the file from `start_s` as a 16-bit stereo WAV, played `tempo` times as
+    fast with the key left as it is. The file is only read."""
+    ffmpeg = find_tool("ffmpeg")
+    if ffmpeg is None:
+        raise PreviewError("ffmpeg was not found.")
+    cmd = [
+        str(ffmpeg), "-hide_banner", "-loglevel", "error", "-nostdin",
+        "-ss", f"{start_s:.4f}", "-t", f"{seconds:.4f}", "-i", str(long_path(source)),
+        "-vn", "-map", "0:a:0",
+        *(["-af", f"atempo={tempo:.5f}"] if abs(tempo - 1) > 0.0002 else []),
+        "-ac", "2", "-ar", str(CLIP_RATE), "-f", "s16le", "-",
+    ]  # fmt: skip
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=120, **no_window())
+    except subprocess.TimeoutExpired as e:
+        raise PreviewError("It took too long.") from e
+    if proc.returncode != 0 or not proc.stdout:
+        msg = proc.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise PreviewError(msg[-1] if msg else "There is no sound at this place.")
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(CLIP_RATE)
+        w.writeframes(proc.stdout)
+    return out.getvalue()

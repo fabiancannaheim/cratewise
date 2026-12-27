@@ -1,0 +1,54 @@
+# Plan: deeper into the sound wave, for DJs and producers
+
+Status: **ideas** (2026-12-27, D-079), asked for by the user, who also produces electronic music. Nothing is accepted or
+built. Each part gets its own short plan before it starts.
+
+What exists: tempo, key, beat grid with the "1", loudness, bass lost in mono, dropouts, spectrum and cutoff, the waveform in
+three bands, mood and "sounds like" (sound models), large waveform with cues, two songs on one clock (M37).
+
+## S1 The parts of a song (first, because S2, S3 and S5 build on it)
+
+Finds intro, build-up, break, drop and outro on the beat grid, from how the bands change from bar to bar. Shown as coloured
+blocks under the waveform. Then:
+- Suggested cues, accepted with one click, never set alone.
+- "Mix in" and "mix out" for M36 and M37: where the bass comes in and goes, how many bars are free of melody.
+- Library filters: long intro, bass comes in late, two breaks.
+Risk: songs without clear parts. Measure it on songs the user has marked before anything is claimed.
+
+## S2 Arrangement map (producer)
+
+One song as a grid of bars: which band is active when, how long each part lasts. Two or more songs on top of each other,
+in bars instead of minutes: "how do my ten favourites build up?" Copy as text, or as markers for Ableton Live.
+
+## S3 My track against references (producer)
+
+Choose a bounce of your own and one to five songs from the library. Compared at the same loudness, with switching while playing:
+- balance of the frequencies as a curve against the span of the references,
+- loudness over time and in the drop, true peak, dynamics,
+- stereo width per band, bass in mono, length of the parts.
+Says what differs ("3 dB less below 60 Hz than your references"), never what is right.
+
+## S4 Versions of my own tracks (producer)
+
+A folder of own bounces, apart from the DJ library. Versions of one track belong together; two versions play at the same moment
+and loudness; the page shows what changed (level, length, bands). Notes at a moment in the wave. Project files are never opened.
+
+## S5 Find by sound
+
+- Mark a few bars, find songs with a similar moment (a sound-model value per part instead of one per song).
+- Tone of the bass and kick: root note and length of the kick, which songs go together in the low end.
+- Vocals: where someone sings, so that M37 can warn when two voices meet. This closes the gap the set builder is honest about.
+
+## S6 Loops and samples for the studio
+
+Mark a loop on the beat grid and save it as a new WAV with tempo and key in its name, in a folder the user chooses. The song
+stays untouched. The rights for using it in a release are the user's matter; the page says so.
+
+## S7 Stems (only as a trial)
+
+Drums, bass, voice and rest pulled apart, to listen or for S5. Needs a large model, takes long without a graphics card, and the
+licences of the models have to be checked. Decide after a trial on ten songs.
+
+## Not planned
+
+Mastering, changing the user's music, writing into Ableton projects.

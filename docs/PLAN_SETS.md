@@ -1,6 +1,6 @@
 # Plan: DJ sets
 
-Status: M36 is **built** (2026-12-27, D-077), M37 and M38 are planned (D-073).
+Status: M36 (D-077) and M37 (D-078) are **built** (2026-12-27), M38 is planned (D-073).
 Each milestone gets its own short plan with open questions before it starts.
 
 What exists: "Suggest an order…" (M32, D-061) sorts all songs of an own playlist by tempo, key, energy and sound, in

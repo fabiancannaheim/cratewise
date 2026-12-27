@@ -1395,3 +1395,17 @@ Decision:
 - **A bridge** comes from the whole library, whatever the tempo range, and only if both its steps are easy.
 - **A draft isn't stored**; it lasts until the app is closed. "Use this" makes an ordinary own playlist.
 - The weights are our judgement, not measured. Whether it is a good set, only a DJ can say (USER_TESTS 30).
+
+## D-078 Hearing a transition
+2026-12-27 · built, M37
+- **Where:** cues named "Outro" and "Intro" decide, else the last and first bars that sound. Both can be moved by 8 bars. Lengths: cut,
+  8, 16 (to start with) or 32 bars, with 4 bars before and after.
+- **On the beat:** the server cuts both pieces exactly and stretches the second to the first one's tempo without changing its key
+  (ffmpeg `atempo`). The browser starts both on one clock. Test: kicks within 15 ms of each other over 16 bars at 125 and 129 BPM.
+- **A simple blend:** the bass changes over in the middle. It is an impression, not a DJ.
+- More than 8 % apart, or beats that aren't clear: a straight cut, and the page says why.
+- Nothing is saved and no file is changed. MP3s are read from the converted copy in the app's cache, as for cues.
+
+## D-079 Ideas around the sound wave, also for producing
+2026-12-27 · ideas, asked for by the user (docs/PLAN_SOUND.md). Suggested order: S1 the parts of a song, S3 own track against
+references, then S5. Stems only after a trial.

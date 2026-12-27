@@ -122,7 +122,9 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | Dividers, album page (D-071) | ◐ built 2026-12-27; USER_TESTS 25 |
 | M35 Share with friends | ◐ F1 to F6 built (file, pages, shared folder, compare, shopping list; D-076); waits for USER_TESTS 27 and 29 (docs/PLAN_SHARE.md) |
 | M36 Build a set | ◐ built (D-077); waits for USER_TESTS 30 |
-| M37 and M38 DJ sets | ☐ planned (docs/PLAN_SETS.md); M38 needs a stick after a longer DJ session |
+| M37 Hear the transitions | ◐ built (D-078); waits for USER_TESTS 31 |
+| M38 Sets page | ☐ planned (docs/PLAN_SETS.md); needs a stick after a longer DJ session |
+| S1–S7 Deeper into the sound wave | ideas (docs/PLAN_SOUND.md, D-079); the user chooses |
 | M21 Upgrade loop | ☐ |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 
