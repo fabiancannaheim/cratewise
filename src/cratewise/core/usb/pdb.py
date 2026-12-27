@@ -41,7 +41,6 @@ FILE_TYPES = {"mp3": 0x01, "m4a": 0x04, "aac": 0x04, "flac": 0x05, "wav": 0x0B, 
 
 MAX_SHORT = 126  # ASCII; Rekordbox writes longer ones in the long form
 MAX_NAME = 48  # letters of a file or folder name, ending included: Rekordbox cuts longer ones
-MIN_TRACK_ROW = 224  # shorter track rows crash some players (rekordlib: 221, 4-byte steps)
 
 COLOR_NAMES = ("Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple")
 
@@ -109,6 +108,17 @@ def _aligned(at: int, string: bytes) -> bytes:
     long string (over 126 letters, or any letter outside ASCII) has to start on a multiple of
     4: players read it in steps of 4 bytes and freeze on others (D-060). Rows start on one."""
     return b"\0" * (-at % 4) + string if string[0] in LONG else string
+
+
+def _room(fixed: int, strings: Sequence[bytes]) -> int:
+    """How many bytes a track, artist or album row takes at least: the fixed part and every
+    string in steps of 4, and 4 more. True for all 7,000 such rows of the real exports looked
+    at. A track without any text gets 224, and shorter ones are known to crash players."""
+    return _up4(fixed) + sum(_up4(len(s)) for s in strings) + 4
+
+
+def _up4(n: int) -> int:
+    return n + (-n % 4)
 
 
 # ---------------------------------------------------------------------- rows
@@ -196,7 +206,7 @@ def track_row(t: Track) -> RowFn:
             body += string
             offsets.append(base + len(body) - len(dsql(s)))
         row = head + struct.pack("<21H", *offsets) + body
-        return row.ljust(MIN_TRACK_ROW, b"\0")
+        return row.ljust(_room(base, [dsql(s) for s in strings]), b"\0")
 
     return build
 
@@ -204,15 +214,19 @@ def track_row(t: Track) -> RowFn:
 def artist_row(id_: int, name: str) -> RowFn:
     s = _aligned(10, dsql(name))
     at = 10 + len(s) - len(dsql(name))
-    return lambda index: struct.pack("<HHIBB", 0x60, index * 0x20, id_, 3, at) + s
+    room = _room(10, [dsql(name)])
+    return lambda index: (struct.pack("<HHIBB", 0x60, index * 0x20, id_, 3, at) + s).ljust(
+        room, b"\0"
+    )
 
 
 def album_row(id_: int, name: str, artist_id: int = 0) -> RowFn:
     s = _aligned(0x16, dsql(name))
     at = 0x16 + len(s) - len(dsql(name))
+    room = _room(0x16, [dsql(name)])
     return lambda index: (
         struct.pack("<HHIIIIBB", 0x80, index * 0x20, 0, artist_id, id_, 0, 3, at) + s
-    )
+    ).ljust(room, b"\0")
 
 
 def named_row(id_: int, name: str) -> RowFn:
@@ -464,6 +478,27 @@ def _strings_at(table: int, row: bytes) -> tuple[int, ...]:
     return (simple[table],) if table in simple else ()
 
 
+def _string_size(row: bytes, at: int) -> int:
+    return int(struct.unpack_from("<H", row, at + 1)[0]) if row[at] in LONG else row[at] >> 1
+
+
+def _cramped(data: bytes) -> list[int]:
+    """The tables with a row that has less room than Rekordbox gives it."""
+    out = []
+    for t, fixed in ((TRACKS, 0x5E + 42), (ARTISTS, 10), (ALBUMS, 0x16)):
+        starts = sorted(read_rows(data)[t], key=lambda r: r[0])
+        for n, (pos, row) in enumerate(starts):
+            page = pos // PAGE * PAGE
+            end = page + HEAP + struct.unpack_from("<H", data, page + 0x1E)[0]
+            if n + 1 < len(starts):
+                end = min(end, starts[n + 1][0])
+            sizes = [bytes(_string_size(row, at)) for at in _strings_at(t, row)]
+            if end - pos < _room(fixed, sizes):
+                out.append(t)
+                break
+    return out
+
+
 def problems(data: bytes) -> list[str]:
     """What in a finished database breaks the rules that real Rekordbox exports keep. Players
     don't check, they crash. Calibrated on real exports (scripts/check_export.py)."""
@@ -505,6 +540,7 @@ def problems(data: bytes) -> list[str]:
             if any(row[at] in LONG and (pos + at) % 4 for at in _strings_at(t, row)):
                 out.append(f"table {t}: a long text doesn't start on a multiple of 4")
                 break
+    out += [f"table {t}: a row has less room than Rekordbox gives it" for t in _cramped(data)]
     ids = {
         t: {struct.unpack_from("<I", r, at)[0] for r in rows[t]}
         for t, at in ((GENRES, 0), (ARTISTS, 4), (ALBUMS, 12), (LABELS, 0), (KEYS, 0), (ARTWORK, 0))

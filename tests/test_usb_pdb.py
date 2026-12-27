@@ -132,6 +132,20 @@ def test_faults_are_found() -> None:
     assert pdb.problems(good[: 20 * pdb.PAGE]) != []
 
 
+def test_rows_get_the_room_rekordbox_gives_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every text in steps of 4 bytes, and 4 spare ones (D-060)."""
+    assert len(pdb.artist_row(1, "Nora")(0)) == 12 + 8 + 4
+    assert len(pdb.album_row(1, "Nora")(0)) == 24 + 8 + 4
+    assert len(pdb.artist_row(1, "Ü")(0)) == 12 + 8 + 4
+    empty = pdb.track_row(pdb.Track(1, "", "", "", ""))(0)
+    assert len(empty) == 224  # shorter ones are known to crash players
+    assert pdb.problems(_database(3).build()) == []
+    monkeypatch.setattr(pdb, "_room", lambda _fixed, _strings: 0)
+    packed = _database(3).build()
+    monkeypatch.undo()
+    assert [p[:8] for p in pdb.problems(packed)] == ["table 0:", "table 2:"]  # no albums in it
+
+
 LONG_TEXTS = ["Ü" * n for n in range(1, 9)] + ["x" * n for n in range(125, 133)]
 
 
