@@ -33,6 +33,14 @@ def isolated_app_home(
     return home
 
 
+@pytest.fixture(autouse=True)
+def no_real_rekordbox(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never the Rekordbox data of the person who runs the tests."""
+    from cratewise.core.usb import rekordbox
+
+    monkeypatch.setattr(rekordbox, "default_folder", lambda: None)
+
+
 @pytest.fixture(scope="session")
 def fixtures_dir() -> Path:
     if not (FIXTURES_GEN / "manifest.json").is_file():

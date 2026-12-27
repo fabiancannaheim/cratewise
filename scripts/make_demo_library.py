@@ -436,6 +436,10 @@ def make_template(out: Path) -> None:
     template = out / "template"
     wipe(template)
     music = fresh_music(out)
+    # Never the beat grids of the Rekordbox on this computer.
+    config = template / "config" / "config.toml"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("[usb]\nrekordbox_grids = false\n", encoding="utf-8")
     cratewise(template, "roots", "add", str(music))
     cratewise(template, "scan")
     cratewise(template, "analyze")

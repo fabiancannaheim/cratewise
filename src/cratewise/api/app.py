@@ -15,6 +15,7 @@ from starlette.types import Scope
 from cratewise import __version__
 from cratewise.api.routes import (
     cleanup,
+    cues,
     jobs,
     online,
     playlists,
@@ -158,6 +159,7 @@ def create_app(
     app.include_router(label_routes.router)
     app.include_router(online.router)
     app.include_router(usb.router)
+    app.include_router(cues.router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     if (ui_dir / "index.html").is_file():
