@@ -12,7 +12,17 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from cratewise import __version__
-from cratewise.api.routes import cleanup, jobs, online, playlists, settings, tracks, usb, values
+from cratewise.api.routes import (
+    cleanup,
+    jobs,
+    online,
+    playlists,
+    review,
+    settings,
+    tracks,
+    usb,
+    values,
+)
 from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
 from cratewise.config import AppPaths, load_config
@@ -128,6 +138,7 @@ def create_app(
     app.include_router(cleanup.router)
     app.include_router(playlists.router)
     app.include_router(values.router)
+    app.include_router(review.router)
     app.include_router(genre_routes.router)
     app.include_router(label_routes.router)
     app.include_router(online.router)

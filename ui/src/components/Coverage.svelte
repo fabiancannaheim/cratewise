@@ -55,6 +55,7 @@
   .seg {
     flex-basis: 0;
     min-width: 3px;
+    min-height: 0;
     border: none;
     border-radius: 0;
     padding: 0;

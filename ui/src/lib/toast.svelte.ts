@@ -7,7 +7,7 @@ export type Toast = {
   id: number
   text: string
   tone: ToastTone
-  action?: { label: string; run: () => void }
+  action?: { label: string; run: () => void; /** shown on the button */ key?: string }
 }
 
 export const toasts = $state<Toast[]>([])

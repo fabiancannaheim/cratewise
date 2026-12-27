@@ -32,6 +32,20 @@
       ],
     },
     {
+      title: 'Review',
+      keys: [
+        [['Y'], 'Yes'],
+        [['N'], 'No'],
+        [['S'], 'Later'],
+        [['Z'], 'Undo the last answer'],
+        [['Space'], 'Listen'],
+        [['←', '→'], 'Another song of the group'],
+        [['T'], 'Take some songs out of the group'],
+        [['O'], 'One by one, or all at once'],
+        [['1', '–', '9'], 'Pick a recording, or untick a detail'],
+      ],
+    },
+    {
       title: 'Duplicates',
       keys: [
         [['J', 'K'], 'Next / previous group'],
@@ -127,7 +141,7 @@
   }
   h2 {
     margin: 0;
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   .cols {
     display: grid;

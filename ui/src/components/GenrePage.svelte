@@ -178,7 +178,7 @@
   }
   h1 {
     margin: 0;
-    font-size: var(--t-7);
+    font-size: var(--t-5);
   }
   .paths a {
     color: var(--muted);

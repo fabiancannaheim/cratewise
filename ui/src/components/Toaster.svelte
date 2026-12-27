@@ -25,7 +25,7 @@
           onclick={() => {
             t.action?.run()
             dismiss(t.id)
-          }}>{t.action.label}</button
+          }}>{t.action.label}{#if t.action.key}{' '}<kbd>{t.action.key}</kbd>{/if}</button
         >
       {/if}
       <button class="icon close" aria-label="Close" onclick={() => dismiss(t.id)}><X size={15} /></button>
@@ -37,13 +37,16 @@
   .toaster {
     position: fixed;
     right: 1.25rem;
-    bottom: calc(var(--player) + 1rem);
+    bottom: 1.25rem;
     z-index: 50;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: var(--s-3);
     pointer-events: none;
+  }
+  :global(.shell:has(> footer)) ~ .toaster {
+    bottom: calc(var(--player) + 1rem);
   }
   .toast {
     pointer-events: auto;
@@ -53,8 +56,7 @@
     max-width: 460px;
     padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
     border-radius: var(--radius-lg);
-    background: color-mix(in srgb, var(--surface-3) 92%, transparent);
-    backdrop-filter: blur(12px);
+    background: var(--surface-3);
     border: 1px solid var(--border-strong);
     box-shadow: var(--shadow);
   }
@@ -75,7 +77,7 @@
     min-width: 0;
   }
   .close {
-    width: 24px;
-    height: 24px;
+    width: var(--control);
+    height: var(--control);
   }
 </style>

@@ -1,5 +1,5 @@
 /* Cratewise design system: "Deck" (docs/DECISIONS.md D-044). DJ and studio software:
-   graphite surfaces, dense and calm. Covers, keys, waveforms and charts bring the colour.
+   graphite surfaces, calm and readable. Covers, keys, waveforms and charts bring the colour.
    The accent means "primary action" or "current selection" and nothing else.
 
    Every size, space, radius, duration and colour comes from this file; `npm run check`
@@ -94,15 +94,15 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -12px rgb(0 0 0 / 0.75);
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
 
-  /* the type scale: eight sizes */
-  --t-1: 11px;
-  --t-2: 12px;
-  --t-3: 13px;
-  --t-4: 14px;
-  --t-5: 16px;
-  --t-6: 20px;
-  --t-7: 26px;
-  --t-8: 36px;
+  /* The type scale, seven sizes: small print, secondary text, body, then four headings.
+     Comfortable is the default; Cozy and Compact are below (Settings, lib/ui.svelte.ts). */
+  --t-1: 13px;
+  --t-2: 14px;
+  --t-3: 16px;
+  --t-4: 20px;
+  --t-5: 26px;
+  --t-6: 36px;
+  --t-7: 52px;
   /* the spacing scale */
   --s-1: 2px;
   --s-2: 4px;
@@ -123,10 +123,13 @@
   --fast: 120ms;
   --slow: 200ms;
   /* layout */
-  --control: 28px;
-  --bar: 44px;
-  --rail: 68px;
-  --player: 64px;
+  --control: 36px; /* the least height of anything to click */
+  --control-l: 48px; /* the main action of a page */
+  --row: 52px; /* a row of the library (the number itself: lib/ui.svelte.ts) */
+  --thumb: 40px; /* a cover in a row */
+  --bar: 52px;
+  --rail: 208px;
+  --player: 72px;
 
   --font: 'Archivo Variable', Archivo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
@@ -139,6 +142,39 @@
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+}
+
+:root[data-density='cozy'] {
+  --t-1: 13px;
+  --t-2: 13px;
+  --t-3: 15px;
+  --t-4: 18px;
+  --t-5: 24px;
+  --t-6: 32px;
+  --t-7: 44px;
+  --control: 32px;
+  --control-l: 42px;
+  --row: 42px;
+  --thumb: 34px;
+  --bar: 46px;
+  --rail: 192px;
+  --player: 66px;
+}
+:root[data-density='compact'] {
+  --t-1: 12px;
+  --t-2: 12px;
+  --t-3: 13px;
+  --t-4: 16px;
+  --t-5: 20px;
+  --t-6: 26px;
+  --t-7: 36px;
+  --control: 28px;
+  --control-l: 36px;
+  --row: 32px;
+  --thumb: 26px;
+  --bar: 40px;
+  --rail: 172px;
+  --player: 60px;
 }
 
 /* Light: a silver deck, not an inverted dark theme. The panels are lighter than the page,
@@ -253,17 +289,17 @@ h4 {
   font-weight: 600;
 }
 h1 {
-  font-size: var(--t-7);
+  font-size: var(--t-5);
   font-weight: 700;
   letter-spacing: -0.012em;
   margin: 0 0 var(--s-6);
 }
 h2 {
-  font-size: var(--t-5);
+  font-size: var(--t-4);
   margin: var(--s-7) 0 var(--s-4);
 }
 h3 {
-  font-size: var(--t-4);
+  font-size: var(--t-3);
   margin: var(--s-6) 0 var(--s-3);
 }
 h4 {
@@ -276,6 +312,7 @@ h4 {
 button,
 .button {
   font: inherit;
+  font-size: var(--t-2);
   font-weight: 500;
   min-height: var(--control);
   padding: 0 var(--s-5);
@@ -330,12 +367,22 @@ button.danger {
 }
 button.small,
 .button.small {
-  min-height: 24px;
   padding: 0 var(--s-4);
   font-size: var(--t-2);
 }
+button.big,
+.button.big {
+  min-height: var(--control-l);
+  padding: 0 var(--s-7);
+  border-radius: var(--radius-lg);
+}
+button.big.icon {
+  width: var(--control-l);
+  padding: 0;
+}
 button.link {
   min-height: 0;
+  font-size: inherit;
   background: none;
   border: none;
   padding: 0;
@@ -374,7 +421,6 @@ a svg {
   box-shadow: inset 0 0 0 1px var(--border);
 }
 .seg button {
-  min-height: 24px;
   padding: 0 var(--s-4);
   background: none;
   color: var(--muted);
@@ -393,6 +439,7 @@ a svg {
 input,
 textarea {
   font: inherit;
+  font-size: var(--t-2);
   min-height: var(--control);
   padding: 0 var(--s-4);
   border-radius: var(--radius);
@@ -443,8 +490,8 @@ input[type='radio'] {
   flex: none;
   display: inline-grid;
   place-content: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -592,6 +639,7 @@ input[type='checkbox'].switch:checked::before {
 
 table.plain {
   border-collapse: collapse;
+  font-size: var(--t-2);
   width: 100%;
 }
 table.plain th,
@@ -651,10 +699,18 @@ kbd {
   font-family: var(--font);
   font-size: var(--t-1);
   font-weight: 500;
-  padding: 0 var(--s-2);
+  line-height: 1.5;
+  min-width: 1.6em;
+  padding: 0 var(--s-3);
+  text-align: center;
   border-radius: var(--radius-sm);
   background: var(--surface-4);
   color: var(--muted);
+}
+.primary kbd {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
+  color: inherit;
 }
 
 @keyframes cw-fade-in {
@@ -692,7 +748,8 @@ kbd {
 }
 .tabs:not(.own) button {
   position: relative;
-  min-height: 32px;
+  font-size: var(--t-3);
+  min-height: var(--control);
   padding: 0;
   background: none;
   border-radius: 0;

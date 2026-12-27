@@ -12,7 +12,8 @@
     onload,
   }: {
     trackId: number | null | undefined
-    size?: number
+    /** In px, or 'fill': as wide as its place. */
+    size?: number | 'fill'
     seed?: string | null
     radius?: string
     onload?: (img: HTMLImageElement) => void
@@ -30,7 +31,7 @@
   })
 
   // 2x for sharp pictures on high-DPI screens; the server rounds to its stored sizes.
-  const px = $derived(Math.round(size * Math.min(2, window.devicePixelRatio || 1)))
+  const px = $derived(size === 'fill' ? 512 : Math.round(size * Math.min(2, window.devicePixelRatio || 1)))
 
   function hash(s: string): number {
     let h = 2166136261
@@ -42,14 +43,13 @@
 
 <div
   class="art"
-  style:width="{size}px"
-  style:height="{size}px"
+  style:width={size === 'fill' ? '100%' : `${size}px`}
   style:border-radius={radius}
   style:--h={hue}
 >
   {#if !loaded}
     <div class="placeholder">
-      <Disc3 size={Math.max(12, Math.round(size * 0.42))} strokeWidth={1.5} />
+      <Disc3 size={size === 'fill' ? '34%' : Math.max(12, Math.round(size * 0.42))} strokeWidth={size === 'fill' ? 1 : 1.5} />
     </div>
   {/if}
   {#if trackId != null && !failed}
@@ -72,6 +72,7 @@
   .art {
     position: relative;
     flex: none;
+    aspect-ratio: 1;
     overflow: hidden;
     background: var(--surface-3);
     box-shadow: inset 0 0 0 1px var(--edge);

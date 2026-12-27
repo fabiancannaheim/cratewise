@@ -493,7 +493,7 @@
   .art {
     display: grid;
     place-items: center;
-    font-size: var(--t-6);
+    font-size: var(--t-4);
     color: var(--muted);
     background: var(--surface-4);
   }

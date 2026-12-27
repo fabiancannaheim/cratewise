@@ -211,7 +211,7 @@
     place-items: center;
     background: var(--surface-3);
     color: var(--muted);
-    font-size: var(--t-7);
+    font-size: var(--t-5);
   }
   .playbtn {
     position: absolute;
@@ -245,7 +245,7 @@
   }
   .profile h3 {
     margin: var(--s-1) 0 var(--s-2);
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   .profile h4 {
     margin: var(--s-5) 0 var(--s-2);

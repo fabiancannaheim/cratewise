@@ -70,17 +70,23 @@ def grow(conn: sqlite3.Connection, copies: int) -> None:
 
 
 def ask_genres(conn: sqlite3.Connection, rng: random.Random) -> None:
-    """Genre questions: a few genres with hundreds of tracks, many with only some."""
-    ids = [r[0] for r in conn.execute("SELECT id FROM genres ORDER BY id")]
+    """Genre questions: a few genres with hundreds of tracks, many with only some. Like real
+    ones they are for tracks without a genre, so a recount keeps them."""
+    ids = [
+        r[0] for r in conn.execute("SELECT DISTINCT child_id FROM genre_parents ORDER BY child_id")
+    ]
     weights = [1 / (i + 1) for i in range(len(ids))]
     tracks = [r[0] for r in conn.execute("SELECT id FROM tracks WHERE status = 'present'")]
     for tid in rng.sample(tracks, 1500):
-        gid = rng.choices(ids, weights)[0]
+        conn.execute("UPDATE tracks SET genre_tag = NULL WHERE id = ?", (tid,))
+        conn.execute("DELETE FROM track_genres WHERE track_id = ?", (tid,))
         conn.execute(
-            "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, confidence, status,"
-            " shown, created_at) VALUES (?, ?, 'model', ?, 'review', 0, ?)",
-            (tid, gid, round(rng.uniform(0.4, 0.95), 2), WHEN),
-        )
+            "INSERT INTO track_genres (track_id, genre_id, source, raw_name, confidence, status,"
+            " shown, created_at) VALUES (?, ?, 'library', ?, ?, 'review', 0, ?)",
+            (tid, rng.choices(ids, weights)[0], rng.choice(("sound", "sound", "artist", "label")),
+             round(rng.uniform(0.4, 0.95), 2), WHEN),
+        )  # fmt: skip
+    genres.recompute(conn)
 
 
 def ask_recordings(conn: sqlite3.Connection, rng: random.Random) -> None:

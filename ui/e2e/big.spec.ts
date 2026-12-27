@@ -1,7 +1,7 @@
 // Long lists, on a made-up library of 8,000 tracks (scripts/make_big_library.py): every
 // part of a page stays one click away, however much is in the others.
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { BIG_PAGES, openPage, THEMES } from './pages.mjs'
 
 for (const theme of THEMES)
@@ -18,31 +18,72 @@ for (const theme of THEMES)
       expect(errors).toEqual([])
     })
 
-test('review: every kind has its tab, and genres are answered in one go', async ({ page }) => {
+const waiting = (page: Page) => page.evaluate(() => fetch('/api/review/count').then((r) => r.json()))
+const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+
+test('review: twenty songs answered by keyboard, and all of it undone', async ({ page }) => {
   await page.goto('/#/review')
-  const tabs = page.getByRole('tablist', { name: 'Kind of suggestion' })
-  await expect(tabs.getByRole('tab', { name: /^Details/ })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('group', { name: 'Which detail' }).getByRole('button', { name: /^Label/ }).click()
-  await expect(page.getByRole('button', { name: /^Accept Album/ })).toHaveCount(0)
-  await tabs.getByRole('tab', { name: /^Genres/ }).click()
-  await expect(tabs).toBeInViewport()
+  await expect(heading(page)).toHaveText(/^\d+ questions, about \d+ minutes$/)
+  const before = await waiting(page)
+  await page.keyboard.press('Enter')
+  await expect(heading(page)).toHaveText(/^Are these \d+ songs .+\?$/)
+  const group = await heading(page).innerText()
+  await page.keyboard.press('o')
+  await expect(heading(page)).toHaveText(/^Is this .+\?$/)
+  for (let i = 0; i < 20; i++) {
+    await expect(page.getByRole('button', { name: /^Yes/ })).toBeEnabled()
+    await page.keyboard.press(i % 3 ? 'y' : 'n')
+  }
+  await expect.poll(async () => (await waiting(page)).genres).toBeLessThanOrEqual(before.genres - 20)
+  for (let i = 0; i < 20; i++) await page.keyboard.press('z')
+  await expect.poll(() => waiting(page)).toEqual(before)
+  await page.keyboard.press('o')
+  await expect(heading(page)).toHaveText(group)
+})
 
-  const genres = page.getByRole('navigation', { name: 'Genres' })
-  await page.getByRole('searchbox', { name: 'Find a genre' }).fill('techno')
-  const first = genres.getByRole('button').first()
-  const left = async () => Number((await first.locator('.num').innerText()).replace(/\D/g, ''))
-  await first.click()
-  const before = await left()
-  await page.getByRole('checkbox', { name: /^Tick / }).nth(1).click()
-  await page.getByRole('checkbox', { name: /^Tick / }).nth(4).click({ modifiers: ['Shift'] })
-  await page.getByRole('button', { name: 'Yes to 4', exact: true }).click()
-  await expect(page.getByText(/added to 4 tracks\./)).toBeVisible()
-  await expect.poll(left).toBe(before - 4)
+test('review: take some out of a group, answer once, undo after a reload', async ({ page }) => {
+  await page.goto('/#/review?kind=genre')
+  await expect(heading(page)).toHaveText(/^Are these/)
+  const before = await waiting(page)
+  const group = await heading(page).innerText()
+  const n = Number(group.replace(/\D/g, ''))
+  await page.keyboard.press('t')
+  await expect(heading(page)).toHaveText(/^What isn’t /)
+  await page.keyboard.press('x')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('x')
+  const yes = page.getByRole('button', { name: /^Yes to/ })
+  await expect(yes).toHaveText(/no to 2/)
+  // Escape keeps what was taken out.
+  await page.keyboard.press('Escape')
+  await expect(heading(page)).toHaveText(group)
+  await expect(yes).toHaveText(new RegExp(`no to 2`))
+  await yes.click()
+  await expect(page.getByText(/ songs, not for 2\./)).toBeVisible()
+  await expect(heading(page)).not.toHaveText(group)
+  await expect.poll(async () => (await waiting(page)).genres).toBe(before.genres - n)
 
-  // Many at once: asked first, and nothing happens without a yes.
-  await page.getByRole('button', { name: 'No to all' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
-  expect(await left()).toBe(before - 4)
+  await page.goto('/#/review')
+  await page.reload()
+  await page.getByRole('button', { name: 'Undo it' }).click()
+  await expect.poll(() => waiting(page)).toEqual(before)
+})
+
+test('review: a recording can be left for later and comes back', async ({ page }) => {
+  await page.goto('/#/review?kind=recording')
+  await expect(heading(page)).toHaveText('Which recording is this?')
+  await expect(page.getByText('Best match')).toBeVisible()
+  const before = await waiting(page)
+  await page.keyboard.press('s')
+  await expect(page.getByText('Left for later.')).toBeVisible()
+  await page.keyboard.press('n')
+  await expect.poll(async () => (await waiting(page)).identify).toBe(before.identify - 1)
+  const undo = page.getByRole('button', { name: /^Undo/ })
+  await expect(undo).toHaveCount(1) // the message before it fades out
+  await undo.click()
+  await expect.poll(() => waiting(page)).toEqual(before)
+  await page.keyboard.press('Escape')
+  await expect(heading(page)).toHaveText(new RegExp(`^${before.questions} questions`))
 })
 
 test('playlists: folded parts stay folded, and one is found by name', async ({ page }) => {

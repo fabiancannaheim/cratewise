@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The rail: every page with its name, what waits there, and the running job.
+  // The menu: every page by name, with what waits there. The cleanup pages and the two pages
+  // about what Cratewise did fold away until one of them is open.
   import {
-    Activity, Command, Copy, Download, History, Library, LayoutDashboard, ListChecks, ListMusic, Moon, Network, Settings, Sun,
-    TriangleAlert, FolderTree, Usb,
+    Activity, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Settings, Sparkles, Sun, Usb,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
@@ -13,27 +13,29 @@
   import { toggleTheme, ui } from '../lib/ui.svelte'
 
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
-  type Item = {
-    page: string
-    label: string
-    icon: Component<{ size?: number; strokeWidth?: number }>
-    count?: () => number
-    what?: string
-  }
-  const MUSIC: Item[] = [
+  type Page = { page: string; label: string; count?: () => number; what?: string }
+  type Item = Page & { icon: Component<{ size?: number; strokeWidth?: number }>; parts?: Page[] }
+  const PAGES: Item[] = [
     { page: 'library', label: 'Library', icon: Library },
-    { page: 'overview', label: 'Overview', icon: LayoutDashboard },
     { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck, what: 'songs to check' },
-    { page: 'usb', label: 'USB', icon: Usb },
+    { page: 'usb', label: 'USB stick', icon: Usb },
+    { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review, what: 'questions for you' },
+    {
+      page: 'duplicates', label: 'Clean up', icon: Sparkles, count: () => counts.duplicates + counts.issues, what: 'duplicates and issues',
+      parts: [
+        { page: 'duplicates', label: 'Duplicates', count: () => counts.duplicates, what: 'songs owned more than once' },
+        { page: 'issues', label: 'Issues', count: () => counts.issues, what: 'open issues' },
+        { page: 'tidy', label: 'Folders' },
+      ],
+    },
+    { page: 'overview', label: 'Overview', icon: LayoutDashboard },
     { page: 'genres', label: 'Genres', icon: Network },
   ]
-  const CLEANUP: Item[] = [
-    { page: 'duplicates', label: 'Duplicates', icon: Copy, count: () => counts.duplicates, what: 'songs owned more than once' },
-    { page: 'issues', label: 'Issues', icon: TriangleAlert, count: () => counts.issues, what: 'open issues' },
-    { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review, what: 'suggestions to review' },
-    { page: 'tidy', label: 'Folders', icon: FolderTree },
-    { page: 'history', label: 'History', icon: History },
-  ]
+  const ACTIVITY: Item = {
+    page: 'jobs', label: 'Activity', icon: Activity,
+    parts: [{ page: 'jobs', label: 'Jobs' }, { page: 'history', label: 'History' }],
+  }
+  const inside = (item: Item) => !!item.parts?.some((p) => p.page === route.page)
 
   const job = $derived(activeJob())
   const pct = $derived(job && job.total ? Math.min(100, (100 * job.done) / job.total) : 0)
@@ -55,52 +57,52 @@
   onMount(() => whenJobFinishes(() => void refreshCounts()))
 </script>
 
+{#snippet count(p: Page)}
+  {@const n = p.count?.() ?? 0}
+  {#if n}<em class="num" title="{n.toLocaleString()} {p.what}">{compact(n)}<span class="sr-only"> {p.what}</span></em>{/if}
+{/snippet}
+
 {#snippet link(item: Item)}
-  {@const n = item.count?.() ?? 0}
-  <a
-    href="#/{item.page}"
-    class={{ on: route.page === item.page }}
-    aria-current={route.page === item.page ? 'page' : undefined}
-    title={n ? `${n.toLocaleString()} ${item.what}` : undefined}
-  >
-    <item.icon size={18} strokeWidth={1.7} />
-    {item.label}
-    {#if n}<em class="num">{compact(n)}</em>{/if}
+  {@const open = inside(item)}
+  {@const here = !item.parts && route.page === item.page}
+  <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
+    {#if item === ACTIVITY && job}
+      <svg viewBox="0 0 20 20" width="20" height="20" class={['ring', { wait: !job.total }]} aria-hidden="true">
+        <circle cx="10" cy="10" r="8" />
+        <circle cx="10" cy="10" r="8" class="fill" style:stroke-dasharray="{job.total ? (pct / 100) * 50.3 : 14} 50.3" />
+      </svg>
+    {:else}<item.icon size={20} strokeWidth={1.7} />{/if}
+    <span class="clip">{item.label}</span>
+    {#if item === ACTIVITY && job}<em class="num" title={jobText}>{job.total ? `${Math.floor(pct)} %` : 'Working'}</em>{:else if !open}{@render count(item)}{/if}
   </a>
+  {#if open}
+    <div class="parts" role="group" aria-label={item.label}>
+      {#each item.parts! as p (p.page)}
+        <a href="#/{p.page}" class={{ on: route.page === p.page }} aria-current={route.page === p.page ? 'page' : undefined}><span class="clip">{p.label}</span>{@render count(p)}</a>
+      {/each}
+    </div>
+  {/if}
 {/snippet}
 
 <nav aria-label="Pages">
-  <a class="brand" href="#/library" title="Cratewise" aria-label="Cratewise">
+  <a class="brand" href="#/library" aria-label="Cratewise">
     <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
       <rect width="28" height="28" rx="7" />
       <path d="M7.5 12v4M11 8.500v11M14.500 10.500v7M18 7v14M21.500 12.500v3" />
     </svg>
+    Cratewise
   </a>
-  {#each MUSIC as item (item.page)}{@render link(item)}{/each}
-  <hr />
-  {#each CLEANUP as item (item.page)}{@render link(item)}{/each}
+  {#each PAGES as item (item.page)}{@render link(item)}{/each}
   <span class="space"></span>
   {#if updates.info?.version}
-    <button class="update" onclick={() => (updates.open = true)} title="Cratewise {updates.info.version} is available"><Download size={18} strokeWidth={1.7} /> Update</button>
+    <button class="update" onclick={() => (updates.open = true)} title="Cratewise {updates.info.version} is available"><Download size={20} strokeWidth={1.7} /> Update</button>
   {/if}
-  <a href="#/jobs" class={{ on: route.page === 'jobs' }} aria-current={route.page === 'jobs' ? 'page' : undefined} title={jobText}>
-    {#if job}
-      <svg viewBox="0 0 20 20" width="18" height="18" class={['ring', { wait: !job.total }]} aria-hidden="true">
-        <circle cx="10" cy="10" r="8" />
-        <circle cx="10" cy="10" r="8" class="fill" style:stroke-dasharray="{job.total ? (pct / 100) * 50.3 : 14} 50.3" />
-      </svg>
-      <span class="num">{job.total ? `${Math.floor(pct)} %` : 'Working'}</span>
-    {:else}
-      <Activity size={18} strokeWidth={1.7} /> Jobs
-    {/if}
-  </a>
-  <a href="#/settings" class={{ on: route.page === 'settings' }} aria-current={route.page === 'settings' ? 'page' : undefined}>
-    <Settings size={18} strokeWidth={1.7} /> Settings
-  </a>
+  {@render link(ACTIVITY)}
+  {@render link({ page: 'settings', label: 'Settings', icon: Settings })}
   <div class="tools">
-    <button class="icon" onclick={() => (ui.palette = true)} title="Go to a page, find a track, run an action ({mac ? '⌘' : 'Ctrl'} K)" aria-label="Commands"><Command size={14} /></button>
+    <button class="ghost find" onclick={() => (ui.palette = true)} title="Go to a page, find a track, run an action"><Command size={16} /> Find <kbd>{mac ? '⌘' : 'Ctrl'} K</kbd></button>
     <button class="icon" onclick={toggleTheme} title={ui.light ? 'Dark theme' : 'Light theme'} aria-label="Switch theme">
-      {#if ui.light}<Moon size={14} />{:else}<Sun size={14} />{/if}
+      {#if ui.light}<Moon size={16} />{:else}<Sun size={16} />{/if}
     </button>
   </div>
 </nav>
@@ -110,26 +112,23 @@
     grid-row: 1 / 3;
     display: flex;
     flex-direction: column;
-    align-items: center;
     gap: var(--s-1);
-    padding: var(--s-4) 0 var(--s-3);
+    padding: var(--s-5) var(--s-4) var(--s-4);
     background: var(--surface);
-    border-right: 1px solid var(--border);
     overflow: hidden auto;
     scrollbar-width: none;
   }
   a,
   .update {
-    position: relative;
     flex: none;
-    width: 62px;
-    display: grid;
-    justify-items: center;
-    gap: var(--s-2);
-    padding: var(--s-3) 0 var(--s-2);
-    border-radius: var(--radius);
-    font-size: var(--t-2);
-    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--s-5);
+    min-height: calc(var(--control) + 4px);
+    padding: 0 var(--s-5);
+    border-radius: var(--radius-lg);
+    font-size: var(--t-3);
     color: var(--muted);
     text-decoration: none;
     transition: background var(--fast) var(--ease);
@@ -138,41 +137,44 @@
     background: var(--surface-2);
     color: var(--text);
   }
+  .open {
+    color: var(--text);
+  }
   .on,
   .on:hover {
     background: var(--surface-3);
     color: var(--text);
     font-weight: 600;
   }
-  .on::before {
-    content: '';
-    position: absolute;
-    left: -3px;
-    top: 9px;
-    bottom: 9px;
-    width: 3px;
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    background: var(--accent);
+  .clip {
+    flex: 1;
+  }
+  .parts {
+    display: grid;
+    gap: var(--s-1);
+    margin-bottom: var(--s-3);
+  }
+  .parts a {
+    min-height: var(--control);
+    padding-left: var(--s-9);
+    font-size: var(--t-2);
   }
   em {
     font-size: var(--t-1);
-    position: absolute;
-    top: 1px;
-    left: 35px;
-    min-width: 16px;
-    padding: 0 var(--s-2);
-    border-radius: var(--r-full);
     font-style: normal;
     font-weight: 600;
-    line-height: 1.45;
-    text-align: center;
+    color: var(--muted);
+  }
+  .on em {
     color: var(--text);
-    background: var(--surface-4);
   }
   .brand,
   .brand:hover {
     background: none;
-    padding: 0 0 var(--s-4);
+    margin-bottom: var(--s-6);
+    padding: 0 var(--s-4);
+    color: var(--text);
+    font-weight: 700;
   }
   .brand rect {
     fill: var(--text);
@@ -182,15 +184,9 @@
     stroke-width: 2;
     stroke-linecap: round;
   }
-  hr {
-    flex: none;
-    width: 36px;
-    margin: var(--s-3) 0;
-    border: 0;
-    border-top: 1px solid var(--border-strong);
-  }
   .space {
     flex: 1;
+    min-height: var(--s-6);
   }
   .ring circle {
     fill: none;
@@ -214,6 +210,14 @@
   .tools {
     display: flex;
     flex: none;
+    margin-top: var(--s-4);
+  }
+  .find {
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .find kbd {
+    margin-left: auto;
   }
   .update {
     color: var(--accent);

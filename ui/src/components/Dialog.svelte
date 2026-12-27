@@ -72,7 +72,7 @@
   }
   h2 {
     margin: 0 0 var(--s-5);
-    font-size: var(--t-6);
+    font-size: var(--t-4);
   }
   .buttons {
     display: flex;

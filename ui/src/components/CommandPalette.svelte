@@ -1,6 +1,7 @@
 <script lang="ts">
   // Ctrl+K: jump to a page, find a track, or run an action (U7).
   import {
+    AArrowUp,
     Activity,
     Network,
     AudioLines,
@@ -32,7 +33,7 @@
   import { toast } from '../lib/toast.svelte'
   import { askNewPlaylist } from '../lib/playlists'
   import { exportToUsb } from '../lib/usb.svelte'
-  import { toggleTheme, ui } from '../lib/ui.svelte'
+  import { DENSITIES, setDensity, toggleTheme, ui } from '../lib/ui.svelte'
 
   type Cmd = {
     id: string
@@ -95,6 +96,7 @@
       ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle }]
       : []),
     { id: 'a-theme', group: 'Actions', label: ui.light ? 'Dark theme' : 'Light theme', icon: ui.light ? Moon : Sun, words: 'colours mode', run: toggleTheme },
+    ...DENSITIES.filter((d) => d !== ui.density).map((d) => ({ id: `a-${d}`, group: 'Actions' as const, label: `${d[0].toUpperCase()}${d.slice(1)} view`, icon: AArrowUp, words: 'text size density bigger smaller spacing rows', run: () => setDensity(d) })),
     { id: 'a-keys', group: 'Actions', label: 'Keyboard shortcuts', icon: Keyboard, words: 'help keys', hint: '?', run: () => (ui.shortcuts = true) },
     // Every own genre, found by name or other name (only while typing).
     ...(genreState.tree?.nodes ?? []).map((g) => ({
@@ -294,7 +296,7 @@
     flex: 1;
     border: none;
     background: none;
-    font-size: var(--t-4);
+    font-size: var(--t-3);
     padding: var(--s-1) 0;
     color: var(--text);
     box-shadow: none;

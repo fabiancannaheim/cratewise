@@ -147,6 +147,26 @@ Each step: screenshots before/after in both themes, `npm run check`, browser che
 the user looks at it before the next step. Spotify M10 (export + shopping list) can be
 done between any two steps.
 
+### Round 2 (from 2026-12-27, D-063)
+
+The audit and its numbers: docs/UI_AUDIT.md. Direction chosen by the user: Review one question at a time (A)
+with a step to take songs out of a group (B); Library and menu from "The desk" (C), selecting many stays.
+Every other page follows the same way. Every page must pass the six tests in UI_AUDIT.md.
+
+| Step | Content |
+|---|---|
+| U8 ☑ | Foundation: seven text sizes, three densities, click targets, the menu |
+| U9 ☑ | Review as questions, with a real undo (migration 0016) |
+| U10 | Library: artist and title lead, a listening panel beside the list, filters in plain words, "12 songs selected" with what can be done for all |
+| U11 | Duplicates: only what differs, the copy to keep obvious |
+| U12 | Issues and Folders |
+| U13 | Playlists, one playlist, USB stick |
+| U14 | Genres |
+| U15 | Overview |
+| U16 | Activity (Jobs, History), Settings, Welcome, dialogs; then `ui/prototypes/` goes |
+
+After each step: before / after pictures, own critique, and the user's look before the next one.
+
 ## 8. Not planned
 
 Custom window chrome, animated backgrounds, 3D, sound effects, a separate mobile layout.

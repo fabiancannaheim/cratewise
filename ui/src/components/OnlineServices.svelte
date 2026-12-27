@@ -219,7 +219,7 @@
   <h3>Identify tracks</h3>
   <dl class="counts">
     <div><dd>{identified.toLocaleString()}</dd><dt>identified</dt></div>
-    <div><dd>{(idn.review ?? 0).toLocaleString()}</dd><dt>{#if idn.review}<a href={href('review', { tab: 'recordings' })}>to check</a>{:else}to check{/if}</dt></div>
+    <div><dd>{(idn.review ?? 0).toLocaleString()}</dd><dt>{#if idn.review}<a href={href('review', { kind: 'recording' })}>to check</a>{:else}to check{/if}</dt></div>
     <div><dd>{((idn.none ?? 0) + (idn.rejected ?? 0)).toLocaleString()}</dd><dt>not found</dt></div>
     {#if idn.failed}<div><dd>{idn.failed.toLocaleString()}</dd><dt>failed</dt></div>{/if}
     <div><dd>{(idn.not_tried ?? 0).toLocaleString()}</dd><dt>not tried yet</dt></div>
@@ -268,7 +268,7 @@
   }
   .counts dd {
     margin: 0;
-    font-size: var(--t-5);
+    font-size: var(--t-4);
     font-weight: 600;
   }
   .counts dt {

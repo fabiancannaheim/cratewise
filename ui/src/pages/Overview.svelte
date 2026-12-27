@@ -264,12 +264,12 @@
   }
   h1 {
     margin: 0;
-    font-size: var(--t-6);
+    font-size: var(--t-4);
     font-weight: 600;
   }
   .n {
     display: block;
-    font-size: var(--t-8);
+    font-size: var(--t-6);
     font-weight: 700;
     letter-spacing: -0.015em;
   }
@@ -296,7 +296,7 @@
   }
   dd {
     margin: 0;
-    font-size: var(--t-6);
+    font-size: var(--t-4);
     font-weight: 600;
   }
   dt {
@@ -361,7 +361,7 @@
   }
   .shape header h2 {
     margin: 0;
-    font-size: var(--t-6);
+    font-size: var(--t-4);
   }
   h3 {
     margin: 0 0 var(--s-4);

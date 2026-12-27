@@ -224,7 +224,7 @@
   }
   h2 {
     margin: 0 0 var(--s-4);
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   * + h2 {
     margin-top: var(--s-6);

@@ -66,8 +66,7 @@ is built and tested. Tick them off or just tell Claude what happened.
     filled: do the numbers fit your impression?
 13. **Club check.** Open a playlist → Check for the club → Check now. Listen to every dropout it names
     ("Listen at …"): is it really a fault, or did the producer want it?
-14. **Long lists.** Review → Genres: pick a genre, tick a few (Shift+click ticks a range), "Yes to …".
-    Playlists: fold a group, switch to the list, search. Is any page still tiring to scroll?
+14. **Long lists.** Playlists: fold a group, switch to the list, search. Is any page still tiring to scroll?
 15. **Switch to the real library**, when you are ready: Settings → Music folders → "Switch…" beside the
     test copy, choose your real folders. The message says how many tracks kept their answers. Look at
     one track you answered on the test copy: is its genre still there?
@@ -75,3 +74,6 @@ is built and tested. Tick them off or just tell Claude what happened.
     like that? Which transition is wrong, and why? Undo puts the old order back.
 17. **Tags on the stick, only after a stick without tags works.** USB → tick "With tags" → export. On the
     player: hold TRACK FILTER for over a second. Are the tags there, and does choosing one filter the list?
+18. **The new Review.** Answer about 20 questions with the keyboard only, without reading any help. Where did
+    you hesitate? Undo a few (Z). In a group: T, take some out with X, Enter. Settings → Text and spacing: which
+    of the three do you keep?

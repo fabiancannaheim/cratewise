@@ -60,7 +60,7 @@
             <td class="share"><span class="bar" aria-hidden="true"><i class="file" style:flex-grow={r.file}></i><i class="added" style:flex-grow={added(r)}></i><i class="none" style:flex-grow={r.missing}></i></span></td>
             <td class="muted">{Object.entries(r.filled).map(([s, n]) => `${NAMES[s] ?? s} ${count(n)}`).join(' · ') || '–'}</td>
             <td class="num">
-              {count(r.missing)}{#if r.waiting}<span class="muted">{' · '}<a href={href('review', r.field === 'genre' ? { tab: 'genres' } : { tab: 'details', field: r.field })}>{count(r.waiting)} to review</a></span>{/if}
+              {count(r.missing)}{#if r.waiting}<span class="muted">{' · '}<a href={href('review', r.field === 'genre' ? { kind: 'genre' } : { kind: 'detail', field: r.field })}>{count(r.waiting)} to review</a></span>{/if}
             </td>
           </tr>
         {/each}
@@ -87,7 +87,7 @@
   }
   h2 {
     margin: 0;
-    font-size: var(--t-5);
+    font-size: var(--t-4);
   }
   p {
     margin: 0;
