@@ -70,6 +70,7 @@
     { id: 'p-library', group: 'Go to', label: 'Library', icon: Library, words: 'tracks songs files', run: go('library') },
     { id: 'p-overview', group: 'Go to', label: 'Overview', icon: LayoutDashboard, words: 'dashboard health charts stats', run: go('overview') },
     { id: 'p-playlists', group: 'Go to', label: 'Playlists', icon: ListMusic, words: 'spotify csv own', run: go('playlists') },
+    { id: 'a-set', group: 'Actions', label: 'Build a set', icon: ListMusic, words: 'dj gig mix order suggest playlist', run: go('set') },
     { id: 'a-newlist', group: 'Actions', label: 'New playlist', icon: ListMusic, words: 'create make own', run: askNewPlaylist },
     { id: 'p-friends', group: 'Go to', label: 'Friends', icon: Users, words: 'libraries compare', run: go('friends') },
     { id: 'p-share', group: 'Go to', label: 'Share my library', icon: Share2, words: 'friends export send file', run: go('share') },

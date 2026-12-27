@@ -103,3 +103,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     colours right, does the loop run, do CUE/LOOP CALL reach the memory points?
 29. **Compare with a friend.** Open a friend's file, look at "Only they" and "Not sure". Are the groups right? Put three songs on the
     shopping list and open one on Beatport: is it the right song?
+30. **Build a set.** Playlists, "Build a set…": 90 minutes from a genre you play, with your tempo range. Would you play it? Which transitions
+    are bad although they aren't marked? Is a marked one fine? Try "Another song here" and "Find a bridge".
