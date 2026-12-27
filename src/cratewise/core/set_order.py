@@ -193,7 +193,7 @@ def _improve(
     shaped = bool(there.any())
     cost = _total(order, near, there)
     best, best_cost = order[:], cost
-    rounds = min(250_000, 4_000 * (hi - lo))
+    rounds = min(60_000, 2_000 * (hi - lo))
     hot, cold = 0.6, 0.01
     for step in range(rounds):
         heat = hot * (cold / hot) ** (step / rounds)
