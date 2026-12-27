@@ -1353,3 +1353,20 @@ Decision:
   made from the preview that was shown, never collected again. After a new preview the old one can't be saved.
 - **Playlists of a friend** keep their songs as one list of positions, not as a table of items: they are only read whole.
 - **Name of the file:** only plain letters, so that every mail program and cloud takes it. The name inside is as typed.
+
+## D-075 Cues on the stick, sticks that Rekordbox opened, and the player's history
+2026-12-27 · from two sticks of the user, only read
+- **The cue lists are written exactly as Rekordbox divides them.** For the user's song with hot cues A to H (names,
+  colours, a 4-beat loop) and a memory point, our bytes equal Rekordbox's. `.DAT`, older form: A to C and
+  the memory points; `.EXT`, older form: D to H; `.EXT`, newer form: all, with names and colours.
+  Not seen on a stick: several memory points (chained as the published description says) and colours from the numbered
+  palette (Rekordbox left the number 0 and wrote only the colour itself).
+- **"With cues" is off by default** until they work on the XDJ (user test 28). Lists are read back before they are written.
+- **Changing cues doesn't analyse a song again**: only the lists in its two files are replaced.
+- **Rekordbox writes its own databases onto any stick it sees**, also ours. Such a stick was refused from then on. Now only
+  songs or playlists that aren't ours count as an export by Rekordbox. Its databases, out of date after our
+  export, are renamed to `.old`.
+- **An export replaces the player's list of played songs, so it is read and kept first** (`played_lists`). If it can't be read,
+  the export stops.
+- **All songs on a stick get their grid again once** (analysis version 2). Without that, the fix for a beat at the very start
+  (D-072) reached only new songs.

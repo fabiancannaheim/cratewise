@@ -29,6 +29,9 @@ export interface UsbResult {
   copied: number
   already_there: number
   removed: number
+  with_cues: number
+  /** Lists of played songs read from the stick and kept. */
+  history: number
   grids_rekordbox: number
   grids_own: number
   without_grid: string[]
@@ -40,12 +43,18 @@ export interface UsbResult {
 }
 
 const TAGS_KEY = 'cratewise.usb.tags'
+const CUES_KEY = 'cratewise.usb.cues'
 
-export const usb = $state({ picked: [] as number[], tags: localStorage.getItem(TAGS_KEY) !== '0' })
+export const usb = $state({ picked: [] as number[], tags: localStorage.getItem(TAGS_KEY) !== '0', cues: localStorage.getItem(CUES_KEY) === '1' })
 
 export function setTags(on: boolean): void {
   usb.tags = on
   localStorage.setItem(TAGS_KEY, on ? '1' : '0')
+}
+
+export function setCues(on: boolean): void {
+  usb.cues = on
+  localStorage.setItem(CUES_KEY, on ? '1' : '0')
 }
 
 /** Open the USB page, with these playlists ticked as well. */
@@ -57,5 +66,6 @@ export function exportToUsb(playlists: number[] = []): void {
 export function usbSummary(r: UsbResult): string {
   const lists = `${r.playlists} playlist${r.playlists === 1 ? '' : 's'}`
   const grids = r.without_grid.length ? ` (${r.without_grid.length} without beat grid)` : ''
-  return `${lists}, ${r.tracks.toLocaleString()} song${r.tracks === 1 ? '' : 's'}${grids}`
+  const cues = r.with_cues ? `, ${r.with_cues.toLocaleString()} with cues` : ''
+  return `${lists}, ${r.tracks.toLocaleString()} song${r.tracks === 1 ? '' : 's'}${cues}${grids}`
 }

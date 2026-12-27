@@ -107,6 +107,7 @@ class UsbExportParams(BaseModel):
     stick_id: str = Field(max_length=1000)  # as listed by /api/usb/sticks
     playlists: list[int] = Field(min_length=1, max_length=1000)
     uncertain: bool = False
+    cues: bool = False  # hot cues, loops, memory points (M34); not proven on a player yet
     tags: bool = False  # for the player's Track Filter (M33); not proven on a player yet
 
 
