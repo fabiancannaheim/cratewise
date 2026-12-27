@@ -461,6 +461,18 @@ def _usb_export_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dic
     )  # fmt: skip
 
 
+def _friend_file_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """Read the library a friend shared (M35). A bad file changes nothing."""
+    from cratewise.core import friends, share
+
+    ctx.phase("Reading a friend's library")
+    try:
+        return friends.load(ctx.conn, Path(params["file"]))
+    except share.ShareError as e:
+        ctx.error(str(e), path=params["file"])
+        return {"friend": None, "state": "refused", "why": str(e)}
+
+
 JOB_KINDS: dict[str, JobFn] = {
     "scan": _scan_job,
     "switch": _switch_job,
@@ -476,6 +488,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "discogs": _discogs_job,
     "genre_hints": _genre_hints_job,
     "ai_facts": _ai_facts_job,
+    "friend_file": _friend_file_job,
 }
 
 

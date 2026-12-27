@@ -1,7 +1,7 @@
 """The file with the facts about my songs that friends can open (M35, docs/PLAN_SHARE.md).
 
 Compressed text, one JSON object per line: a header, the songs, the playlists, and an end line
-with a checksum. What may be in it is written down here by hand (`SONG`, `HEADER`): a new column of the
+with a checksum. What may be in it is written down by hand in `clean_song`: a new column of the
 database never gets in by itself. A friend's file is not trusted: everything is checked on reading.
 """
 
