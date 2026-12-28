@@ -1,7 +1,7 @@
 <script lang="ts">
   // Ctrl+K: jump to a page, find a track, or run an action (U7).
   import {
-    AArrowUp,
+    AArrowUp, ArrowUpCircle,
     Activity,
     Network,
     AudioLines,
@@ -81,6 +81,7 @@
     { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },
     { id: 'p-genre-unmapped', group: 'Go to', label: 'Unmapped genre tags', icon: Network, words: 'genres map tags', run: go('genres', { tab: 'unmapped' }) },
     { id: 'p-duplicates', group: 'Go to', label: 'Duplicates', icon: Copy, words: 'copies double', run: go('duplicates') },
+    { id: 'p-upgrades', group: 'Go to', label: 'Upgrades', icon: ArrowUpCircle, words: 'better copy quality lossless replace swap beatport', run: go('upgrades') },
     { id: 'p-issues', group: 'Go to', label: 'Issues', icon: TriangleAlert, words: 'problems', run: go('issues') },
     { id: 'p-review', group: 'Go to', label: 'Review suggestions', icon: ListChecks, words: 'tags details accept', run: go('review') },
     { id: 'p-history', group: 'Go to', label: 'History', icon: History, words: 'undo quarantine', run: go('history') },

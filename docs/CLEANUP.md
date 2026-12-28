@@ -62,6 +62,7 @@ Score each member; highest score is the suggested keeper. Show the reasons in th
 | has artwork | +3 |
 | filename matches `Artist - Title (Mix)` pattern | +2 |
 | inside a configured "preferred" folder (e.g. the Beatport download folder) | +5 |
+| the sound stops early (`truncated`) | −200 |
 | status not present (missing/unreadable) | −1000 |
 
 Weights live in one place in code and are configurable later. Document changes in

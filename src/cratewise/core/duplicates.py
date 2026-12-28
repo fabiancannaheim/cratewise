@@ -86,6 +86,7 @@ class Candidate:
     cutoff_hz: int | None
     quality_verdict: str | None
     match_key: str | None
+    truncated: int | None = None  # the sound stops before the file does
     fingerprint: NDArray[np.uint32] | None = None
 
 
@@ -93,7 +94,9 @@ _CANDIDATE_SQL = """
     SELECT t.id, t.path, r.path AS root_path, t.filename, t.ext, t.size_bytes, t.content_hash,
            t.status, t.is_lossless, t.bitrate_kbps, t.sample_rate, t.duration_s, t.artist,
            t.title, t.mix, t.label, t.year, t.has_artwork, t.cutoff_hz, t.quality_verdict,
-           t.match_key, t.fingerprint
+           t.match_key, t.fingerprint,
+           (SELECT json_extract(q.extra, '$.truncated') FROM analysis_runs q
+            WHERE q.track_id = t.id AND q.analyzer = 'quality') AS truncated
     FROM tracks t JOIN library_roots r ON r.id = t.root_id
 """
 
@@ -363,6 +366,8 @@ def score_track(
     reasons: list[Reason] = []
     if t.status != "present":
         reasons.append(Reason("file is missing", -1000))
+    if t.truncated:
+        reasons.append(Reason("the sound stops early", -200))
     if t.is_lossless == 1 and t.quality_verdict == "fake_lossless":
         reasons.append(Reason("fake lossless (made from an MP3)", -50))
     elif t.is_lossless == 1:

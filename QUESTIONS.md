@@ -148,3 +148,8 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
 
 - **a) By their names (chosen).** "Night Bus v3", "Night Bus final 2" and "Night Bus 2026-12-01" are one track.
 - b) By listening to all of them. Works with any names, but takes a few seconds per file for the whole folder.
+
+## 25. Upgrades: what happens to a song you don't want to swap?
+
+- **a) Leave it unticked (chosen).** It stays in the list, and nothing more to learn.
+- b) A "Keep for now" button that hides it. A shorter list, but one more list of hidden songs to look after.

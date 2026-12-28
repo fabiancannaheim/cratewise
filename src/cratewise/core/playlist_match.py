@@ -667,6 +667,25 @@ def decide(conn: sqlite3.Connection, item: dict[str, Any], track_id: int, verdic
             )
 
 
+def inherit(conn: sqlite3.Connection, group_id: int, keeper: int) -> None:
+    """The kept file stands for the songs its removed copies stood for, unless the user said
+    something else about it."""
+    conn.execute(
+        """INSERT OR IGNORE INTO playlist_decisions
+             (item_key, track_id, verdict, decided_at, inherited_from)
+           SELECT d.item_key, :keeper, d.verdict, d.decided_at, d.track_id
+           FROM playlist_decisions d
+           JOIN duplicate_members m ON m.track_id = d.track_id AND m.group_id = :g
+           JOIN tracks t ON t.id = d.track_id AND t.status = 'quarantined'
+           WHERE d.track_id != :keeper ORDER BY d.decided_at DESC""",
+        {"g": group_id, "keeper": keeper},
+    )
+
+
+def drop_inherited(conn: sqlite3.Connection, restored: int) -> None:
+    conn.execute("DELETE FROM playlist_decisions WHERE inherited_from = ?", (restored,))
+
+
 def get_item(conn: sqlite3.Connection, playlist_id: int, position: int) -> dict[str, Any] | None:
     for it in _items(conn, playlist_id):
         if it["position"] == position:

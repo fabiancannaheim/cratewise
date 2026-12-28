@@ -1574,3 +1574,20 @@ Asked for by the user: "even more impressive and nice to explore. More animation
   (0.8 s, `--enter`, `lib/inview.ts`). Everything can be used while it moves. With reduced motion all of it is still.
 - **It rests when it can:** 30 pictures a second while nobody touches it, none when it isn't on the screen, and a button holds it still (remembered).
 - API: `tempo` in `stats/insights` ([genre, BPM, energy in ten steps, songs]) replaces `tempo_energy` and `tempo_genre`.
+
+## D-094: Upgrades are duplicates with a clear winner (M21, 2026-12-28)
+- **No second system.** A better copy is an open duplicate group whose copy to keep beats the others; swapping is the quarantine
+  plan with that group. So playlists, cues, values, genres and labels move along, and undo works, with code that is tested already.
+- **Stricter than Duplicates** (`core/upgrades.py`): each old file is compared with the new one itself, not through a third copy; different
+  version names, a sound that wasn't compared, a quieter, clipped or suspicious new file mean "have a look first" and aren't ticked. A file
+  without a version name counts as different from one that has one: we can't know. A fake, poor or cut-off file is never an upgrade.
+- **How sure the verdict is** (M19) isn't used: it takes seconds per file. "Possibly fake" is "have a look", and "Hear the difference" shows it.
+- **Left out of the plan:** `quality_snapshots`. Counts per day also change when more is analyzed or found, so "41 to 0" could mislead. The
+  page counts what was really replaced (`upgrades` + `action_log`). "Keep the old file for now" is leaving the song unticked (QUESTIONS 25).
+- **A cut-off file loses 200 points** as the copy to keep: a broken FLAC was suggested over a whole MP3.
+- **A plan is refused per file** if the file is the copy to keep by now, or its group is gone because duplicates were searched again.
+- **One better or different copy keeps the whole group out:** a swap takes every other copy away, so each must be worse than or equal to the new file.
+- **From the safety review**, for every duplicate, not only upgrades: "this file is that playlist song" follows to the kept file and comes back with
+  undo; edits and playlist places follow also if a third copy is missing; "not duplicates" said after the plan counts; the duplicate search
+  and file moves take turns; cues that can't follow are said in the message.
+- Migration 0026: `wanted_upgrades`, `upgrades`, `playlist_decisions.inherited_from`.

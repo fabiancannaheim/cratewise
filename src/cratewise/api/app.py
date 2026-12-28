@@ -26,6 +26,7 @@ from cratewise.api.routes import (
     settings,
     tracks,
     transitions,
+    upgrades,
     usb,
     values,
     versions,
@@ -171,6 +172,7 @@ def create_app(
     app.include_router(tracks.router)
     app.include_router(settings.router)
     app.include_router(cleanup.router)
+    app.include_router(upgrades.router)
     app.include_router(playlists.router)
     app.include_router(values.router)
     app.include_router(review.router)

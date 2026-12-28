@@ -207,6 +207,53 @@ export type DuplicateSummary = {
   freed_bytes: number
 }
 
+/** One file of an upgrade: what decides which is better. */
+export type UpgradeFile = {
+  id: number
+  path: string
+  filename: string
+  ext: string | null
+  is_lossless: number | null
+  bitrate_kbps: number | null
+  bitrate_mode: string | null
+  bit_depth: number | null
+  duration_s: number | null
+  artist: string | null
+  title: string | null
+  mix: string | null
+  cutoff_hz: number | null
+  quality_verdict: string | null
+  problems: string[]
+}
+export type Upgrade = {
+  group_id: number
+  level: 'ready' | 'look' | 'no'
+  gains: string[]
+  against: string[]
+  wanted: boolean
+  new: UpgradeFile
+  old: UpgradeFile[]
+}
+/** A song the user has, but wants a better copy of. */
+export type WantedCopy = {
+  id: number
+  artist: string | null
+  title: string
+  mix: string | null
+  duration_s: number | null
+  bpm: number | null
+  key_camelot: string | null
+  ext: string | null
+  bitrate_kbps: number | null
+  is_lossless: number | null
+  problems: string[]
+  found: Upgrade['level'] | null
+  text: string
+  query: string
+  beatport: string
+  bandcamp: string
+}
+
 export type IssueItem = {
   id: number
   track_id: number

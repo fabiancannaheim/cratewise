@@ -25,6 +25,7 @@
       page: 'duplicates', label: 'Clean up', icon: Sparkles, count: () => counts.duplicates + counts.issues, what: 'duplicates and issues',
       parts: [
         { page: 'duplicates', label: 'Duplicates', count: () => counts.duplicates, what: 'songs owned more than once' },
+        { page: 'upgrades', label: 'Upgrades' },
         { page: 'issues', label: 'Issues', count: () => counts.issues, what: 'open issues' },
         { page: 'tidy', label: 'Folders' },
       ],

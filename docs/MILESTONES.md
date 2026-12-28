@@ -219,6 +219,16 @@ M21 upgrade loop; plus a quick win (`truncated` and `quiet` issue types from dat
 already exists). Scheduled after the whole Enrich plan and M18 (Q-B1). Acceptance
 criteria are written here when each milestone starts.
 
+## M21 — Upgrade loop (docs/PLAN_UPGRADE.md section 5, D-094)
+
+- [x] A better copy that came in is found by itself, also if nothing was marked; never looser than the
+      duplicate rules: the same recording is checked against the kept file itself, version names must agree.
+- [x] A fake or cut-off purchase never replaces anything; whatever speaks against a swap is said and not ticked.
+- [x] Swapping moves playlists, cues, own values, genres and labels; one undo takes all of it back (tested).
+- [x] Poor files go on the shopping list from Issues; it says when a better copy is there.
+- [x] What was replaced so far, and what was wrong with it; undone swaps don't count.
+- [ ] The user has swapped a few re-downloads from Beatport (USER_TESTS 44).
+
 ## M22 — Own playlists and the USB page (D-052; asked for by the user on 2026-12-26)
 
 - [x] Create, rename, delete, add (also everything a filter shows), reorder, take out with Undo.
