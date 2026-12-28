@@ -109,3 +109,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     Is 16 bars a good start? Do the moments where it goes over make sense, and does it use your "Outro" and "Intro" cues?
 32. **The parts of a song.** Open "Set cues" for five songs you know well. Are the breaks and drops under the waveform where you'd put them?
     Which song is wrong, and what is it really? Do the suggested cues help? Then "Hear the transitions": do they sound better than before?
+33. **Find songs by their parts.** Library → Filters → "Intro and breaks" → "Find the parts" (reads every song once more, let it run). Then: intro 32+ bars.
+    Are these really songs you can mix into slowly? Which one doesn't belong?

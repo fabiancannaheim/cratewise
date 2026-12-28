@@ -724,6 +724,24 @@ test('the parts of a song are shown and played, and suggested cues are only set 
   await expect.poll(saved).toEqual([])
 })
 
+test('songs are found by how they are built, and the song panel shows the parts', async ({ page }) => {
+  await page.goto('/#/library')
+  await openFilter(page, 'Intro and breaks')
+  await page.getByRole('group', { name: 'Breaks' }).getByRole('button', { name: '1', exact: true }).click()
+  await expect(page).toHaveURL(/breaks_min=1&breaks_max=1/)
+  await page.getByRole('group', { name: 'Outro' }).getByRole('button', { name: '8+ bars' }).click()
+  await expect(page).toHaveURL(/outro_min=8/)
+  await expect(page.getByRole('button', { name: 'Find the parts' })).toHaveCount(0) // all are read
+  await page.keyboard.press('Escape')
+  await expect(rows(page).getByText('Świt nad Wisłą').first()).toBeVisible()
+  const id = (await (await page.request.get('/api/tracks?q=Wisłą')).json()).items[0].id as number
+  await page.goto(`/#/library?track=${id}`)
+  const panel = page.getByRole('region', { name: 'Track' })
+  await panel.getByRole('group', { name: 'Parts of the song' }).getByRole('button', { name: /^Drop 24 bars/ }).click()
+  await expect(panel.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Pause' }).click()
+})
+
 test("my library is shown before it is saved, and a friend's file opens apart from my songs", async ({ page }) => {
   const mine = await (await page.request.get('/api/tracks?limit=1')).json()
   await page.goto('/#/friends')

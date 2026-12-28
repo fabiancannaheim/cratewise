@@ -50,6 +50,14 @@
     border: 0;
     border-left: 3px solid var(--hue);
     border-radius: var(--radius-sm);
+    container-type: inline-size;
+  }
+  /* Too narrow for the word: the colour, the tooltip and the screen reader still say it. */
+  @container (max-width: 34px) {
+    .name,
+    .bars {
+      color: transparent;
+    }
   }
   button:hover {
     background: color-mix(in srgb, var(--hue) 34%, var(--surface));

@@ -44,6 +44,7 @@ class AnalyzeParams(BaseModel):
     retry_failed: bool = False
     track_ids: list[int] | None = None
     club: bool = False  # also read finished tracks again for the club check (M20)
+    parts: bool = False  # the same for the parts of the songs (S1)
     force: bool = False  # re-run even up-to-date analyzers (only with track_ids)
 
     @model_validator(mode="after")

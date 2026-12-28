@@ -49,7 +49,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from cratewise.core import compare, friends, share, wishlist
 from cratewise.db import open_database
 
-VERSION = 6
+VERSION = 7
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped

@@ -16,6 +16,7 @@
   import { showKey } from '../lib/keys'
   import GenreFilter from './GenreFilter.svelte'
   import KeyWheel from './KeyWheel.svelte'
+  import PartsFilter from './PartsFilter.svelte'
   import Popover from './Popover.svelte'
   import Select from './Select.svelte'
   import PickBars from './charts/PickBars.svelte'
@@ -115,6 +116,13 @@
       ...list('verdict').map((v) => VERDICTS[v]?.label ?? v),
     ]),
   )
+  const partsText = $derived.by(() => {
+    const from = params.get('breaks_min')
+    return joinShort([
+      ...[['intro_min', 'intro'], ['bass_in_min', 'bass after'], ['outro_min', 'outro']].flatMap(([p, name]) => (params.has(p) ? [`${name} ${params.get(p)}+`] : [])),
+      ...(from !== null ? [from === '0' ? 'no breaks' : `${from}${params.has('breaks_max') ? '' : '+'} ${from === '1' ? 'break' : 'breaks'}`] : []),
+    ])
+  })
   const moreText = $derived(
     joinShort([
       ...(params.has('label') ? [params.get('label')!] : []),
@@ -254,6 +262,10 @@
       {/if}
       <label class="opt"><input type="checkbox" checked={params.get('lossless') === 'true'} onchange={(e) => flag('lossless', checked(e))} /> Lossless only</label>
     </div>
+  </Popover>
+
+  <Popover label="Parts" empty="Intro and breaks" value={partsText} onclear={() => update({ intro_min: null, bass_in_min: null, outro_min: null, breaks_min: null, breaks_max: null })}>
+    <PartsFilter {params} {update} />
   </Popover>
 
   <Popover label="Year" empty="Any year" value={rangeText(yearRange(params))} onclear={() => update(yearChange(null))}>

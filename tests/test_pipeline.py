@@ -129,6 +129,7 @@ def test_builtin_plugins() -> None:
         "fingerprint",
         "waveform",
         "club",
+        "parts",
     }
 
 

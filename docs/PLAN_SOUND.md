@@ -1,6 +1,6 @@
 # Plan: deeper into the sound wave, for DJs and producers
 
-Status: **S1 is built for single songs** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
+Status: **S1 is built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
 produces electronic music. Each part gets its own short plan before it starts.
 
 What exists: tempo, key, beat grid with the "1", loudness, bass lost in mono, dropouts, spectrum and cutoff, the waveform in
@@ -12,7 +12,7 @@ Finds intro, build-up, break, drop and outro on the beat grid, from how the band
 blocks under the waveform. Then:
 - Suggested cues, accepted with one click, never set alone.
 - "Mix in" and "mix out" for M36 and M37: where the bass comes in and goes, how many bars are free of melody.
-- Library filters: long intro, bass comes in late, two breaks. (Not built yet: needs an analysis run over the library.)
+- Library filters: long intro, bass comes in late, two breaks. (Built.)
 Risk: songs without clear parts. Measure it on songs the user has marked before anything is claimed.
 
 ## S2 Arrangement map (producer)

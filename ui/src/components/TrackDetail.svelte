@@ -24,6 +24,8 @@
   import TrackGenres from './TrackGenres.svelte'
   import TrackIdentity from './TrackIdentity.svelte'
   import Waveform from './Waveform.svelte'
+  import PartsStrip from './cues/PartsStrip.svelte'
+  import type { Part } from '../lib/cues.svelte'
   import CueMarks from './cues/CueMarks.svelte'
 
   let { trackId, row, reload = 0, neighbours, actions, onclose, onopen, onstep, onmixes }: {
@@ -121,6 +123,7 @@
     return t?.analysis_runs.find((r) => r.analyzer === analyzer)?.extra ?? {}
   }
 
+  const parts = $derived((extra('parts').parts ?? []) as Part[])
   const tagCompare = $derived.by(() => {
     const e = extra('tempo_key')
     return {
@@ -340,6 +343,8 @@
         height={68}
       />
       </CueMarks>
+      {#if parts.length > 1}<PartsStrip {parts} seconds={s.duration_s ?? 0} position={isCurrent ? player.time : -1} onplay={(ms) => playFrom(ms / 1000)} />
+      {:else if !t && s.intro_bars !== null}<div class="partsroom"></div>{/if}
       <div class="transport">
         <button class="icon" aria-label="Previous" title="Previous song" disabled={!onstep} onclick={() => onstep?.(-1)}><SkipBack size={18} fill="currentColor" /></button>
         <button class="primary go" aria-label={isCurrent && player.playing ? 'Pause' : 'Play'} title="Play / pause (Space)" onclick={() => s && play(s, { list: neighbours })}><PlayIcon playing={isCurrent && player.playing} size={22} /></button>
@@ -440,6 +445,11 @@
   .artist {
     margin-top: var(--s-2);
     color: var(--muted);
+  }
+  /* Where the parts will be, so nothing jumps when they arrive. */
+  .partsroom {
+    height: var(--control);
+    margin-top: var(--s-2);
   }
   .transport {
     display: flex;

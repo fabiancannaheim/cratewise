@@ -20,6 +20,7 @@ LIST_COLUMNS = (
     "sample_rate", "bit_depth", "duration_s", "artist", "title", "mix", "album",
     "label", "year", "genre_tag", "genre_names", "tag_bpm", "tag_key", "has_artwork", "bpm",
     "key_camelot", "energy", "lufs", "quality_verdict", "cutoff_hz",
+    "intro_bars", "bass_in_bars", "breaks", "outro_bars",
 )  # fmt: skip
 
 # User-facing sort name -> SQL expression. Text sorts ignore case.
@@ -49,6 +50,10 @@ SORTS: dict[str, str] = {
     "voice": "t.voice",
     "added": "t.mtime_ns",  # file date on disk (see stats.year_added)
     "cues": "nullif((SELECT count(*) FROM cues c WHERE c.track_id = t.id), 0)",
+    "intro": "t.intro_bars",
+    "bass_in": "t.bass_in_bars",
+    "breaks": "t.breaks",
+    "outro": "t.outro_bars",
     "id": "t.id",
 }
 
@@ -78,6 +83,12 @@ class TrackQuery:
     in_duplicates: bool | None = None
     not_analyzed: bool | None = None
     has_cues: bool | None = None
+    # How a song is built (S1), in bars. Songs without known parts never match.
+    intro_min: int | None = None
+    bass_in_min: int | None = None
+    outro_min: int | None = None
+    breaks_min: int | None = None
+    breaks_max: int | None = None
     year_min: int | None = None
     year_max: int | None = None
     label: str | None = None
@@ -177,6 +188,16 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
             ("" if query.has_cues else "NOT ")
             + "EXISTS (SELECT 1 FROM cues c WHERE c.track_id = t.id)"
         )
+    for sql, value in (
+        ("t.intro_bars >= ?", query.intro_min),
+        ("t.bass_in_bars >= ?", query.bass_in_min),
+        ("t.outro_bars >= ?", query.outro_min),
+        ("t.breaks >= ?", query.breaks_min),
+        ("t.breaks <= ?", query.breaks_max),
+    ):
+        if value is not None:
+            where.append(sql)
+            args.append(value)
     if query.year_min is not None:
         where.append("t.year >= ?")
         args.append(query.year_min)
@@ -222,6 +243,15 @@ def _order(query: TrackQuery) -> str:
     direction = "DESC" if query.desc else "ASC"
     # Empty values always go last, whichever direction; id keeps the order stable.
     return f"({expr}) IS NULL, {expr} {direction}, t.id {direction}"
+
+
+def parts_known(conn: sqlite3.Connection) -> dict[str, int]:
+    """In how many songs the parts were looked for (S1)."""
+    songs, done = conn.execute(
+        "SELECT count(*), count(r.track_id) FROM tracks t LEFT JOIN analysis_runs r"
+        " ON r.track_id = t.id AND r.analyzer = 'parts' WHERE t.status = 'present'"
+    ).fetchone()
+    return {"songs": int(songs), "done": int(done)}
 
 
 def track_ids(conn: sqlite3.Connection, query: TrackQuery) -> list[int]:

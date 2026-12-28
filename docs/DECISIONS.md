@@ -1444,4 +1444,8 @@ references, then S5. Stems only after a trial.
   named "Intro" would decide where a transition starts.
 - **Transitions:** if no cue decides, the bass changes over where the first song's bass stops and the second one's starts. With bass in the
   outro, the blend starts as it begins; with bass in the intro, it ends as that ends. Otherwise as before (D-078).
-- Still open: parts for the whole library (filters like "long intro"), which needs an analysis run over every song.
+- **For the whole library:** the analyzer `parts` (`on_request`, as the club check). New songs get it with their analysis; older ones are read again
+  only when the user asks, in the Library under Filters, "Intro and breaks". Filters and columns: intro, bars before the bass, outro, breaks.
+  It uses Cratewise's own beat grid. "Set cues" may use Rekordbox's, so the two can differ by a beat or bar.
+- **Finding the beats takes half the time** (scipy's FFT instead of numpy's, a direct lookup instead of `np.interp`), with the same grids on
+  every test song compared.
