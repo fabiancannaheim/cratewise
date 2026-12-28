@@ -87,8 +87,10 @@
   }
   // An answered song stays where it is until the list is opened again: a slip is put right by
   // pressing the button once more, and the focus doesn't jump.
+  let answered = false // since the list was opened
   async function answer(s: Facts, track: number, verdict: 'same' | 'not') {
     if (busy !== null) return
+    answered = true
     busy = s.id ?? null
     const got = await onanswer!(s, track, s.said?.verdict === verdict ? 'clear' : verdict)
     if (got) Object.assign(s, got, { my: got.my ?? s.my })
@@ -151,6 +153,7 @@
         version++
       }
       run++
+      answered = false
       pages = new Map()
       loading = new Set()
       if (box) box.scrollTop = 0
@@ -163,6 +166,8 @@
   $effect(() => {
     if (stamp === seen) return
     seen = stamp
+    // The songs would move up under the pointer, and the next answer would go to the wrong one.
+    if (answered) return
     run++
     pages = new Map()
     loading = new Set()
