@@ -131,3 +131,45 @@ def test_nothing_clears_away_a_comparison_that_is_running(
     monkeypatch.setattr(compare, "match_item", match)
     compare.run(conn, fid, never)
     assert len(titles(conn, fid, "theirs")) == 5
+
+
+def test_an_answer_counts_at_once_and_can_be_taken_back(
+    conn: sqlite3.Connection, tmp_path: Path
+) -> None:
+    add(conn, "1.mp3", "Ann", "Nearly the same name")
+    fid = friend(conn, tmp_path, song("Ann", "Nearly the same nane"), song("Zoe", "Theirs"))
+    compare.run(conn, fid, never)
+
+    def shown() -> dict[str, Any]:
+        return next(s for s in friends.search(conn, fid)[0] if s["artist"] == "Ann")
+
+    def counts() -> tuple[int, int, int]:
+        state = compare.state(conn, fid)
+        assert state is not None
+        c = state["counts"]
+        return c["owned"], c["uncertain"], c["missing"]
+
+    s = shown()
+    assert (s["my"]["id"], s["my"]["title"], s["said"]) == (1, "Nearly the same name", None)
+    assert compare.answer(conn, fid, s["id"], 1, "same")
+    assert shown()["have"] == "owned" and shown()["my"] is None
+    assert shown()["said"] == {"track_id": 1, "verdict": "same"}
+    assert counts() == (1, 0, 1)
+    state = compare.state(conn, fid)
+    assert state is not None and not state["fresh"]  # "Only I" follows with the next comparison
+    assert compare.answer(conn, fid, s["id"], 1, "not")
+    assert shown()["have"] == "missing" and shown()["said"]["verdict"] == "not"
+    assert counts() == (0, 0, 2)
+    assert compare.answer(conn, fid, s["id"], 1, "clear")
+    assert shown()["have"] == "uncertain" and shown()["said"] is None
+    assert counts() == (0, 1, 1)
+    # The full comparison comes to the same result.
+    compare.answer(conn, fid, s["id"], 1, "same")
+    before = counts()
+    compare.run(conn, fid, never)
+    assert counts() == before and shown()["said"]["verdict"] == "same"
+    # An answer stays when a copy goes, but doesn't explain anything any more.
+    conn.execute("UPDATE tracks SET status = 'missing' WHERE id = 1")
+    compare.run(conn, fid, never)
+    assert shown()["said"] is None
+    assert not compare.answer(conn, fid, 9999, 1, "same")

@@ -66,6 +66,7 @@ export const PAGES = {
   parts: { hash: 'library', ready: (page) => openParts(page) },
   saveloop: { hash: 'library', ready: async (page) => { await openCues(page); await page.getByRole('button', { name: /^A .*play hot cue/ }).click(); await page.getByRole('button', { name: '4 beats', exact: true }).click(); await page.getByRole('button', { name: 'Save loop as WAV…' }).click(); await page.getByRole('dialog').waitFor() } },
   friends: { hash: 'friends' },
+  friendunsure: { hash: 'friend?id=1&have=unsure', ready: (page) => page.getByRole('button', { name: /^Same song/ }).first().waitFor() },
   friend: { hash: 'friend?id=1', ready: (page) => page.getByRole('table').getByRole('row').nth(3).waitFor() },
   shopping: { hash: 'shopping', ready: (page) => page.getByRole('list', { name: 'To get' }).waitFor() },
   studio: { hash: 'studio', ready: (page) => openStudio(page) },

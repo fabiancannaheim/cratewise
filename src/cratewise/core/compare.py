@@ -21,6 +21,7 @@ from cratewise.core.playlist_match import (
     LibraryIndex,
     LibTrack,
     Verdict,
+    decide,
     library_index,
     library_version,
     load_decisions,
@@ -30,6 +31,7 @@ from cratewise.core.playlist_match import (
 from cratewise.core.tracks import QueryError, fts_expression
 from cratewise.db import transaction, utc_now
 
+VERSION = 2  # of what is kept; another number compares again
 STEP = 2000  # rows per write, so that nothing else has to wait for long
 GROUPS = {
     "both": ("owned", "owned_edit"),
@@ -44,7 +46,7 @@ def signature(conn: sqlite3.Connection) -> str:
         "SELECT count(*), max(decided_at), sum(verdict = 'same') FROM playlist_decisions"
     ).fetchone()
     off = conn.execute("SELECT group_concat(id) FROM library_roots WHERE enabled = 0").fetchone()
-    parts = repr((library_version(conn), tuple(said), tuple(off)))
+    parts = repr((VERSION, library_version(conn), tuple(said), tuple(off)))
     return hashlib.sha256(parts.encode()).hexdigest()[:32]
 
 
@@ -162,9 +164,9 @@ def _write(
                 progress(n, len(theirs))
             v = match_item(want_of(dict(song)), idx, decisions, known)
             counts[v.status] += 1
-            rows.append((run_id, song["id"], v.status, _note(v)))
+            rows.append((run_id, song["id"], v.status, _note(v), v.track.id if v.track else None))
         with transaction(conn):
-            conn.executemany("INSERT INTO friend_matches VALUES (?, ?, ?, ?)", rows)
+            conn.executemany("INSERT INTO friend_matches VALUES (?, ?, ?, ?, ?)", rows)
 
     # One row per song of mine, whatever the number of copies.
     best: dict[tuple[Any, ...], LibTrack] = {}
@@ -191,6 +193,47 @@ def _write(
         )  # fmt: skip
     progress(len(theirs), len(theirs))
     return {**counts, "mine": len(mine)}
+
+
+def answer(
+    conn: sqlite3.Connection, friend_id: int, song_id: int, track_id: int, verdict: str
+) -> bool:
+    """'My file is / isn't their song' ('clear' forgets it), for playlists too. This song and the
+    counts follow at once, the rest ("Only I") with the next comparison: it is out of date now.
+    False: their library has changed meanwhile."""
+    song = conn.execute(
+        "SELECT t.id, t.artist, t.title, t.mix, t.isrc, t.duration_s FROM friend_tracks t"
+        " JOIN friends f ON f.load_id = t.load_id WHERE f.id = ? AND t.id = ?",
+        (friend_id, song_id),
+    ).fetchone()
+    if song is None:
+        return False
+    item = dict(song)
+    decide(conn, item, track_id, verdict)
+    v = match_item(want_of(item), library_index(conn), load_decisions(conn))
+    with transaction(conn):
+        last = _last(conn, friend_id)
+        row = (
+            last
+            and conn.execute(
+                "SELECT status FROM friend_matches WHERE run_id = ? AND friend_track_id = ?",
+                (last["run_id"], song_id),
+            ).fetchone()
+        )
+        if last and row:
+            counts = json.loads(last["counts"])
+            counts[row["status"]] -= 1
+            counts[v.status] += 1
+            conn.execute(
+                "UPDATE friend_matches SET status = ?, note = ?, track_id = ?"
+                " WHERE run_id = ? AND friend_track_id = ?",
+                (v.status, _note(v), v.track.id if v.track else None, last["run_id"], song_id),
+            )
+            conn.execute(
+                "UPDATE friend_compares SET counts = ? WHERE friend_id = ?",
+                (json.dumps(counts), friend_id),
+            )
+    return True
 
 
 def sweep(conn: sqlite3.Connection) -> None:

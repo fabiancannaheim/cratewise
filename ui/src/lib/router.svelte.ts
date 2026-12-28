@@ -30,6 +30,7 @@ export function navigate(page: string, params: URLSearchParams | Record<string, 
 
 /** Change the current page's query without adding a history entry for every keystroke. */
 export function replaceParams(params: URLSearchParams): void {
+  if (parse().page !== route.page) return // already on the way to another page
   const s = params.toString()
   const url = `#/${route.page}${s ? `?${s}` : ''}`
   if (url === location.hash) return

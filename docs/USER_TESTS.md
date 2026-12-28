@@ -126,3 +126,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 40. **The parts of a song, second try.** "Set cues" for five songs you know: does "Drop" now end where you would say it does? Is "Build-up" where it
     builds up? Say which song and where it is wrong.
 41. **Cues from a playlist.** Open a playlist, click a song, "Set cues", then "Next song" through the list. Is anything still in the way?
+42. **Is it the same song?** (Needs a friend's file.) Friends → a friend → "Not sure": listen to your copy and answer. Is it clear what is asked, and
+    are the suggestions sensible?

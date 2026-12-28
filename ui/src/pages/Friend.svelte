@@ -46,6 +46,11 @@
         if (of !== id) return
         compared = done
         stamp++
+        // Answered while it was running: what was compared doesn't know that yet.
+        if (answered && done && !done.fresh) {
+          answered = false
+          void compare(of)
+        }
       })
     } catch {
       if (of === id) compared = null // the songs are still worth looking at
@@ -56,7 +61,10 @@
     compared = null
     void load(id)
     void compare(id)
-    return () => off()
+    return () => {
+      off()
+      clearTimeout(later) // what was typed is for this friend
+    }
   })
   const GROUPS = [
     { id: '', name: 'All' },
@@ -70,6 +78,19 @@
     if (!group) return friend?.songs
     if (!c) return undefined
     return group === 'theirs' ? c.missing : group === 'both' ? c.owned + c.owned_edit : group === 'mine' ? c.mine : c.uncertain
+  }
+  let answered = false
+  async function answer(s: Facts, track: number, verdict: 'same' | 'not' | 'clear'): Promise<Facts | undefined> {
+    const of = id
+    try {
+      const got = await api.post<{ song: Facts; counts: Compared['counts'] }>(`/api/friends/${of}/tracks/${s.id}/decision`, { track_id: track, verdict })
+      if (of !== id) return
+      answered = true
+      if (compared && got.counts) compared.counts = got.counts
+      return got.song
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
   }
   async function want(s: Facts): Promise<number | null | undefined> {
     try {
@@ -158,6 +179,8 @@
       url="/api/friends/{id}/{mine ? 'mine' : 'tracks'}"
       {stamp}
       onwant={mine ? undefined : want}
+      onanswer={mine ? undefined : answer}
+      judge={have === 'unsure'}
       {params}
       {sort}
       {desc}
