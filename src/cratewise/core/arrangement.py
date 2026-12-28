@@ -15,7 +15,7 @@ from cratewise.core.keep import kept
 from cratewise.core.usb import grid
 from cratewise.paths import long_path
 
-VERSION = 1
+VERSION = 2
 KEPT = 400
 
 

@@ -44,7 +44,7 @@ COLORS = ("green", "aqua", "blue", "purple", "pink", "red", "orange", "yellow")
 FIELDS = ("kind", "slot", "time_ms", "end_ms", "beats", "color", "name")
 
 PER_SECOND = 150  # columns of the large waveform, as many as a player shows
-VERSION = 3  # part of the cache name: raise it when the picture, the grid or the parts change
+VERSION = 4  # part of the cache name: raise it when the picture, the grid or the parts change
 KEEP_PREPARED = 400  # 0.3 MB each
 
 

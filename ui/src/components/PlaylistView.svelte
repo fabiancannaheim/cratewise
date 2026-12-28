@@ -5,7 +5,7 @@
   import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, Usb, WandSparkles } from '@lucide/svelte'
   import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { toast } from '../lib/toast.svelte'
   import { jobState, whenJobDone } from '../lib/jobs.svelte'
   import {
@@ -35,8 +35,12 @@
   import FlowSection from './charts/FlowSection.svelte'
   import { flowOf, type FlowPoint } from './charts/SetFlow.svelte'
   import { ROW, ui } from '../lib/ui.svelte'
-  import { href, navigate } from '../lib/router.svelte'
+  import { paneWidth } from '../lib/panes.svelte'
+  import { href, navigate, replaceParams, route } from '../lib/router.svelte'
+  import PlaylistSong from './PlaylistSong.svelte'
+  import Splitter from './Splitter.svelte'
   import { exportToUsb } from '../lib/usb.svelte'
+  import { EDITED } from '../lib/values'
   import { ask } from '../lib/ask.svelte'
   import { createPlaylist, tracks } from '../lib/playlists'
 
@@ -194,7 +198,14 @@
   }
 
   let stopWaiting = () => {}
-  onMount(() => () => stopWaiting())
+  onMount(() => {
+    const edited = () => void load(id)
+    window.addEventListener(EDITED, edited)
+    return () => {
+      window.removeEventListener(EDITED, edited)
+      stopWaiting()
+    }
+  })
 
   const items = $derived.by(() => {
     if (!detail) return []
@@ -279,6 +290,38 @@
 
   const playable = $derived((detail?.items ?? []).flatMap((it) => (it.match.track && it.match.status !== 'missing' ? [it.match.track] : [])))
 
+  // ---- the song beside the list. It is in the address, so it is still there after setting cues.
+  const shown = $derived(Number(route.params.get('track')) || null)
+  let page = $state<HTMLElement>()
+  function showSong(song: number | null) {
+    const p = new URLSearchParams(route.params)
+    if (song) p.set('track', String(song))
+    else p.delete('track')
+    replaceParams(p)
+  }
+  function closeSong() {
+    left = shown
+    showSong(null)
+  }
+  // Closed: the focus goes back to the song, once the list is there, unless it is somewhere else by then.
+  let left = $state<number | null>(null)
+  $effect(() => {
+    if (!left || !detail) return
+    const song = left
+    left = null
+    void tick().then(() => {
+      const now = document.activeElement
+      if (!now || now === document.body) page?.querySelector<HTMLElement>(`li a[href$="track=${song}"]`)?.focus({ preventScroll: true })
+    })
+  })
+  // The row stays in view: when stepping through the list, and when coming back.
+  $effect(() => {
+    if (!shown || !detail) return
+    void tick().then(() => page?.querySelector('.shown')?.scrollIntoView({ block: 'nearest' }))
+  })
+  /** The songs of the list as it is shown, for previous and next. */
+  const songs = $derived((detail?.source === 'own' ? playable : items.flatMap((it) => (it.match.track && it.match.status !== 'missing' ? [it.match.track] : []))).map(asPlaying))
+
   const isPlaying = (fileId: number) => player.track?.id === fileId && player.playing
 
   function lengthDiff(it: MatchedItem): string {
@@ -289,13 +332,14 @@
   }
 </script>
 
-<div class="view">
+<div class={['desk', { beside: shown }]} style:--side={paneWidth('song', 'clamp(320px, 26vw, 420px)', 280, 560)}>
+<div class="page" bind:this={page}>
   <button class="ghost back" onclick={onback}><ArrowLeft size={14} /> All playlists</button>
 
   {#if error && detail}<p class="error" role="alert">{error}</p>{/if}
 
   {#if detail?.source === 'own'}
-    <OwnPlaylist {detail} onchange={(d) => { if (d.id === id) detail = d }} onreload={() => load(id)} ondeleted={onback} />
+    <OwnPlaylist {detail} {shown} onshow={showSong} onchange={(d) => { if (d.id === id) detail = d }} onreload={() => load(id)} ondeleted={onback} />
   {:else if detail}
     <PlaylistHead {detail} {covers}>
       {#snippet facts()}
@@ -340,18 +384,19 @@
       <p class="hint"><CircleHelp size={17} /> Is it the same song? Listen, then say yes or no. Cratewise remembers the answer for every playlist.</p>
     {/if}
 
+    <div class="fit">
     <ol class="rows" style:--thumb="{thumb}px">
       {#each items as it (it.position)}
         {@const st = it.match.status}
         {@const t = st === 'missing' ? null : it.match.track}
         {@const diff = differs(it)}
-        <li class={['row', st, { sounds: !!t && player.track?.id === t.id }]} style:--tone={STATUS[st].color}>
+        <li class={['row', st, { sounds: !!t && player.track?.id === t.id, shown: !!t && shown === t.id }]} style:--tone={STATUS[st].color}>
           <span class="pos">{it.position + 1}</span>
           {#if t}<PlayCover trackId={t.has_artwork ? t.id : null} seed={it.artist} size={thumb} name={it.title ?? ''} on={isPlaying(t.id)} onclick={() => playFile(t)} />
           {:else}<span class="hole"></span>{/if}
           <div class="want">
             <div class="t">
-              {#if t}<a href={href('library', { track: t.id })} title={t.path}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if} <HasCues id={t?.id} />
+              {#if t}<a href={href('playlists', { id, track: t.id })} aria-current={shown === t.id || undefined} title={t.path} onclick={(e) => { if (!e.ctrlKey && !e.shiftKey) { e.preventDefault(); showSong(t.id) } }}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if} <HasCues id={t?.id} />
             </div>
             <div class="a">{it.artist}</div>
           </div>
@@ -384,7 +429,7 @@
 
           <span class="num">{t?.bpm ? f.bpm(t.bpm) : ''}</span>
           <span>{#if t?.key_camelot}<KeyChip code={t.key_camelot} />{/if}</span>
-          <span>{#if t?.energy != null}<EnergyMeter value={t.energy} />{/if}</span>
+          <span class="energy">{#if t?.energy != null}<EnergyMeter value={t.energy} />{/if}</span>
           <span class="muted fmt">{t ? fileFormat(t) : ''}</span>
           <span class="num muted">{f.duration(it.duration_s)}</span>
 
@@ -423,9 +468,15 @@
         <li class="muted empty">{query.trim() ? `No song here matches “${query.trim()}”.` : 'Nothing here.'}</li>
       {/each}
     </ol>
+    </div>
   {:else}
     <Loading {error} onretry={() => load(id)} rows={8} />
   {/if}
+</div>
+{#if shown}
+  <Splitter name="song" label="Width of the song panel" sizes="after" min={280} rest={560} />
+  <PlaylistSong id={shown} {songs} onopen={showSong} onclose={closeSong} />
+{/if}
 </div>
 
 {#snippet buy(r: MissingRow)}
@@ -436,6 +487,18 @@
 {/snippet}
 
 <style>
+  .desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+  }
+  .desk.beside {
+    grid-template-columns: minmax(0, 1fr) 1px var(--side);
+  }
+  .fit {
+    container-type: inline-size;
+  }
   .back {
     margin: 0 0 var(--s-5) calc(var(--s-5) * -1);
   }
@@ -460,7 +523,9 @@
     top: calc(-1 * var(--s-7));
     z-index: 5;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: var(--s-3) 0;
     padding: var(--s-4) 0;
     background: var(--bg);
   }
@@ -496,6 +561,7 @@
     padding: 0;
   }
   .row {
+    position: relative;
     display: grid;
     grid-template-columns: 32px var(--thumb) minmax(0, 1fr) minmax(0, 1fr) 48px 48px 40px 80px 48px 7.5rem;
     gap: 0 var(--s-5);
@@ -509,6 +575,64 @@
   }
   .row:hover {
     background: var(--surface);
+  }
+  .row.shown {
+    background: var(--accent-row);
+  }
+  /* A click anywhere on the row shows the song: the title's link is stretched over it. What can
+     be pressed lies above that. */
+  .t a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .t a:focus-visible {
+    outline: none;
+  }
+  .t a:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .row > :global(button),
+  .other,
+  .buy,
+  .acts,
+  .picker {
+    position: relative;
+    z-index: 1;
+  }
+  /* Beside the song panel: what the panel says anyway goes, and the note moves below the title. */
+  @container (max-width: 940px) {
+    .row {
+      grid-template-columns: 32px var(--thumb) minmax(0, 1fr) 48px 48px 48px 7.5rem;
+    }
+    .note {
+      grid-area: 2 / 3 / 3 / -1;
+    }
+    .picker {
+      grid-row: 3;
+    }
+    .energy,
+    .fmt {
+      display: none;
+    }
+  }
+  /* A small window: the title needs the room, so the answers move below it too. */
+  @container (max-width: 600px) {
+    .row {
+      grid-template-columns: 24px var(--thumb) minmax(0, 1fr) 40px 44px 44px;
+      gap: 0 var(--s-4);
+    }
+    .row .acts {
+      grid-area: 3 / 3 / 4 / -1;
+      justify-content: flex-start;
+    }
+    .row .picker {
+      grid-row: 4;
+    }
+    .row .quiet {
+      display: none;
+    }
   }
   .pos {
     text-align: right;

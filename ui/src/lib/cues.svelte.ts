@@ -22,13 +22,13 @@ export type Cue = {
 export type PartKind = 'intro' | 'groove' | 'break' | 'build' | 'drop' | 'outro'
 /** A part of the song as Cratewise hears it: a guess, never saved as a cue by itself. */
 export type Part = { kind: PartKind; start_ms: number; end_ms: number; bars: number; bass: boolean; level: number }
-export const PARTS: Record<PartKind, { name: string; color: Color }> = {
-  intro: { name: 'Intro', color: 'aqua' },
-  groove: { name: 'Groove', color: 'blue' },
-  break: { name: 'Break', color: 'purple' },
-  build: { name: 'Build-up', color: 'orange' },
-  drop: { name: 'Drop', color: 'red' },
-  outro: { name: 'Outro', color: 'green' },
+export const PARTS: Record<PartKind, { name: string; color: Color; what: string }> = {
+  intro: { name: 'Intro', color: 'aqua', what: 'before the main sound starts' },
+  groove: { name: 'Groove', color: 'blue', what: 'kick and bass play steadily' },
+  break: { name: 'Break', color: 'purple', what: 'kick and bass are gone' },
+  build: { name: 'Build-up', color: 'orange', what: 'still no bass, but it gets fuller up to the drop' },
+  drop: { name: 'Drop', color: 'red', what: 'kick and bass come back with full force' },
+  outro: { name: 'Outro', color: 'green', what: 'the main sound is over' },
 }
 
 export type Beats = {

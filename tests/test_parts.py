@@ -48,6 +48,32 @@ def test_a_club_track() -> None:
     ]  # fmt: skip
 
 
+def test_a_drop_ends_before_the_next_break() -> None:
+    """It ends where the sound changes, after 32 bars at the latest; then it is groove."""
+    start, end = ((HATS, 16), (ALL, 32), (PAD, 16)), ((PAD, 16), (ALL, 32))
+    thin = [1.0, 1.0, 0.3, 0.3, 0.3]
+
+    def after(*blocks: tuple[list[float], int]) -> list[tuple[str, int]]:
+        found = names(*song(*start, *blocks, *end))
+        assert found[:3] == [("intro", 16), ("groove", 32), ("break", 16)]
+        assert found[-2:] == [("break", 16), ("drop", 32)]
+        return found[3:-2]
+
+    assert after((ALL, 64)) == [("drop", 32), ("groove", 32)]
+    assert after((ALL, 24), (thin, 32)) == [("drop", 24), ("groove", 32)]
+    assert after((ALL, 16), (thin, 16), (ALL, 32)) == [("drop", 32), ("groove", 32)]
+    assert after((ALL, 8), (thin, 48)) == [("drop", 32), ("groove", 24)]
+    assert after((ALL, 36)) == [("drop", 36)]  # four bars are no part of their own
+
+
+def test_the_parts_have_no_gaps_when_a_drop_is_cut() -> None:
+    p = parts.find(*_args(song((HATS, 16), (ALL, 32), (PAD, 16), (ALL, 64), pickup=3)))
+    assert [(a.kind, a.end) for a in p] == [
+        ("intro", 67), ("groove", 195), ("break", 259), ("drop", 387), ("groove", 515),
+    ]  # fmt: skip
+    assert all(a.end == b.start for a, b in pairwise(p))
+
+
 def test_bass_in_intro_and_outro() -> None:
     p = parts.find(*_args(song((DRUMS, 16), (ALL, 48), (PAD, 8))))
     assert [(x.kind, x.bass) for x in p] == [("intro", True), ("groove", True), ("outro", False)]
@@ -161,8 +187,8 @@ def test_filters(paths: AppPaths) -> None:
         )
         conn.execute(
             "INSERT INTO analysis_runs (track_id, analyzer, version, status, ran_at)"
-            " VALUES (?, 'parts', 1, 'ok', 'x')",
-            (tid,),
+            " VALUES (?, 'parts', ?, 'ok', 'x')",
+            (tid, parts.VERSION),
         )
     insert_track(conn, 1, Path("unread.mp3"), title="unread")
     conn.commit()
@@ -176,6 +202,9 @@ def test_filters(paths: AppPaths) -> None:
     assert found(breaks_min=0, breaks_max=0) == {"short"}
     assert found(breaks_min=1) == {"long"}
     assert parts_known(conn) == {"songs": 4, "done": 3}
+    conn.execute("UPDATE analysis_runs SET version = version - 1 WHERE track_id = ?", (tid,))
+    assert parts_known(conn) == {"songs": 4, "done": 2}  # read by the older way
+    conn.execute("UPDATE analysis_runs SET version = ?", (parts.VERSION,))
     order = [t["title"] for t in search_tracks(conn, TrackQuery(sort="intro", desc=True))[0]]
     assert order == ["long", "mix", "short", "unread"]
     conn.close()

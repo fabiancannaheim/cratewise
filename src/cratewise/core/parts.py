@@ -10,7 +10,7 @@ Pure: no database, no audio. From how loud each frequency band is on every beat:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import pairwise
 from typing import Any
 
@@ -21,6 +21,7 @@ from cratewise.core.audio import Signal
 
 Floats = NDArray[np.float64]
 
+VERSION = 2  # raise it when songs that were read before would get other parts
 SURE = 0.6  # confidence of the beat grid, as in the export: below, there are no parts
 MIN_BARS = 16  # shorter songs have no parts worth showing
 LONGEST = 64  # bars in one part, before parts with the same name are joined
@@ -35,6 +36,8 @@ BASS_ON_DB = -8.0
 FULL = 0.72  # how full a part has to be to count as the main sound
 LONGEST_EDGE = 32  # bars an intro or outro can have
 LONGEST_BUILD = 16
+LONGEST_DROP = 32  # after that the song has settled: groove
+SHORTEST_REST = 8  # bars; less than this isn't cut off the end of a drop
 STRENGTH_DB = 20.0  # this far below the loud bars a band counts as gone
 SHORTEST = 4  # bars; less at the start or the end is a pick-up or the last sound fading
 TOP_HZ = 11025.0
@@ -189,7 +192,7 @@ def find(levels: Floats, hz: Sequence[float], numbers: Sequence[int]) -> list[Pa
         parts.append(
             Part("", int(edges[a]), int(edges[b]), b - a, bool(db[0] > BASS_ON_DB), round(level, 2))
         )
-    return _joined(_named(parts))
+    return _joined(_drops_end(_named(parts), edges))
 
 
 def _named(parts: list[Part]) -> list[Part]:
@@ -225,6 +228,31 @@ def _named(parts: list[Part]) -> list[Part]:
         ):  # fmt: skip
             kinds[k] = "build"
     return [Part(kinds[k], p.start, p.end, p.bars, p.bass, p.level) for k, p in enumerate(parts)]
+
+
+def _drops_end(parts: list[Part], edges: NDArray[np.int_]) -> list[Part]:
+    """A drop is where the bass comes back, not everything up to the next break. It ends where the
+    sound changes, or after LONGEST_DROP bars; the rest is groove."""
+    out: list[Part] = []
+    used = 0  # bars of the drop so far
+    for p in parts:
+        if p.kind != "drop":
+            used = 0
+            out.append(p)
+            continue
+        room = LONGEST_DROP - used
+        if p.bars < room + SHORTEST_REST and room > 0:
+            out.append(p)
+        elif used >= LONGEST_DROP // 2:  # long enough: it ends at the change before this part
+            out.append(replace(p, kind="groove"))
+            room = 0
+        else:
+            at = int(edges[int(np.searchsorted(edges, p.start)) + room])
+            out.append(replace(p, end=at, bars=room))
+            out.append(replace(p, kind="groove", start=at, bars=p.bars - room))
+            room = 0
+        used = used + p.bars if room else LONGEST_DROP
+    return out
 
 
 def _joined(parts: list[Part]) -> list[Part]:

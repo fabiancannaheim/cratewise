@@ -252,12 +252,14 @@
   function open(id: number) {
     const p = new URLSearchParams(route.params)
     p.set('id', String(id))
+    p.delete('track')
     replaceParams(p)
   }
 
   function close() {
     const p = new URLSearchParams(route.params)
     p.delete('id')
+    p.delete('track')
     replaceParams(p)
     loadImported() // decisions may have changed the counts
   }
@@ -379,10 +381,10 @@
   </section>
 {/snippet}
 
+{#if openId}
+  <PlaylistView id={openId} onback={close} />
+{:else}
 <div class="page playlists">
-  {#if openId}
-    <PlaylistView id={openId} onback={close} />
-  {:else}
     {#if importing}
       <button class="ghost back" onclick={() => showImport(false)}><ArrowLeft size={14} /> All playlists</button>
       <PageHeader title="Import playlists" subtitle="Cratewise looks which of the songs you already have, and which are missing." />
@@ -436,8 +438,8 @@
 
     {#if !all}<Loading error={listError} onretry={loadImported} height="92px" rows={5} />{/if}
     {/if}
-  {/if}
 </div>
+{/if}
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 
 <style>

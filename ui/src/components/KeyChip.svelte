@@ -29,6 +29,7 @@
     padding: 0 var(--s-3);
     line-height: 1.6;
     border-radius: var(--radius-sm);
-    background: color-mix(in oklab, var(--k) 16%, transparent);
+    /* Its own ground, not see-through: as easy to read on a highlighted row. */
+    background: color-mix(in oklab, var(--k) 16%, var(--surface));
   }
 </style>

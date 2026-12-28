@@ -449,3 +449,6 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   Faster at 50,000 songs: a song's details 0.52 to 0.04 s, a playlist 0.22 to 0.03 s, building a set 2.7 to about 2 s.
   Still slow there: the overview's figures (1.4 s and 0.9 s). Waiting for the user: a long song on the XDJ (test 38).
 - 2026-12-28: on the stick, songs also have the wider genres as tags (D-089). Not yet tried on the player (test 39).
+- 2026-12-28: the user confirmed on the XDJ: genres as tags, a 15-minute song, hot cues (tests 28, 38, 39). From the same feedback (D-090): drops end,
+  a song opens beside its playlist with its cues one click away, clearer words in the Studio. Waits for USER_TESTS 40 and 41.
+- 2026-12-28: new key wheel (D-091), wherever keys are shown: Overview, Library charts and filter, Genres.
