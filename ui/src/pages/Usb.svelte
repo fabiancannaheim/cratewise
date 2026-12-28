@@ -298,7 +298,7 @@
           {#if usb.picked.length}<ClubCheck playlists={usb.picked} />{/if}
           <label class="tags">
             <input type="checkbox" checked={usb.cues} onchange={(e) => setCues(e.currentTarget.checked)} />
-            <span>With cues <span class="muted small">Your hot cues A to H, loops and memory points. New: try it on the player at home before you rely on it.</span></span>
+            <span>With cues <span class="muted small">Your hot cues A to H, loops and memory points.</span></span>
           </label>
           <label class="tags">
             <input type="checkbox" checked={usb.tags} onchange={(e) => setTags(e.currentTarget.checked)} />

@@ -73,7 +73,7 @@
 <div class="studio">
   <div class="choose">
     <StudioHead />
-    <p class="muted">Compare your own track with songs you like the sound of.</p>
+    <p class="muted">For music you make yourself: does your track sound as good as the songs you like?</p>
     <section aria-label="My track">
       <h2>My track</h2>
       {#if studio.mine}{@render entry(studio.mine, () => setMine(null))}
@@ -97,7 +97,7 @@
         <p class="muted">A few seconds per song, only the first time.</p>
       </div>
     {:else if !r}
-      <EmptyState icon={AudioWaveform} title={studio.mine ? 'Now add a reference' : 'How does your track compare?'} text={studio.mine ? 'A finished song whose sound you like. Up to five.' : 'Choose a bounce of your track and one to five finished songs. You can switch between them at the same loudness and see what differs.'} />
+      <EmptyState icon={AudioWaveform} title={studio.mine ? 'Now add a reference' : 'For the music you make yourself'} text={studio.mine ? 'A finished song whose sound you like. Up to five.' : 'You exported a track from Ableton and wonder why it sounds thinner than a song you love? Choose your track, then that song. You hear them in turn, equally loud, and read what differs, for example “3 dB less bass”. For DJing you don’t need this page.'} />
     {:else}
       <section class="listen" aria-label="Listen">
         <button class="icon primary go" title={ear.playing ? 'Stop' : 'Play'} aria-label={ear.playing ? 'Stop' : 'Play'} disabled={ear.loading} onclick={() => (ear.playing ? stop() : hear(ear.heard))}>

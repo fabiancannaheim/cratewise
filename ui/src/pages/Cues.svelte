@@ -6,7 +6,7 @@
   import { api, ApiError, errorText, type TrackDetail } from '../lib/api'
   import { COLORS, counts, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, suggest, type Beats, type Color, type Cue } from '../lib/cues.svelte'
   import { currentTime, load as loadSong, pause, player, resume, seek, toggle, type Playing } from '../lib/player.svelte'
-  import { navigate, route } from '../lib/router.svelte'
+  import { replaceParams, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import { duration as fmt } from '../lib/format'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
@@ -217,7 +217,8 @@
 
   function go(by: 1 | -1) {
     const id = list[at + by]
-    if (id !== undefined) navigate('cues', { of: String(id) })
+    // Not a new step in the history: "Back" leads to the list, not through every song.
+    if (id !== undefined) replaceParams(new URLSearchParams({ of: String(id) }))
   }
   function seekTo(s: number) {
     looping = null

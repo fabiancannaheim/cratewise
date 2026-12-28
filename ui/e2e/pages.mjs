@@ -37,6 +37,8 @@ export const PAGES = {
   compact: { hash: 'playlists', ready: (page) => page.getByRole('button', { name: 'List', exact: true }).click() },
   playlist: { hash: 'playlists?id=1' },
   imports: { hash: 'playlists?import=1' },
+  playlistsong: { hash: 'playlists?id=1', ready: (page) => openSong(page) },
+  ownsong: { hash: 'playlists?id=2', ready: (page) => openSong(page) },
   ownlist: { hash: 'playlists?id=2' },
   set: { hash: 'set?playlist=1', ready: (page) => page.getByRole('list', { name: 'The set' }).waitFor() },
   transitions: { hash: 'set?playlist=1', ready: async (page) => { await page.getByRole('button', { name: 'Hear the transitions' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Pause' }).click({ timeout: 45000 }) } },
@@ -82,6 +84,12 @@ export const PAGES = {
   copies: { hash: 'settings?to=copies' },
   online: { hash: 'settings?to=online' },
   spotify: { hash: 'settings?to=spotify' },
+}
+
+/** The song panel beside a playlist. @param {Page} page */
+async function openSong(page) {
+  await page.locator('ol a[href*="track="]').nth(1).click()
+  await page.getByRole('region', { name: 'Track', exact: true }).getByRole('button', { name: /^Mixes well with/ }).waitFor()
 }
 
 /** @param {Page} page */

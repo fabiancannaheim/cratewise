@@ -94,7 +94,7 @@
 
   <div class="result" aria-busy={v.busy}>
     {#if !v.a}
-      <EmptyState icon={History} title={v.songs?.length ? 'Choose a track' : 'What did I change since last week?'} text={v.songs?.length ? 'Its two newest versions are compared.' : 'Choose the folder where your bounces are. Cratewise finds the versions of each track and plays two of them in step.'} />
+      <EmptyState icon={History} title={v.songs?.length ? 'Choose a track' : 'What did I change since last week?'} text={v.songs?.length ? 'Its two newest versions are compared.' : 'For music you make yourself: choose the folder you export your tracks to. Cratewise finds “Night Bus v1” and “Night Bus v2”, plays them in step and says what changed.'} />
     {:else}
       <header>
         <h2>{s?.title}</h2>

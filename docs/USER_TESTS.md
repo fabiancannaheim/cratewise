@@ -98,7 +98,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 27. **Share with a friend.** Friends → "Share my library". Look through the preview: is there anything in it you would not
     want a friend to see? Look at "Left out" too. Send the file to a friend with Cratewise, open theirs. Can you
     find a song in it that you'd like to have?
-28. **Cues on the player.** Set hot cues A to H, a loop and two memory points for one song in Cratewise, export with "With
+28. ✔ (2026-12-28: hot cues sit right and play; colours, loop and memory points not reported) **Cues on the player.** Set hot cues A to H, a loop and two memory points for one song in Cratewise, export with "With
     cues" ticked. On the XDJ at home: does the stick load, do the buttons jump exactly to the beat, are the
     colours right, does the loop run, do CUE/LOOP CALL reach the memory points?
 29. **Compare with a friend.** Open a friend's file, look at "Only they" and "Not sure". Are the groups right? Put three songs on the
@@ -119,7 +119,10 @@ is built and tested. Tick them off or just tell Claude what happened.
     what it says about the changes true, and does switching with 1 and 2 stay in step? Write a note and look at it after your next bounce.
 37. **Where does someone sing?** (Needed before Cratewise can warn about two clashing vocals.) Name five songs of yours with vocals and write down
     roughly from when to when someone sings, for example "1:02 to 1:30, 2:45 to 3:20".
-38. **A song longer than 10 minutes on the stick.** Export a playlist with one. On the XDJ: are there beat lines after 10:00, does the waveform fit
+38. ✔ (2026-12-28, works) **A song longer than 10 minutes on the stick.** Export a playlist with one. On the XDJ: are there beat lines after 10:00, does the waveform fit
     what you hear, and does quantize work there?
-39. **Wider genres on the stick.** Export with "With tags". On the XDJ: open a playlist, hold TRACK FILTER, choose "House". Do Deep House and Tech
+39. ✔ (2026-12-28, works) **Wider genres on the stick.** Export with "With tags". On the XDJ: open a playlist, hold TRACK FILTER, choose "House". Do Deep House and Tech
     House songs come too? Is the list of genres still easy to use?
+40. **The parts of a song, second try.** "Set cues" for five songs you know: does "Drop" now end where you would say it does? Is "Build-up" where it
+    builds up? Say which song and where it is wrong.
+41. **Cues from a playlist.** Open a playlist, click a song, "Set cues", then "Next song" through the list. Is anything still in the way?

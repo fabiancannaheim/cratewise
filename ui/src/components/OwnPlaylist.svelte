@@ -30,11 +30,16 @@
 
   let {
     detail,
+    shown,
+    onshow,
     onchange,
     onreload,
     ondeleted,
   }: {
     detail: PlaylistDetail
+    /** The song in the panel beside the list. */
+    shown: number | null
+    onshow: (id: number) => void
     onchange: (d: PlaylistDetail) => void
     onreload: () => void
     ondeleted: () => void
@@ -237,11 +242,12 @@
       {#if find.trim()}<span class="muted">{tracks(items.filter(fits).length)} found. Clear the search to move songs.</span>{/if}
     </div>
   {/if}
+  <div class="fit">
   <ol bind:this={list} style:--thumb="{thumb}px" class={{ dragging: from !== null }}>
     {#each items as it, i (it.position)}
       {@const t = it.match.track}
       {#if fits(it)}
-      <li class={{ gone: !t, held: from === i, sounds: !!t && player.track?.id === t.id, before: from !== null && to === i, after: from !== null && to === items.length && i === items.length - 1 }}>
+      <li class={{ gone: !t, held: from === i, sounds: !!t && player.track?.id === t.id, shown: !!t && shown === t.id, before: from !== null && to === i, after: from !== null && to === items.length && i === items.length - 1 }}>
         <button
           class="grip"
           aria-label="Move {it.title}: arrow up or down"
@@ -259,7 +265,7 @@
         {:else}<span></span>{/if}
         <div class="what">
           <div class="title">
-            {#if t}<a href={href('library', { track: t.id })}>{it.title}</a>{:else}{it.title}{/if}
+            {#if t}<a href={href('playlists', { id: detail.id, track: t.id })} aria-current={shown === t.id || undefined} onclick={(e) => { if (!e.ctrlKey && !e.shiftKey) { e.preventDefault(); onshow(t.id) } }}>{it.title}</a>{:else}{it.title}{/if}
             {#if it.mix}<span class="muted">{it.mix}</span>{/if}
             <HasCues id={t?.id} />
           </div>
@@ -267,14 +273,15 @@
         </div>
         <span class="num">{t?.bpm ? f.bpm(t.bpm) : ''}</span>
         <span>{#if t?.key_camelot}<KeyChip code={t.key_camelot} />{/if}</span>
-        <span>{#if t?.energy != null}<EnergyMeter value={t.energy} />{/if}</span>
-        <span class="muted small">{t ? fileFormat(t) : ''}</span>
+        <span class="energy">{#if t?.energy != null}<EnergyMeter value={t.energy} />{/if}</span>
+        <span class="muted small fmt">{t ? fileFormat(t) : ''}</span>
         <span class="num muted">{f.duration(it.duration_s)}</span>
         <button class="icon out" title="Take out of the playlist" aria-label="Take {it.title} out of the playlist" onclick={() => remove(i)}><X size={14} /></button>
       </li>
       {/if}
     {/each}
   </ol>
+  </div>
 {/if}
 
 <style>
@@ -304,6 +311,39 @@
   }
   li:hover {
     background: var(--surface-2);
+  }
+  li.shown {
+    background: var(--accent-row);
+  }
+  /* A click anywhere on the row shows the song: the title's link is stretched over it. What can
+     be pressed lies above that. */
+  .title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .title a:focus-visible {
+    outline: none;
+  }
+  .title a:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  li > :global(button) {
+    position: relative;
+    z-index: 1;
+  }
+  .fit {
+    container-type: inline-size;
+  }
+  @container (max-width: 760px) {
+    li {
+      grid-template-columns: 28px 28px var(--thumb) minmax(0, 1fr) 56px 48px 52px var(--control);
+    }
+    .energy,
+    .fmt {
+      display: none;
+    }
   }
   .find {
     position: sticky;

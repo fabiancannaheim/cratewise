@@ -1275,3 +1275,36 @@ test("a friend's songs appear once the comparison is done, also if there were no
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Remove Oru' })).toHaveCount(0)
 })
+
+test('playlists: a song opens beside the list, its cues are set from there, and Back leads to the list', async ({ page }) => {
+  for (const id of [1, 2]) { // an imported one and an own one
+    await page.goto(`/#/playlists?id=${id}`)
+    const list = page.getByRole('main').getByRole('list').filter({ has: page.getByRole('button', { name: /^Listen to / }) }).first()
+    const songs = list.getByRole('link').filter({ hasNotText: /^(Beatport|Bandcamp)$/ })
+    const second = (await songs.nth(1).textContent())!
+    await songs.first().click()
+    const panel = page.getByRole('region', { name: 'Track', exact: true })
+    await expect(panel.getByRole('heading', { level: 2 })).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`playlists\\?id=${id}&track=\\d+`))
+    await expect(songs.first()).toHaveAttribute('aria-current', 'true')
+    await panel.getByRole('button', { name: 'Next', exact: true }).click()
+    await expect(songs.nth(1)).toHaveAttribute('aria-current', 'true')
+    const here = page.url()
+
+    // The songs of the playlist are prepared one after another.
+    await panel.getByRole('button', { name: 'Set cues' }).click()
+    await expect(page.getByRole('region', { name: 'Hot cues' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(second)
+    const cues = page.url()
+    await page.getByRole('button', { name: /^Next/ }).first().click()
+    await expect(page).not.toHaveURL(cues)
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(page).toHaveURL(here)
+    await expect(panel).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(page).toHaveURL(new RegExp(`playlists\\?id=${id}$`))
+    await expect(songs.nth(1)).toBeFocused()
+  }
+})

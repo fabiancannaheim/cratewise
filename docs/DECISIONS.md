@@ -1521,3 +1521,20 @@ references, then S5. Stems only after a trial.
   genre tree: Deep House also has "House". Melodic Techno has both "House" and "Techno", because the tree puts it under both.
 - Not "Electronic": nearly every song would have it. A song of which nothing else is known keeps it.
 - Only the tags for the Track Filter change. The player's GENRE menu still has one genre per song; files and the library stay as they are.
+
+## D-090: A drop ends, a song opens beside its playlist, cues are on by default (2026-12-28)
+
+From the user's test: genres as tags, a 15-minute song and hot cues work on the XDJ (tests 28, 38, 39).
+- **"With cues" is on by default** now. Who switched it off keeps it off.
+- **A drop ends** where the sound changes, after 32 bars at the latest; up to the next break it is groove. Before, everything with bass after a
+  break was "drop". Measured on 205 songs against Rekordbox's phrases (another program's guess, not the truth): of our drops 85 % of the bars are "chorus"
+  there, before 78 %. It gets worse with every 8 bars after 32.
+- **Break and build-up** stay as they are: no fixed share. A break is where kick and bass are gone; its last 4 to 16 bars are a build-up only if
+  the sound gets fuller there and a drop follows. In 87 of 443 breaks that is so. The strip says what each word means.
+- **Songs read before** keep their old parts in the library until "Find the parts" (Filters, "Intro and breaks") is run again; it offers itself. "Set cues" uses
+  the new ones at once.
+- **In a playlist a click on a song opens the Library's panel beside the list** instead of leaving the page. It is in the address, so "Back" from
+  "Set cues" returns to it. "Set cues" takes the whole playlist along, and "Next song" adds no step to "Back".
+- **Cues belong to the song, not to a playlist** (the user asked). The stick has each song once with one set of cues, as Rekordbox does, so a player couldn't show
+  others for another playlist.
+- **Studio** says that it is for music one makes oneself; the user didn't see what it is for.
