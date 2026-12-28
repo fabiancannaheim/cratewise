@@ -1,7 +1,7 @@
 <script lang="ts">
   // Set cues (M34, PLAN_CUES.md 3): one song at a time. The large waveform runs past a line in the
   // middle; A to H set a hot cue there, or jump to the one that is set.
-  import { ArrowLeft, ChevronLeft, ChevronRight, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
+  import { ArrowLeft, ChevronLeft, ChevronRight, Download, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'
   import { api, ApiError, errorText, type TrackDetail } from '../lib/api'
   import { COLORS, counts, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, suggest, type Beats, type Color, type Cue } from '../lib/cues.svelte'
@@ -17,6 +17,7 @@
   import Volume from '../components/Volume.svelte'
   import Waveform from '../components/Waveform.svelte'
   import BigWave from '../components/cues/BigWave.svelte'
+  import SaveLoop from '../components/cues/SaveLoop.svelte'
   import PartsStrip from '../components/cues/PartsStrip.svelte'
 
   const of = $derived(Number(route.params.get('of')) || 0)
@@ -30,6 +31,7 @@
   let zoom = $state(8)
   /** The loop that is running, if one was started. */
   let looping = $state.raw<Cue | null>(null)
+  let saving = $state.raw<Cue | null>(null)
 
   const list = queue()
   const at = $derived(list.indexOf(of))
@@ -364,6 +366,7 @@
           <button class={['small', { on: c.end_ms === null }]} aria-pressed={c.end_ms === null} onclick={() => loop(null)}>No loop</button>
           {#each LOOPS as n (n)}<button class={['small num', { on: c.beats === n }]} aria-pressed={c.beats === n} aria-label="{loopName(n)} beats" onclick={() => ((length = n), loop(n))}>{loopName(n)}</button>{/each}
           <span class="muted">beats</span>
+          {#if c.end_ms !== null}<button class="small end" onclick={() => (saving = c)}><Download size={16} /> Save loop as WAV…</button>{/if}
         </div>
         <div class="row">
           <span class="label">Move</span>
@@ -379,6 +382,8 @@
     {/if}
   {/if}
 </div>
+
+{#if saving}<SaveLoop trackId={of} loop={saving} onclose={() => (saving = null)} />{/if}
 
 <style>
   .cues {

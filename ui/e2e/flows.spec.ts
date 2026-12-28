@@ -1,6 +1,6 @@
 // The things a DJ does all the time, on the demo library. These change Cratewise's data
 // and move demo files, so they run one after another on their own copy.
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
@@ -658,7 +658,8 @@ test('an album shows its songs in order and plays from the first', async ({ page
   await expect(rows(page)).toBeVisible()
 })
 
-test('cues are set, moved, named, looped and undone with the keyboard, and are still there later', async ({ page }) => {
+test('cues are set, moved, named, looped and undone with the keyboard, and are still there later', async ({ page }, info) => {
+  const FIRST_LIBRARY = (await (await page.request.get('/api/roots')).json())[0].path as string
   await openLibrary(page)
   await openCues(page)
   const pads = page.getByRole('region', { name: 'Hot cues' })
@@ -676,6 +677,18 @@ test('cues are set, moved, named, looped and undone with the keyboard, and are s
   await edit.getByRole('button', { name: 'Drop' }).click()
   await edit.getByRole('button', { name: '8 beats', exact: true }).click()
   await expect(b).toHaveAttribute('aria-label', /Drop/)
+  // The loop as a file for the studio, but never into the library.
+  const samples = info.outputPath('Samples é')
+  mkdirSync(samples)
+  await edit.getByRole('button', { name: 'Save loop as WAV…' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Folder').fill(FIRST_LIBRARY)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('belongs to your music library')
+  await dialog.getByLabel('Folder').fill(samples)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(readdirSync(samples)).toEqual([expect.stringMatching(/ BPM .*2 bars at .*\.wav$/)])
   await page.keyboard.press('m')
   await expect(page.getByRole('button', { name: /^Memory point .*at/ })).toHaveCount(1)
   await page.keyboard.press('z')

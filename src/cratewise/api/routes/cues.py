@@ -12,8 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, load_config
-from cratewise.core import cues
+from cratewise.core import cues, loops
 from cratewise.core.audio import DecodeError
+from cratewise.core.playlist_export import song_label
 from cratewise.core.plugins import AnalyzerError
 from cratewise.core.usb import rekordbox
 
@@ -39,6 +40,14 @@ class Cues(BaseModel):
     model_config = ConfigDict(extra="forbid")
     cues: list[Cue] = Field(max_length=cues.HOT_SLOTS + cues.MAX_MEMORY)
     was: list[Cue] | None = Field(default=None, max_length=100)
+
+
+class Loop(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    time_ms: int = Field(ge=0)
+    end_ms: int = Field(gt=0)
+    beats: float | None = Field(default=None, gt=0, le=64)
+    folder: str = Field(min_length=1)
 
 
 def _track(conn: sqlite3.Connection, track_id: int) -> sqlite3.Row:
@@ -104,3 +113,30 @@ def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
     prepare = beats_of(track_id, conn, paths)
     with cues.someone_waits():
         return prepare()
+
+
+@router.post("/loop")
+def loop_save(track_id: int, body: Loop, conn: Conn, paths: Paths) -> dict[str, str]:
+    """A piece of the song as a new WAV in a folder outside the library (S6)."""
+    if body.end_ms <= body.time_ms:
+        raise HTTPException(400, "The loop ends before it starts.")
+    row = conn.execute(
+        "SELECT path, filename, artist, title, mix, key_camelot, is_lossless FROM tracks"
+        " WHERE id = ?", (track_id,),
+    ).fetchone()  # fmt: skip
+    if row is None:
+        raise HTTPException(404, f"No track {track_id}.")
+    try:
+        folder = loops.check_folder(conn, body.folder)
+        with cues.someone_waits():
+            bpm = float(beats_of(track_id, conn, paths)()["bpm"] or 0)
+            seconds, tempo = loops.length(body.time_ms, body.end_ms, body.beats, bpm)
+            song = song_label(row["artist"], row["title"], row["mix"]) if row["title"] else ""
+            song = song.replace(" \N{EN DASH} ", " - ", 1) or Path(row["filename"]).stem
+            title = loops.name(song, body.time_ms, body.beats, tempo, row["key_camelot"])
+            file = loops.save(
+                Path(row["path"]), folder, title, body.time_ms, seconds, bool(row["is_lossless"])
+            )
+    except loops.LoopError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"name": file.name, "path": str(file)}

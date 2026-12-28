@@ -1471,3 +1471,13 @@ references, then S5. Stems only after a trial.
   the other songs.
 - Files outside the library get their tempo the way the analysis finds it. Without a sure beat the page says so.
 - **No markers for Ableton Live yet.** "Copy as text" gives the parts with bar and time. Live projects are never opened or changed.
+
+## D-085 Loops for the studio (S6, 2026-12-28)
+
+- **In "Set cues", at a cue with a loop:** loops already sit on the beat grid there. No second place to mark them.
+- **Cut to the sample from the original**, at its own rate and channels: 24 bit from lossless files, 32-bit float from lossy ones, because their
+  peaks can go above full scale and would clip. Checked against a decode of the whole song for MP3, M4A, FLAC and AIFF: 0 samples off.
+- **The length comes from the tempo**, not from the cue's whole milliseconds, so the loop stays in time.
+- Tempo, key, length and place are in the file name. No tags are written.
+- **Never overwrites** (a number is added) **and never writes into a library folder:** the next scan would take the loop for a song.
+- The page says that using it in a release needs permission. It doesn't check that.
