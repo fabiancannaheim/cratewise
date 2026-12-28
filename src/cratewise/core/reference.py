@@ -46,6 +46,7 @@ NARROW_DB = 3.0  # a hole or a bump inside a range that is alike as a whole
 HEARD_DB = -50.0  # below this a band is too quiet to matter
 # Smaller differences than these aren't worth a sentence.
 MARGIN = {"level": 1.5, "lufs": 1.0, "peak": 0.5, "range": 2.0, "punch": 1.5, "width": 8.0}
+FINE = 0.5  # of these between two versions of one track: there small steps count
 
 _FRAME = re.compile(r"t:\s*([\d.]+)\s.*?S:\s*(-?[\d.]+|-?inf|nan)")
 _SUMMARY = {
@@ -186,7 +187,7 @@ def measure(path: Path, keep: Path) -> dict[str, Any]:
     return kept(keep, path, f"reference{VERSION}", KEPT, lambda: numbers(read(path)))
 
 
-def _beside(kind: str, mine: float, refs: Sequence[float]) -> dict[str, Any]:
+def _beside(kind: str, mine: float, refs: Sequence[float], part: float) -> dict[str, Any]:
     """`off`: how far outside the span of the references, 0 inside it or too little to matter."""
     low, high = min(refs), max(refs)
     off = mine - high if mine > high else mine - low if mine < low else 0.0
@@ -194,12 +195,12 @@ def _beside(kind: str, mine: float, refs: Sequence[float]) -> dict[str, Any]:
         "mine": mine,
         "low": low,
         "high": high,
-        "off": round(off, 1) if abs(off) >= MARGIN[kind] else 0.0,
+        "off": round(off, 1) if abs(off) >= MARGIN[kind] * part else 0.0,
     }
 
 
 def _narrow(mine: Sequence[float], low: Sequence[float], high: Sequence[float],
-            alike: set[str]) -> list[dict[str, Any]]:  # fmt: skip
+            alike: set[str], part: float) -> list[dict[str, Any]]:  # fmt: skip
     """Two or more neighbouring bands outside the span, in ranges that are alike as a whole."""
     out: list[dict[str, Any]] = []
     run: list[tuple[int, float]] = []
@@ -207,7 +208,7 @@ def _narrow(mine: Sequence[float], low: Sequence[float], high: Sequence[float],
         off = 0.0
         if i < len(mine) and any(a <= CENTRES[i] < b for n, a, b in RANGES if n in alike):
             off = mine[i] - high[i] if mine[i] > high[i] else min(0.0, mine[i] - low[i])
-            if abs(off) < NARROW_DB or max(mine[i], high[i]) < HEARD_DB:
+            if abs(off) < NARROW_DB * part or max(mine[i], high[i]) < HEARD_DB:
                 off = 0.0
         if run and off * run[-1][1] <= 0:
             if len(run) > 1:
@@ -220,11 +221,14 @@ def _narrow(mine: Sequence[float], low: Sequence[float], high: Sequence[float],
     return out
 
 
-def compare(mine: dict[str, Any], refs: Sequence[dict[str, Any]]) -> dict[str, Any]:
+def compare(
+    mine: dict[str, Any], refs: Sequence[dict[str, Any]], fine: bool = False
+) -> dict[str, Any]:
     if not refs:
         raise ValueError("no references")
+    part = FINE if fine else 1.0
     whole = {
-        name: _beside(kind, mine[name], [r[name] for r in refs])
+        name: _beside(kind, mine[name], [r[name] for r in refs], part)
         for name, kind in (
             ("lufs", "lufs"), ("loudest", "lufs"), ("peak_db", "peak"),
             ("range_lu", "range"), ("punch", "punch"),
@@ -233,8 +237,8 @@ def compare(mine: dict[str, Any], refs: Sequence[dict[str, Any]]) -> dict[str, A
     ranges = [
         {
             "name": r["name"],
-            "level": _beside("level", r["level"], [x["ranges"][i]["level"] for x in refs]),
-            "width": _beside("width", r["width"], [x["ranges"][i]["width"] for x in refs]),
+            "level": _beside("level", r["level"], [x["ranges"][i]["level"] for x in refs], part),
+            "width": _beside("width", r["width"], [x["ranges"][i]["width"] for x in refs], part),
         }
         for i, r in enumerate(mine["ranges"])
     ]
@@ -243,7 +247,7 @@ def compare(mine: dict[str, Any], refs: Sequence[dict[str, Any]]) -> dict[str, A
     low, high = [min(c) for c in curves], [max(c) for c in curves]
     return {
         "whole": whole,
-        "narrow": _narrow(mine["curve"], low, high, alike),
+        "narrow": _narrow(mine["curve"], low, high, alike, part),
         "ranges": ranges,
         "hz": [round(c) for c in CENTRES],
         "low": low,

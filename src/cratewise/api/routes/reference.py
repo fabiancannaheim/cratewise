@@ -41,6 +41,15 @@ class Compare(BaseModel):
     refs: list[Source] = Field(min_length=1, max_length=5)
 
 
+def audio_file(name: str) -> Path:
+    path = Path(name)
+    if not path.is_absolute() or path.suffix[1:].lower() not in AUDIO_EXTENSIONS:
+        raise HTTPException(400, "Choose an audio file.")
+    if not long_path(path).is_file():
+        raise HTTPException(404, f"The file isn't there any more: {path}")
+    return path
+
+
 def _file(source: Source, conn: sqlite3.Connection) -> Path:
     if source.track_id is not None:
         row = conn.execute("SELECT path FROM tracks WHERE id = ?", (source.track_id,)).fetchone()
@@ -48,9 +57,7 @@ def _file(source: Source, conn: sqlite3.Connection) -> Path:
             raise HTTPException(404, f"No track {source.track_id}.")
         path = Path(row["path"])
     else:
-        path = Path(source.path or "")
-        if not path.is_absolute() or path.suffix[1:].lower() not in AUDIO_EXTENSIONS:
-            raise HTTPException(400, "Choose an audio file.")
+        return audio_file(source.path or "")
     if not long_path(path).is_file():
         raise HTTPException(404, f"The file isn't there any more: {path}")
     return path

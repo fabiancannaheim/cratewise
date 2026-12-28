@@ -1,6 +1,6 @@
 # Plan: deeper into the sound wave, for DJs and producers
 
-Status: **S1, S2, S3 and S6 are built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
+Status: **S1, S2, S3, S4 and S6 are built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
 produces electronic music. Each part gets its own short plan before it starts.
 
 What exists: tempo, key, beat grid with the "1", loudness, bass lost in mono, dropouts, spectrum and cutoff, the waveform in
@@ -33,6 +33,8 @@ Choose a bounce of your own and one to five songs from the library. Compared at 
 Says what differs ("3 dB less below 60 Hz than your references"), never what is right.
 
 ## S4 Versions of my own tracks (producer)
+
+Built (D-086).
 
 A folder of own bounces, apart from the DJ library. Versions of one track belong together; two versions play at the same moment
 and loudness; the page shows what changed (level, length, bands). Notes at a moment in the wave. Project files are never opened.

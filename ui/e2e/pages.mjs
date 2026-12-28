@@ -68,6 +68,8 @@ export const PAGES = {
   shopping: { hash: 'shopping', ready: (page) => page.getByRole('list', { name: 'To get' }).waitFor() },
   studio: { hash: 'studio', ready: (page) => openStudio(page) },
   studioempty: { hash: 'studio' },
+  versions: { hash: 'studio?view=versions', ready: (page) => openVersions(page) },
+  versionsempty: { hash: 'studio?view=versions' },
   songpicker: { hash: 'studio', ready: async (page) => { await page.getByRole('button', { name: 'Add a reference…' }).click(); await page.getByRole('list', { name: 'Songs' }).waitFor() } },
   share: { hash: 'share', ready: (page) => page.getByRole('table', { name: 'Songs in the file' }).getByRole('row').nth(3).waitFor() },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
@@ -267,6 +269,40 @@ export async function openCues(page) {
   await page.getByRole('region', { name: 'Hot cues' }).waitFor({ timeout: 30000 })
   const a = page.getByRole('button', { name: 'A Set hot cue here' })
   if (await a.isVisible()) await a.click()
+}
+
+/** A track with three versions; the list and the comparison are made up, the files are the demo's.
+ * @param {import('@playwright/test').Page} page */
+async function openVersions(page) {
+  const song = await page.evaluate(async () => (await (await fetch('/api/tracks?q=Wisłą')).json()).items[0].path)
+  const at = (/** @type {number} */ day) => `2026-12-${day}T21:14:00Z`
+  const version = (/** @type {string} */ name, /** @type {number} */ day) => ({ path: song, name, folder: '', at: at(day) })
+  await page.route('**/api/versions?folder=**', (r) => r.fulfill({ json: { more: false, songs: [
+    { key: 'night bus', title: 'Night Bus', notes: 2, versions: [version('Night Bus v3.wav', 27), { ...version('Night Bus v2.wav', 20), path: song + '#2' }, { ...version('Night Bus v1.wav', 12), path: song + '#1' }] },
+    { key: '夜', title: '夜のバス, a very long working title that nobody has shortened yet', notes: 0, versions: [version('夜のバス v1.wav', 10)] },
+  ] } }))
+  await page.route('**/api/versions/measure', (r) => r.fulfill({ json: { ok: true } }))
+  const drawn = Array.from({ length: 480 }, (_, i) => (i < 60 || i > 420 ? 45 : i > 200 && i < 260 ? 30 : 80) + ((i * 7) % 11))
+  const numbers = { lufs: -9, loudest: -7, peak_db: -0.5, range_lu: 5, punch: 7, curve: [], ranges: [], loudness: [], excerpt: { start_s: 70, lufs: -7 }, capped: false }
+  const same = { mine: 0, low: 0, high: 0, off: 0 }
+  await page.route('**/api/versions/compare', (r) => r.fulfill({ json: {
+    new: { ...numbers, seconds: 240, drawn }, old: { ...numbers, seconds: 225, drawn: [...drawn.slice(0, 60), ...drawn.slice(90)] }, same: true,
+    sound: { whole: { lufs: { mine: -9, low: -10.2, high: -10.2, off: 1.2 }, loudest: same, peak_db: same, range_lu: same, punch: same }, narrow: [], hz: [], low: [], high: [], ranges: [{ name: 'sub', level: { mine: -8, low: -9.4, high: -9.4, off: 1.4 }, width: same }] },
+    pieces: [{ from: 0, to: 30, shift: 0 }, { from: 45, to: 240, shift: 15 }],
+    moved: [{ kind: 'added', at: 30, seconds: 15, where: '' }],
+    changes: [{ band: 'bass', from: 130, to: 210, db: 2.8, whole: false }, { band: 'highs', from: 60, to: 98, db: -1.9, whole: false }],
+  } }))
+  await page.route('**/api/versions/notes?**', (r) => r.fulfill({ json: [
+    { id: 1, song: 'night bus', version: 'Night Bus v2.wav', at_ms: 64000, text: 'Clap is too loud', done: true },
+    { id: 2, song: 'night bus', version: 'Night Bus v3.wav', at_ms: 98000, text: 'Break needs four more bars', done: false },
+    { id: 3, song: 'night bus', version: 'Night Bus v3.wav', at_ms: 180000, text: 'Hats a little to the left?', done: false },
+  ] }))
+  const button = page.getByRole('button', { name: /^(Choose the folder|Change…)/ })
+  await button.click()
+  await page.getByRole('dialog').getByLabel('Folder').fill('D:\\Bounces')
+  await page.getByRole('button', { name: 'Show my tracks' }).click()
+  await page.getByRole('button', { name: /^Night Bus/ }).click()
+  await page.getByRole('heading', { name: 'What changed' }).waitFor()
 }
 
 /** One song of the library as the own track, two others as references.

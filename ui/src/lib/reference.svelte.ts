@@ -3,9 +3,8 @@
 import { api, errorText } from './api'
 import { PARTS, type Part } from './cues.svelte'
 import { duration } from './format'
-import { pause as pausePlayer, player } from './player.svelte'
+import { ear, start, stop, switchTo, type Source } from './together.svelte'
 
-export type Source = { track_id: number } | { path: string }
 export type Song = { source: Source; title: string; artist: string }
 type Range = { name: string; level: number; width: number }
 export type Numbers = {
@@ -25,7 +24,6 @@ export type Result = {
 export type Arrangement = { bpm: number | null; bars: number[][]; parts: Part[]; seconds: number; capped: boolean }
 
 export const MOST = 5
-export const EXCERPT_S = 20
 export const keyOf = (s: Song): string => ('path' in s.source ? `f${s.source.path}` : `t${s.source.track_id}`)
 
 export const studio = $state<{ mine: Song | null; refs: Song[]; result: Result | null; done: number; busy: boolean; error: string | null; folder: string | null; built: { built: Arrangement | null; error: string | null }[] }>({
@@ -37,7 +35,6 @@ let turn = 0
 export async function compare(): Promise<void> {
   const mine = ++turn
   stop()
-  buffers = null
   Object.assign(studio, { result: null, error: null, done: 0, busy: false, built: [] })
   if (!studio.mine || !studio.refs.length) return
   studio.busy = true
@@ -96,109 +93,27 @@ export function dropRef(s: Song): void {
 
 // ---------------------------------------------------------------- listening
 
-/** `heard`: 0 is the own track, then the references in their order. */
-export const ear = $state<{ playing: boolean; loading: boolean; heard: number; from: number | null; error: string | null }>({ playing: false, loading: false, heard: 0, from: null, error: null })
-let ctx: AudioContext | null = null
-let buffers: AudioBuffer[] | null = null
-let gains: GainNode[] = []
-let sources: AudioBufferSourceNode[] = []
-let output: GainNode | null = null
-
 /** Everything as quiet as the quietest: turning up could clip. */
 export const evenOut = (r: Result): number[] => {
   const all = [r.mine, ...r.refs].map((n) => n.excerpt.lufs)
   return all.map((l) => 10 ** ((Math.min(...all) - l) / 20))
 }
-async function piece(s: Song, start_s: number): Promise<AudioBuffer> {
-  const q = new URLSearchParams({ start_s: String(start_s), seconds: String(EXCERPT_S) })
-  if ('path' in s.source) q.set('path', s.source.path)
-  else q.set('track_id', String(s.source.track_id))
-  const resp = await fetch(`/api/reference/clip?${q}`)
-  if (!resp.ok) throw new Error((await resp.json().catch(() => null))?.detail ?? resp.statusText)
-  return ctx!.decodeAudioData(await resp.arrayBuffer())
-}
-export function stop(): void {
-  for (const s of sources) s.stop()
-  output?.disconnect()
-  sources = []
-  gains = []
-  output = null
-  moment++
-  Object.assign(ear, { playing: false, loading: false, from: null })
-}
+/** The loudest part of each song; 0 is the own track, then the references in their order. */
 export async function hear(which: number): Promise<void> {
   ear.heard = which
   if (ear.loading) return
-  if (ear.playing) {
-    gains.forEach((g, i) => g.gain.setTargetAtTime(i === which ? levels[i] : 0, ctx!.currentTime, 0.008)) // no click
-    return
-  }
+  if (ear.playing) return switchTo(which)
   const { result, mine, refs } = studio
   if (!result || !mine) return
-  stop() // a part may be playing
-  const now = turn
-  ctx ??= new AudioContext()
-  Object.assign(ear, { loading: true, error: null })
-  try {
-    buffers ??= await Promise.all([mine, ...refs].map((s, i) => piece(s, (i ? result.refs[i - 1] : result.mine).excerpt.start_s)))
-    await ctx.resume()
-  } catch (e) {
-    if (now === turn) Object.assign(ear, { loading: false, error: errorText(e) })
-    return
-  }
-  if (now !== turn) {
-    buffers = null
-    return
-  }
-  if (!ear.loading) return // stopped while loading
-  pausePlayer()
-  levels = evenOut(result)
-  output = ctx.createGain()
-  output.gain.value = player.muted ? 0 : player.volume
-  output.connect(ctx.destination)
-  for (const [i, buffer] of buffers.entries()) {
-    const source = ctx.createBufferSource()
-    const gain = ctx.createGain()
-    source.buffer = buffer
-    source.loop = true
-    gain.gain.value = i === ear.heard ? levels[i] : 0
-    source.connect(gain).connect(output)
-    source.start(ctx.currentTime + 0.05)
-    sources.push(source)
-    gains.push(gain)
-  }
-  Object.assign(ear, { playing: true, loading: false })
+  const levels = evenOut(result)
+  await start([mine, ...refs].map((s, i) => ({ source: $state.snapshot(s.source) as Source, start_s: (i ? result.refs[i - 1] : result.mine).excerpt.start_s, level: levels[i] })))
 }
-let levels: number[] = []
 /** One song from a moment on, as loud as in the comparison. */
 export async function hearFrom(which: number, ms: number): Promise<void> {
   const { result, mine, refs } = studio
   if (!result || !mine) return
-  stop()
-  const now = turn
-  const asked = ++moment
-  ctx ??= new AudioContext()
-  ear.error = null
-  try {
-    const buffer = await piece([mine, ...refs][which], ms / 1000)
-    await ctx.resume()
-    if (now !== turn || asked !== moment) return
-    pausePlayer()
-    const source = ctx.createBufferSource()
-    output = ctx.createGain()
-    output.gain.value = (player.muted ? 0 : player.volume) * evenOut(result)[which]
-    output.connect(ctx.destination)
-    source.buffer = buffer
-    source.connect(output)
-    source.onended = () => sources[0] === source && stop()
-    source.start()
-    sources = [source]
-    ear.from = which
-  } catch (e) {
-    if (now === turn && asked === moment) ear.error = errorText(e)
-  }
+  await start([{ source: $state.snapshot([mine, ...refs][which].source) as Source, start_s: ms / 1000, level: evenOut(result)[which] }], which)
 }
-let moment = 0
 
 // ------------------------------------------------------------------ in words
 
@@ -215,8 +130,7 @@ export const pitch = (hz: number): string => (hz >= 1000 ? `${+(hz / 1000).toFix
 export const num = (n: number): string => n.toFixed(1).replace('-', '−')
 
 /** What lies outside the span of the references, the largest first. Never what is right. */
-export function sentences(r: Result): string[] {
-  const than = r.refs.length > 1 ? 'any of your references' : 'your reference'
+export function sentences(r: Omit<Result, 'mine' | 'refs'>, than: string): string[] {
   const more = (b: Beside, up: string, down: string) => (b.off > 0 ? up : down)
   const by = (b: Beside) => num(Math.abs(b.off))
   const out: [weight: number, text: string][] = []
