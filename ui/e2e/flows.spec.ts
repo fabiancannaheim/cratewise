@@ -906,6 +906,11 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
 test('hear the transitions: play, length, earlier, next, close', async ({ page }) => {
   test.setTimeout(90_000) // reads and cuts whole songs, slow on GitHub's machines
   await page.goto('/#/set?playlist=1')
+  // Songs that fit together: too far apart in tempo there is only a straight cut.
+  const fits = page.waitForResponse((r) => r.url().endsWith('/api/sets/build') && /"bpm_min":118,"bpm_max":128/.test(r.request().postData() ?? ''))
+  await page.getByLabel('Slowest BPM').fill('118')
+  await page.getByLabel('Fastest BPM').fill('128')
+  await fits
   await page.getByRole('button', { name: 'Hear the transitions' }).click()
   const box = page.getByRole('dialog', { name: 'Hear the transitions' })
   const slider = box.getByRole('slider', { name: 'Position in the transition' })
