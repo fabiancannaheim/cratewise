@@ -545,7 +545,7 @@ def friend_file(
     file: Path, name: str, songs: int, ident: str, mine: sqlite3.Connection | None = None
 ) -> None:
     """The library of a made-up friend, as they would send it (M35). `mine`: a library they have
-    some songs of too, one in five as another mix."""
+    some songs of too, one in five as another mix and some with a slip in the title."""
     rng = random.Random(songs)
     who = ["Mira Volant", "Oru Sund", "Kestrel & Fen", "Björk Ås", "夜の列車", "Tidal Works"]
     what = ["Night Ferry", "Paper Lanterns", "Slow Orbit", "Jóga", "Harbour Lights", "Ember"]
@@ -570,6 +570,8 @@ def friend_file(
         for i, r in enumerate(own):
             other = {"mix": rng.choice(["Extended Mix", "Night Remix"])} if i % 5 == 0 else {}
             rows[songs // 2 + i] |= {**dict(r), **other}
+            if i % 12 == 1:
+                rows[songs // 2 + i]["title"] = r["title"][:-2] + r["title"][-1] + r["title"][-2]
     clean = [s for s in map(share.clean_song, rows) if s]
     lists = [{"name": "Sunday closing", "songs": [4, 0, 2]}] if songs > 4 else []
     head = share.Header(ident * 32, name, "2026-12-20T18:00:00Z", 3)

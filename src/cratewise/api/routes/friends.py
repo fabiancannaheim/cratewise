@@ -10,7 +10,7 @@ import sqlite3
 import threading
 import uuid
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -151,6 +151,27 @@ def friends_only_mine(
     except QueryError as e:
         raise HTTPException(400, str(e)) from e
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_id: int
+    verdict: Literal["same", "not", "clear"]
+
+
+@router.post("/{friend_id}/tracks/{song_id}/decision")
+def friends_answer(friend_id: int, song_id: int, body: Answer, conn: Conn) -> dict[str, Any]:
+    """'My file is / isn't this song'. Remembered for the song, in playlists too."""
+    if conn.execute("SELECT 1 FROM tracks WHERE id = ?", (body.track_id,)).fetchone() is None:
+        raise HTTPException(404, "This file isn't in your library any more.")
+    try:
+        if not compare.answer(conn, friend_id, song_id, body.track_id, body.verdict):
+            raise HTTPException(404, "This song isn't in their library any more. Reload the page.")
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    state = compare.state(conn, friend_id)
+    (song,) = friends.songs(conn, compare.run_of(conn, friend_id), [song_id])
+    return {"song": song, "counts": state and state["counts"]}
 
 
 # ---------------------------------------------------------------------- shopping list

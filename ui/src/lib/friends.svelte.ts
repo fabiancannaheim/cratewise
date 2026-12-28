@@ -3,6 +3,7 @@
 import { api, errorText, type Job } from './api'
 import { count } from './format'
 import { whenJobDone } from './jobs.svelte'
+import type { Playing } from './player.svelte'
 import { toast } from './toast.svelte'
 
 export type Friend = {
@@ -40,6 +41,10 @@ export type Facts = {
   /** In my library: this song, another edit of it, maybe, or not. `note` says what I have. */
   have?: 'owned' | 'owned_edit' | 'uncertain' | 'missing' | null
   note?: string | null
+  /** With `uncertain`: the file of mine that may be this song. */
+  my?: Playing & { bpm: number | null; key: string | null } | null
+  /** What I answered to "is it the same song?", if that decided it. */
+  said?: { track_id: number; verdict: 'same' | 'not' } | null
   /** Its number on the shopping list. */
   wanted?: number | null
   id?: number

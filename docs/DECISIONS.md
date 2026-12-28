@@ -1549,3 +1549,15 @@ The user wasn't satisfied with it. The song count filled the pieces up from the 
   says the key, its songs and how many more songs mix with it.
 - **One stop for the Tab key** instead of 24; arrows go around the wheel and between the rings.
 - Checked: every name against its ground at 4.5 or more in both themes, musical names, small sizes, uneven numbers.
+
+## D-092: "Is it the same song?" for a friend's songs, and a faster Overview (2026-12-28)
+
+- **Under "Not sure" every song shows my copy** (title, length, tempo, key) with Listen, "Same song" and "Not the same". The genre, album and label
+  columns make room for it. The answer is the one playlists use too (`playlist_decisions`), so nothing is asked twice.
+- **An answered song stays in its place** until the list is opened again, so nothing jumps; pressing the button again takes the answer back. Later
+  the arrow beside "I have it" or "Not the same" does that.
+- The song and the counts follow at once, "Only I" with the next comparison, which starts when the page is opened.
+- Migration 0025: a comparison keeps which file of mine it means. Existing comparisons are made again once, by themselves.
+- **Overview:** health, top genres and labels, growth and the two tempo and year charts read all tracks once instead of eight times. Measured with
+  50,100 made-up songs: 2.7 s to 0.4 s, the same figures. "What was filled in": 1.5 s to 1.0 s. A genre or label written in several ways is
+  shown the way most files write it.

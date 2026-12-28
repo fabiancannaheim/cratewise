@@ -1334,3 +1334,54 @@ test('key wheel: arrows go around it and between the rings, and Enter filters', 
   await page.keyboard.press('Enter')
   await expect(page).not.toHaveURL(/key=/)
 })
+
+test("a friend's song I am asked about: listen, answer, change my mind", async ({ page }) => {
+  await page.goto('/#/friends')
+  await page.getByLabel("A friend's library file").setInputFiles(`${FIRST_MUSIC}/../Oru.cratewise-share`)
+  const group = (name: RegExp) => page.getByRole('group', { name: 'Which songs' }).getByRole('button', { name })
+  await expect(group(/^Not sure \d/)).toBeVisible()
+  const number = async () => Number((await group(/^Not sure/).textContent())!.replace(/\D/g, ''))
+  const before = await number()
+  expect(before).toBeGreaterThan(0)
+  await group(/^Not sure/).click()
+  const row = page.getByRole('table', { name: "Oru's songs" }).getByRole('row').nth(1)
+  await row.getByRole('button', { name: /^Listen to my copy/ }).click()
+  await row.getByRole('button', { name: /^Pause my copy/ }).click()
+  const same = row.getByRole('button', { name: /^Same song/ })
+  await same.focus()
+  await page.keyboard.press('Enter')
+  await expect(same).toHaveAttribute('aria-pressed', 'true')
+  await expect(same).toBeFocused() // the song stays until the list is opened again
+  await expect.poll(number).toBe(before - 1)
+  await row.getByRole('button', { name: /^Not the same/ }).click()
+  await expect(same).toHaveAttribute('aria-pressed', 'false')
+  const title = (await row.locator('.song b').textContent())!
+  await group(/^Only they/).click()
+  await page.getByRole('searchbox', { name: "Search Oru's songs" }).fill(title)
+  await page.getByRole('button', { name: `${title}: take my answer back` }).click()
+  await expect.poll(number).toBe(before)
+  await page.goto('/#/friends')
+  await page.getByRole('button', { name: 'Remove Oru' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Remove Oru' })).toHaveCount(0)
+})
+
+test('leaving a page while its search is still typing leaves it for good', async ({ page }) => {
+  await openLibrary(page)
+  await page.goto('/#/library')
+  const box = page.getByRole('searchbox').first()
+  await box.fill('a')
+  await expect(page).toHaveURL(/q=a/)
+  // The search is due in the moment between the new address and the page change.
+  await box.evaluate(async (e: HTMLInputElement) => {
+    e.value = 'ab'
+    e.dispatchEvent(new Event('input', { bubbles: true }))
+    await Promise.resolve()
+    const until = performance.now() + 400
+    while (performance.now() < until);
+    location.hash = '#/friends'
+  })
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/#\/friends$/)
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+})

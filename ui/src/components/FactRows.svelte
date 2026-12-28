@@ -1,16 +1,19 @@
 <script lang="ts">
   // Songs as facts only, from any address that answers with pages: a friend's library, or what
   // my own file would hold. Only the visible rows exist, as in the library's table. Nothing can
-  // be played or edited here.
+  // be edited here, and only my own copy of a song played.
   import { untrack, type Snippet } from 'svelte'
   import { api, ApiError, errorText } from '../lib/api'
-  import { ListPlus, ShoppingBag } from '@lucide/svelte'
+  import { Check, ListPlus, ShoppingBag, Undo2, X } from '@lucide/svelte'
   import * as f from '../lib/format'
   import type { Facts } from '../lib/friends.svelte'
+  import { play, player, toggle } from '../lib/player.svelte'
   import { ROW as ROWS, ui } from '../lib/ui.svelte'
+  import { showKey } from '../lib/keys'
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
   import Loading from './Loading.svelte'
+  import PlayIcon from './PlayIcon.svelte'
 
   let {
     url,
@@ -21,6 +24,8 @@
     label,
     isrc = false,
     onwant,
+    onanswer,
+    judge = false,
     stamp = 0,
     ontotal,
     ongone,
@@ -38,6 +43,10 @@
     /** Show what I have of each song, and put songs on the shopping list or take them off: the
      * answer is the song's number there, null when it is off. */
     onwant?: (song: Facts) => Promise<number | null | undefined>
+    /** Remember whether my file is their song: the answer is the song as it is now. */
+    onanswer?: (song: Facts, track: number, verdict: 'same' | 'not' | 'clear') => Promise<Facts | undefined>
+    /** Ask that about every song. */
+    judge?: boolean
     /** Another number: read the shown rows again, staying where the list is. */
     stamp?: number
     ontotal?: (n: number) => void
@@ -60,7 +69,7 @@
     { id: 'format', name: 'Format', width: 70, text: (s) => (s.format ?? '').toUpperCase() },
     { id: 'isrc', name: 'ISRC', width: 130, text: (s) => s.isrc ?? '' },
   ]
-  const cols = $derived(COLS.filter((c) => c.id !== 'isrc' || isrc))
+  const cols = $derived(COLS.filter((c) => (c.id !== 'isrc' || isrc) && !(judge && ['genres', 'album', 'label'].includes(c.id))))
   function mine(s: Facts): string {
     if (s.have === 'owned') return 'I have it'
     if (s.have === 'owned_edit') return `Another edit: ${s.note}`
@@ -76,8 +85,23 @@
     busy = null
     version++
   }
-  const grid = $derived(`minmax(250px, 1fr) ${onwant ? '52px 170px ' : ''}${cols.map((c) => `${c.width}px`).join(' ')}`)
-  const least = $derived(250 + (onwant ? 222 : 0) + cols.reduce((n, c) => n + c.width, 0))
+  // An answered song stays where it is until the list is opened again: a slip is put right by
+  // pressing the button once more, and the focus doesn't jump.
+  async function answer(s: Facts, track: number, verdict: 'same' | 'not') {
+    if (busy !== null) return
+    busy = s.id ?? null
+    const got = await onanswer!(s, track, s.said?.verdict === verdict ? 'clear' : verdict)
+    if (got) Object.assign(s, got, { my: got.my ?? s.my })
+    busy = null
+    version++
+  }
+  function listen(s: Facts) {
+    if (player.track?.id === s.my!.id) toggle()
+    else play(s.my!)
+  }
+  const wide = $derived(judge ? 560 : 170)
+  const grid = $derived(`minmax(250px, 1fr) ${onwant ? `52px ${wide}px ` : ''}${cols.map((c) => `${c.width}px`).join(' ')}`)
+  const least = $derived(250 + (onwant ? 52 + wide : 0) + cols.reduce((n, c) => n + c.width, 0))
 
   const PAGE = 200
   const ROW = $derived(ROWS[ui.density])
@@ -195,7 +219,26 @@
                   <button class={['icon ghost', { on: s.wanted }]} aria-pressed={!!s.wanted} title={what} aria-label="{s.title}: shopping list" disabled={busy === s.id} onclick={() => want(s)}>{#if s.wanted}<ShoppingBag size={17} />{:else}<ListPlus size={17} />{/if}</button>
                 {/if}
               </div>
-              <div role="cell"><span class={['clip', { have: s.have === 'owned' }]} title={mine(s)}>{mine(s)}</span></div>
+              <div role="cell" class="mine">
+                {#if judge && s.my}
+                  {@const my = s.my}
+                  {@const on = player.track?.id === my.id && player.playing}
+                  {@const name = `${my.artist} – ${my.title}${my.mix ? ` (${my.mix})` : ''}`}
+                  <button class="icon ghost" title={on ? 'Pause' : 'Listen to my copy'} aria-label="{on ? 'Pause' : 'Listen to'} my copy: {name}" onclick={() => listen(s)}><PlayIcon playing={on} size={17} /></button>
+                  <div class="copy">
+                    <span class="clip name" title={name}><b>{my.title}</b>{#if my.mix}{' '}{my.mix}{/if}</span>
+                    <span class="clip num" title={my.artist}>{[f.duration(my.duration_s), my.bpm ? `${f.bpm(my.bpm)} BPM` : '', my.key ? showKey(my.key) : '', my.artist].filter(Boolean).join(' · ')}</span>
+                  </div>
+                  <button class="say" aria-pressed={s.said?.verdict === 'same'} aria-label="Same song: {s.title}" onclick={() => answer(s, my.id, 'same')}><Check size={15} /> Same song</button>
+                  <button class="say" aria-pressed={s.said?.verdict === 'not'} aria-label="Not the same: {s.title}" onclick={() => answer(s, my.id, 'not')}><X size={15} /> Not the same</button>
+                {:else}
+                  <span class={['clip', { have: s.have === 'owned' }]} title={mine(s)}>{mine(s) || (s.said ? 'Not the same' : '')}</span>
+                  {#if s.said && onanswer}
+                    {@const said = s.said}
+                    <button class="icon ghost" title="You said so. Take the answer back" aria-label="{s.title}: take my answer back" onclick={() => answer(s, said.track_id, said.verdict)}><Undo2 size={16} /></button>
+                  {/if}
+                {/if}
+              </div>
             {/if}
             {#each cols as c (c.id)}
               <div role="cell" class={{ right: c.right, num: c.right }}>
@@ -284,6 +327,31 @@
   }
   .row .on {
     color: var(--accent);
+  }
+  .mine {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+  }
+  .copy {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.35;
+  }
+  .say {
+    flex: none;
+    padding: 0 var(--s-3);
+  }
+  .say[aria-pressed='true'] {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  :global([data-density='compact']) .copy {
+    display: flex;
+    gap: var(--s-4);
+  }
+  :global([data-density='compact']) .copy > * {
+    flex: 0 1 auto;
   }
   .have {
     color: var(--ok);

@@ -9,12 +9,13 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 from cratewise.core import compare, share, wishlist
 from cratewise.core.matching import match_key
+from cratewise.core.playlist_match import item_keys
 from cratewise.core.tracks import QueryError, fts_expression
 from cratewise.db import transaction, utc_now
 
@@ -267,9 +268,15 @@ def search(
     ]
     if not ids:
         return [], int(total)
+    return songs(conn, run_id, ids), int(total)
+
+
+def songs(conn: sqlite3.Connection, run_id: int | None, ids: list[int]) -> list[dict[str, Any]]:
+    """These songs of a friend, with what is known about them in my library."""
     marks = ",".join("?" * len(ids))
     rows = conn.execute(
-        f"SELECT {', '.join(_COLUMNS)}, m.status AS have, m.note FROM friend_tracks LEFT JOIN"
+        f"SELECT {', '.join(_COLUMNS)}, m.status AS have, m.note, m.track_id"
+        " FROM friend_tracks LEFT JOIN"
         f" friend_matches m ON m.run_id = ? AND m.friend_track_id = id WHERE id IN ({marks})",
         [run_id or 0, *ids],
     )
@@ -278,4 +285,38 @@ def search(
     for song in by_id.values():
         keys = wishlist.keys_of(song) if wanted else []
         song["wanted"] = next((wanted[k] for k in keys if k in wanted), None)  # its number there
-    return [by_id[i] for i in ids], int(total)
+    _my_side(conn, list(by_id.values()))
+    return [by_id[i] for i in ids]
+
+
+def _my_side(conn: sqlite3.Connection, page: list[dict[str, Any]]) -> None:
+    """`my`: the file of mine that may be this song. `said`: what the user answered, as long as
+    it is the reason for what is shown."""
+    maybe = [s["track_id"] for s in page if s["have"] == "uncertain" and s["track_id"]]
+    files = {
+        r["id"]: dict(r)
+        for r in conn.execute(
+            "SELECT id, artist, title, mix, bpm, key_camelot AS key, duration_s FROM tracks"
+            f" WHERE status = 'present' AND id IN ({','.join('?' * len(maybe))})",
+            maybe,
+        )
+    }
+    keys: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for s in page:
+        for k in item_keys(s):
+            keys[k].append(s)
+    answers = conn.execute(
+        "SELECT item_key, track_id, verdict FROM playlist_decisions"
+        f" WHERE item_key IN ({','.join('?' * len(keys))}) ORDER BY decided_at",
+        list(keys),
+    ).fetchall()
+    said: dict[int, dict[str, Any]] = {}
+    for a in answers:
+        for song in keys[a["item_key"]]:
+            why = {"same": "owned", "not": "missing"}[a["verdict"]]
+            if song["have"] == why and (why == "missing" or song["track_id"] == a["track_id"]):
+                said[song["id"]] = {"track_id": a["track_id"], "verdict": a["verdict"]}
+    for song in page:
+        mine = song.pop("track_id")
+        song["my"] = files.get(mine) if song["have"] == "uncertain" else None
+        song["said"] = said.get(song["id"])

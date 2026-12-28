@@ -75,7 +75,7 @@ def test_two_programs_exchange_their_libraries(
     url = f"/api/friends/{friend['id']}"
     page = oru.get(f"{url}/tracks", params={"sort": "bpm", "desc": True, "limit": 2}).json()
     # The same names as in the preview: the page shows both with one table.
-    assert set(page["items"][0]) == {"id", "have", "note", "wanted", *share.SONG}
+    assert set(page["items"][0]) == {"id", "have", "note", "my", "said", "wanted", *share.SONG}
     assert [t["title"] for t in page["items"]] == ["Song 2", "Song 1"] and page["total"] == 3
     assert oru.get(f"{url}/tracks", params={"sort": "path"}).status_code == 400
     assert oru.get("/api/tracks").json()["total"] == 4  # their own, unchanged
@@ -183,6 +183,15 @@ def test_compare_and_shopping_list(two: tuple[TestClient, TestClient]) -> None:
     assert oru.get("/api/friends/99/compare").status_code == 404
 
     song = oru.get(f"{url}/tracks", params={"have": "theirs"}).json()["items"][0]
+    say = f"{url}/tracks/{song['id']}/decision"
+    got = oru.post(say, json={"track_id": 1, "verdict": "same"}).json()
+    assert (got["song"]["have"], got["counts"]["missing"]) == ("owned", 2)
+    got = oru.post(say, json={"track_id": 1, "verdict": "clear"}).json()
+    assert (got["song"]["have"], got["counts"]["missing"]) == ("missing", 3)
+    assert oru.post(say, json={"track_id": 1, "verdict": "x"}).status_code == 422
+    assert oru.post(say, json={"track_id": 999, "verdict": "same"}).status_code == 404
+    gone = f"{url}/tracks/999/decision"
+    assert oru.post(gone, json={"track_id": 1, "verdict": "same"}).status_code == 404
     assert (song["have"], song["wanted"]) == ("missing", None)
     wish = {"friend": fid, "songs": [song["id"], song["id"]]}
     (one,) = oru.post("/api/wishlist", json=wish).json()["added"]
