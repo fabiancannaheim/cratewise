@@ -3,7 +3,7 @@
 import { api, errorText } from './api'
 import { PARTS, type Part } from './cues.svelte'
 import { duration } from './format'
-import { ear, start, stop, switchTo, type Source } from './together.svelte'
+import { ear, forget, start, stop, switchTo, type Source } from './together.svelte'
 
 export type Song = { source: Source; title: string; artist: string }
 type Range = { name: string; level: number; width: number }
@@ -35,6 +35,7 @@ let turn = 0
 export async function compare(): Promise<void> {
   const mine = ++turn
   stop()
+  forget()
   Object.assign(studio, { result: null, error: null, done: 0, busy: false, built: [] })
   if (!studio.mine || !studio.refs.length) return
   studio.busy = true

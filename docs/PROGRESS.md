@@ -444,3 +444,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   scipy was loaded at the start only for the USB export; `tests/test_start.py` keeps slow libraries out. First look at Playlists with 50,000 songs: 3.8 s
   instead of 5.2 s.
 - 2026-12-28: fixed: of several equally good files for a playlist song, another one could be chosen after a restart. Now always the same.
+- 2026-12-28: code review of everything since D-059 (hot cues, sharing, sets, song parts, Studio): 13 faults reported, all confirmed and fixed. Two
+  more found on the way: long songs on the stick (D-088) and changes of the same length (D-087). Each has a test that fails with the old code.
+  Faster at 50,000 songs: a song's details 0.52 to 0.04 s, a playlist 0.22 to 0.03 s, building a set 2.7 to about 2 s.
+  Still slow there: the overview's figures (1.4 s and 0.9 s). Waiting for the user: a long song on the XDJ (test 38).

@@ -114,3 +114,20 @@ def test_the_list_notices_what_i_have_got(conn: sqlite3.Connection, tmp_path: Pa
     wishlist.add_from_friend(conn, fid, ids)
     assert len(wishlist.items(conn)) == 2
     assert conn.execute("SELECT count(*) FROM wishlist").fetchone()[0] == 2
+
+
+def test_nothing_clears_away_a_comparison_that_is_running(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fid = friend(conn, tmp_path, *(song("Ann", f"T{i}") for i in range(5)))
+    monkeypatch.setattr(compare, "STEP", 2)
+
+    real = compare.match_item  # type: ignore[attr-defined]
+
+    def match(*a: Any) -> Any:
+        compare.sweep(conn)  # as if another friend was removed at that moment
+        return real(*a)
+
+    monkeypatch.setattr(compare, "match_item", match)
+    compare.run(conn, fid, never)
+    assert len(titles(conn, fid, "theirs")) == 5

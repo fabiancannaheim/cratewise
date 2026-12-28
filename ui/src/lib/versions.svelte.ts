@@ -3,7 +3,7 @@
 import { api, errorText } from './api'
 import { duration } from './format'
 import { num, type Numbers, type Result } from './reference.svelte'
-import { ear, start, stop, switchTo } from './together.svelte'
+import { ear, forget, start, stop, switchTo } from './together.svelte'
 import { toast } from './toast.svelte'
 
 export type Version = { path: string; name: string; folder: string; at: string }
@@ -70,6 +70,7 @@ let turn = 0
 export async function pair(a: Version | null, b: Version | null): Promise<void> {
   const mine = ++turn
   stop()
+  forget()
   Object.assign(v, { a, b, result: null, error: null, busy: !!a, done: 0, bpm: null, at: 0 })
   ear.heard = 0
   if (!a) return

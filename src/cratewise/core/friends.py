@@ -36,6 +36,8 @@ SORTS: dict[str, str] = {
     "year": "f.year",
 }
 
+_loads = compare.Writing()
+
 
 def my_id(conn: sqlite3.Connection) -> str:
     """The random id of this install, made the first time it is needed."""
@@ -82,10 +84,20 @@ def load(conn: sqlite3.Connection, file: Path) -> dict[str, Any]:
         return {"friend": old["id"], "state": state, "songs": len(shared.songs)}
 
     _sweep(conn)  # what a load that was stopped halfway left behind
-    version = conn.execute(
-        "SELECT 1 + max(coalesce((SELECT max(load_id) FROM friend_tracks), 0),"
+    highest = (
+        "SELECT max(coalesce((SELECT max(load_id) FROM friend_tracks), 0),"
         " coalesce((SELECT max(load_id) FROM friends), 0))"
-    ).fetchone()[0]
+    )
+    with _loads.number(conn, highest) as version:
+        fid = _write(conn, version, header, shared)
+    _sweep(conn)
+    return {"friend": fid, "state": "new" if old is None else "updated",
+            "songs": len(shared.songs)}  # fmt: skip
+
+
+def _write(
+    conn: sqlite3.Connection, version: int, header: share.Header, shared: share.Shared
+) -> int:
     rows = [
         (version, n, s["artist"], s["title"], s.get("mix"), s.get("album"), s.get("label"),
          s.get("year"), ", ".join(s.get("genres", [])) or None, s.get("bpm"), s.get("key"),
@@ -114,24 +126,28 @@ def load(conn: sqlite3.Connection, file: Path) -> dict[str, Any]:
             "INSERT INTO friends (share_id, name, serial, updated_at, loaded_at, songs, load_id)"
             " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (share_id) DO UPDATE SET"
             " name = excluded.name, serial = excluded.serial, updated_at = excluded.updated_at,"
-            " loaded_at = excluded.loaded_at, songs = excluded.songs, load_id = excluded.load_id",
+            " loaded_at = excluded.loaded_at, songs = excluded.songs, load_id = excluded.load_id"
+            # Unless somebody else has loaded a newer one meanwhile.
+            " WHERE excluded.serial >= friends.serial",
             (header.id, header.name, header.serial, header.updated, utc_now(), len(rows), version),
         )
         fid = conn.execute("SELECT id FROM friends WHERE share_id = ?", (header.id,)).fetchone()[0]
-    _sweep(conn)
-    return {"friend": fid, "state": "new" if old is None else "updated", "songs": len(rows)}
+    return int(fid)
 
 
 def _sweep(conn: sqlite3.Connection) -> None:
     """Delete versions nobody shows any more, a little at a time."""
-    old = "load_id NOT IN (SELECT load_id FROM friends)"
+
+    def old() -> str:
+        return f"load_id NOT IN (SELECT load_id FROM friends) AND load_id NOT IN {_loads.listed()}"
+
     with transaction(conn):
-        conn.execute(f"DELETE FROM friend_playlists WHERE {old}")
+        conn.execute(f"DELETE FROM friend_playlists WHERE {old()}")
     while True:
         with transaction(conn):
             gone = conn.execute(
                 f"DELETE FROM friend_tracks WHERE id IN"
-                f" (SELECT id FROM friend_tracks WHERE {old} LIMIT {STEP})"
+                f" (SELECT id FROM friend_tracks WHERE {old()} LIMIT {STEP})"
             ).rowcount
         if gone < STEP:
             return

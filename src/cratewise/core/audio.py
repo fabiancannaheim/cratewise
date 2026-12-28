@@ -26,6 +26,7 @@ from cratewise.core.binaries import find_tool, no_window
 
 SAMPLE_RATE = 44100
 MAX_DECODE_SECONDS = 600
+WHOLE_SECONDS = 1200  # where the end of a long song matters: its beats, waveform and cues
 DECODE_TIMEOUT_S = 180
 
 Signal = NDArray[np.float32]

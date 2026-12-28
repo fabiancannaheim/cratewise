@@ -76,14 +76,18 @@ class Review {
   last = $state.raw<{ id: number; kind: Kind; songs: number; created_at: string } | null>(null)
   songs = new SvelteMap<string, Song>()
 
+  #field: string | null = null
   #asked = new Set<string>()
   #line: Promise<unknown> = Promise.resolve()
   #toast = 0
 
+  /** `field`: only the questions about this detail. */
   async load(field: string | null = null) {
+    this.#field = field
     try {
       await this.#line
       const r = await api.get<{ questions: Question[]; last: Review['last'] }>('/api/review/questions', { field })
+      if (this.#field !== field) return // asked for others meanwhile
       this.questions = r.questions
       this.last = r.last
       this.later = []
@@ -202,7 +206,7 @@ class Review {
       if (!last) return
       this.last = null
       await this.#undoNumber(last.id)
-      return void (await this.load())
+      return void (await this.load(this.#field))
     }
     this.history = this.history.slice(0, -1)
     this.#putBack(d)

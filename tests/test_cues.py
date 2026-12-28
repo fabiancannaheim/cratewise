@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
 from cratewise.core import actions, cues
+from cratewise.core.audio import decode
 from cratewise.db import open_database
 
 from .cleanup_helpers import insert_track
@@ -197,6 +198,33 @@ def test_own_cues_and_other_recordings_are_left_alone(
     own = cues.save(conn, keep, [hot(5, 77)])
     _quarantine(conn, gone)
     assert cues.of_track(conn, keep) == own
+
+
+def test_cues_late_in_a_very_long_song_are_taken_over(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the first minutes are read to compare the sound: that isn't where the song ends."""
+    keep, gone = _pair(conn, tmp_path, beat())
+    cues.save(conn, gone, [hot(0, 1000), hot(1, 38000)])
+    monkeypatch.setattr(cues, "decode", lambda p: decode(p, 30))
+    _quarantine(conn, gone)
+    assert [c["time_ms"] for c in cues.of_track(conn, keep)] == [1000, 38000]
+
+
+def test_beats_up_to_the_end_of_a_very_long_song(
+    paths: AppPaths, conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tid = add(conn, write(tmp_path / "music" / "long.wav", beat()), bpm=125.0, duration_s=40.0)
+    with TestClient(create_app(paths=paths), base_url="http://127.0.0.1", headers=HEADERS) as web:
+        url = f"/api/tracks/{tid}/beats"
+        monkeypatch.setattr(cues, "WHOLE_SECONDS", 30)
+        d = web.get(url).json()
+        assert d["capped"] and d["seconds"] == 40
+        assert 39_400 < d["beats"][-1][0] <= 40_000
+        assert {(b[0] + 5) // 480 * 480 for b in d["beats"]} >= {38_400, 38_880}
+        monkeypatch.setattr(cues, "WHOLE_SECONDS", 50)  # what was kept is from before
+        d = web.get(url).json()
+        assert not d["capped"] and d["points"] == pytest.approx(40 * d["per_second"], rel=0.01)
 
 
 # ---------------------------------------------------------------------- the server

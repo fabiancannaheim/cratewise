@@ -56,7 +56,7 @@
       if (id !== of) return
       song = t
       cues = c.cues
-      server = { cues: c.cues }
+      server = { cues: c.cues, failed: 0 }
       loadSong(t as unknown as Playing)
       const d = await loadBeats(id)
       if (id !== of) return
@@ -80,7 +80,7 @@
   // ------------------------------------------------------------------ saving and undo
 
   /** What the server has for this song. Its own object per song: a late answer stays with its song. */
-  let server: { cues: Cue[] } = { cues: [] }
+  let server: { cues: Cue[]; failed: number } = { cues: [], failed: 0 }
   let past = $state.raw<Cue[][]>([])
   let last: Promise<void> = Promise.resolve()
 
@@ -91,7 +91,9 @@
     const id = of
     const want = cues
     const base = server
+    const failed = base.failed
     last = last.then(async () => {
+      if (base.failed !== failed) return // made on top of a change that was taken back
       try {
         const r = await api.put<{ cues: Cue[] }>(`/api/tracks/${id}/cues`, { cues: want, was: base.cues })
         base.cues = r.cues
@@ -100,9 +102,11 @@
         toast(e instanceof ApiError ? e.message : errorText(e), { tone: 'error' })
         if (base === server) {
           base.cues = (await api.get<{ cues: Cue[] }>(`/api/tracks/${id}/cues`).catch(() => base)).cues
+          base.failed++
+          if (base !== server) return
           cues = base.cues
           past = []
-          chosen = null
+          chosen = looping = null
         }
       }
     })

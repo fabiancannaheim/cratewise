@@ -34,6 +34,7 @@ EMPTY: dict[str, Any] = {
 MAX_FILES = 500
 LOOK_S = 300.0  # cloud and network folders don't tell about changes, so we look
 WRITE_S = 600.0
+AWAY = "The folder can't be reached. What is already here still works."
 _lock = threading.RLock()  # the background round and the user's clicks
 
 
@@ -68,10 +69,10 @@ def check(conn: sqlite3.Connection, folder: Path, data_dir: Path) -> Path:
 
 
 def _owner(file: Path) -> str | None:
-    """Whose file it is; None if that can't be told."""
+    """Whose file it is; None if it isn't one of ours. OSError if it can't be read now."""
     try:
         return share.read(file)[0].id
-    except (OSError, share.ShareError):
+    except share.ShareError:
         return None
 
 
@@ -116,12 +117,12 @@ def start(
         look(conn)
 
 
-def update(conn: sqlite3.Connection) -> None:
-    """Bring my file up to date with the library."""
+def update(conn: sqlite3.Connection) -> bool:
+    """Bring my file up to date with the library. False: it didn't work out, try again."""
     with _lock:
         state = _load(conn)
         if not state["folder"]:
-            return
+            return True
         there = {r[0] for r in conn.execute("SELECT id FROM playlists")}
         lists = [p for p in state["playlists"] if p in there]
         name = friends.my_name(conn)
@@ -134,6 +135,7 @@ def update(conn: sqlite3.Connection) -> None:
         except share.ShareError as e:
             state["error"] = str(e)
         _save(conn, state)
+        return state["error"] is None
 
 
 def stop(conn: sqlite3.Connection) -> str:
@@ -183,10 +185,10 @@ def look(conn: sqlite3.Connection) -> None:
         try:
             files = _files(Path(state["folder"]))
         except OSError:
-            state["error"] = "The folder can't be reached. What is already here still works."
+            state["error"] = AWAY
             _save(conn, state)
             return
-        if state["error"] and "can't be reached" in state["error"]:
+        if state["error"] == AWAY:
             state["error"] = None
         seen: dict[str, Any] = {}
         for file, mark in files:
@@ -215,12 +217,14 @@ def _files(folder: Path) -> list[tuple[Path, list[int]]]:
     return out[:MAX_FILES]
 
 
-def _peek(file: Path, mark: list[int], old: dict[str, Any] | None) -> dict[str, Any]:
+def _peek(file: Path, mark: list[int] | None, old: dict[str, Any] | None) -> dict[str, Any]:
     try:
         head, shared = share.read(file)
     except (OSError, share.ShareError) as e:
         why = str(e) if isinstance(e, share.ShareError) else "The file can't be opened."
         since = old["since"] if old and old.get("problem") else utc_now()
+        if isinstance(e, OSError):  # a sync program may have it: read again next time
+            mark = None
         # Whose it was is kept, so that the message can be shown with the friend.
         return {"id": None, "name": None, **(old or {}),
                 "mark": mark, "problem": why, "since": since}  # fmt: skip
@@ -300,8 +304,8 @@ def rounds(db_file: Path, stopping: threading.Event) -> None:
             try:
                 look(conn)
                 now = conn.execute("PRAGMA data_version").fetchone()[0]
-                if now != version and time.monotonic() - written >= WRITE_S and not _busy(conn):
-                    update(conn)
+                due = now != version and time.monotonic() - written >= WRITE_S and not _busy(conn)
+                if due and update(conn):
                     written, version = time.monotonic(), now
             except Exception:  # never the end of the app: the next round tries again
                 log.exception("Shared folder: this round failed")

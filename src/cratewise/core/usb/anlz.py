@@ -19,7 +19,6 @@ from __future__ import annotations
 import struct
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -226,31 +225,48 @@ class Bands:
     high: Floats
 
 
-def _columns(x: NDArray[np.float32], n: int) -> NDArray[np.float32]:
-    """Split the signal into n equal columns (padding with silence)."""
+BLOCK = 1 << 20  # samples worked on at once: a long song would need gigabytes otherwise
+
+
+def _level(x: NDArray[np.float32], n: int, rms: bool) -> Floats:
+    """The signal in n equal columns (the end padded with silence), the loudest one = 1."""
     size = max(1, -(-len(x) // n))
-    out = np.zeros(n * size, dtype=np.float32)
-    out[: len(x)] = x[: n * size]
-    return out.reshape(n, size)
+    v = np.zeros(n)
+    rows = max(1, BLOCK // size)
+    for a in range(0, n, rows):
+        b = min(n, a + rows)
+        part = x[a * size : b * size]
+        if len(part) == 0:
+            break
+        if len(part) < (b - a) * size:
+            part = np.concatenate([part, np.zeros((b - a) * size - len(part), np.float32)])
+        c = part.reshape(b - a, size)
+        v[a:b] = np.sqrt((c.astype(np.float64) ** 2).mean(1)) if rms else np.abs(c).max(1)
+    top = float(v.max())
+    return v / top if top > 0 else np.zeros(n)
 
 
-def bands(samples: NDArray[np.float32], rate: int, n: int) -> Bands:
-    if n <= 0:
+def bands(samples: NDArray[np.float32], rate: int, *columns: int) -> list[Bands]:
+    """The levels, once for every number of columns."""
+    if min(columns) <= 0:
         raise ValueError("no columns")
-    x = np.asarray(samples, dtype=np.float32)
     from scipy.signal import butter, sosfilt  # over a second to load: not when the app starts
 
-    low_f = sosfilt(butter(2, 200, "lowpass", fs=rate, output="sos"), x)
-    high_f = sosfilt(butter(2, 2500, "highpass", fs=rate, output="sos"), x)
-    mid_f = x - low_f - high_f
-
-    def level(sig: NDArray[np.floating[Any]], rms: bool) -> Floats:
-        c = _columns(np.asarray(sig, dtype=np.float32), n)
-        v = np.sqrt((c.astype(np.float64) ** 2).mean(1)) if rms else np.abs(c).max(1)
-        top = float(v.max()) if len(v) else 0.0
-        return v / top if top > 0 else np.zeros(n)
-
-    return Bands(level(x, False), level(low_f, True), level(mid_f, True), level(high_f, True))
+    x = np.asarray(samples, dtype=np.float32)
+    low, mid, high = (np.zeros(len(x), np.float32) for _ in range(3))
+    low_sos = butter(2, 200, "lowpass", fs=rate, output="sos")
+    high_sos = butter(2, 2500, "highpass", fs=rate, output="sos")
+    low_z, high_z = np.zeros((len(low_sos), 2)), np.zeros((len(high_sos), 2))
+    for a in range(0, len(x), BLOCK):
+        part = x[a : a + BLOCK]
+        lo, low_z = sosfilt(low_sos, part, zi=low_z)
+        hi, high_z = sosfilt(high_sos, part, zi=high_z)
+        low[a : a + BLOCK], high[a : a + BLOCK] = lo, hi
+        mid[a : a + BLOCK] = part - lo - hi
+    return [
+        Bands(_level(x, n, False), *(_level(band, n, True) for band in (low, mid, high)))
+        for n in columns
+    ]
 
 
 def _q(v: Floats, top: int) -> NDArray[np.int64]:
@@ -333,15 +349,14 @@ def build(
     detail_n = max(1, round(seconds * DETAIL_PER_S))
     path = path_tag(stick_path)
     cues_dat, cues_ext = cue_tags(cues)
-    overview = bands(samples, rate, 400)
+    overview, tiny, detail, color = bands(samples, rate, 400, 100, detail_n, 1200)
     dat = _file(
         [path, vbr_tag(total_samples), beat_grid_tag(beats), preview_tag(overview),
-         tiny_tag(bands(samples, rate, 100)), *cues_dat]
+         tiny_tag(tiny), *cues_dat]
     )  # fmt: skip
-    detail = bands(samples, rate, detail_n)
     ext = _file(
         [path, detail_tag(detail), *cues_ext, color_detail_tag(detail),
-         color_preview_tag(bands(samples, rate, 1200))]
+         color_preview_tag(color)]
     )  # fmt: skip
     return AnalysisFiles(dat, ext)
 

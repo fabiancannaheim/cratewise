@@ -21,7 +21,14 @@ from typing import Any
 
 import numpy as np
 
-from cratewise.core.audio import DecodeError, Signal, decode, resample
+from cratewise.core.audio import (
+    MAX_DECODE_SECONDS,
+    WHOLE_SECONDS,
+    DecodeError,
+    Signal,
+    decode,
+    resample,
+)
 from cratewise.core.binaries import is_quiet, quietly
 from cratewise.db import transaction, utc_now
 from cratewise.paths import long_path
@@ -220,7 +227,8 @@ def take_over(conn: sqlite3.Connection, group_ids: list[int]) -> int:
                     continue
                 own = resample(kept.samples, kept.sample_rate, other.sample_rate)
                 shift = shift_s(other.samples, own, other.sample_rate)
-                length = kept.seconds * 1000
+                # Of a very long song only the first minutes were read: its end isn't known.
+                length = math.inf if kept.capped else kept.seconds * 1000
             if shift is None:
                 continue
             moved = []
@@ -305,8 +313,10 @@ def prepare(
         if file.is_file():
             try:
                 found: dict[str, Any] = json.loads(file.read_text(encoding="utf-8"))
-                file.touch()  # the oldest unused ones go first
-                return found
+                # Ones made when less of a long song was read are made again.
+                if not found.get("capped") or found["seconds"] >= WHOLE_SECONDS - 1:
+                    file.touch()  # the oldest unused ones go first
+                    return found
             except ValueError:
                 pass
         data = _prepare(path, bpm, grids)
@@ -376,7 +386,7 @@ def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
     from cratewise.core import parts
     from cratewise.core.usb import grid
 
-    audio = decode(long_path(path))
+    audio = decode(long_path(path), WHOLE_SECONDS)
     x, rate = audio.samples, audio.sample_rate
     size = max(64, round(rate / PER_SECOND))
     points = max(1, len(x) // size)
@@ -387,7 +397,7 @@ def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
     if theirs := _rekordbox_library(grids).beats(path.name, x, rate):
         beats = [(round((b.time_s - offset) * 1000), b.beat_in_bar) for b in theirs]
         origin, sure, bpm = "rekordbox", 1.0, theirs[0].bpm
-    elif own := grid.find(x, rate, bpm):
+    elif own := grid.find(x[: MAX_DECODE_SECONDS * rate], rate, bpm):
         beats = [(round(b.time_s * 1000), b.beat_in_bar) for b in own.beats(audio.seconds)]
         origin, sure, bpm = "own", own.confidence, own.bpm
     beats = [b for b in beats if b[0] >= 0]

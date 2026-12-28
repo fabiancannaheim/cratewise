@@ -338,3 +338,6 @@ uncertain, missing), `friend_only_mine`, `wishlist` (songs to get; `removed_at` 
 
 **0023_studio_notes (S4, D-086):** `studio_notes`: notes at a moment of an own track. `song` is the name its versions share, `version` the file it was
 written on, `at_ms` the moment in that file, `done`.
+
+**0024_library_version (D-087):** `library_version`: one number that triggers raise with every change to a track, an ISRC found online or a library
+folder that matters for matching songs.

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, load_config
-from cratewise.core import cues, loops
+from cratewise.core import cues, loops, transitions
 from cratewise.core.audio import DecodeError
 from cratewise.core.playlist_export import song_label
 from cratewise.core.plugins import AnalyzerError
@@ -112,7 +112,12 @@ def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
     """The waveform in detail and the beat grid. A few seconds the first time."""
     prepare = beats_of(track_id, conn, paths)
     with cues.someone_waits():
-        return prepare()
+        d = prepare()
+    if d["capped"]:  # only the first minutes were read, but cues can be anywhere
+        row = conn.execute("SELECT duration_s FROM tracks WHERE id = ?", (track_id,)).fetchone()
+        seconds = max(float(row["duration_s"] or 0) if row else 0.0, d["seconds"])
+        d = {**d, "seconds": seconds, "beats": transitions.go_on(d["beats"], d["bpm"], seconds)}
+    return d
 
 
 @router.post("/loop")

@@ -964,6 +964,28 @@ test('versions: bounces are found, compared, heard in step, and notes stay', asy
   await expect(changed.getByRole('button', { name: /taken out/ })).toBeVisible({ timeout: 45000 })
 })
 
+test('versions: a bounce exported again under the same name is read again', async ({ page }, info) => {
+  const folder = info.outputPath('Bounces')
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'Day Bus v1.wav'), bounce(0, 1))
+  await page.goto('/#/studio?view=versions')
+  await page.getByRole('button', { name: /^(Choose the folder of my bounces|Change)…/ }).click()
+  await page.getByRole('dialog').getByLabel('Folder').fill(folder)
+  await page.getByRole('button', { name: 'Show my tracks' }).click()
+  const heard: string[] = []
+  page.on('request', (r) => r.url().includes('/api/reference/clip') && heard.push(r.url()))
+  const listen = async () => {
+    await page.getByRole('button', { name: /^Day Bus/ }).click()
+    await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click({ timeout: 45000 })
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  }
+  await listen()
+  writeFileSync(join(folder, 'Day Bus v1.wav'), bounce(0, 1))
+  await listen()
+  expect(heard).toHaveLength(2)
+  expect(heard[1]).toBe(heard[0]) // the same place: only the file is another one
+})
+
 /** 40 seconds of kicks and random hits as WAV; `more` seconds of other hits come first. */
 function bounce(more: number, level: number): Buffer {
   const rate = 22050
@@ -1158,4 +1180,98 @@ test('build a set: two moves right after each other both count', async ({ page }
   open()
   await page.waitForTimeout(700)
   expect(await names()).toEqual(want)
+})
+
+test('build a set: a setting changed just before a move still counts', async ({ page }) => {
+  await page.goto('/#/set')
+  await page.getByLabel('Length, minutes').fill('10')
+  await page.getByLabel('Per song, minutes').fill('1')
+  const names = () => page.getByRole('list', { name: 'The set' }).locator('.song b').allTextContents()
+  await expect.poll(async () => (await names()).length).toBeGreaterThan(8)
+  await expect(page.locator('.result')).toHaveAttribute('aria-busy', 'false')
+  const was = await names()
+  const asked: { minutes: number; keep: unknown[] }[] = []
+  page.on('request', (r) => r.url().endsWith('/api/sets/build') && asked.push(r.postDataJSON()))
+  const open = await hold(page, /\/api\/sets\/build/)
+  await page.getByLabel('Length, minutes').fill('14')
+  await expect.poll(() => asked.length).toBe(1)
+  await page.locator('.song').nth(3).getByRole('button', { name: /^More for/ }).click()
+  await page.getByRole('menuitem', { name: 'Play it first' }).click()
+  open()
+  await expect.poll(async () => (await names()).length).toBeGreaterThan(was.length)
+  expect((await names())[0]).toBe(was[3]) // the move stays
+  await page.waitForTimeout(700)
+  expect(asked.map((a) => [a.minutes, a.keep.length])).toEqual([[14, 0], [14, 1]]) // and it isn't built over and over
+})
+
+test('cues: when one is not saved, those set after it go too', async ({ page }) => {
+  await openLibrary(page)
+  await openCues(page)
+  const pads = page.getByRole('region', { name: 'Hot cues' })
+  const id = /of=(\d+)/.exec(page.url())![1]
+  const stored = async () => ((await (await page.request.get(`/api/tracks/${id}/cues`)).json()).cues as { slot: number }[]).map((c) => c.slot)
+  await expect.poll(stored).toContain(0)
+  const before = await stored()
+  let sent = 0
+  await page.route(`**/api/tracks/${id}/cues`, async (r) => {
+    if (r.request().method() !== 'PUT' || sent++) return r.continue()
+    await new Promise((done) => setTimeout(done, 500))
+    await r.fulfill({ status: 409, json: { detail: 'The cues of this song were changed in another window.' } })
+  })
+  await page.keyboard.press('Digit7')
+  await page.keyboard.press('Digit8')
+  await expect(page.getByText('changed in another window')).toBeVisible()
+  await expect(pads.getByRole('button', { name: 'H Set hot cue here' })).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(await stored()).toEqual(before)
+  expect(sent).toBe(1)
+  await page.keyboard.press('Digit7') // and the next one is saved again
+  await expect.poll(stored).toContain(6)
+  await page.keyboard.press('Shift+Digit7')
+  await expect.poll(stored).toEqual(before)
+})
+
+test('duplicates: Enter resolves the group reached with the arrows after a click', async ({ page }) => {
+  await page.goto('/#/duplicates')
+  const entry = (i: number) => page.locator(`[data-index="${i}"]`)
+  await entry(1).click()
+  await expect(entry(1)).toHaveAttribute('aria-current', 'true')
+  await page.keyboard.press('ArrowDown')
+  await expect(entry(2)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog').getByText('Nothing is deleted')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(entry(2)).toHaveAttribute('aria-current', 'true')
+})
+
+test("a friend's songs appear once the comparison is done, also if there were none before", async ({ page }) => {
+  await page.goto('/#/friends')
+  await page.getByLabel("A friend's library file").setInputFiles(`${FIRST_MUSIC}/../Oru.cratewise-share`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Oru' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Which songs' }).getByRole('button', { name: /^We both \d/ })).toBeVisible()
+  // As on the first visit: the comparison is still running, so nothing is known to be in common.
+  const job = (await (await page.request.get('/api/jobs')).json()).items.find((j: { kind: string }) => j.kind === 'friend_compare').id
+  let done = () => {}
+  const compared = new Promise<void>((r) => (done = r))
+  let known = false
+  await page.route(/\/api\/friends\/\d+\/tracks/, async (r) => {
+    if (known) return r.continue()
+    await r.fulfill({ json: { items: [], total: 0 } })
+  })
+  await page.route(/\/api\/friends\/\d+\/compare$/, async (r) => {
+    if (r.request().method() !== 'POST') return r.continue()
+    await compared
+    await r.fulfill({ json: { counts: null, fresh: false, job } })
+  })
+  await page.goto(page.url() + '&have=both')
+  await page.reload()
+  await expect(page.getByRole('button', { name: /^We both$/ })).toBeVisible()
+  await expect(page.getByRole('main').getByText(/in common/i).first()).toBeVisible()
+  known = true
+  done()
+  await expect(page.getByRole('table', { name: "Oru's songs" }).getByRole('row').nth(1)).toContainText(/I have it|Another edit/)
+  await page.goto('/#/friends')
+  await page.getByRole('button', { name: 'Remove Oru' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Remove Oru' })).toHaveCount(0)
 })
