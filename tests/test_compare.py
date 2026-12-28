@@ -10,9 +10,11 @@ from typing import Any
 import pytest
 
 from cratewise.core import compare, friends, share, wishlist
+from cratewise.core.library import add_root
 from cratewise.core.playlist_match import decide
 from cratewise.db import open_database
 
+from .cleanup_helpers import insert_track
 from .test_share import add
 
 
@@ -173,3 +175,36 @@ def test_an_answer_counts_at_once_and_can_be_taken_back(
     compare.run(conn, fid, never)
     assert shown()["said"] is None
     assert not compare.answer(conn, fid, 9999, 1, "same")
+
+
+def test_no_to_one_copy_is_no_to_its_duplicates(tmp_path: Path) -> None:
+    conn = open_database(tmp_path / "c.sqlite3")
+    music = tmp_path / "Music"
+    music.mkdir()
+    root = add_root(conn, music).id
+    a, b, other = (
+        insert_track(conn, root, music / n, music, artist="Ann", title="Nearly the same name",
+                     duration_s=200.0)
+        for n in ("a.mp3", "b.mp3", "other.mp3")
+    )  # fmt: skip
+    for gid, members, status in ((1, (a, b), "open"), (2, (a, other), "ignored")):
+        conn.execute(
+            "INSERT INTO duplicate_groups (id, kind, confidence, keeper_track_id, keeper_source,"
+            " status, created_at, updated_at) VALUES (?, 'same_audio', 1, ?, 'auto', ?, '1', '1')",
+            (gid, members[0], status),
+        )
+        conn.executemany(
+            "INSERT INTO duplicate_members (group_id, track_id) VALUES (?, ?)",
+            [(gid, m) for m in members],
+        )
+    item = song("Ann", "Nearly the same nane")
+    said = "SELECT track_id FROM playlist_decisions WHERE verdict = 'not' ORDER BY track_id"
+
+    decide(conn, item, a, "not")  # not the file "other": that isn't a copy, the user said
+    assert [r[0] for r in conn.execute(said)] == [a, b]
+    decide(conn, item, a, "clear")
+    assert conn.execute("SELECT count(*) FROM playlist_decisions").fetchone()[0] == 0
+    decide(conn, item, b, "same")
+    decide(conn, item, a, "not")  # what was said about the copy itself stays
+    assert [r[0] for r in conn.execute(said)] == [a]
+    conn.close()
