@@ -16,7 +16,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 
 **Still open** (2026-12-28), most useful first:
 - 40 the parts of a song (does "Drop" end in the right place?), 41 cues from a playlist, 42 "Is it the same song?" with a friend's file
-- 43 the new Overview, 44 upgrades, 45 similar moments
+- 46 the library in 3D and the new attributes (replaces 43), 44 upgrades, 45 similar moments
 - once, when the PC is free: Filters → "Intro and breaks" → "Find the parts"
 - 25 to 27 and 29 to 37, when there is time
 
@@ -52,7 +52,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 6. **Sound models.**
    1. Settings → Sound models: read the licence, tick the box, Download (29 MB).
    2. "Listen to … tracks". It takes about as long as the first analysis did; pausing is fine.
-   3. Library → Explore → "Sound" above the song map. Do neighbours really sound alike? Click a few.
+   3. Library → Explore → "Sound" under the picture (now "Sounds alike"). Do neighbours really sound alike? Click a few.
    4. Load a track you know well. Do the tracks under "Sounds like this" fit?
    5. Review: are the genre suggestions with "sounds like it" mostly right? If more than one in
       four is wrong, tell me: then I raise the limit.
@@ -142,3 +142,6 @@ is built and tested. Tick them off or just tell Claude what happened.
     file, then undo once in History. Also: Issues → "Low bitrate" → "Get better copies": are the shop links useful?
 45. **Similar moments.** Needs the sound models (Settings) and your songs read once ("Read my songs" in the dialog; let it run overnight). Open "Set
     cues" for a song you know, go to its break, press F. Are the first five songs' moments really like it? Try a drop too, and "Tempo fits".
+46. **The library in 3D.** Overview: drag a piece out of the landscape, turn it with the right mouse button, then "Every song" and the views "Mood" and
+    "Dance floor". Is it smooth on your PC? Then Library → Filters → "Any character": set "Dark" to 80–100 % and listen to ten songs. Are they dark for your
+    library? Try two or three other attributes and say which ones are wrong: those should go.

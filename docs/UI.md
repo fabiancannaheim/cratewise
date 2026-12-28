@@ -33,7 +33,7 @@ with a server-side folder browser, since browsers can't pick folders by absolute
 - **Search and questions:** Warm-up, Peak time, New releases, Without a genre, Needs a better copy. Each one
   sets ordinary filters. **Filters** shows the exact ones ("Any tempo", "Any key" …); they stay visible
   while one is set that no question stands for.
-- **Views:** List, Split (charts above), Explore (only charts). Saved views and columns beside them.
+- **Views:** List, Split (charts above), Explore (only charts, the 3D picture first). "Any character" filters by every attribute. Saved views and columns beside them.
 - **Several songs:** Ctrl+click, Shift+click, Shift+arrows, Ctrl+Space, Ctrl+A. The panel then says how many
   and offers what can be done for all: playlist, edit, genre, quarantine, analyze, identify, AI, copy paths.
 - **Keys:** see `ShortcutHelp.svelte`. Double click plays. Right click, Shift+F10 or "…" open the menu.
@@ -128,8 +128,9 @@ Right-click a row for play / details / show in folder / copy paths / analyze aga
 
 ## Overview (U4, D-028; D-044)
 
-First page of the menu (D-066). On top the whole library by tempo, drawn like a waveform: calm songs
-outside, intense ones inside. Then the share in good shape with what to do next, the latest songs to
+First page of the menu (D-066). On top the whole library in 3D (D-096, the same picture as in
+Explore): as a landscape or every song as a light, by any two to four attributes. Drag cuts a piece out, the right
+mouse button turns it; arrows, Shift+arrows, Enter and Escape do the same without a mouse. Then the share in good shape with what to do next, the latest songs to
 play, genres and where each sits in tempo, keys, years in the colours of the genres, energy, sound,
 formats, labels, growth. A click opens the Library with that filter. "Show numbers" turns all charts
 into plain tables.

@@ -8,10 +8,12 @@
   import Filled from '../components/Filled.svelte'
   import GenreRings from '../components/charts/GenreRings.svelte'
   import GrowthChart from '../components/charts/GrowthChart.svelte'
+  import LabelFlow from '../components/charts/LabelFlow.svelte'
+  import MoodBloom from '../components/charts/MoodBloom.svelte'
   import PickBars from '../components/charts/PickBars.svelte'
   import RangeBars from '../components/charts/RangeBars.svelte'
   import RankedBars from '../components/charts/RankedBars.svelte'
-  import TempoLand from '../components/charts/TempoLand.svelte'
+  import Space from '../components/charts/Space.svelte'
   import TempoByGenre from '../components/charts/TempoByGenre.svelte'
   import Artwork from '../components/Artwork.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
@@ -25,6 +27,7 @@
   import { inview } from '../lib/inview'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { showKey } from '../lib/keys'
+  import { labelState, loadLabels } from '../lib/labels.svelte'
   import { fromList, play, player } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
 
@@ -36,7 +39,7 @@
   async function load() {
     error = null
     try {
-      const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights'), loadFacets('', true), loadGenres()])
+      const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights'), loadFacets('', true), loadGenres(), loadLabels()])
       s = a
       ins = b
       fresh = (await api.get<TrackPage>('/api/tracks?sort=added&desc=true&limit=16')).items
@@ -46,12 +49,14 @@
   }
   onMount(() => {
     load()
-    return whenJobFinishes(load)
+    return whenJobFinishes(() => (reload++, load()))
   })
 
   const total = $derived(s?.totals.tracks ?? 0)
   const score = $derived(ins && ins.health.tracks ? Math.round((100 * ins.health.clean) / ins.health.tracks) : 0)
   const f = $derived(facets.all)
+  const feel = $derived(new Map((f?.feel ?? []).map((d) => [d.value, d.n])))
+  const labelsOf = (key: string) => labelState.lists.find((l) => l.key === key)?.labels ?? []
 
   /** Open the Library with these filters. */
   function open(changes: Record<string, string | null>) {
@@ -193,22 +198,8 @@
   })
   const up = (n: number) => Math.round(n * counted.current)
 
-  // ---- the song that plays, in the landscape
-  let known = $state<{ id: number; bpm: number | null; energy: number | null } | null>(null)
-  $effect(() => {
-    const t = player.track
-    if (!t) return
-    if (t.bpm != null && t.energy != null) known = { id: t.id, bpm: t.bpm, energy: t.energy }
-    else if (known?.id !== t.id)
-      void api.get<Track>(`/api/tracks/${t.id}`).then((x) => {
-        if (player.track?.id === x.id) known = { id: x.id, bpm: x.bpm, energy: x.energy }
-      }, () => {})
-  })
-  const playing = $derived(
-    player.track && known?.id === player.track.id && known.bpm
-      ? { title: player.track.title ?? 'Playing', bpm: known.bpm, energy: known.energy ?? 0.5 }
-      : null,
-  )
+  let family = $state<number | null>(null) // the genre family that shapes the landscape
+  let reload = $state(0)
   let screen = $state(900)
   let wheelSeen = $state(prefersReducedMotion.current)
   function wheel(node: HTMLElement) {
@@ -252,8 +243,23 @@
       <button aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={16} /> Show charts{:else}<Table2 size={16} /> Show numbers{/if}</button>
     </header>
     {#if land}
-      <TempoLand data={ins.tempo} {families} {familyId} {playing} height={Math.round(Math.max(360, Math.min(560, screen * 0.56)))} onselect={(r, family) => open({ ...bpmChange(r), genre: family === null ? null : String(family) })} />
-      <p class="how"><span class="scale"><span>calm in front</span>{#each energies as c (c)}<i style:background={c}></i>{/each}<span>intense at the back</span></span> Tempo from left to right; the higher, the more songs. Click a tempo or drag over several to open them.</p>
+      <Space
+        store="overview"
+        query={family === null ? '' : `genre=${family}`}
+        params={new URLSearchParams()}
+        {reload}
+        top={118}
+        tint={families.find((x) => x.id === family)?.color ?? null}
+        height={Math.round(Math.max(400, Math.min(640, screen * 0.62)))}
+        onopen={(c) => open({ ...c, genre: family === null ? null : String(family) })}
+        onsong={(id) => open({ track: String(id) })}
+      />
+      <div class="picks" role="group" aria-label="Which music">
+        <button aria-pressed={family === null} onclick={() => (family = null)}>All</button>
+        {#each families as f (f.id)}
+          <button aria-pressed={family === f.id} onclick={() => (family = family === f.id ? null : f.id)} style:--c={f.color}><i></i>{f.name} <span class="num">{f.n.toLocaleString()}</span></button>
+        {/each}
+      </div>
     {/if}
     </div>
 
@@ -324,6 +330,13 @@
           <TempoByGenre data={tempoByGenre} {focus} onfocus={(id) => (focus = id)} />
         </div>
       </section>
+      {#if feel.size}
+        <section class="feel" {@attach inview}>
+          <div><h2>Mood</h2><MoodBloom items={labelsOf('mood')} all={feel} now={feel} selected={[]} onpick={(id) => open({ feel: String(id) })} /></div>
+          <div><h2>Time of day</h2><LabelFlow label="Time of day" height={212} items={labelsOf('time')} all={feel} now={feel} selected={[]} onpick={(id) => open({ feel: String(id) })} /></div>
+          <div><h2>Set role</h2><LabelFlow label="Set role" height={212} items={labelsOf('role')} all={feel} now={feel} selected={[]} onpick={(id) => open({ feel: String(id) })} /></div>
+        </section>
+      {/if}
       <section class="two keys" {@attach inview}>
         <div>
           <h2>Keys</h2>
@@ -439,30 +452,39 @@
   .hero .top button {
     pointer-events: auto;
   }
-  .how {
+  .picks {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-3) var(--s-6);
+    gap: var(--s-3);
     padding: var(--s-5) var(--s-8) 0;
-    font-size: var(--t-2);
   }
-  .scale {
-    display: flex;
-    align-items: center;
-    gap: var(--s-1);
-    font-size: var(--t-2);
-    color: var(--muted);
+  .picks button {
+    background: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-full);
+    font-weight: 500;
   }
-  .scale i {
-    width: 22px;
+  .picks button:hover {
+    background: var(--surface-2);
+  }
+  .picks button[aria-pressed='true'] {
+    border-color: var(--text);
+    background: var(--surface-3);
+  }
+  .picks i {
+    width: 10px;
     height: 10px;
+    border-radius: 50%;
+    background: var(--c);
   }
-  .scale span:first-child {
-    margin-right: var(--s-3);
+  .picks .num {
+    color: var(--muted);
+    font-weight: 400;
   }
-  .scale span:last-child {
-    margin-left: var(--s-3);
+  .feel {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1.3fr;
+    gap: var(--s-8);
   }
   .health {
     display: grid;

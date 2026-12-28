@@ -4,36 +4,34 @@
     styles: [string, number][]
     themes: [string, number][]
   }
+  export type Trait = { key: string; name: string; low: string; high: string; rank: number }
 </script>
 
 <script lang="ts">
-  // What the sound models heard in one track (M13): where it stands in the user's library
-  // between two opposites, how much voice there is, and the styles it sounds like. The
-  // place in the library says more than the raw numbers.
-  let { heard }: { heard: Heard } = $props()
+  // How a song feels and sounds (M13, D-096): where it stands in the user's library between two
+  // opposites, and the styles it sounds like. The place in the library says more than the raw
+  // numbers. The most unusual things come first: they are what makes this song special.
+  let { heard, traits }: { heard: Heard | null; traits: Trait[] } = $props()
 
-  const SCALES = [
-    { id: 'arousal', low: 'calm', high: 'intense' },
-    { id: 'valence', low: 'dark', high: 'bright' },
-    { id: 'mood_aggressive', low: 'gentle', high: 'aggressive' },
-    { id: 'voice', low: 'instrumental', high: 'vocal' },
-  ]
-  const more = (rank: number, high: string) =>
-    rank >= 0.5 ? `more ${high} than ${Math.round(rank * 100)} % of your songs` : `less ${high} than ${Math.round((1 - rank) * 100)} % of your songs`
+  const FEW = 5
+  let all = $state(false)
+  const sorted = $derived(traits.toSorted((a, b) => Math.abs(b.rank - 0.5) - Math.abs(a.rank - 0.5)))
+  const shown = $derived(all ? traits : sorted.slice(0, FEW))
+  const more = (t: Trait) => `${t.name}: more than ${Math.round(t.rank * 100)} % of your songs`
 </script>
 
 <h3>How it sounds <small>compared with your library</small></h3>
 <ul>
-  {#each SCALES.filter((s) => heard.values[s.id]) as s (s.id)}
-    {@const v = heard.values[s.id]}
-    <li title={more(v.rank, s.high)}>
-      <span class={{ on: v.rank < 0.5 }}>{s.low}</span>
-      <div class="line" role="img" aria-label={more(v.rank, s.high)}><i style:left="{Math.min(v.rank, 0.5) * 100}%" style:width="{Math.max(0.02, Math.abs(v.rank - 0.5)) * 100}%"></i></div>
-      <span class={{ on: v.rank > 0.5 }}>{s.high}</span>
+  {#each shown as t (t.key)}
+    <li title={more(t)}>
+      <span class={{ on: t.rank < 0.5 }}>{t.low}</span>
+      <div class="line" role="img" aria-label={more(t)}><i style:left="{Math.min(t.rank, 0.5) * 100}%" style:width="{Math.max(0.02, Math.abs(t.rank - 0.5)) * 100}%"></i></div>
+      <span class={{ on: t.rank > 0.5 }}>{t.high}</span>
     </li>
   {/each}
 </ul>
-{#if heard.styles.length}
+{#if traits.length > FEW}<button class="small ghost" aria-expanded={all} onclick={() => (all = !all)}>{all ? 'Only what stands out' : `Show all ${traits.length}`}</button>{/if}
+{#if heard?.styles.length}
   <p>Sounds like {#each heard.styles.slice(0, 3) as [name, sure], i (name)}{i ? ', ' : ''}<strong>{name}</strong> {Math.round(sure * 100)} %{/each}</p>
 {/if}
 
@@ -54,7 +52,7 @@
   }
   li {
     display: grid;
-    grid-template-columns: 84px 1fr 72px;
+    grid-template-columns: minmax(0, 7.5rem) 1fr minmax(0, 7.5rem);
     align-items: center;
     gap: var(--s-4);
     color: var(--muted);
@@ -90,7 +88,7 @@
     background: var(--border-strong);
   }
   p {
-    margin: 0 0 var(--s-5);
+    margin: var(--s-4) 0 var(--s-5);
     color: var(--muted);
   }
   strong {

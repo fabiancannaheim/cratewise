@@ -2,7 +2,7 @@
 // and move demo files, so they run one after another on their own copy.
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
@@ -295,15 +295,9 @@ test('explore: charts filter each other and the list', async ({ page }) => {
 test('sound: the map shows songs that sound alike, and finds more like one', async ({ page }) => {
   await page.goto('/#/library')
   await page.getByRole('button', { name: 'Explore', exact: true }).click()
-  await page.getByRole('group', { name: 'Arrange the songs by' }).getByRole('button', { name: 'Sound' }).click()
-  const map = page.getByRole('img', { name: /those that sound alike close together/ })
-  await expect(map).toBeVisible()
-  const b = (await map.boundingBox())!
-  await page.waitForTimeout(900) // the dots fly over
-  await page.mouse.move(b.x + 40, b.y + 10)
-  await page.mouse.down()
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 })
-  await page.mouse.up()
+  await page.getByRole('button', { name: 'Sounds alike' }).click()
+  const map = page.getByRole('group', { name: /^Songs that sound alike/ })
+  await cut(page, map)
   await expect(page).toHaveURL(/sound_box=/)
   await page.getByRole('button', { name: 'Part of the sound map' }).click()
   await expect(page).not.toHaveURL(/sound_box=/)
@@ -359,9 +353,9 @@ test('ask AI: off at first, then the price before anything is sent', async ({ pa
 test('the view is kept: list, split, explore', async ({ page }) => {
   await openLibrary(page)
   await page.getByRole('button', { name: 'Explore', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Song map' })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^Tempo and energy/ })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Song map' })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^Tempo and energy/ })).toBeVisible()
   await page.keyboard.press('v')
   await expect(rows(page)).toBeVisible()
 })
@@ -892,7 +886,7 @@ test('studio: my track from a file against two references, switched by ear', asy
   })
   await page.goto('/#/studio')
   await page.getByRole('button', { name: 'Choose my track…' }).click()
-  await dialog.getByRole('button', { name: 'Up', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Up' }).click()
   await dialog.getByRole('button', { name: parts.at(-2)!, exact: true }).click()
   await dialog.getByRole('button', { name: parts.at(-1)!, exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Now add a reference' })).toBeVisible()
@@ -1430,15 +1424,24 @@ test('leaving a page while its search is still typing leaves it for good', async
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
 })
 
-test('the landscape on the Overview: read it, let one genre shape it, open tempos', async ({ page }) => {
-  await openLibrary(page)
+/** Drag a piece out of a picture, across and to the back. */
+async function cut(page: Page, picture: Locator) {
+  await expect(picture).toBeVisible()
+  const b = (await picture.boundingBox())!
+  await page.waitForTimeout(1200) // it rises first
+  await page.mouse.move(b.x + b.width * 0.35, b.y + b.height * 0.8)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width * 0.62, b.y + b.height * 0.62, { steps: 6 })
+  await page.mouse.up()
+}
+
+test('the picture on the Overview: read it, let one genre shape it, take a piece out', async ({ page }) => {
   await page.goto('/#/overview')
   const land = page.getByRole('group', { name: /^Tempo and energy/ })
   await land.focus()
   await page.keyboard.press('ArrowRight') // starts where most songs are
-  await expect(land).toHaveAccessibleName(/\d+ BPM: \d+ songs?$/)
-  const music = page.getByRole('group', { name: 'Which music' })
-  const genre = music.getByRole('button').nth(1)
+  await expect(land).toHaveAccessibleName(/\d+ BPM.* songs?$/)
+  const genre = page.getByRole('group', { name: 'Which music' }).getByRole('button').nth(1)
   await genre.click()
   await expect(genre).toHaveAttribute('aria-pressed', 'true')
   const still = page.getByRole('button', { name: 'Hold the picture still' })
@@ -1446,19 +1449,66 @@ test('the landscape on the Overview: read it, let one genre shape it, open tempo
   await page.reload()
   await page.getByRole('button', { name: 'Move the picture' }).click() // remembered, and taken back
   await expect(still).toBeVisible()
-  await genre.click()
   await land.focus()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Shift+ArrowUp')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/#\/library\?.*bpm_min=.*genre=\d+/)
-  await page.goBack()
-  const box = (await land.boundingBox())!
-  await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.7)
-  await page.mouse.down()
-  await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.7, { steps: 4 })
-  await page.mouse.up()
-  await expect(page).toHaveURL(/#\/library\?bpm_min=/)
+  const open = page.getByRole('button', { name: 'Open in the Library' })
+  await expect(open).toBeVisible()
+  await page.getByRole('button', { name: 'Put the piece back' }).click()
+  await expect(open).toHaveCount(0)
+
+  await cut(page, land)
+  const said = (await page.getByRole('status').filter({ hasText: /\d songs? / }).textContent())!
+  await open.click()
+  await expect(page).toHaveURL(/#\/library\?.*bpm_m(in|ax)=/)
+  await expect(page).toHaveURL(/energy_m(in|ax)=/)
+  await expect(page.getByText(new RegExp(`^${said.trim().match(/^[\d,]+/)![0]} songs?$`)).first()).toBeVisible() // as many as it said
+})
+
+test('any two attributes make a picture, and any of them is a filter', async ({ page }) => {
+  await page.goto('/#/library')
+  await page.getByRole('button', { name: 'Explore', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Across' }).click()
+  await page.getByRole('option', { name: 'Loudness' }).click()
+  const land = page.getByRole('group', { name: /^Loudness and energy/ })
+  await cut(page, land)
+  await expect(page).toHaveURL(/dims=loudness/)
+  await page.getByRole('button', { name: 'Every song' }).click()
+  await page.getByRole('combobox', { name: 'Up' }).click()
+  await page.getByRole('option', { name: 'Tempo' }).click()
+  await page.getByRole('button', { name: 'From above' }).click()
+  await page.reload()
+  await expect(land).toBeVisible() // the axes are remembered
+  await page.goto('/#/library')
+  await page.getByRole('button', { name: 'List', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  await page.getByRole('button', { name: 'Any character' }).click()
+  const from = page.getByRole('slider', { name: 'Dark from' })
+  await from.focus()
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/dims=dark%3A0\.5%3A/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /^Character Dark 50–100 %/ }).click()
+  await from.focus()
+  await page.keyboard.press('Home')
+  await expect(page).not.toHaveURL(/dims=/)
+})
+
+test('without 3D graphics the picture is a flat map', async ({ page }) => {
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind === 'webgl2' ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest)
+    } as typeof get
+  })
+  await page.goto('/#/overview')
+  const land = page.getByRole('group', { name: /^Tempo and energy/ })
+  await cut(page, land)
+  await expect(page.getByRole('button', { name: 'Open in the Library' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Turn left' })).toHaveCount(0)
 })
 
 test('upgrades: hear both copies, swap one, undo it', async ({ page }) => {

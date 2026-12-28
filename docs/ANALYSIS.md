@@ -117,6 +117,12 @@ Intro, groove, break, build-up, drop and outro (`core/parts.py`), on Cratewise's
 `breaks`, `outro_bars`; the parts with their times in `extra.parts`, or `extra.no_beat` without a sure grid. `on_request` like `club` (`parts: true`),
 and again whenever the tempo is measured again.
 
+## Attributes (not an analyzer, D-096)
+
+`core/traits.py` turns stored results into places in the user's library (table `track_traits`, 0 to 1, equal songs share a place): the sound models' values
+and four of their themes, loudness (LUFS), notes per second and brightness from `tempo_key`, and from the small waveform the share of the song with full bass
+("Bass") and the distance between its quiet and loud parts ("Dynamics"). Made again after every analysis; once at the start for older libraries.
+
 ## moments (S5, D-095)
 
 What every 8.2 seconds sound like: the EffNet embedding of two of its four patches, averaged and made smaller by a fixed random projection

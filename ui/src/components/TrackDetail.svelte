@@ -16,7 +16,7 @@
   import PlayIcon from './PlayIcon.svelte'
   import QualityIcon from './QualityIcon.svelte'
   import Skeleton from './Skeleton.svelte'
-  import SoundProfile, { type Heard } from './SoundProfile.svelte'
+  import SoundProfile, { type Heard, type Trait } from './SoundProfile.svelte'
   import Volume from './Volume.svelte'
   import Proof from './Proof.svelte'
   import TrackFields from './TrackFields.svelte'
@@ -80,17 +80,20 @@
 
   // What the sound models heard (M13), and the closest tracks. Empty until they have run.
   let heard = $state<Heard | null>(null)
+  let traits = $state<Trait[]>([])
   let alike = $state<Track[]>([])
   $effect(() => {
     const id = trackId
     heard = null
+    traits = []
     alike = []
     if (!t) return
     api
-      .get<{ sound: Heard | null; similar: Track[] }>(`/api/tracks/${id}/sound`)
+      .get<{ sound: Heard | null; traits: Trait[]; similar: Track[] }>(`/api/tracks/${id}/sound`)
       .then((r) => {
         if (id !== trackId) return
         heard = r.sound
+        traits = r.traits
         alike = r.similar
       })
       .catch(() => {})
@@ -246,7 +249,7 @@
                 <span><strong>{copies.length ? (isKeeper ? 'Best copy you own' : 'You own a better copy') : 'Only copy you own'}</strong>, {(t.ext ?? '').toUpperCase()} {f.bitrate(t)}</span></li>
     </ul>
             {#if showProof && t.status === 'present'}<Proof copies={[{ id: t.id, name: t.title ?? t.filename }]} />{/if}
-            {#if heard}<SoundProfile {heard} />{/if}
+            {#if traits.length}<SoundProfile {heard} {traits} />{/if}
             {#if !showProof}
               <p class="muted">See how high the sound reaches, and hear only what’s above the cutoff: that’s where a file made from an MP3 gives itself away.</p>
               <button disabled={t.status !== 'present'} onclick={() => (showProof = true)}>Show the proof</button>

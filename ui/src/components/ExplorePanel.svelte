@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { AudioLines } from '@lucide/svelte'
   // The library as pictures, connected to the list below: every chart is a filter, and every
   // filter changes every chart. `full` is the Explore view with the song map.
   import { formatColor, FORMAT_ORDER, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
@@ -7,14 +6,13 @@
     bins, bpmChange, bpmRange, byValue, energyChange, energyRange, energyText, facets, yearChange, yearRange,
   } from '../lib/facets.svelte'
   import { VERDICTS } from '../lib/format'
-  import { href } from '../lib/router.svelte'
   import { labelState, loadLabels } from '../lib/labels.svelte'
   import GenreRings from './charts/GenreRings.svelte'
   import LabelFlow from './charts/LabelFlow.svelte'
   import MoodBloom from './charts/MoodBloom.svelte'
   import PickBars from './charts/PickBars.svelte'
   import RangeBars from './charts/RangeBars.svelte'
-  import SongMap, { type Area } from './charts/SongMap.svelte'
+  import Space from './charts/Space.svelte'
   import KeyWheel from './KeyWheel.svelte'
 
   let {
@@ -33,19 +31,7 @@
     onopen: (id: number) => void
   } = $props()
 
-  // How the song map is arranged; kept for the next visit.
-  const MAP_KEY = 'cratewise.song-map'
-  let mapBy = $state<'tempo' | 'sound'>(localStorage.getItem(MAP_KEY) === 'sound' ? 'sound' : 'tempo')
-  let heard = $state<number | null>(null)
-  function arrange(by: 'tempo' | 'sound') {
-    mapBy = by
-    localStorage.setItem(MAP_KEY, by)
-  }
-  const area = $derived.by((): Area | null => {
-    const v = (params.get('sound_box') ?? '').split(',').map(Number)
-    return v.length === 4 && v.every(Number.isFinite) ? (v as Area) : null
-  })
-
+  let screen = $state(900)
   $effect(() => {
     if (full) void loadLabels()
   })
@@ -139,6 +125,8 @@
   <GenreRings counts={genreCounts} selected={genreIds} onpick={toggleGenre} {size} {rows} />
 {/snippet}
 
+<svelte:window bind:innerHeight={screen} />
+
 <section class={['explore', { full, busy: facets.loading }]} aria-label="Explore">
   {#if !all || !now}
     <p class="state">{facets.error ? 'The charts didn’t load. Change a filter to try again.' : ''}</p>
@@ -146,37 +134,7 @@
     <p class="state">Your library's shape appears here after the first scan.</p>
   {:else if full}
     <div class="map">
-      <div class="maphead">
-        <h2>Song map</h2>
-        <div class="seg" role="group" aria-label="Arrange the songs by">
-          <button aria-pressed={mapBy === 'tempo'} onclick={() => arrange('tempo')}>Tempo and energy</button>
-          <button aria-pressed={mapBy === 'sound'} onclick={() => arrange('sound')}>Sound</button>
-        </div>
-        <small>{mapBy === 'sound' ? 'Songs that sound alike sit together, colour is the genre they have or sound like.' : 'Tempo across, energy up, colour is the key.'} Click to play, drag to select.</small>
-      </div>
-      <div class="mapbox">
-        <SongMap
-          {query}
-          {reload}
-          by={mapBy}
-          bind:heard
-          {area}
-          onarea={(a) => update({ sound_box: a?.join(',') ?? null })}
-          {onopen}
-          range={tempos.length ? [tempos[0].x - 0.5, tempos[tempos.length - 1].x + 0.5] : null}
-          bpm={bpmRange(params)}
-          energy={energyRange(params)}
-          onselect={(b, e) => update({ ...bpmChange(b), ...energyChange(e) })}
-        />
-        {#if mapBy === 'sound' && heard === 0}
-          <div class="invite">
-            <AudioLines size={28} />
-            <strong>Let Cratewise listen to your music</strong>
-            <span>It then places songs that sound alike next to each other, whatever their tags say.</span>
-            <a class="button primary" href={href('settings', { to: 'sound' })}>Set up sound models</a>
-          </div>
-        {/if}
-      </div>
+      <Space store="library" {query} {params} {reload} height={Math.round(Math.max(380, Math.min(620, screen * 0.58)))} onchange={update} onsong={onopen} />
     </div>
     {#if feelAll.size}
       <div class="feel">
@@ -267,50 +225,14 @@
     height: 100%;
     overflow: auto;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: minmax(300px, 1fr) auto auto;
     gap: var(--s-6) var(--s-8);
     background: var(--bg);
     border: 0;
     padding: var(--s-6) var(--s-7);
   }
   .map {
-    grid-column: 1 / 9;
-    display: flex;
-    flex-direction: column;
-  }
-  .maphead {
-    display: flex;
-    align-items: center;
-    gap: var(--s-5);
-    margin-bottom: var(--s-3);
-  }
-  .maphead h2,
-  .maphead small {
-    margin: 0;
-  }
-  .invite {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: var(--s-4);
-    text-align: center;
-    color: var(--muted);
-    background: var(--bg);
-  }
-  .invite strong {
-    font-size: var(--t-4);
-    color: var(--text);
-  }
-  .invite a {
-    margin-top: var(--s-3);
-  }
-  .mapbox {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    border-radius: var(--radius-lg);
+    grid-column: 1 / 13;
+    margin: calc(var(--s-6) * -1) calc(var(--s-7) * -1) var(--s-5);
   }
   .full .keys {
     grid-column: 9 / 13;
@@ -324,20 +246,19 @@
     place-items: start center;
   }
   .full .tempo {
-    grid-column: 1 / 9;
+    grid-column: 5 / 9;
     grid-row: 2;
-    padding: 0 var(--s-5) 0 var(--s-8);
   }
   .full .genres {
-    grid-column: 9 / 13;
+    grid-column: 1 / 5;
+    padding-left: var(--s-5);
     grid-row: 2 / 4;
   }
   .more {
-    grid-column: 1 / 9;
+    grid-column: 5 / 9;
     display: grid;
-    grid-template-columns: 2fr 1.3fr 1.2fr 1.1fr;
-    gap: var(--s-8);
-    padding: 0 var(--s-5) 0 var(--s-8);
+    grid-template-columns: 1.3fr 1fr;
+    gap: var(--s-6) var(--s-8);
   }
   .more > div {
     min-width: 0;
@@ -354,7 +275,7 @@
     min-width: 0;
   }
   .full .keys {
-    grid-row: 1;
+    grid-row: 2 / 4;
   }
   @media (max-width: 1240px) {
     .explore:not(.full) {
