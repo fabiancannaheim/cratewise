@@ -1381,6 +1381,11 @@ test('answering: a comparison that ends meanwhile moves no song away', async ({ 
     await running
     await r.continue()
   })
+  // The list of jobs may arrive after the answer that names the job.
+  await page.route('**/api/jobs/stream', async (r) => {
+    await new Promise((later) => setTimeout(later, 1500))
+    await r.continue()
+  })
   await page.reload()
   await unsure.click()
   const row = page.getByRole('table', { name: "Oru's songs" }).getByRole('row').nth(1)
