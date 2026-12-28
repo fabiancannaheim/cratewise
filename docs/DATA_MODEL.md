@@ -343,3 +343,7 @@ written on, `at_ms` the moment in that file, `done`.
 folder that matters for matching songs.
 
 **0025_friend_match_track (D-092):** `friend_matches.track_id`: the file of mine a comparison means.
+
+**0026_upgrades (M21, D-094):** `wanted_upgrades` (songs to get a better copy of), `upgrades` (which file replaced which, with the measured
+numbers of both; whether it still holds is in `action_log`), `playlist_decisions.inherited_from` (the removed copy an answer came from; undo
+deletes it).

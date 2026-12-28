@@ -26,6 +26,7 @@
   import Genres from './pages/Genres.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
   import Tidy from './pages/Tidy.svelte'
+  import Upgrades from './pages/Upgrades.svelte'
   import Usb from './pages/Usb.svelte'
   import Friends from './pages/Friends.svelte'
   import Friend from './pages/Friend.svelte'
@@ -106,6 +107,8 @@
       <Settings onrootschanged={loadRoots} />
     {:else if route.page === 'duplicates'}
       <Duplicates />
+    {:else if route.page === 'upgrades'}
+      <Upgrades />
     {:else if route.page === 'issues'}
       <Issues />
     {:else if route.page === 'genres'}

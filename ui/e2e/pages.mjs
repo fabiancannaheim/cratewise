@@ -75,6 +75,7 @@ export const PAGES = {
   versionsempty: { hash: 'studio?view=versions' },
   songpicker: { hash: 'studio', ready: async (page) => { await page.getByRole('button', { name: 'Add a reference…' }).click(); await page.getByRole('list', { name: 'Songs' }).waitFor() } },
   share: { hash: 'share', ready: (page) => page.getByRole('table', { name: 'Songs in the file' }).getByRole('row').nth(3).waitFor() },
+  upgrades: { hash: 'upgrades', ready: (page) => page.getByRole('region', { name: 'Ready to swap' }).waitFor() },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },
   jobs: { hash: 'jobs' },

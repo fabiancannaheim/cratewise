@@ -126,7 +126,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M38 Sets page | ☐ planned (docs/PLAN_SETS.md); needs a stick after a longer DJ session |
 | S1 Parts of a song | ◐ on the cue page, in the song panel, the transitions and as Library filters (D-082); waits for USER_TESTS 32 |
 | S2–S7 Deeper into the sound wave | ideas (docs/PLAN_SOUND.md, D-079); the user chooses |
-| M21 Upgrade loop | ☐ |
+| M21 Upgrade loop | ◐ built (D-094), to be tried by the user |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 
 ## Reminders: the user still has to test
@@ -456,3 +456,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: fixed: a search typed just before leaving a page was written to the next page's address, or brought the old page back.
 - 2026-12-28: the Overview comes alive (D-093): the library as a landscape, linked charts, charts that build themselves up. The user likes the new key
   wheel and finds the Overview faster. Still to be tested by the user: see "Still open" in USER_TESTS.md.
+- 2026-12-28: M21 built (D-094): Clean up → Upgrades, better copies on the shopping list. Friends: songs no longer move away while they are being
+  answered when a comparison ends (found by a browser test that failed now and then).
+  Known, small: if Cratewise closes while cues are being moved after a swap, they stay with the old file until undo. If a song is replaced
+  twice (X by A, A by K) and both are undone, a playlist names A, not X.

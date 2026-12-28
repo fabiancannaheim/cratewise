@@ -25,6 +25,7 @@
     OctagonX,
     PanelRightOpen,
     RefreshCw,
+    ShoppingBag,
     Sparkles,
     TriangleAlert,
   } from '@lucide/svelte'
@@ -73,7 +74,7 @@
     },
     fake_lossless: {
       what: 'A FLAC/WAV/AIFF made from an MP3: the size of lossless, the sound of the MP3 it came from.',
-      fix: 'Get a real lossless copy (copy the list below as a shopping list). Quarantine the fake once you have it.',
+      fix: 'Get a real lossless copy: put them on your shopping list. Once one is in your library, Upgrades swaps it in.',
       shopping: true,
       quarantine: true,
     },
@@ -84,7 +85,7 @@
     },
     low_bitrate: {
       what: 'Below club quality: under 256 kbps, or made from a weaker source. Sounds thin on a big system.',
-      fix: 'Get a better copy: copy the list below as a shopping list.',
+      fix: 'Get a better copy: put them on your shopping list. Once one is in your library, Upgrades swaps it in.',
       shopping: true,
     },
     missing_tags: {
@@ -258,8 +259,8 @@
     quarantineTracks([...new Set(targets.map((i) => i.track_id))], () => load())
   }
 
-  async function copyShoppingList() {
-    // Nothing selected: the whole group, not only the rows loaded so far.
+  /** The selection; nothing selected: the whole group, not only the rows loaded so far. */
+  async function everyTarget(): Promise<IssueItem[] | null> {
     let list = targets
     if (!selected.size && items.length < total) {
       list = [...items]
@@ -270,9 +271,32 @@
           list.push(...page.items)
         }
       } catch (e) {
-        return say(errorText(e), true)
+        say(errorText(e), true)
+        return null
       }
     }
+    return list
+  }
+
+  /** On the list of better copies to get; Upgrades says so when one comes in. */
+  async function getBetter() {
+    const list = await everyTarget()
+    if (!list) return
+    try {
+      const put = (ids: number[], wanted: boolean) => api.put<{ changed: number[] }>('/api/upgrades/wanted', { track_ids: ids, wanted })
+      const { changed } = await put([...new Set(list.map((i) => i.track_id))], true)
+      if (!changed.length) return say(list.length === 1 ? 'It is on the shopping list already.' : 'They are all on the shopping list already.')
+      toast(`${f.plural(changed.length, 'song')} on the shopping list. Upgrades tells you when a better copy is here.`, {
+        action: { label: 'Undo', run: () => void put(changed, false).catch((e) => say(errorText(e), true)) },
+      })
+    } catch (e) {
+      say(errorText(e), true)
+    }
+  }
+
+  async function copyShoppingList() {
+    const list = await everyTarget()
+    if (!list) return
     const lines = [...new Set(list.map((i) => `${i.artist || '?'} – ${i.title || i.filename}${i.mix ? ` (${i.mix})` : ''}`))]
     try {
       await navigator.clipboard.writeText(lines.join('\n'))
@@ -361,7 +385,8 @@
               <a class="button primary" href={href('review', { kind: 'detail' })}><ListChecks size={16} /> Review the suggestions</a>
             {/if}
             {#if help?.shopping}
-              <button class="primary" onclick={copyShoppingList}><ClipboardList size={16} /> Copy as shopping list</button>
+              <button class="primary" onclick={getBetter}><ShoppingBag size={16} /> Get {selected.size === 1 || (!selected.size && total === 1) ? 'a better copy' : 'better copies'}</button>
+              <button onclick={copyShoppingList}><ClipboardList size={16} /> Copy as text</button>
             {/if}
             {#if help?.quarantine || selected.size}
               <button class={{ primary: !help?.shopping && !!help?.quarantine }} onclick={quarantineTargets}><Archive size={16} /> {selected.size ? `Quarantine ${f.count(selected.size)}…` : 'Quarantine…'}</button>

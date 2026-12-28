@@ -48,6 +48,11 @@ export function resolveGroups(
   return openPlan(() => api.post<Plan>('/api/duplicates/plan', body), ondone)
 }
 
+/** Plan swapping in the better copy of these groups (M21). */
+export function planUpgrades(groupIds: number[], ondone?: () => void): Promise<void> {
+  return openPlan(() => api.post<Plan>('/api/upgrades/plan', { group_ids: groupIds }), ondone)
+}
+
 export async function confirmPlan(): Promise<void> {
   const plan = quarantine.plan
   if (!plan?.plan_id) return
@@ -73,14 +78,14 @@ export function finishIfDone(): void {
   const job = moveJob()
   if (quarantine.stage === 'moving' && job && !['queued', 'running', 'paused'].includes(job.status)) {
     afterDone?.()
-    const r = job.result as { done?: number; failed?: number; bytes?: number } | null
+    const r = job.result as { done?: number; failed?: number; bytes?: number; cues_left?: number } | null
     if (job.status === 'completed' && r && !r.failed && quarantine.batchId) {
       // All went well: no dialog to click away, just a message with Undo (U7).
       const batch = quarantine.batchId
       const n = r.done ?? 0
       quarantine.stage = 'closed'
       quarantine.plan = null
-      toast(`Moved ${count(n)} file${n === 1 ? '' : 's'} (${bytes(r.bytes ?? 0)}) to quarantine.`, {
+      toast(`Moved ${count(n)} file${n === 1 ? '' : 's'} (${bytes(r.bytes ?? 0)}) to quarantine.${r.cues_left ? ` The cues of ${count(r.cues_left)} song${r.cues_left === 1 ? '' : 's'} could not move to the kept file: the two don’t line up.` : ''}`, {
         action: { label: 'Undo', run: () => void undoBatch(batch) },
         timeout: 12000,
       })

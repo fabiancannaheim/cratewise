@@ -32,7 +32,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from cratewise.core import cues, own_playlists, values
+from cratewise.core import cues, own_playlists, playlist_match, values
 from cratewise.db import transaction, utc_now
 from cratewise.paths import is_under, long_path, path_key
 
@@ -305,6 +305,7 @@ class Plan:
     groups: list[int] = field(default_factory=list)
     action: str = "quarantine"  # or "tidy"
     notes: list[str] = field(default_factory=list)
+    upgrades: list[dict[str, Any]] = field(default_factory=list)  # core/upgrades.py: pairs()
 
     @property
     def total_bytes(self) -> int:
@@ -447,6 +448,19 @@ def record_plan(conn: sqlite3.Connection, plan: Plan) -> None:
                 for m in plan.moves
             ],
         )
+        moved = set(ids)
+        conn.executemany(
+            "INSERT INTO upgrades (batch_id, old_track_id, new_track_id, before, after)"
+            " VALUES (?, ?, ?, ?, ?)",
+            [
+                (
+                    plan.batch_id, u["old"], u["new"],
+                    json.dumps(u["before"]), json.dumps(u["after"]),
+                )
+                for u in plan.upgrades
+                if u["old"] in moved
+            ],
+        )  # fmt: skip
 
 
 # ---------------------------------------------------------------------- applying
@@ -459,6 +473,7 @@ class ActionResult:
     failed: int = 0
     bytes: int = 0
     groups_resolved: int = 0
+    cues_left: int = 0  # songs whose cues could not follow to the kept file
     errors: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -468,6 +483,7 @@ class ActionResult:
             "failed": self.failed,
             "bytes": self.bytes,
             "groups_resolved": self.groups_resolved,
+            "cues_left": self.cues_left,
             "errors": self.errors[:50],
         }
 
@@ -524,6 +540,7 @@ def apply_batch(
     if progress:
         progress(len(rows), len(rows))
     res.groups_resolved = _resolve_groups(conn, batch_id)
+    res.cues_left = cues.left_behind(conn, _batch_groups(conn, batch_id))
     return res
 
 
@@ -543,15 +560,26 @@ def _check_still_right(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
     if _exists(dst):
         raise FileExistsError(errno.EEXIST, "There is another file at the new place now.")
     if r["action"] != "tidy":
-        for gid in _batch_groups(conn, r["batch_id"]):
+        groups = _batch_groups(conn, r["batch_id"])
+        known = False
+        for gid in groups:
             keeper = conn.execute(
-                "SELECT t.path, t.status FROM duplicate_groups g"
+                "SELECT t.id, t.path, t.status, g.status AS said FROM duplicate_groups g"
                 " JOIN duplicate_members m ON m.group_id = g.id AND m.track_id = ?"
                 " LEFT JOIN tracks t ON t.id = g.keeper_track_id WHERE g.id = ?",
                 (r["track_id"], gid),
             ).fetchone()
-            if keeper is not None and not _is_there(keeper["path"], keeper["status"]):
+            if keeper is None:
+                continue
+            known = True
+            if keeper["said"] == "ignored":
+                raise OSError(errno.ESTALE, "You said these are not duplicates, so it stays.")
+            if keeper["id"] == r["track_id"]:
+                raise OSError(errno.ESTALE, "This is the copy to keep by now, so it stays.")
+            if not _is_there(keeper["path"], keeper["status"]):
                 raise OSError(errno.ESTALE, "The copy to keep isn't there, so this one stays.")
+        if groups and not known:
+            raise OSError(errno.ESTALE, "The duplicates were searched again since. Look again.")
         return
     if _known_to_other(conn, dst, r["track_id"]):
         raise FileExistsError(errno.EEXIST, "Another track is listed at the new place.")
@@ -636,8 +664,23 @@ def _batch_groups(conn: sqlite3.Connection, batch_id: str) -> list[int]:
     return [int(g) for g in json.loads(row[0] or "[]")] if row else []
 
 
+def _carry_over(conn: sqlite3.Connection, group_id: int) -> None:
+    """The user's edits, playlist places and answers on removed copies go to the keeper (D-035)."""
+    g = conn.execute(
+        "SELECT keeper_track_id FROM duplicate_groups WHERE id = ? AND status != 'ignored'"
+        " AND keeper_track_id IS NOT NULL",
+        (group_id,),
+    ).fetchone()
+    if g is None:
+        return
+    values.inherit_to_keeper(conn, group_id)
+    own_playlists.swap_to_keeper(conn, group_id)
+    playlist_match.inherit(conn, group_id, int(g[0]))
+
+
 def _resolve_groups(conn: sqlite3.Connection, batch_id: str) -> int:
-    """Groups whose files other than the keeper are all in quarantine -> resolved."""
+    """Groups whose files other than the keeper are all in quarantine -> resolved. What the user
+    did with the removed copies follows, also if another copy is still there or is missing."""
     resolved = 0
     with transaction(conn):
         for gid in _batch_groups(conn, batch_id):
@@ -656,10 +699,7 @@ def _resolve_groups(conn: sqlite3.Connection, batch_id: str) -> int:
                     (utc_now(), gid),
                 )
                 resolved += cur.rowcount
-                if cur.rowcount:
-                    # The user's edits on the removed copies move to the keeper (D-035).
-                    values.inherit_to_keeper(conn, gid)
-                    own_playlists.swap_to_keeper(conn, gid)
+            _carry_over(conn, gid)
     # Compares the sound of the files, so not inside the transaction.
     cues.take_over(conn, _batch_groups(conn, batch_id))
     return resolved
@@ -759,6 +799,7 @@ def _finish_restore(conn: sqlite3.Connection, r: sqlite3.Row, target: Path) -> N
         # What its resolve copied to the keeper goes again; the group is open again.
         values.drop_inherited(conn, tid)
         cues.drop_inherited(conn, tid)
+        playlist_match.drop_inherited(conn, tid)
         own_playlists.swap_back(conn, tid)
         conn.execute(
             """UPDATE duplicate_groups SET status='open', updated_at=? WHERE status='resolved'

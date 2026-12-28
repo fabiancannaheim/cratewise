@@ -319,9 +319,15 @@ def _duplicates(ctx: JobContext, cfg: Config) -> dict[str, Any]:
 
     from cratewise.core.values import suggest_from_copies
 
-    res = find_duplicates(
-        ctx.conn, cfg.cleanup.preferred_formats, cfg.cleanup.preferred_folders, progress
-    )
+    # While files are being moved, new groups would leave the running batch without its own.
+    _wait_for_library(ctx, "Waiting for a file action to finish")
+    try:
+        ctx.phase("Finding duplicates")
+        res = find_duplicates(
+            ctx.conn, cfg.cleanup.preferred_formats, cfg.cleanup.preferred_folders, progress
+        )
+    finally:
+        LIBRARY_LOCK.release()
     # Untagged copies get the tagged copy's details as suggestions (review list, M11).
     return {**res.to_dict(), "suggestions": suggest_from_copies(ctx.conn)}
 

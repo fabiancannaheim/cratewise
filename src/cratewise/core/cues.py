@@ -202,7 +202,7 @@ def take_over(conn: sqlite3.Connection, group_ids: list[int]) -> int:
         g = conn.execute(
             "SELECT g.keeper_track_id AS keeper, t.path, t.content_hash FROM duplicate_groups g"
             " JOIN tracks t ON t.id = g.keeper_track_id"
-            " WHERE g.id = ? AND g.status = 'resolved' AND t.status = 'present'"
+            " WHERE g.id = ? AND g.status != 'ignored' AND t.status = 'present'"
             " AND NOT EXISTS (SELECT 1 FROM cues c WHERE c.track_id = t.id)",
             (gid,),
         ).fetchone()
@@ -243,6 +243,20 @@ def take_over(conn: sqlite3.Connection, group_ids: list[int]) -> int:
                     done += 1
             break
     return done
+
+
+def left_behind(conn: sqlite3.Connection, group_ids: list[int]) -> int:
+    """Groups where a removed copy has cues and the kept file got none."""
+    row = conn.execute(
+        """SELECT count(DISTINCT g.id) FROM duplicate_groups g
+           JOIN duplicate_members m ON m.group_id = g.id AND m.track_id != g.keeper_track_id
+           JOIN tracks t ON t.id = m.track_id AND t.status = 'quarantined'
+           JOIN cues c ON c.track_id = t.id
+           WHERE g.id IN (SELECT value FROM json_each(?)) AND g.status != 'ignored'
+             AND NOT EXISTS (SELECT 1 FROM cues k WHERE k.track_id = g.keeper_track_id)""",
+        (json.dumps(group_ids),),
+    ).fetchone()
+    return int(row[0])
 
 
 def drop_inherited(conn: sqlite3.Connection, restored: int) -> None:
