@@ -3,7 +3,7 @@
 import { api } from './api'
 import { pause as pausePlayer, player } from './player.svelte'
 
-export type MixSide = { start_s: number; seconds: number; tempo: number; at_s: number; by: 'cue' | 'grid' | 'sound'; shift: number; low: number; high: number }
+export type MixSide = { start_s: number; seconds: number; tempo: number; at_s: number; by: 'cue' | 'part' | 'grid' | 'sound'; shift: number; low: number; high: number }
 export type MixPlan = { bars: number; why: 'grid' | 'tempo' | null; bar_s: number; lead_s: number; blend_s: number; after_s: number; a: MixSide; b: MixSide }
 export type Mix = { plan: MixPlan; a: AudioBuffer; b: AudioBuffer; seconds: number }
 

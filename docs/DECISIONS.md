@@ -1431,3 +1431,17 @@ references, then S5. Stems only after a trial.
   results are the same as before (7,760 playlist entries and 60,000 pairs compared).
 - Library page with 50,100 songs: ready after 2.7 s, before 14 s. Fast scrolling: 35 to 60 pictures a second in every density.
   Measured on the user's computer with made-up songs, not with the real library.
+
+## D-082 The parts of a song
+2026-12-28 · built (S1, first half), started on my recommendation after the user said "continue"
+- **How:** the loudness of 27 frequency bands on every beat of the grid. All borders are chosen together (few parts, alike inside,
+  lengths mostly multiples of 8 or 4 bars, never under 4), then named from the bass and from how full a part is against the song's own
+  loudest bars. No model, no download, under a second on top of finding the beats. Without a sure grid there are no parts.
+- **Measured** against Rekordbox's phrase analysis in the copy of the user's data, 213 songs, beats from Rekordbox. That is another
+  program's guess, not the truth. Within one bar: 68 % of the places where Rekordbox's kind of phrase changes are found, 51 % of our borders are such
+  a place (a border every 8 bars: 70 % and 29 %). Of the bars we call break or build-up, 1 % are "chorus" there; of our drops, 78 % are.
+- **Cues are only suggested**, for free letters, never saved by themselves. None at the very beginning: the player starts there anyway, and a cue
+  named "Intro" would decide where a transition starts.
+- **Transitions:** if no cue decides, the bass changes over where the first song's bass stops and the second one's starts. With bass in the
+  outro, the blend starts as it begins; with bass in the intro, it ends as that ends. Otherwise as before (D-078).
+- Still open: parts for the whole library (filters like "long intro"), which needs an analysis run over every song.

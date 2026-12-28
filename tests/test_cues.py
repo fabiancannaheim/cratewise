@@ -224,6 +224,7 @@ def test_api(paths: AppPaths, conn: sqlite3.Connection, tmp_path: Path) -> None:
         assert apart.min() >= 479 and apart.max() <= 481
         off = [min(b[0] % 480, 480 - b[0] % 480) for b in d["beats"]]
         assert max(off) <= 10  # on the kick
+        assert [p["kind"] for p in d["parts"]] == ["groove"]  # the same from start to end
         assert web.get(f"/api/tracks/{tid}/beats").json() == d  # from the cache
 
         broken = add(conn, tmp_path / "music" / "nothing.wav")

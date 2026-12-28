@@ -26,6 +26,9 @@ MOST_AHEAD = 100  # songs prepared in the background; well under what the cache 
 
 
 def _side(conn: sqlite3.Connection, track_id: int, cue: str, d: dict[str, Any]) -> transitions.Side:
+    turn = transitions.turn_in(d["parts"])
+    if cue == "outro":  # of a song read only in part, the end isn't known
+        turn = None if d["capped"] else transitions.turn_out(d["parts"])
     row = conn.execute("SELECT duration_s FROM tracks WHERE id = ?", (track_id,)).fetchone()
     seconds = max(float(row["duration_s"] or 0), d["seconds"]) if d["capped"] else d["seconds"]
     first, last = transitions.sounding(base64.b64decode(d["data"])[: d["points"]], d["per_second"])
@@ -36,7 +39,7 @@ def _side(conn: sqlite3.Connection, track_id: int, cue: str, d: dict[str, Any]) 
           if c["name"].strip().casefold() == cue]  # fmt: skip
     return transitions.Side(
         seconds, d["bpm"], beats, first, last,
-        at[0] / 1000 if at and at[0] < seconds * 1000 else None,
+        at[0] / 1000 if at and at[0] < seconds * 1000 else None, turn,
     )  # fmt: skip
 
 

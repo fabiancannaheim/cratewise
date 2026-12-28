@@ -19,6 +19,18 @@ export type Cue = {
   name: string
 }
 
+export type PartKind = 'intro' | 'groove' | 'break' | 'build' | 'drop' | 'outro'
+/** A part of the song as Cratewise hears it: a guess, never saved as a cue by itself. */
+export type Part = { kind: PartKind; start_ms: number; end_ms: number; bars: number; bass: boolean; level: number }
+export const PARTS: Record<PartKind, { name: string; color: Color }> = {
+  intro: { name: 'Intro', color: 'aqua' },
+  groove: { name: 'Groove', color: 'blue' },
+  break: { name: 'Break', color: 'purple' },
+  build: { name: 'Build-up', color: 'orange' },
+  drop: { name: 'Drop', color: 'red' },
+  outro: { name: 'Outro', color: 'green' },
+}
+
 export type Beats = {
   wave: WaveData
   per_second: number
@@ -28,6 +40,7 @@ export type Beats = {
   beats: [number, number][]
   grid: '' | 'own' | 'rekordbox'
   sure: boolean
+  parts: Part[]
 }
 
 export const css = (c: Color) => `var(--cue-${c})`
@@ -41,7 +54,7 @@ export async function loadBeats(id: number): Promise<Beats> {
   const n = d.points
   const band = (i: number) => all.subarray(i * n, (i + 1) * n)
   const wave = { seconds: n / d.per_second, capped: d.capped, points: n, peak: band(0), low: band(1), mid: band(2), high: band(3) }
-  return { wave, per_second: d.per_second, seconds: d.seconds, bpm: d.bpm, beats: d.beats, grid: d.grid, sure: d.sure }
+  return { wave, per_second: d.per_second, seconds: d.seconds, bpm: d.bpm, beats: d.beats, grid: d.grid, sure: d.sure, parts: d.parts }
 }
 
 /** Index of the beat closest to `ms`, or -1 without a grid. */
@@ -55,6 +68,21 @@ export function nearest(beats: Beats['beats'], ms: number): number {
     else hi = mid
   }
   return lo > 0 && ms - beats[lo - 1][0] <= beats[lo][0] - ms ? lo - 1 : lo
+}
+
+const FIRST: PartKind[] = ['drop', 'outro', 'break', 'build', 'groove']
+
+/** Hot cues for the starts of the parts, for the letters that are free, in the order of the song. Not for the beginning of
+    the song (the player starts there anyway) and not where a cue is already. */
+export function suggest(d: Beats, cues: Cue[]): Cue[] {
+  const near = 30000 / (d.bpm || 120)
+  const free = COLORS.map((_, i) => i).filter((i) => !cues.some((c) => c.slot === i))
+  return d.parts
+    .filter((p, i) => i > 0 && !cues.some((c) => Math.abs(c.time_ms - p.start_ms) < near))
+    .sort((a, b) => FIRST.indexOf(a.kind) - FIRST.indexOf(b.kind) || a.start_ms - b.start_ms)
+    .slice(0, free.length)
+    .sort((a, b) => a.start_ms - b.start_ms)
+    .map((p, i) => ({ kind: 'hot', slot: free[i], time_ms: p.start_ms, end_ms: null, beats: null, color: PARTS[p.kind].color, name: PARTS[p.kind].name }))
 }
 
 /** Where a loop of `n` beats that starts at `ms` ends. */

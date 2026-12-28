@@ -700,6 +700,30 @@ test('cues are set, moved, named, looped and undone with the keyboard, and are s
   await expect(pads.getByRole('button', { name: 'B Set hot cue here' })).toBeVisible()
 })
 
+test('the parts of a song are shown and played, and suggested cues are only set when accepted', async ({ page }) => {
+  const id = (await (await page.request.get('/api/tracks?q=Wisłą')).json()).items[0].id as number
+  const saved = async () => ((await (await page.request.get(`/api/tracks/${id}/cues`)).json()).cues as { name: string }[]).map((c) => c.name)
+  await page.request.put(`/api/tracks/${id}/cues`, { headers: { 'X-Cratewise': '1' }, data: { cues: [] } }) // left over from an earlier run
+  await page.goto(`/#/cues?of=${id}`)
+  const parts = page.getByRole('group', { name: 'Parts of the song' })
+  await parts.getByRole('button', { name: /^Break 12 bars, play from 1:12/ }).click()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Pause' })).toBeVisible()
+  const ideas = page.getByRole('region', { name: 'Suggested cues' })
+  await expect(ideas).toBeVisible()
+  expect(await saved()).toEqual([])
+  await ideas.getByRole('button', { name: /^B Break 1:12/ }).click()
+  await expect(ideas.getByRole('button', { name: /^B Break 1:12/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^B Break .*play hot cue/ })).toBeVisible()
+  await expect.poll(saved).toEqual(['Break'])
+  await ideas.getByRole('button', { name: /^Set all/ }).click()
+  await expect(ideas).toHaveCount(0)
+  await expect.poll(saved).toEqual(['Groove', 'Break', 'Drop', 'Outro'])
+  await page.keyboard.press('z') // all of them in one step
+  await expect.poll(saved).toEqual(['Break'])
+  await page.keyboard.press('z')
+  await expect.poll(saved).toEqual([])
+})
+
 test("my library is shown before it is saved, and a friend's file opens apart from my songs", async ({ page }) => {
   const mine = await (await page.request.get('/api/tracks?limit=1')).json()
   await page.goto('/#/friends')

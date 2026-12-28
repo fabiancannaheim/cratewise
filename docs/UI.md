@@ -271,6 +271,8 @@ from the album name in the song panel or with a right click on a song.
 `pages/Cues.svelte` with `components/cues/BigWave.svelte` and `lib/cues.svelte.ts`. Opened from the song panel, the
 right-click menu or C, and from a playlist's "…". Every change is saved at once and can be undone (Z). Cue colours
 are tokens (`--cue-*`), the same in both themes, with dark letters on them.
+Under the small waveform the parts of the song (D-082): a click plays from there. "Suggested" offers their starts as hot cues, one by one
+or all at once (one undo step); nothing is set before a click. No parts: no strip and no suggestions.
 
 ## Friends and sharing (M35, D-074)
 

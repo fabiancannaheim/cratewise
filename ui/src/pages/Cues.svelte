@@ -2,12 +2,13 @@
   // Set cues (M34, PLAN_CUES.md 3): one song at a time. The large waveform runs past a line in the
   // middle; A to H set a hot cue there, or jump to the one that is set.
   import { ArrowLeft, ChevronLeft, ChevronRight, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { api, ApiError, errorText, type TrackDetail } from '../lib/api'
-  import { COLORS, counts, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, type Beats, type Color, type Cue } from '../lib/cues.svelte'
+  import { COLORS, counts, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, suggest, type Beats, type Color, type Cue } from '../lib/cues.svelte'
   import { currentTime, load as loadSong, pause, player, resume, seek, toggle, type Playing } from '../lib/player.svelte'
   import { navigate, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
+  import { duration as fmt } from '../lib/format'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
   import Artwork from '../components/Artwork.svelte'
   import KeyChip from '../components/KeyChip.svelte'
@@ -16,6 +17,7 @@
   import Volume from '../components/Volume.svelte'
   import Waveform from '../components/Waveform.svelte'
   import BigWave from '../components/cues/BigWave.svelte'
+  import PartsStrip from '../components/cues/PartsStrip.svelte'
 
   const of = $derived(Number(route.params.get('of')) || 0)
   let song = $state<TrackDetail | null>(null)
@@ -35,6 +37,7 @@
   const position = $derived(mine ? player.time : 0)
   const now = () => (player.track?.id === of ? currentTime() : 0)
   const hot = $derived(Array.from({ length: 8 }, (_, i) => cues.find((c) => c.slot === i) ?? null))
+  const ideas = $derived(data ? suggest(data, cues) : [])
   const points = $derived(cues.filter((c) => c.kind === 'memory'))
 
   // ------------------------------------------------------------------ loading
@@ -122,6 +125,13 @@
     change([...cues.filter((x) => !same(x, c)), c])
     chosen = c
   }
+  function accept(c: Cue) {
+    put(c)
+    looping = null
+    seek(c.time_ms / 1000)
+    // The button is gone: stay in the row, or go on to the cue it became.
+    void tick().then(() => document.querySelector<HTMLElement>('.idea, .pad.chosen .hit')?.focus())
+  }
   function pad(i: number) {
     const c = hot[i]
     if (c) jump(c)
@@ -132,6 +142,11 @@
     if (points.some((c) => c.time_ms === ms)) return void toast('There is a memory point here already.', { tone: 'info' })
     if (points.length >= 10) return void toast('A song can have 10 memory points.', { tone: 'info' })
     put({ kind: 'memory', slot: null, time_ms: ms, end_ms: loop && data ? loopEnd(data, ms, length) : null, beats: loop ? length : null, color: 'red', name: '' })
+  }
+  function playFrom(ms: number) {
+    looping = null
+    seek(ms / 1000)
+    resume()
   }
   function jump(c: Cue) {
     chosen = c
@@ -281,6 +296,7 @@
       {#each cues as c (`${c.kind}${c.slot}${c.time_ms}`)}
         <i style:left="{(c.time_ms / 10 / data.seconds).toFixed(3)}%" style:background={css(c.color)}></i>
       {/each}
+      {#if data.parts.length > 1}<PartsStrip parts={data.parts} seconds={data.seconds} {position} onplay={playFrom} />{/if}
     </div>
 
     <div class="bar">
@@ -308,6 +324,16 @@
       {/each}
     </section>
 
+    {#if ideas.length}
+      <section aria-label="Suggested cues" class="points">
+        <span class="muted">Suggested</span>
+        {#each ideas as c (c.time_ms)}
+          <button class="idea" style:--hue={css(c.color)} onclick={() => accept(c)}><Plus size={16} /> <i></i><b>{LETTERS[c.slot!]}</b> {c.name} <span class="num muted">{fmt(c.time_ms / 1000)}</span></button>
+        {/each}
+        {#if ideas.length > 1}<button class="ghost" onclick={() => change([...cues, ...ideas])}>Set all {ideas.length}</button>{/if}
+      </section>
+    {/if}
+
     <section aria-label="Memory points" class="points">
       <button onclick={() => memory()}><Plus size={16} /> Memory point <kbd>M</kbd></button>
       <button onclick={() => memory(true)}><Repeat size={16} /> Loop of {loopName(length)} {length > 1 ? 'beats' : 'beat'}{#if !chosen}{' '}<kbd>L</kbd>{/if}</button>
@@ -318,7 +344,7 @@
       {/each}
     </section>
 
-    {#if cues.length}<p class="muted later">Saved in Cratewise. The USB stick doesn't carry cues yet; that comes next.</p>{/if}
+    {#if cues.length}<p class="muted later">Saved in Cratewise. They go onto the USB stick if “With cues” is ticked there.</p>{/if}
 
     {#if chosen}
       {@const c = chosen}
@@ -404,10 +430,10 @@
   .whole {
     position: relative;
   }
-  .whole i {
+  .whole > i {
     position: absolute;
     top: -4px;
-    bottom: 0;
+    height: 56px;
     width: 3px;
     margin-left: -1px;
     border-radius: var(--radius-sm);
@@ -502,6 +528,10 @@
     flex-wrap: wrap;
     gap: var(--s-3);
   }
+  .idea {
+    border-style: dashed;
+  }
+  .idea i,
   .point i {
     width: 10px;
     height: 10px;

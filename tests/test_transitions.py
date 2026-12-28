@@ -51,6 +51,32 @@ def test_cues_named_outro_and_intro_decide() -> None:
     assert plan(side(cue_s=280), side(), 16)["bars"] == 8  # no more than what's left
 
 
+def part(kind: str, start_s: float, bass: bool) -> dict[str, Any]:
+    return {"kind": kind, "start_ms": round(start_s * 1000), "bass": bass}
+
+
+def test_the_parts_of_the_songs_decide() -> None:
+    # The first song's bass stops at 240 s, the second one's starts at 64 s: both fall on the
+    # middle of the blend, where the bass changes over.
+    out = transitions.turn_out([part("drop", 100, True), part("outro", 240, False)])
+    into = transitions.turn_in([part("intro", 0, False), part("groove", 64, True)])
+    p = plan(side(turn=out), side(126, turn=into), 16)
+    assert p["a"]["by"] == p["b"]["by"] == "part"
+    assert p["a"]["at_s"] == 240 - 16
+    assert p["b"]["at_s"] == pytest.approx(64 - 16, abs=2)  # the nearest bar
+    # Bass in the outro and in the intro: from where the outro starts, to where the intro ends.
+    out = transitions.turn_out([part("drop", 100, True), part("outro", 240, True)])
+    into = transitions.turn_in([part("intro", 0, True), part("groove", 64, True)])
+    p = plan(side(turn=out), side(turn=into), 16)
+    assert (p["a"]["at_s"], p["b"]["at_s"]) == (240, 64 - 32)
+    # A cue of the user is stronger, and a short intro is played from its beginning.
+    p = plan(side(turn=out, cue_s=200), side(turn=(8, 0.5)), 16)
+    assert (p["a"]["at_s"], p["a"]["by"], p["b"]["at_s"], p["b"]["by"]) == (200, "cue", 0, "grid")
+    assert transitions.turn_out([part("drop", 0, True)]) is None
+    assert transitions.turn_in([part("groove", 0, True), part("break", 9, False)]) is None
+    assert transitions.turn_in([]) is None and transitions.turn_out([]) is None
+
+
 def test_shifts_stay_inside_the_song() -> None:
     p = plan(side(), side(), 16, shift_a=-8, shift_b=8)
     assert p["a"]["at_s"] == 300 - 32 - 16 and p["b"]["at_s"] == 16

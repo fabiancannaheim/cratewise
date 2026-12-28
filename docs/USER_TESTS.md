@@ -107,3 +107,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     are bad although they aren't marked? Is a marked one fine? Try "Another song here" and "Find a bridge".
 31. **Hear the transitions.** In "Build a set", or in one of your own playlists behind "…". Do the kicks lie on each other with your real songs?
     Is 16 bars a good start? Do the moments where it goes over make sense, and does it use your "Outro" and "Intro" cues?
+32. **The parts of a song.** Open "Set cues" for five songs you know well. Are the breaks and drops under the waveform where you'd put them?
+    Which song is wrong, and what is it really? Do the suggested cues help? Then "Hear the transitions": do they sound better than before?

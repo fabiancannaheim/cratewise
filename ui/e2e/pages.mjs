@@ -61,6 +61,7 @@ export const PAGES = {
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
+  parts: { hash: 'library', ready: (page) => openParts(page) },
   friends: { hash: 'friends' },
   friend: { hash: 'friend?id=1', ready: (page) => page.getByRole('table').getByRole('row').nth(3).waitFor() },
   shopping: { hash: 'shopping', ready: (page) => page.getByRole('list', { name: 'To get' }).waitFor() },
@@ -243,6 +244,16 @@ export async function openAlbum(page) {
   await page.locator('#search').fill('Night Ferry')
   await page.getByRole('region', { name: 'Track' }).getByRole('link', { name: 'Night Ferry' }).click()
   await page.getByRole('heading', { level: 1, name: 'Night Ferry' }).waitFor()
+}
+
+/** The cue page of the song that is long enough to have parts, without cues. @param {Page} page */
+async function openParts(page) {
+  await page.evaluate(async () => {
+    const id = (await (await fetch('/api/tracks?q=Wisłą')).json()).items[0].id
+    await fetch(`/api/tracks/${id}/cues`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Cratewise': '1' }, body: '{"cues":[]}' })
+    location.hash = `/cues?of=${id}`
+  })
+  await page.getByRole('group', { name: 'Parts of the song' }).waitFor({ timeout: 30000 })
 }
 
 /** The cue page of the first song, with a hot cue A. @param {Page} page */

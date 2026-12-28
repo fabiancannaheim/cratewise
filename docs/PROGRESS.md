@@ -124,7 +124,8 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M36 Build a set | ◐ built (D-077); waits for USER_TESTS 30 |
 | M37 Hear the transitions | ◐ built (D-078); waits for USER_TESTS 31 |
 | M38 Sets page | ☐ planned (docs/PLAN_SETS.md); needs a stick after a longer DJ session |
-| S1–S7 Deeper into the sound wave | ideas (docs/PLAN_SOUND.md, D-079); the user chooses |
+| S1 Parts of a song | ◐ on the cue page and in the transitions (D-082); waits for USER_TESTS 32; library filters still open |
+| S2–S7 Deeper into the sound wave | ideas (docs/PLAN_SOUND.md, D-079); the user chooses |
 | M21 Upgrade loop | ☐ |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 
@@ -428,3 +429,5 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   reading the code found seven more places where a late answer could act on the wrong thing (Issues, Tidy folders, playlists,
   genres, duplicates, set). Transitions get ready in the background. With 50,100 made-up songs the Library is ready in 2.7 s
   (before 14 s). Next: S1 or S3 of docs/PLAN_SOUND.md (the user chooses), M38 needs a stick after a DJ session.
+- 2026-12-28: S1, first half (D-082): `core/parts.py` finds intro, groove, break, build-up, drop and outro. Shown under the waveform
+  in "Set cues" with suggested hot cues, and used by "Hear the transitions". Next: parts for the whole library, if the user wants the filters.
