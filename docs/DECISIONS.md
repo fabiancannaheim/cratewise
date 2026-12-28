@@ -1538,3 +1538,14 @@ From the user's test: genres as tags, a 15-minute song and hot cues work on the 
 - **Cues belong to the song, not to a playlist** (the user asked). The stick has each song once with one set of cues, as Rekordbox does, so a player couldn't show
   others for another playlist.
 - **Studio** says that it is for music one makes oneself; the user didn't see what it is for.
+
+## D-091: The key wheel, drawn anew (2026-12-28)
+
+The user wasn't satisfied with it. The song count filled the pieces up from the inside: half-filled, muddy pieces, with the edge running through the names.
+- **The rings are a colour wheel** and always look the same: major outside, minor inside, dark names on the full colours of the keys.
+- **How many songs a key has is told by 120 marks**, one every 6 degrees like on a record, outwards for major and inwards for minor. The length is in
+  proportion (before: the square root). A key without songs keeps five dots, so the circle stays closed.
+- **What mixes is what one sees:** a frame turns to the key under the pointer and holds the four that fit, the others step back. The middle
+  says the key, its songs and how many more songs mix with it.
+- **One stop for the Tab key** instead of 24; arrows go around the wheel and between the rings.
+- Checked: every name against its ground at 4.5 or more in both themes, musical names, small sizes, uneven numbers.

@@ -1308,3 +1308,25 @@ test('playlists: a song opens beside the list, its cues are set from there, and 
     await expect(songs.nth(1)).toBeFocused()
   }
 })
+
+test('key wheel: arrows go around it and between the rings, and Enter filters', async ({ page }) => {
+  await openLibrary(page)
+  await page.goto('/#/library')
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('button', { name: 'Any key' }).click()
+  const wheel = page.getByRole('group', { name: 'Camelot wheel' }).last()
+  const key = (name: string) => wheel.getByRole('button', { name: new RegExp(`^${name}, `) })
+  await expect(wheel.locator('[tabindex="0"]')).toHaveCount(1) // one stop for the Tab key
+  await key('12B').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(key('1B')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(key('1A')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(key('12A')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/key=12A/)
+  await expect(key('12A')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page).not.toHaveURL(/key=/)
+})

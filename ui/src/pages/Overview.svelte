@@ -275,7 +275,7 @@
       <section class="two keys">
         <div>
           <h2>Keys</h2>
-          <div class="wheel"><KeyWheel counts={byValue(f.key)} size={300} onpick={(key) => open({ key })} /></div>
+          <div class="wheel"><KeyWheel counts={byValue(f.key)} size={340} onpick={(key) => open({ key })} /></div>
         </div>
         <div class="stack">
           <div>

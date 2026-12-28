@@ -451,3 +451,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: on the stick, songs also have the wider genres as tags (D-089). Not yet tried on the player (test 39).
 - 2026-12-28: the user confirmed on the XDJ: genres as tags, a 15-minute song, hot cues (tests 28, 38, 39). From the same feedback (D-090): drops end,
   a song opens beside its playlist with its cues one click away, clearer words in the Studio. Waits for USER_TESTS 40 and 41.
+- 2026-12-28: new key wheel (D-091), wherever keys are shown: Overview, Library charts and filter, Genres.
