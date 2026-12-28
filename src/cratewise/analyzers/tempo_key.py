@@ -65,9 +65,11 @@ def magnitude(x: Signal, n_fft: int, hop: int) -> NDArray[np.float32]:
     )
     window = np.hanning(n_fft).astype(np.float32)
     out = np.empty((count, n_fft // 2 + 1), dtype=np.float32)
+    from scipy import fft as sfft  # slow to load; more than twice as fast as numpy's
+
     chunk = max(16, (1 << 20) // n_fft)  # ~1M samples per step
     for i in range(0, count, chunk):
-        out[i : i + chunk] = np.abs(np.fft.rfft(view[i : i + chunk] * window, axis=1))
+        out[i : i + chunk] = np.abs(sfft.rfft(view[i : i + chunk] * window, axis=1, workers=1))
     return out
 
 
