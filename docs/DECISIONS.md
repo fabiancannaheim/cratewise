@@ -1561,3 +1561,16 @@ The user wasn't satisfied with it. The song count filled the pieces up from the 
 - **Overview:** health, top genres and labels, growth and the two tempo and year charts read all tracks once instead of eight times. Measured with
   50,100 made-up songs: 2.7 s to 0.4 s, the same figures. "What was filled in": 1.5 s to 1.0 s. A genre or label written in several ways is
   shown the way most files write it.
+
+## D-093: The Overview comes alive (2026-12-28)
+Asked for by the user: "even more impressive and nice to explore. More animations, more complex color and light schemes".
+- **The library as a landscape** (`TempoLand.svelte`, drawn on a canvas without a library): tempo from left to right, energy from the calm front to
+  the intense back, height = songs (smoothed, and not in proportion: a big hill must not flatten the rest; the readout has the numbers). It
+  replaces the bars of tempo and energy. A genre family can shape it alone; a click or a drag opens those tempos in the Library.
+- **What moves means something:** every tempo sways at its own speed, so they drift apart and meet again; the song that plays is a light beating
+  in its tempo; the hill of a genre beats in the tempo most of its songs have.
+- **Charts answer each other:** the family under the pointer lights up in the rings, the tempo hills and the years.
+- **An exception, only on this page,** from "no glows" and "120 to 250 ms": light on the landscape, and charts that build themselves up once
+  (0.8 s, `--enter`, `lib/inview.ts`). Everything can be used while it moves. With reduced motion all of it is still.
+- **It rests when it can:** 30 pictures a second while nobody touches it, none when it isn't on the screen, and a button holds it still (remembered).
+- API: `tempo` in `stats/insights` ([genre, BPM, energy in ten steps, songs]) replaces `tempo_energy` and `tempo_genre`.

@@ -2,10 +2,22 @@
   // Where each kind of music sits in tempo: one hill per genre family, over the same BPM
   // axis. The hills show where a family's tracks are, not how many there are; the number at
   // the end does. A click opens those tracks.
-  import { familySlots, genreState, pathOf, seriesColor } from '../../lib/genres.svelte'
+  import { familyOf, familySlots, genreState, seriesColor } from '../../lib/genres.svelte'
   import { href } from '../../lib/router.svelte'
 
-  let { data, rows = 7 }: { data: [number, number, number][]; rows?: number } = $props()
+  let {
+    data,
+    rows = 7,
+    focus = null,
+    onfocus,
+  }: {
+    data: [number, number, number][]
+    rows?: number
+    /** The family another chart is pointing at, and the one this chart points at. */
+    focus?: number | null
+    onfocus?: (family: number | null) => void
+  } = $props()
+  const uid = $props.id()
 
   const SOFT = 1.6 // BPM: how far a track's tempo spreads
   let width = $state(0)
@@ -16,7 +28,7 @@
     const slots = familySlots(tree, genreState.byId)
     const out = new Map<number, { id: number; name: string; color: string; n: number; bpm: Map<number, number> }>()
     for (const [genre, bpm, n] of data) {
-      const f = pathOf(genre, genreState.byId).findLast((g) => (slots.get(g.id) ?? -1) >= 0)
+      const f = familyOf(genre, slots, genreState.byId)
       if (!f) continue
       const x = out.get(f.id) ?? { id: f.id, name: f.name, color: seriesColor(slots.get(f.id)!), n: 0, bpm: new Map() }
       x.n += n
@@ -53,17 +65,32 @@
 
 {#if families.length}
   <ul>
-    {#each families as f (f.id)}
-      <li>
-        <a href={href('library', { genre: f.id })} style:--c={f.color}>
+    {#each families as f, i (f.id)}
+      <li class={{ off: focus !== null && focus !== f.id }}>
+        <a
+          href={href('library', { genre: f.id })}
+          class={{ on: focus === f.id }}
+          style:--c={f.color}
+          style:--beat="{60 / (f.middle || 120)}s"
+          onpointerenter={() => onfocus?.(f.id)}
+          onpointerleave={() => onfocus?.(null)}
+        >
           <span class="clip name">{f.name}</span>
           <span class="hill" bind:clientWidth={width}>
             {#if width}
-              {@const d = hill(f.bpm, 46)}
-              <svg {width} height="46" aria-hidden="true">
-                {#each ticks as t (t)}<line x1={x(t)} x2={x(t)} y1="0" y2="46" />{/each}
-                <path class="fill" d="{d}L{width},46L0,46Z" />
-                <path class="edge" {d} />
+              {@const d = hill(f.bpm, 62)}
+              <svg {width} height="62" aria-hidden="true">
+                <defs>
+                  <linearGradient id="{uid}-{i}" x1="0" x2="0" y1="0" y2="1"><stop class="top" offset="0" /><stop class="foot" offset="1" /></linearGradient>
+                </defs>
+                {#each ticks as t (t)}<line x1={x(t)} x2={x(t)} y1="16" y2="62" />{/each}
+                <g class="in-up" style:--i={i * 6}>
+                  <g class="mass">
+                    <path class="ground" d="{d}L{width},62L0,62Z" />
+                    <path class="fill" d="{d}L{width},62L0,62Z" fill="url(#{uid}-{i})" />
+                    <path class="edge" {d} />
+                  </g>
+                </g>
               </svg>
             {/if}
           </span>
@@ -83,7 +110,7 @@
 <style>
   ul {
     margin: 0;
-    padding: 0;
+    padding: var(--s-6) 0 0; /* room for the top hill */
     list-style: none;
   }
   a,
@@ -94,6 +121,7 @@
     gap: 0 var(--s-5);
   }
   a {
+    grid-auto-rows: 40px;
     height: 40px;
     color: var(--text);
     text-decoration: none;
@@ -102,7 +130,41 @@
     line-height: 1.2;
   }
   .hill {
-    height: 46px;
+    height: 62px; /* higher than its row: the hills overlap */
+  }
+  li {
+    transition: opacity var(--slow) var(--ease);
+  }
+  .off {
+    opacity: 0.3;
+  }
+  .top {
+    stop-color: color-mix(in oklab, var(--c) 88%, white);
+    stop-opacity: 0.85;
+  }
+  .foot {
+    stop-color: var(--c);
+    stop-opacity: 0.08;
+  }
+  .ground {
+    fill: var(--bg);
+  }
+  .mass {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  /* The hill beats in the tempo most of its songs have. */
+  @media (prefers-reduced-motion: no-preference) {
+    a:hover .mass,
+    a:focus-visible .mass,
+    .on .mass {
+      animation: beat var(--beat) var(--ease) infinite;
+    }
+  }
+  @keyframes beat {
+    from {
+      transform: scaleY(1.14);
+    }
   }
   svg {
     display: block;
@@ -111,20 +173,11 @@
   line {
     stroke: var(--grid);
   }
-  .fill {
-    fill: var(--c);
-    fill-opacity: 0.3;
-    transition: fill-opacity var(--fast) var(--ease);
-  }
   .edge {
     fill: none;
     stroke: var(--c);
     stroke-width: 2;
     stroke-linejoin: round;
-  }
-  a:hover .fill,
-  a:focus-visible .fill {
-    fill-opacity: 0.75;
   }
   .num {
     text-align: right;

@@ -250,12 +250,11 @@ def test_stats_insights(client: TestClient, library: list[int]) -> None:
     assert s["added_by_month"] == [{"value": "2020-09", "n": 4}]
     # Every analyzed track once: by energy step, and by its strongest genre (0 = none).
     bpm = {b["value"]: b["n"] for b in client.get("/api/stats").json()["bpm"] if b["n"]}
-    for rows, at, n in ((s["tempo_energy"], 0, 2), (s["tempo_genre"], 1, 2)):
-        per: dict[int, int] = {}
-        for r in rows:
-            per[r[at]] = per.get(r[at], 0) + r[n]
-        assert per == bpm
-    assert all(step is None or 0 <= step <= 4 for _, step, _ in s["tempo_energy"])
+    per: dict[int, int] = {}
+    for _, tempo, _, n in s["tempo"]:
+        per[tempo] = per.get(tempo, 0) + n
+    assert per == bpm
+    assert all(step is None or 0 <= step <= 9 for _, _, step, _ in s["tempo"])
     assert sum(n for _, _, n in s["year_genre"]) == len(
         [t for t in client.get("/api/tracks").json()["items"] if t["year"] is not None]
     )

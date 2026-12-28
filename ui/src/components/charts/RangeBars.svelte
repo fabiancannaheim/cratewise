@@ -18,6 +18,7 @@
     color = () => 'var(--chart-now)',
     parts,
     thick,
+    leds = false,
     name = String,
     every = 10,
     ticks,
@@ -33,6 +34,8 @@
     parts?: (x: number) => { n: number; color: string }[]
     /** The widest a bar may get, in px. */
     thick?: number
+    /** Like the level lamps of a mixer: rows of lamps, and the peak above them. */
+    leds?: boolean
     /** How a value is written in the tooltip. */
     name?: (x: number) => string
     /** Axis label at every multiple of this. */
@@ -41,6 +44,7 @@
   } = $props()
 
   const AXIS = 18
+  const LAMP = 8 // a lamp and the gap above it
   let width = $state(0)
   let el: HTMLDivElement
   let hover = $state<number | null>(null)
@@ -51,7 +55,11 @@
   const band = $derived(data.length ? width / data.length : 0)
   const max = $derived(Math.max(1, ...data.map((d) => d.all)))
   // Square root: a few hundred tracks at 125 BPM must not flatten everything else.
-  const size = (n: number) => (n ? Math.max(2, Math.sqrt(n / max) * (plot - 6)) : 0)
+  const size = (n: number) => {
+    if (!n) return 0
+    if (leds) return Math.max(1, Math.round((Math.sqrt(n / max) * (plot - 18)) / LAMP)) * LAMP - 2 // whole lamps
+    return Math.max(2, Math.sqrt(n / max) * (plot - 6))
+  }
   const gap = $derived(band > 7 ? 2 : band > 3 ? 1 : 0)
   const bar = $derived(Math.min(thick ?? (mirror ? 7 : 26), Math.max(1, band - gap)))
   const range = $derived.by(() => {
@@ -145,9 +153,10 @@
       {#each data as d, i (d.x)}
         {@const all = rect(i, d.all)}
         {@const now = rect(i, Math.min(d.now, d.all))}
-        <rect class="all" x={all.x} y={all.y} width={all.w} height={all.h} rx={Math.min(3, bar / 2)} />
+        <rect class={['all', mirror ? 'in-mid' : 'in-up']} style:--i={i} x={all.x} y={all.y} width={all.w} height={all.h} rx={Math.min(3, bar / 2)} />
         <rect
-          class={['now', { off: !inside(d.x), hot: shown === i }]}
+          style:--i={i}
+          class={['now', mirror ? 'in-mid' : 'in-up', { off: !inside(d.x), hot: shown === i }]}
           x={now.x}
           y={now.y}
           width={now.w}
@@ -157,9 +166,10 @@
         />
         {#if parts && shown !== i}
           {#each layers(i) as p, k (k)}
-            <rect class={{ off: !inside(d.x) }} x={now.x} y={p.y} width={now.w} height={p.h} rx={Math.min(3, bar / 2)} style:fill={p.color} />
+            <rect class={['part', mirror ? 'in-mid' : 'in-up', { off: !inside(d.x) }]} style:--i={i} x={now.x} y={p.y} width={now.w} height={p.h} rx={Math.min(3, bar / 2)} style:fill={p.color} />
           {/each}
         {/if}
+        {#if leds && d.now}<rect class="cap in-fade" style:--i={i + 24} x={now.x} y={now.y - 2 * LAMP} width={now.w} height={LAMP - 2} rx="1" style:fill={color(d.x)} />{/if}
         {#if d.x % every === 0 && (ticks || ((i + 0.5) * band > 12 && (i + 0.5) * band < width - 12))}
           <text
             x={ticks && i === 0 ? 0 : ticks && i === data.length - 1 ? width : (i + 0.5) * band}
@@ -167,6 +177,7 @@
             style:text-anchor={ticks && i === 0 ? 'start' : ticks && i === data.length - 1 ? 'end' : undefined}>{ticks ? ticks(d.x) : d.x}</text>
         {/if}
       {/each}
+      {#if leds}<path class="gaps" d={Array.from({ length: Math.floor(plot / LAMP) }, (_, k) => `M0,${plot - 7 - k * LAMP}H${width}`).join('')} />{/if}
     </svg>
     {#if shown !== null && data[shown]}
       {@const d = data[shown]}
@@ -204,6 +215,13 @@
       height var(--slow) var(--ease),
       y var(--slow) var(--ease),
       opacity var(--fast);
+  }
+  .part {
+    transition: fill var(--slow) var(--ease);
+  }
+  .gaps {
+    stroke: var(--bg);
+    stroke-width: 2;
   }
   .off {
     opacity: 0.28;
