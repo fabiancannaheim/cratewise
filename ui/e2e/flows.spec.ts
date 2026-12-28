@@ -1061,7 +1061,7 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   await expect(page.getByText('never in this set').first()).toBeVisible()
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect.poll(names).toEqual(swapped)
-  await page.getByRole('button', { name: `More for ${swapped[3]}`, exact: true }).click()
+  await set.locator('.song').nth(3).getByRole('button', { name: /^More for/ }).click() // two songs can share a title
   await page.getByRole('menuitem', { name: 'Play it first' }).click()
   await expect.poll(async () => (await names())[0]).toBe(swapped[3])
 
