@@ -143,3 +143,8 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
 
 - **a) One menu item "Studio" (chosen).** First "My track against references", later the arrangement map, versions and loops.
 - b) Hidden under Playlists or only in Ctrl+K. A shorter menu, but nobody would find it.
+
+## 24. How does Cratewise know which files are versions of one track?
+
+- **a) By their names (chosen).** "Night Bus v3", "Night Bus final 2" and "Night Bus 2026-12-01" are one track.
+- b) By listening to all of them. Works with any names, but takes a few seconds per file for the whole folder.

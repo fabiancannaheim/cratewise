@@ -1,6 +1,7 @@
 // The things a DJ does all the time, on the demo library. These change Cratewise's data
 // and move demo files, so they run one after another on their own copy.
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
@@ -920,6 +921,78 @@ test('studio: my track from a file against two references, switched by ear', asy
   await page.getByRole('button', { name: 'Take out Hollow Bloom' }).click()
   await expect(page.getByText('Your reference', { exact: true })).toBeVisible({ timeout: 30000 })
 })
+
+test('versions: bounces are found, compared, heard in step, and notes stay', async ({ page }, info) => {
+  // Notes left over from an earlier run.
+  for (const n of await (await page.request.get('/api/versions/notes?song=night%20bus')).json()) await page.request.delete(`/api/versions/notes/${n.id}`, { headers: { 'X-Cratewise': '1' } })
+  // Real bounces: the second one is quieter and has a longer start.
+  const folder = info.outputPath('Bounces é')
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'Night Bus v1.wav'), bounce(0, 1))
+  writeFileSync(join(folder, 'Night Bus v2.wav'), bounce(8, 0.5))
+  utimesSync(join(folder, 'Night Bus v1.wav'), 1_700_000_000, 1_700_000_000)
+  await page.goto('/#/studio')
+  await page.getByRole('button', { name: 'Its versions' }).click()
+  await page.getByRole('button', { name: /^(Choose the folder of my bounces|Change)…/ }).click() // kept from an earlier run
+  await page.getByRole('dialog').getByLabel('Folder').fill(folder)
+  await page.getByRole('button', { name: 'Show my tracks' }).click()
+  const track = page.getByRole('button', { name: /^Night Bus 2 versions/ })
+  await track.click()
+  const changed = page.getByRole('region', { name: 'What changed' })
+  await expect(changed.getByRole('button', { name: /8\.0 seconds\)? added/ })).toBeVisible({ timeout: 45000 })
+  await expect(changed.getByText(/6\.\d dB quieter than before/)).toBeVisible()
+  await changed.getByRole('button', { name: /added/ }).click()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await page.keyboard.press('2')
+  await expect(page.getByRole('group', { name: 'Which version you hear' }).getByRole('button', { name: 'Older' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  // A note, ticked, removed and brought back.
+  await page.getByRole('textbox', { name: 'Note at this moment' }).fill('Kick too loud')
+  await page.keyboard.press('Enter')
+  await expect(track).toHaveAccessibleName(/1 open note$/)
+  await page.getByRole('checkbox', { name: 'Done: Kick too loud' }).check()
+  await expect(track).not.toHaveAccessibleName(/open note/)
+  await page.getByRole('button', { name: 'Remove note: Kick too loud' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.reload()
+  await track.click()
+  await expect(page.getByRole('checkbox', { name: 'Done: Kick too loud' })).toBeChecked()
+  // The other way round.
+  await expect(changed).toBeVisible({ timeout: 45000 })
+  await page.getByRole('combobox', { name: 'Newer version' }).click()
+  await page.getByRole('option', { name: /v1/ }).click()
+  await expect(changed.getByRole('button', { name: /taken out/ })).toBeVisible({ timeout: 45000 })
+})
+
+/** 40 seconds of kicks and random hits as WAV; `more` seconds of other hits come first. */
+function bounce(more: number, level: number): Buffer {
+  const rate = 22050
+  const part = (seconds: number, seed: number) => {
+    const x = new Float32Array(seconds * rate)
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+    for (let k = 0; k < seconds * 10; k++) {
+      const [from, hz, loud] = [Math.floor(random() * (x.length - rate / 2)), 60 + random() ** 2 * 5000, 0.05 + random() * 0.12]
+      for (let i = 0; i < rate / 2; i++) x[from + i] += loud * Math.sin((2 * Math.PI * hz * i) / rate) * Math.exp((-i / rate) * 9)
+    }
+    return x
+  }
+  const x = [...(more ? part(more, 77) : []), ...part(40, 5)]
+  const out = Buffer.alloc(44 + x.length * 2)
+  out.write('RIFF', 0)
+  out.writeUInt32LE(36 + x.length * 2, 4)
+  out.write('WAVEfmt ', 8)
+  out.writeUInt32LE(16, 16)
+  out.writeUInt16LE(1, 20)
+  out.writeUInt16LE(1, 22)
+  out.writeUInt32LE(rate, 24)
+  out.writeUInt32LE(rate * 2, 28)
+  out.writeUInt16LE(2, 32)
+  out.writeUInt16LE(16, 34)
+  out.write('data', 36)
+  out.writeUInt32LE(x.length * 2, 40)
+  x.forEach((s, i) => out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, s * level)) * 32767), 44 + i * 2))
+  return out
+}
 
 test('build a set: settings, keep, swap, never, undo, save', async ({ page }) => {
   await page.goto('/#/playlists')

@@ -335,3 +335,6 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
 
 **0021_compare (M35 F6):** `friend_compares` (last result per friend), `friend_matches` (each of their songs: owned, owned_edit,
 uncertain, missing), `friend_only_mine`, `wishlist` (songs to get; `removed_at` keeps a removed one a day for Undo).
+
+**0023_studio_notes (S4, D-086):** `studio_notes`: notes at a moment of an own track. `song` is the name its versions share, `version` the file it was
+written on, `at_ms` the moment in that file, `done`.

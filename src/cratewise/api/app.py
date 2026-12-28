@@ -28,6 +28,7 @@ from cratewise.api.routes import (
     transitions,
     usb,
     values,
+    versions,
 )
 from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
@@ -183,6 +184,7 @@ def create_app(
     app.include_router(sets.router)
     app.include_router(transitions.router)
     app.include_router(reference.router)
+    app.include_router(versions.router)
     app.include_router(friends.share_router)
     app.include_router(friends.wish_router)
 

@@ -115,3 +115,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     with the keys 1 to 4. Do you hear what the sentences under "What differs" say? Is something obvious missing?
 35. **A loop for the studio.** Set cues → choose a cue → Loop 16 beats → "Save loop as WAV…" → a folder of samples. Drag it into Ableton Live. Does it
     run in time and without a click when it repeats? Is the name useful in Live's browser?
+36. **Versions of a track.** Studio → "Its versions" → the folder with your bounces → a track with two or more. Are the right files together? Is
+    what it says about the changes true, and does switching with 1 and 2 stay in step? Write a note and look at it after your next bounce.

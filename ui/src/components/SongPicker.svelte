@@ -10,7 +10,7 @@
   import Loading from './Loading.svelte'
   import PlayCover from './PlayCover.svelte'
 
-  let { title, start, onpick, onclose }: { title: string; start: 'library' | 'file'; onpick: (s: Song) => void; onclose: () => void } = $props()
+  let { title, start, only, onpick, onclose }: { title: string; start: 'library' | 'file'; only?: 'file'; onpick: (s: Song) => void; onclose: () => void } = $props()
 
   let from = $state(untrack(() => start))
   let query = $state('')
@@ -46,10 +46,10 @@
 </script>
 
 <Dialog {title} width="42rem" {onclose}>
-  <div class="seg" role="group" aria-label="Where the song is">
+  {#if !only}<div class="seg" role="group" aria-label="Where the song is">
     <button aria-pressed={from === 'file'} onclick={() => (from = 'file')}>A file</button>
     <button aria-pressed={from === 'library'} onclick={() => (from = 'library')}>My library</button>
-  </div>
+  </div>{/if}
   {#if from === 'library'}
     <!-- svelte-ignore a11y_autofocus -->
     <input type="search" placeholder="Title or artist" aria-label="Search the library" bind:value={query} data-autofocus autofocus />

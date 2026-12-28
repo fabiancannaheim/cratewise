@@ -439,3 +439,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: S6, "Save loop as WAV" in "Set cues" (D-085). Waits for USER_TESTS 35.
 - 2026-12-28: fixed: a shared file that another program had open for a moment (kDrive, a virus scanner) made Cratewise say that the
   folder can't be reached, and it tried again only ten minutes later. It waits up to 3 seconds now.
+- 2026-12-28: S4, "Its versions" in the Studio (D-086), migration 0023. Waits for USER_TESTS 36. Next: S5 (find by sound).

@@ -1481,3 +1481,18 @@ references, then S5. Stems only after a trial.
 - Tempo, key, length and place are in the file name. No tags are written.
 - **Never overwrites** (a number is added) **and never writes into a library folder:** the next scan would take the loop for a song.
 - The page says that using it in a release needs permission. It doesn't check that.
+
+## D-086 Versions of own tracks (S4, 2026-12-28)
+
+- **In the Studio, as "Its versions"** beside "References". A folder of bounces is chosen once; audio files are only read, project files
+  never opened, Ableton's sample and backup folders left out.
+- **Versions belong together by name:** "v3", "final", dates, "(2)" and the like don't count. "Idea 12" and "Idea 13" stay apart. A name that
+  says nothing ("final.wav") takes the folder's. Any other file can be chosen by hand.
+- **Lined up piece by piece** (`core/versions.py`): hits and levels in bass, mids and highs, 100 times a second; the way through all possible
+  shifts that fits best. So eight added bars are said as such, and what follows is still compared with its counterpart.
+- **Measured** on made-up versions of songs from the test copy (quieter, bars added, bars taken out, later start with 3 dB more bass in one
+  part, limiter): with the final settings no fault in 60 cases. Bars from another song: no fault in 10. With another passage mixed over the
+  whole song, 3 of 12 had parts called "different"; none was put in a wrong place. Real bounces of a producer haven't been tried yet.
+- Limits: where the same loop goes on, the exact place of added bars can't be known. Changes under 1.5 dB or 3 seconds aren't listed.
+- **Notes** are in Cratewise's database (migration 0023), under the track's name, so they stay for the next bounce.
+- Both players of the Studio share one (`lib/together.svelte.ts`).
