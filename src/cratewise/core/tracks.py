@@ -20,7 +20,7 @@ LIST_COLUMNS = (
     "sample_rate", "bit_depth", "duration_s", "artist", "title", "mix", "album",
     "label", "year", "genre_tag", "genre_names", "tag_bpm", "tag_key", "has_artwork", "bpm",
     "key_camelot", "energy", "lufs", "quality_verdict", "cutoff_hz",
-    "intro_bars", "bass_in_bars", "breaks", "outro_bars",
+    "intro_bars", "bass_in_bars", "breaks", "outro_bars", "kick_hz", "kick_ms",
 )  # fmt: skip
 
 # User-facing sort name -> SQL expression. Text sorts ignore case.
@@ -66,6 +66,8 @@ DIMENSION_SQL: dict[str, str] = {
     "length": "(t.duration_s / 60.0)",
     "breaks": "t.breaks",
     "intro": "t.intro_bars",
+    "kick": "t.kick_hz",
+    "kick_length": "t.kick_ms",
     "sound_x": "t.sound_x",
     "sound_y": "t.sound_y",
     **{
@@ -281,14 +283,16 @@ def _order(query: TrackQuery) -> str:
 
 
 def parts_known(conn: sqlite3.Connection) -> dict[str, int]:
-    """In how many songs the parts were looked for (S1), by the way it is done now."""
-    from cratewise.core import parts  # numpy: not needed to start the program
+    """In how many songs the parts (S1) and the kick were looked for, by the way it is done now."""
+    from cratewise.core import kick, parts  # numpy: not needed to start the program
 
     songs, done = conn.execute(
         "SELECT count(*), count(r.track_id) FROM tracks t LEFT JOIN analysis_runs r"
         " ON r.track_id = t.id AND r.analyzer = 'parts' AND r.version = ?"
+        "   AND EXISTS (SELECT 1 FROM analysis_runs k WHERE k.track_id = t.id"
+        "     AND k.analyzer = 'kick' AND k.version = ?)"
         " WHERE t.status = 'present'",
-        (parts.VERSION,),
+        (parts.VERSION, kick.VERSION),
     ).fetchone()
     return {"songs": int(songs), "done": int(done)}
 

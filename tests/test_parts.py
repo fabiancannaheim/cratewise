@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from cratewise.analyzers.song_parts import SongParts
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
-from cratewise.core import arrangement, parts
+from cratewise.core import arrangement, kick, parts
 from cratewise.core.audio import Signal
 from cratewise.core.tracks import TrackQuery, parts_known, search_tracks
 from cratewise.db import open_database
@@ -190,6 +190,11 @@ def test_filters(paths: AppPaths) -> None:
             " VALUES (?, 'parts', ?, 'ok', 'x')",
             (tid, parts.VERSION),
         )
+        conn.execute(
+            "INSERT INTO analysis_runs (track_id, analyzer, version, status, ran_at)"
+            " VALUES (?, 'kick', ?, 'ok', 'x')",
+            (tid, kick.VERSION),
+        )
     insert_track(conn, 1, Path("unread.mp3"), title="unread")
     conn.commit()
 
@@ -204,7 +209,9 @@ def test_filters(paths: AppPaths) -> None:
     assert parts_known(conn) == {"songs": 4, "done": 3}
     conn.execute("UPDATE analysis_runs SET version = version - 1 WHERE track_id = ?", (tid,))
     assert parts_known(conn) == {"songs": 4, "done": 2}  # read by the older way
-    conn.execute("UPDATE analysis_runs SET version = ?", (parts.VERSION,))
+    conn.execute("UPDATE analysis_runs SET version = ? WHERE analyzer = 'parts'", (parts.VERSION,))
+    assert parts_known(conn) == {"songs": 4, "done": 2}  # the kick is still missing
+    conn.execute("UPDATE analysis_runs SET version = ? WHERE analyzer = 'kick'", (kick.VERSION,))
     order = [t["title"] for t in search_tracks(conn, TrackQuery(sort="intro", desc=True))[0]]
     assert order == ["long", "mix", "short", "unread"]
     conn.close()

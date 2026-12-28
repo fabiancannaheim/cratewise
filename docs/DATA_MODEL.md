@@ -93,6 +93,7 @@ One row per **audio file** (not per song). Duplicates are separate rows, linked 
 | peak_db | REAL | sample peak in dBFS (migration 0003; was `true_peak_db`) |
 | energy | REAL | 0–1, see ANALYSIS.md |
 | intro_bars, bass_in_bars, breaks, outro_bars | INTEGER | how the song is built (0022), see ANALYSIS.md, parts |
+| kick_hz, kick_ms | REAL | tone and length of the kick (0028), NULL = not read or not sure |
 | — quality — | | |
 | cutoff_hz | INTEGER | estimated effective bandwidth |
 | quality_verdict | TEXT | `ok`, `fake_lossless`, `low_bitrate`, `suspicious`, `unknown` |

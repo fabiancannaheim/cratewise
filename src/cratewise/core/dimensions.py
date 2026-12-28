@@ -47,6 +47,8 @@ ALL: dict[str, Dimension] = {
         Dimension("length", "Length", "short", "long", "facts", 0.25, 0, "min", False),
         Dimension("breaks", "Breaks", "none", "many", "facts", 1, -0.5, "", False),
         Dimension("intro", "Intro", "short", "long", "facts", 8, -4, "bars", False),
+        Dimension("kick", "Kick tone", "deep", "high", "facts", 1, -0.5, "Hz", False),
+        Dimension("kick_length", "Kick length", "short", "long", "facts", 20, 0, "ms", False),
         *(
             Dimension(t.key, t.name, t.low, t.high, group, 0.05, models=t.models)
             for group, some in (("feel", traits.FEEL), ("sound", traits.SOUND))

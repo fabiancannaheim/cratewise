@@ -9,13 +9,13 @@ from typing import Any
 
 import numpy as np
 
-from cratewise.core import parts
+from cratewise.core import kick, parts
 from cratewise.core.audio import DecodedAudio, decode
 from cratewise.core.keep import kept
 from cratewise.core.usb import grid
 from cratewise.paths import long_path
 
-VERSION = 2
+VERSION = 3
 KEPT = 400
 
 
@@ -40,13 +40,17 @@ def of_audio(audio: DecodedAudio, bpm: float | None) -> dict[str, Any]:
     found = grid.find(x, rate, bpm or tempo(audio))
     out: dict[str, Any] = {
         "bpm": None, "bars": [], "parts": [], "seconds": round(audio.seconds, 1),
-        "capped": audio.capped,
+        "capped": audio.capped, "kick": None,
     }  # fmt: skip
     if found is None or found.confidence < parts.SURE:
         return out
     beats = [(round(b.time_s * 1000), b.beat_in_bar) for b in found.beats(audio.seconds)]
     song, strength = parts.with_bars(x, rate, beats)
-    return {**out, "bpm": round(found.bpm, 2), "bars": strength, "parts": song}
+    k = kick.measure(x, rate, [b / 1000 for b, _ in beats])
+    return {
+        **out, "bpm": round(found.bpm, 2), "bars": strength, "parts": song,
+        "kick": k and {"hz": k.hz, "ms": k.ms, "note": kick.note(k.hz)},
+    }  # fmt: skip
 
 
 def of_file(path: Path, bpm: float | None, keep: Path) -> dict[str, Any]:

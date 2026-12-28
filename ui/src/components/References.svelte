@@ -35,6 +35,7 @@
 
   const built = $derived(songs.map((s, i) => ({ name: i ? s.title : 'My track', built: studio.built[i]?.built ?? null, error: studio.built[i]?.error })))
   const known = $derived(built.some((b) => b.built?.parts.length))
+  const kicks = $derived(built.some((b) => b.built?.kick))
   async function copy() {
     try {
       await navigator.clipboard.writeText(asText(built))
@@ -136,6 +137,19 @@
       </section>
 
       <div class="tables">
+        {#if kicks}
+          <table class="plain" aria-label="Kick">
+            <thead><tr><th>Kick</th><th>Tone</th><th class="n">Length</th></tr></thead>
+            <tbody>
+              {#each built as b, i (i)}
+                <tr><th scope="row">{b.name}</th>
+                  {#if b.built?.kick}<td>around {f.note(b.built.kick.hz)} <span class="muted num">{num(b.built.kick.hz)} Hz</span></td><td class="n">{whole(b.built.kick.ms)} <span class="muted">ms</span></td>
+                  {:else}<td colspan="2" class="muted">{b.built || b.error ? 'not clear enough to tell' : 'listening…'}</td>{/if}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
         <table class="plain" aria-label="Loudness">
           <thead><tr><th>Loudness</th><th class="n">My track</th><th class="n">{one ? 'Reference' : 'References'}</th><th>Difference</th></tr></thead>
           <tbody>

@@ -130,6 +130,7 @@ def test_builtin_plugins() -> None:
         "waveform",
         "club",
         "parts",
+        "kick",
     }
 
 

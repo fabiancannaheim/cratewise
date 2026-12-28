@@ -245,7 +245,10 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         force=bool(params.get("force")),
         workers=cfg.analysis.workers,
         options=options,
-        also=[name for name in ("club", "parts", "moments") if params.get(name)],
+        also=[
+            *(name for name in ("club", "parts", "moments") if params.get(name)),
+            *(["kick"] if params.get("parts") else []),  # both need the beats of the whole song
+        ],
     )
     out = res.to_dict()
     if any(a.name == "tempo_key" for a in analyzers):
