@@ -22,7 +22,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from itertools import pairwise
 from typing import Any
 
@@ -128,7 +128,7 @@ class LibTrack:
     is_lossless: int | None
     bitrate_kbps: int | None
     path: str
-    quality: float
+    file: Candidate
     title_n: str
     main: frozenset[str]
     all: frozenset[str]
@@ -141,6 +141,17 @@ class LibTrack:
     has_artwork: int | None = None
     # ISRCs found online (MusicBrainz, M12): a recording can have several
     isrcs: frozenset[str] = frozenset()
+
+    @cached_property
+    def quality(self) -> float:
+        """Only asked of the few songs that match: for all of them it would take seconds."""
+        return score_track(self.file)[0]
+
+    @property
+    def rank(self) -> tuple[float, int]:
+        """The best first. Of two equally good files always the same one, also after a restart:
+        it decides what goes onto the USB stick."""
+        return -self.quality, self.id
 
     def public(self) -> dict[str, Any]:
         return {
@@ -214,7 +225,7 @@ def _lib_track(row: sqlite3.Row, isrcs: frozenset[str]) -> LibTrack:
         id=cand.id, artist=cand.artist or "", title=cand.title or "", mix=cand.mix,
         duration_s=cand.duration_s, isrc=isrc, ext=cand.ext or "",
         is_lossless=cand.is_lossless, bitrate_kbps=cand.bitrate_kbps, path=cand.path,
-        quality=score_track(cand)[0], title_n=normalize_title(title),
+        file=cand, title_n=normalize_title(title),
         main=_without_remixers(main, version), all=_without_remixers(every, version),
         mix_n=normalize_mix(mix), version=version, bpm=bpm, key_camelot=key,
         energy=energy, has_artwork=cand.has_artwork, isrcs=isrcs,
@@ -424,7 +435,7 @@ def match_item(
         if known is not None:
             known.add(t.id)
         better = _RANK[status] < _RANK[best.status] or (
-            status == best.status and best.track is not None and t.quality > best.track.quality
+            status == best.status and best.track is not None and t.rank < best.track.rank
         )
         if better:
             if best.track is not None:
@@ -434,7 +445,7 @@ def match_item(
             others.append((t, status))
     # One entry per version (duplicates of a file: show the best copy only).
     seen = {(best.track.title_n, best.track.mix_n)} if best.track else set()
-    for t, rel in sorted(others, key=lambda o: -o[0].quality):
+    for t, rel in sorted(others, key=lambda o: o[0].rank):
         if (t.title_n, t.mix_n) not in seen and len(best.others) < MAX_OTHERS:
             seen.add((t.title_n, t.mix_n))
             best.others.append((t, rel))

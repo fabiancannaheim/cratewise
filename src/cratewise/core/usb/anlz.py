@@ -23,7 +23,6 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.signal import butter, sosfilt
 
 DETAIL_PER_S = 150  # PWV3 / PWV5 columns per second (half frames of 1/75 s)
 
@@ -239,6 +238,8 @@ def bands(samples: NDArray[np.float32], rate: int, n: int) -> Bands:
     if n <= 0:
         raise ValueError("no columns")
     x = np.asarray(samples, dtype=np.float32)
+    from scipy.signal import butter, sosfilt  # over a second to load: not when the app starts
+
     low_f = sosfilt(butter(2, 200, "lowpass", fs=rate, output="sos"), x)
     high_f = sosfilt(butter(2, 2500, "highpass", fs=rate, output="sos"), x)
     mid_f = x - low_f - high_f

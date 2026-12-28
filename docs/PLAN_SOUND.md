@@ -45,6 +45,11 @@ and loudness; the page shows what changed (level, length, bands). Notes at a mom
 - Tone of the bass and kick: root note and length of the kick, which songs go together in the low end.
 - Vocals: where someone sings, so that M37 can warn when two voices meet. This closes the gap the set builder is honest about.
 
+  Trial, 2026-12-28 (nothing built): the voice model that is already there, every 2 seconds over 42 whole files of the test copy. It answers in
+  solid blocks, not at random. In 21 dubs and instrumentals, 11 had no voice at all and 5 had it in 7 % or more of the time; in 21 songs
+  with "vocal" or "feat." in the name, 9 had it in 8 % or more, 6 in 1 % or less. File names don't say where someone sings, so this is no accuracy. Next: the user
+  marks the vocals in five songs; only if that fits, it becomes a lane in "Set cues" and a warning in the set builder.
+
 ## S6 Loops and samples for the studio
 
 Built (D-085).

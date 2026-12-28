@@ -165,6 +165,25 @@ def test_better_copy_is_preferred_and_duplicates_not_listed(conn: Any) -> None:
     assert m["others"] == []  # the MP3 is the same version: a duplicate, not a hint
 
 
+def test_of_equally_good_files_always_the_same(conn: Any) -> None:
+    """The candidates come from sets, whose order changes with every start of the program."""
+    idx = pm.build_index(conn)
+    spec: dict[str, Any] = {"mix": None, "duration_s": 300.0, "ext": "flac", "is_lossless": 1}
+    root_id, folder = conn.execute("SELECT id, path FROM library_roots").fetchone()
+    ids = [
+        insert_track(conn, root_id, write_file(Path(folder) / f"{n}.flac", n.encode()),
+                     root=Path(folder), artist="Robag", title=title, **spec)
+        for n, title in (("one", "Wruhme Song A"), ("two", "Wruhme Song B"))
+    ]  # fmt: skip
+    idx = pm.build_index(conn, idx)
+    want = pm.want_of({"title": "Wruhme Song C", "artist": "Robag"})
+    for turned in (False, True):
+        idx.by_artist["robag"].sort(key=lambda t: t.id, reverse=turned)
+        found = pm.match_item(want, idx, {})
+        assert found.track is not None
+        assert (found.status, found.track.id) == ("uncertain", min(ids))
+
+
 def test_decisions_win_and_can_be_undone(conn: Any) -> None:
     pid = playlists.save_playlist(
         conn, "spotify", PlaylistInfo("p", "P", None, 0),

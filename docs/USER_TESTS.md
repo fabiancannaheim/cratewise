@@ -117,3 +117,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     run in time and without a click when it repeats? Is the name useful in Live's browser?
 36. **Versions of a track.** Studio → "Its versions" → the folder with your bounces → a track with two or more. Are the right files together? Is
     what it says about the changes true, and does switching with 1 and 2 stay in step? Write a note and look at it after your next bounce.
+37. **Where does someone sing?** (Needed before Cratewise can warn about two clashing vocals.) Name five songs of yours with vocals and write down
+    roughly from when to when someone sings, for example "1:02 to 1:30, 2:45 to 3:20".
