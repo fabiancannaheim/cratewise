@@ -293,3 +293,5 @@ or all at once (one undo step); nothing is set before a click. No parts: no stri
 - **Hear the transitions** (dialog; from Build a set, Suggest an order and an own playlist's menu): two songs on one time line with their volume,
   length of the blend, 8 bars earlier or later per song. Space plays, N and P change the pair, arrows move in it.
 - **Start screen** (desktop app only): `desktop/page`, D-080. Every step in "Build a set" has "Hear it", not only the hard ones.
+- **Studio** (`#/studio`, D-083): own track and references on the left; on the right first listening (keys 1 to 6 switch while it plays), then
+  what differs in words, the balance as a curve against the span of the references, loudness and width as tables.

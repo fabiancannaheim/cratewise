@@ -65,6 +65,9 @@ export const PAGES = {
   friends: { hash: 'friends' },
   friend: { hash: 'friend?id=1', ready: (page) => page.getByRole('table').getByRole('row').nth(3).waitFor() },
   shopping: { hash: 'shopping', ready: (page) => page.getByRole('list', { name: 'To get' }).waitFor() },
+  studio: { hash: 'studio', ready: (page) => openStudio(page) },
+  studioempty: { hash: 'studio' },
+  songpicker: { hash: 'studio', ready: async (page) => { await page.getByRole('button', { name: 'Add a reference…' }).click(); await page.getByRole('list', { name: 'Songs' }).waitFor() } },
   share: { hash: 'share', ready: (page) => page.getByRole('table', { name: 'Songs in the file' }).getByRole('row').nth(3).waitFor() },
   tidy: { hash: 'tidy', ready: (page) => openTidy(page) },
   history: { hash: 'history' },
@@ -262,4 +265,15 @@ export async function openCues(page) {
   await page.getByRole('region', { name: 'Hot cues' }).waitFor({ timeout: 30000 })
   const a = page.getByRole('button', { name: 'A Set hot cue here' })
   if (await a.isVisible()) await a.click()
+}
+
+/** The first song of the library as the own track, two others as references.
+ * @param {import('@playwright/test').Page} page */
+async function openStudio(page) {
+  for (const song of [0, 1, 2]) {
+    await page.getByRole('button', { name: song ? 'Add a reference…' : 'Choose my track…' }).click()
+    await page.getByRole('button', { name: 'My library' }).click()
+    await page.getByRole('list', { name: 'Songs' }).locator('.row').nth(song).click()
+  }
+  await page.getByRole('heading', { name: 'What differs' }).waitFor({ timeout: 45000 })
 }

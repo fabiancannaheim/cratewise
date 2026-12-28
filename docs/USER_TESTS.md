@@ -111,3 +111,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     Which song is wrong, and what is it really? Do the suggested cues help? Then "Hear the transitions": do they sound better than before?
 33. **Find songs by their parts.** Library → Filters → "Intro and breaks" → "Find the parts" (reads every song once more, let it run). Then: intro 32+ bars.
     Are these really songs you can mix into slowly? Which one doesn't belong?
+34. **My track against references.** Studio → choose a bounce of your own track → add two or three songs whose sound you like → play, and switch
+    with the keys 1 to 4. Do you hear what the sentences under "What differs" say? Is something obvious missing?

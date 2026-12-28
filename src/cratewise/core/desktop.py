@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from cratewise.core.binaries import no_window
+from cratewise.core.scanner import AUDIO_EXTENSIONS
 
 
 def reveal_command(path: Path, platform: str = sys.platform) -> list[str] | str:
@@ -66,9 +67,11 @@ def _hidden(entry: os.DirEntry[str]) -> bool:
     return bool(attrs & _HIDDEN_OR_SYSTEM)
 
 
-def list_folders(path: str | None, platform: str = sys.platform) -> dict[str, Any]:
+def list_folders(
+    path: str | None, platform: str = sys.platform, audio: bool = False
+) -> dict[str, Any]:
     """Subfolders of `path` for the folder picker. Without a path: the starting points
-    (drives on Windows; home and / elsewhere)."""
+    (drives on Windows; home and / elsewhere). `audio`: the audio files too, newest first."""
     if not path:
         if platform == "win32":
             places = [{"name": d, "path": d} for d in _drives()]
@@ -82,23 +85,31 @@ def list_folders(path: str | None, platform: str = sys.platform) -> dict[str, An
         shortcuts = [{"name": "Home", "path": str(home)}]
         if music.is_dir():
             shortcuts.append({"name": "Music", "path": str(music)})
-        return {"path": None, "parent": None, "folders": shortcuts + places}
+        return {"path": None, "parent": None, "folders": shortcuts + places, "files": []}
     p = Path(path).expanduser()
     if not p.is_absolute():
         raise ValueError("Please give a full path, starting at a drive or /.")
     if not p.is_dir():
         raise FileNotFoundError(f"{p} is not a folder.")
     folders = []
+    files: list[tuple[float, dict[str, str]]] = []
     try:
         with os.scandir(p) as it:
             for entry in it:
                 try:
                     if entry.is_dir() and not _hidden(entry):
                         folders.append({"name": entry.name, "path": entry.path})
+                    elif (
+                        audio and Path(entry.name).suffix[1:].lower() in AUDIO_EXTENSIONS
+                        and entry.is_file() and not _hidden(entry)
+                    ):  # fmt: skip
+                        song = {"name": entry.name, "path": entry.path}
+                        files.append((entry.stat().st_mtime, song))
                 except OSError:
                     continue
     except PermissionError as e:
         raise PermissionError(f"No permission to look inside {p}.") from e
     folders.sort(key=lambda f: f["name"].casefold())
+    songs = [song for _, song in sorted(files, key=lambda f: -f[0])]
     parent = str(p.parent) if p.parent != p else None
-    return {"path": str(p), "parent": parent, "folders": folders}
+    return {"path": str(p), "parent": parent, "folders": folders, "files": songs}

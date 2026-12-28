@@ -422,6 +422,7 @@ export type FolderList = {
   path: string | null
   parent: string | null
   folders: { name: string; path: string }[]
+  files: { name: string; path: string }[]
 }
 
 // ------------------------------------------------------------------- playlists (v2)

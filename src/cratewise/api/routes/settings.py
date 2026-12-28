@@ -191,10 +191,10 @@ def ui_settings_put(name: str, conn: Conn, value: Annotated[Any, Body()]) -> dic
 
 
 @router.get("/fs/folders")
-def fs_folders(path: str | None = None) -> dict[str, Any]:
-    """Subfolders of a folder, for picking a music folder (read-only)."""
+def fs_folders(path: str | None = None, audio: bool = False) -> dict[str, Any]:
+    """Subfolders of a folder, for picking a music folder (read-only). `audio`: songs too."""
     try:
-        return list_folders(path)
+        return list_folders(path, audio=audio)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except FileNotFoundError as e:

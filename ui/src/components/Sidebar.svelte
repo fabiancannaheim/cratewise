@@ -2,7 +2,7 @@
   // The menu: every page by name, with what waits there. The cleanup pages and the two pages
   // about what Cratewise did fold away until one of them is open.
   import {
-    Activity, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Settings, Sparkles, Sun, Usb, Users,
+    Activity, AudioWaveform, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Settings, Sparkles, Sun, Usb, Users,
   } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
@@ -31,6 +31,7 @@
     },
     { page: 'genres', label: 'Genres', icon: Network },
     { page: 'friends', label: 'Friends', icon: Users },
+    { page: 'studio', label: 'Studio', icon: AudioWaveform },
   ]
   const ACTIVITY: Item = {
     page: 'jobs', label: 'Activity', icon: Activity,
