@@ -620,7 +620,8 @@ def playlists_with_track(conn: sqlite3.Connection, track_id: int) -> list[dict[s
 
 
 def decide(conn: sqlite3.Connection, item: dict[str, Any], track_id: int, verdict: str) -> None:
-    """Remember 'this file is / isn't that song' ('clear' forgets the answer)."""
+    """Remember 'this file is / isn't that song' ('clear' forgets the answer). No to a file is no
+    to its duplicates as well, or the same question comes again about the next copy."""
     keys = item_keys(item)
     if not keys:
         raise ValueError("this playlist entry has no artist/title to remember it by")
@@ -635,11 +636,34 @@ def decide(conn: sqlite3.Connection, item: dict[str, Any], track_id: int, verdic
             f"DELETE FROM playlist_decisions WHERE item_key IN ({marks}) AND track_id = ?",
             (*keys, track_id),
         )
+        copies = [
+            int(r[0])
+            for r in conn.execute(
+                "SELECT DISTINCT b.track_id FROM duplicate_members a"
+                " JOIN duplicate_groups g ON g.id = a.group_id AND g.status != 'ignored'"
+                " JOIN duplicate_members b ON b.group_id = g.id AND b.track_id != a.track_id"
+                " WHERE a.track_id = ?",
+                (track_id,),
+            )
+        ]
+        conn.executemany(
+            f"DELETE FROM playlist_decisions WHERE item_key IN ({marks}) AND track_id = ?"
+            " AND verdict = 'not'",
+            [(*keys, c) for c in copies],
+        )
         if verdict in ("same", "not"):
-            conn.execute(
+            # A copy the user confirmed keeps that answer.
+            sure = {
+                r[0]
+                for r in conn.execute(
+                    f"SELECT track_id FROM playlist_decisions WHERE item_key IN ({marks})", keys
+                )
+            }
+            also = [c for c in copies if c not in sure] if verdict == "not" else []
+            conn.executemany(
                 "INSERT INTO playlist_decisions (item_key, track_id, verdict, decided_at)"
                 " VALUES (?, ?, ?, ?)",
-                (keys[0], track_id, verdict, utc_now()),
+                [(keys[0], t, verdict, utc_now()) for t in (track_id, *also)],
             )
 
 
