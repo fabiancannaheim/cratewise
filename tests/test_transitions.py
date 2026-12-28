@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
 from cratewise.core import cues, transitions
+from cratewise.core.binaries import is_quiet
 from cratewise.core.transitions import Side, plan
 from cratewise.db import open_database
 from tests.test_cues import add, beat, hot, write
@@ -49,6 +50,32 @@ def test_cues_named_outro_and_intro_decide() -> None:
     assert (p["a"]["at_s"], p["b"]["at_s"]) == (200, 30)
     assert (p["a"]["by"], p["b"]["by"]) == ("cue", "cue")
     assert plan(side(cue_s=280), side(), 16)["bars"] == 8  # no more than what's left
+
+
+def part(kind: str, start_s: float, bass: bool) -> dict[str, Any]:
+    return {"kind": kind, "start_ms": round(start_s * 1000), "bass": bass}
+
+
+def test_the_parts_of_the_songs_decide() -> None:
+    # The first song's bass stops at 240 s, the second one's starts at 64 s: both fall on the
+    # middle of the blend, where the bass changes over.
+    out = transitions.turn_out([part("drop", 100, True), part("outro", 240, False)])
+    into = transitions.turn_in([part("intro", 0, False), part("groove", 64, True)])
+    p = plan(side(turn=out), side(126, turn=into), 16)
+    assert p["a"]["by"] == p["b"]["by"] == "part"
+    assert p["a"]["at_s"] == 240 - 16
+    assert p["b"]["at_s"] == pytest.approx(64 - 16, abs=2)  # the nearest bar
+    # Bass in the outro and in the intro: from where the outro starts, to where the intro ends.
+    out = transitions.turn_out([part("drop", 100, True), part("outro", 240, True)])
+    into = transitions.turn_in([part("intro", 0, True), part("groove", 64, True)])
+    p = plan(side(turn=out), side(turn=into), 16)
+    assert (p["a"]["at_s"], p["b"]["at_s"]) == (240, 64 - 32)
+    # A cue of the user is stronger, and a short intro is played from its beginning.
+    p = plan(side(turn=out, cue_s=200), side(turn=(8, 0.5)), 16)
+    assert (p["a"]["at_s"], p["a"]["by"], p["b"]["at_s"], p["b"]["by"]) == (200, "cue", 0, "grid")
+    assert transitions.turn_out([part("drop", 0, True)]) is None
+    assert transitions.turn_in([part("groove", 0, True), part("break", 9, False)]) is None
+    assert transitions.turn_in([]) is None and transitions.turn_out([]) is None
 
 
 def test_shifts_stay_inside_the_song() -> None:
@@ -199,3 +226,36 @@ def test_a_new_list_replaces_the_waiting_one() -> None:
     go_on.set()
     assert done.wait(10)
     assert heard == ["first", "new"]
+
+
+@pytest.mark.parametrize(("patience", "by"), [(0.1, "asked"), (20.0, "helper")])
+def test_nobody_waits_long_for_the_helper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, patience: float, by: str
+) -> None:
+    """What is prepared ahead has the lowest priority: on a busy computer it can take minutes.
+    If it is done in time, its work is used."""
+    song = tmp_path / "a.wav"
+    song.write_bytes(b"x")
+    started, go_on, ended = threading.Event(), threading.Event(), threading.Event()
+
+    def work(*_: object) -> dict[str, str]:
+        if not is_quiet():
+            return {"by": "asked"}
+        started.set()
+        assert go_on.wait(20)
+        return {"by": "helper"}
+
+    monkeypatch.setattr(cues, "_prepare", work)
+    monkeypatch.setattr(cues, "PATIENCE_S", patience)
+
+    def prepared(track_id: int) -> dict[str, object]:
+        return cues.prepare(song, tmp_path / "cache", track_id, 1, 120.0, None)
+
+    cues.prepare_ahead([lambda: prepared(1), ended.set])
+    assert started.wait(20)
+    assert prepared(2) == {"by": "asked"}  # another song isn't held up at all
+    if by == "helper":
+        threading.Timer(0.2, go_on.set).start()
+    assert prepared(1) == {"by": by}
+    go_on.set()
+    assert ended.wait(20)

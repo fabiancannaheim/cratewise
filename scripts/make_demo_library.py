@@ -49,11 +49,12 @@ from PIL import Image, ImageDraw, ImageFilter
 from cratewise.core import compare, friends, share, wishlist
 from cratewise.db import open_database
 
-VERSION = 5
+VERSION = 6
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped
 SECONDS = 48.0
+LONG = 160.0  # one song is long enough to have parts (80 bars at 120 BPM)
 
 Signal = npt.NDArray[np.float64]
 
@@ -74,6 +75,7 @@ class Song:
     ext: str = "mp3"
     kbps: int = 320
     seed: int = 0
+    seconds: float = SECONDS
 
     @property
     def full_title(self) -> str:
@@ -155,7 +157,7 @@ def songs() -> list[Song]:
     for k, (artist, title, mix) in enumerate(special):
         out.append(
             Song(artist, title, mix, 116.0 + 2 * k, 34 + k, True, "Deep House", 2019 + k,
-                 "Kiesel", title[:40], seed=100 + k)
+                 "Kiesel", title[:40], seed=100 + k, seconds=LONG if k == 2 else SECONDS)
         )  # fmt: skip
     return out
 
@@ -182,9 +184,9 @@ def _hz(note: float) -> float:
 def render(song: Song) -> Signal:
     """A little arrangement (intro, groove, break, groove), so waveforms look like music."""
     rng = np.random.default_rng(1000 + song.seed)
-    n = int(SECONDS * SR)
+    n = int(song.seconds * SR)
     beat = 60.0 / song.bpm
-    beats = int(SECONDS / beat)
+    beats = int(song.seconds / beat)
     drums, bass = np.zeros(n), np.zeros(n)
 
     kt = np.arange(int(0.24 * SR)) / SR
@@ -202,7 +204,7 @@ def render(song: Song) -> Signal:
     for b in range(beats):
         pos = b / beats
         t = b * beat
-        in_break = 0.45 < pos < 0.6
+        in_break = 0.45 <= pos < 0.6 or (song.seconds == LONG and pos >= 0.9)
         if not in_break:
             _put(drums, t, kick)
             if pos > 0.12:
@@ -219,7 +221,7 @@ def render(song: Song) -> Signal:
         f = _hz(song.root + 24 + semi)
         for harmonic, amp in ((1, 1.0), (2, 0.35), (3, 0.15)):
             pad += amp * np.sin(2 * np.pi * f * harmonic * t_all + semi)
-    x = t_all / SECONDS
+    x = t_all / song.seconds
     swell = np.interp(
         x, [0, 0.2, 0.45, 0.52, 0.6, 0.9, 1], [0.05, 0.12, 0.15, 0.35, 0.18, 0.15, 0.02]
     )

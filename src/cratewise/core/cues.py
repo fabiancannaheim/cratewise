@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 
 from cratewise.core.audio import DecodeError, Signal, decode, resample
-from cratewise.core.binaries import quietly
+from cratewise.core.binaries import is_quiet, quietly
 from cratewise.db import transaction, utc_now
 from cratewise.paths import long_path
 
@@ -38,7 +38,7 @@ FIELDS = ("kind", "slot", "time_ms", "end_ms", "beats", "color", "name")
 
 PER_SECOND = 150  # columns of the large waveform, as many as a player shows
 MIN_CONFIDENCE = 0.6  # as in the export: below, snapping to the beat starts switched off
-VERSION = 2  # part of the cache name: raise it when the picture or the grid change
+VERSION = 3  # part of the cache name: raise it when the picture, the grid or the parts change
 KEEP_PREPARED = 400  # 0.3 MB each
 
 
@@ -246,7 +246,10 @@ def drop_inherited(conn: sqlite3.Connection, restored: int) -> None:
 # ---------------------------------------------------------------------- the large waveform
 
 _lock = threading.Lock()  # the cache folder and the list of locks; never held for long
-_song_locks: dict[int, threading.Lock] = {}  # one song is never prepared twice at a time
+_song_locks: dict[int, threading.Lock] = {}  # those who wait for a song share the work
+_ahead_song = threading.Condition()
+_ahead_id: int | None = None  # the song being prepared ahead
+PATIENCE_S = 3.0
 _rekordbox_lock = threading.Lock()
 _rekordbox: tuple[float, Path, Any] | None = None
 
@@ -265,6 +268,32 @@ def _rekordbox_library(folder: Path | None) -> Any:
         return _rekordbox[2]
 
 
+@contextmanager
+def _turn(track_id: int) -> Iterator[None]:
+    """One song is prepared once at a time, with one exception: what is prepared ahead runs at
+    the lowest priority and can take minutes on a busy computer. Someone who waits for that
+    song gives it a moment, then does the work themselves."""
+    global _ahead_id
+    with _lock:
+        song = _song_locks.setdefault(track_id, threading.Lock())
+    if not is_quiet():
+        with _ahead_song:
+            _ahead_song.wait_for(lambda: _ahead_id != track_id, PATIENCE_S)
+        with song:
+            yield
+        return
+    with song:  # someone is at it already: then it is in the cache afterwards
+        pass
+    with _ahead_song:
+        _ahead_id = track_id
+    try:
+        yield
+    finally:
+        with _ahead_song:
+            _ahead_id = None
+            _ahead_song.notify_all()
+
+
 def prepare(
     path: Path, cache_dir: Path, track_id: int, mtime_ns: int, bpm: float, grids: Path | None
 ) -> dict[str, Any]:
@@ -273,9 +302,7 @@ def prepare(
     cache_dir.mkdir(parents=True, exist_ok=True)
     source = "r" if grids else "o"
     file = cache_dir / f"{track_id}-{mtime_ns}-{round(bpm * 100)}{source}-v{VERSION}.json"
-    with _lock:
-        song = _song_locks.setdefault(track_id, threading.Lock())
-    with song:
+    with _turn(track_id):
         if file.is_file():
             try:
                 found: dict[str, Any] = json.loads(file.read_text(encoding="utf-8"))
@@ -347,6 +374,7 @@ def _work_ahead() -> None:
 
 def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
     from cratewise.analyzers.waveform import compute
+    from cratewise.core import parts
     from cratewise.core.usb import grid
 
     audio = decode(long_path(path))
@@ -363,6 +391,8 @@ def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
     elif own := grid.find(x, rate, bpm):
         beats = [(round(b.time_s * 1000), b.beat_in_bar) for b in own.beats(audio.seconds)]
         origin, sure, bpm = "own", own.confidence, own.bpm
+    beats = [b for b in beats if b[0] >= 0]
+    certain = sure >= MIN_CONFIDENCE
     bands = np.concatenate([w.peak, w.low, w.mid, w.high])
     return {
         "seconds": round(audio.seconds, 3),
@@ -371,7 +401,8 @@ def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
         "points": w.points,
         "data": base64.b64encode(bands.tobytes()).decode("ascii"),
         "bpm": round(float(bpm), 2),
-        "beats": [b for b in beats if b[0] >= 0],
+        "beats": beats,
         "grid": origin,
-        "sure": sure >= MIN_CONFIDENCE,
+        "sure": certain,
+        "parts": parts.of_song(x, rate, beats) if certain else [],
     }

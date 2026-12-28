@@ -166,7 +166,7 @@
     const text = out.join('; ')
     return text && `${text[0].toUpperCase()}${text.slice(1)}.`
   })
-  const where = (s: MixSide, name: string) => `${f.duration(s.at_s)}${s.by === 'cue' && !s.shift ? `, your cue “${name}”` : ''}`
+  const where = (s: MixSide, name: string) => `${f.duration(s.at_s)}${s.shift ? '' : s.by === 'cue' ? `, your cue “${name}”` : s.by === 'part' ? `, by its ${name.toLowerCase()}` : ''}`
 </script>
 
 <svelte:window onkeydowncapture={keydown} />

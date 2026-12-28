@@ -2,7 +2,8 @@
 play together, and how much faster or slower the second has to run. Only for listening: no file is
 changed, nothing is stored. Pure: no database, no audio.
 
-Cues named "Outro" and "Intro" decide if they are set, else the last and the first bars that sound.
+Cues named "Outro" and "Intro" decide if they are set, then the parts of the songs (`turn`), else
+the last and the first bars that sound.
 """
 
 from __future__ import annotations
@@ -25,6 +26,9 @@ class Side:
     first_s: float  # from here to there it sounds
     last_s: float
     cue_s: float | None = None  # "Outro" of the first song, "Intro" of the second
+    # A moment that decides, and which part of the blend falls on it: 0 = its start, 0.5 = its
+    # middle, where the bass changes over, 1 = its end.
+    turn: tuple[float, float] | None = None
 
     @property
     def bar_s(self) -> float:
@@ -35,6 +39,10 @@ class Side:
 
     def ones(self) -> list[float]:
         return [ms / 1000 for ms, n in self.beats if n == 1]
+
+
+def nearest(times: Sequence[float], s: float) -> float:
+    return min(times, key=lambda t: abs(t - s))
 
 
 def sounding(peaks: bytes, per_second: float) -> tuple[float, float]:
@@ -54,6 +62,21 @@ def go_on(beats: Sequence[tuple[int, int]], bpm: float, seconds: float) -> list[
     for k in range(1, int((seconds * 1000 - ms) / step) + 1):
         out.append((round(ms + k * step), (n - 1 + k) % 4 + 1))
     return out
+
+
+def turn_out(parts: Sequence[dict[str, Any]]) -> tuple[float, float] | None:
+    """Going out: over the outro if its bass plays on, else the bass changes over as it stops."""
+    if len(parts) < 2 or parts[-1]["kind"] != "outro":
+        return None
+    return parts[-1]["start_ms"] / 1000, 0.0 if parts[-1]["bass"] else 0.5
+
+
+def turn_in(parts: Sequence[dict[str, Any]]) -> tuple[float, float] | None:
+    """Coming in: the bass changes over as this song's bass starts. If it plays from the
+    beginning, the blend ends as the intro does."""
+    if len(parts) < 2 or parts[0]["kind"] != "intro":
+        return None
+    return parts[1]["start_ms"] / 1000, 1.0 if parts[0]["bass"] else 0.5
 
 
 def tempo_for(a: float, b: float) -> float | None:
@@ -76,14 +99,6 @@ def plan(a: Side, b: Side, bars: int = 16, shift_a: int = 0, shift_b: int = 0) -
     speed = 1.0 if why or tempo is None else tempo
     end = a.last_s + 0.05
 
-    # The second song: where it comes in.
-    if b.cue_s is not None:
-        into, from_b = b.on_beat(b.cue_s) if b.beats else b.cue_s, "cue"
-    elif ones_b:
-        into, from_b = next((t for t in ones_b if t >= b.first_s - 0.05), ones_b[0]), "grid"
-    else:
-        into, from_b = b.first_s, "sound"
-
     # The first song: where the second comes in over it.
     bar = a.bar_s if ones_a else 2.0
     if a.cue_s is not None:
@@ -95,6 +110,10 @@ def plan(a: Side, b: Side, bars: int = 16, shift_a: int = 0, shift_b: int = 0) -
             bars //= 2
         fits = [t for t in ones_a if t + bars * bar <= end]
         out, from_a = fits[-1] if fits else a.last_s, "grid"
+        if a.turn is not None and bars:
+            at = nearest(ones_a, a.turn[0] - a.turn[1] * bars * bar)
+            if at < out:
+                out, from_a = at, "part"
     else:
         out, from_a = a.last_s, "sound"
     low_a = -max(0, int(out / bar) - LEAD_BARS)
@@ -103,6 +122,18 @@ def plan(a: Side, b: Side, bars: int = 16, shift_a: int = 0, shift_b: int = 0) -
     out += shift_a * bar
 
     blend = bars * bar
+
+    # The second song: where it comes in.
+    if b.cue_s is not None:
+        into, from_b = b.on_beat(b.cue_s) if b.beats else b.cue_s, "cue"
+    elif ones_b:
+        into, from_b = next((t for t in ones_b if t >= b.first_s - 0.05), ones_b[0]), "grid"
+        if b.turn is not None:
+            at = nearest(ones_b, b.turn[0] - b.turn[1] * blend * speed)
+            if at > into:
+                into, from_b = at, "part"
+    else:
+        into, from_b = b.first_s, "sound"
     bar_b = b.bar_s if ones_b else 2.0
     low_b = -int((into + 0.01) / bar_b)
     room = b.last_s - into - blend * speed
