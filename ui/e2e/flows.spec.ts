@@ -871,10 +871,15 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   const before = await names()
   await page.getByRole('button', { name: `Another song instead of ${before[4]}`, exact: true }).click()
   const others = page.getByRole('list', { name: 'Other songs for this place' })
-  const other = (await others.locator('b').first().textContent())!
-  await others.getByRole('button', { name: /^Take/ }).first().click()
+  await expect(others.locator('b').first()).toBeVisible()
+  // One whose title isn't in the set yet: a remix can share it, and buttons are found by title here.
+  const titles = await others.locator('b').allTextContents()
+  const pick = titles.findIndex((t) => !before.includes(t))
+  expect(pick).toBeGreaterThanOrEqual(0)
+  const other = titles[pick]
+  await others.getByRole('button', { name: /^Take/ }).nth(pick).click()
   await expect.poll(async () => (await names())[4]).toBe(other)
-  await expect(page.getByRole('button', { name: `Keep ${other}`, exact: true }).first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(set.getByRole('listitem').nth(4).getByRole('button', { name: `Keep ${other}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   const swapped = await names()
   const whole = () => set.locator('.song .what').allTextContents()
