@@ -28,12 +28,17 @@ def find_tool(name: str) -> Path | None:
 def no_window() -> dict[str, Any]:
     """subprocess kwargs so no console window flashes up on Windows."""
     if sys.platform == "win32":
-        low = subprocess.IDLE_PRIORITY_CLASS if getattr(_quiet, "on", False) else 0
+        low = subprocess.IDLE_PRIORITY_CLASS if is_quiet() else 0
         return {"creationflags": subprocess.CREATE_NO_WINDOW | low}
     return {}
 
 
 _quiet = threading.local()
+
+
+def is_quiet() -> bool:
+    """Inside `quietly`: this thread works ahead, nobody waits for it."""
+    return getattr(_quiet, "on", False)
 
 
 @contextmanager

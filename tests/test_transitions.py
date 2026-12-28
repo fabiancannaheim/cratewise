@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
 from cratewise.core import cues, transitions
+from cratewise.core.binaries import is_quiet
 from cratewise.core.transitions import Side, plan
 from cratewise.db import open_database
 from tests.test_cues import add, beat, hot, write
@@ -225,3 +226,36 @@ def test_a_new_list_replaces_the_waiting_one() -> None:
     go_on.set()
     assert done.wait(10)
     assert heard == ["first", "new"]
+
+
+@pytest.mark.parametrize(("patience", "by"), [(0.1, "asked"), (20.0, "helper")])
+def test_nobody_waits_long_for_the_helper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, patience: float, by: str
+) -> None:
+    """What is prepared ahead has the lowest priority: on a busy computer it can take minutes.
+    If it is done in time, its work is used."""
+    song = tmp_path / "a.wav"
+    song.write_bytes(b"x")
+    started, go_on, ended = threading.Event(), threading.Event(), threading.Event()
+
+    def work(*_: object) -> dict[str, str]:
+        if not is_quiet():
+            return {"by": "asked"}
+        started.set()
+        assert go_on.wait(20)
+        return {"by": "helper"}
+
+    monkeypatch.setattr(cues, "_prepare", work)
+    monkeypatch.setattr(cues, "PATIENCE_S", patience)
+
+    def prepared(track_id: int) -> dict[str, object]:
+        return cues.prepare(song, tmp_path / "cache", track_id, 1, 120.0, None)
+
+    cues.prepare_ahead([lambda: prepared(1), ended.set])
+    assert started.wait(20)
+    assert prepared(2) == {"by": "asked"}  # another song isn't held up at all
+    if by == "helper":
+        threading.Timer(0.2, go_on.set).start()
+    assert prepared(1) == {"by": by}
+    go_on.set()
+    assert ended.wait(20)
