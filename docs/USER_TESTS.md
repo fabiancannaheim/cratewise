@@ -113,3 +113,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     Are these really songs you can mix into slowly? Which one doesn't belong?
 34. **My track against references.** Studio → choose a bounce of your own track → add two or three songs whose sound you like → play, and switch
     with the keys 1 to 4. Do you hear what the sentences under "What differs" say? Is something obvious missing?
+35. **A loop for the studio.** Set cues → choose a cue → Loop 16 beats → "Save loop as WAV…" → a folder of samples. Drag it into Ableton Live. Does it
+    run in time and without a click when it repeats? Is the name useful in Live's browser?

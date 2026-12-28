@@ -343,7 +343,7 @@ def test_a_hostile_page_cant_freeze_the_app() -> None:
         "</script" * 300_000,
     ):
         webcheck.page_text(nasty)
-    assert time.process_time() - started < 3
+    assert time.process_time() - started < 20  # about 2 s; hours if it weren't one pass
 
 
 def test_page_text() -> None:

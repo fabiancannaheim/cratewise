@@ -1,6 +1,6 @@
 # Plan: deeper into the sound wave, for DJs and producers
 
-Status: **S1, S2 and S3 are built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
+Status: **S1, S2, S3 and S6 are built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
 produces electronic music. Each part gets its own short plan before it starts.
 
 What exists: tempo, key, beat grid with the "1", loudness, bass lost in mono, dropouts, spectrum and cutoff, the waveform in
@@ -44,6 +44,8 @@ and loudness; the page shows what changed (level, length, bands). Notes at a mom
 - Vocals: where someone sings, so that M37 can warn when two voices meet. This closes the gap the set builder is honest about.
 
 ## S6 Loops and samples for the studio
+
+Built (D-085).
 
 Mark a loop on the beat grid and save it as a new WAV with tempo and key in its name, in a folder the user chooses. The song
 stays untouched. The rights for using it in a release are the user's matter; the page says so.

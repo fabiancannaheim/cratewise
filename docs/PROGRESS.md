@@ -436,3 +436,6 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   ahead at the lowest priority. It now waits 3 s at most (55 s down to 10 s with every processor busy). Also the cause of the Windows browser test that sometimes ran out of time.
 - 2026-12-28: S3, page "Studio" (D-083): an own track against one to five references, heard at the same loudness, with what differs in words, as a curve and in tables. Waits for USER_TESTS 34.
 - 2026-12-28: S2, arrangement map in "Studio" (D-084): own track and references bar by bar, a click on a part plays it, copy as text.
+- 2026-12-28: S6, "Save loop as WAV" in "Set cues" (D-085). Waits for USER_TESTS 35.
+- 2026-12-28: fixed: a shared file that another program had open for a moment (kDrive, a virus scanner) made Cratewise say that the
+  folder can't be reached, and it tried again only ten minutes later. It waits up to 3 seconds now.
