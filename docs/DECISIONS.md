@@ -1621,4 +1621,5 @@ the same pictures in Explore and on the Overview.
   liveness or popularity. Not measured: how well these match what a person hears (USER_TESTS 46). "Melodic" was left out: the model puts
   Melodic House at both ends.
 - **Cost** (built-in Intel graphics, 50,000 songs): one processor thread 6 % busy while it moves (18 % before), 26 % under the pointer, none when
-  held still or out of sight. An index (`idx_tracks_axes`) reads the first picture without the songs' wide rows.
+  held still or out of sight. An index (`idx_tracks_axes`) reads the first picture without the songs' wide rows. It starts with the tempo: with the status first,
+  SQLite took it for other questions too, and the genre tree needed twice as long (measured).

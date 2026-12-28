@@ -314,7 +314,7 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
 ## Attributes (migration 0027, D-096)
 
 - `track_traits`: one row per song, one column per attribute, 0 (least in this library) to 1 (most), NULL = not known. Derived, can be made again.
-- `idx_tracks_axes` on `tracks` (status, bpm, energy, genre_names): the first picture of the Overview.
+- `idx_tracks_axes` on `tracks` (bpm, energy, status, genre_names): the first picture of the Overview.
 - Filter `dims=dark:0.8:,length:5:7.25`: from, and up to but not including (`core/dimensions.py`).
 
 ## Discogs (migration 0012, M14, D-048)

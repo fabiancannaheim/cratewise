@@ -24,4 +24,5 @@ CREATE TABLE track_traits (
     contrast     REAL
 );
 -- The tempo and energy landscape is the first thing on the Overview: read it without the songs.
-CREATE INDEX idx_tracks_axes ON tracks (status, bpm, energy, genre_names);
+-- Tempo comes first, not status: otherwise SQLite takes it for every question about present songs.
+CREATE INDEX idx_tracks_axes ON tracks (bpm, energy, status, genre_names);
