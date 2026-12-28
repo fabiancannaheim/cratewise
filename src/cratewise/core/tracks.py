@@ -57,6 +57,27 @@ SORTS: dict[str, str] = {
     "id": "t.id",
 }
 
+# What a song can be measured by (core/dimensions.py), as SQL for `tracks t` joined with
+# `track_traits x`; everything without a "t." is a column of that table.
+DIMENSION_SQL: dict[str, str] = {
+    "bpm": "t.bpm",
+    "energy": "t.energy",
+    "year": "t.year",
+    "length": "(t.duration_s / 60.0)",
+    "breaks": "t.breaks",
+    "intro": "t.intro_bars",
+    "sound_x": "t.sound_x",
+    "sound_y": "t.sound_y",
+    **{
+        k: f"x.{k}"
+        for k in (
+            "danceability", "valence", "arousal", "party", "happy", "sad", "relaxed",
+            "aggressive", "dark", "dreamy", "emotional", "groovy", "voice", "acoustic",
+            "loudness", "bass", "contrast", "busy", "bright",
+        )
+    },
+}  # fmt: skip
+
 ALL_KEYS = tuple(f"{n}{letter}" for n in range(1, 13) for letter in "AB")
 _CAMELOT_RE = re.compile(r"^(1[0-2]|[1-9])[AB]$")
 _WORD_RE = re.compile(r"\w+", re.UNICODE)
@@ -103,6 +124,8 @@ class TrackQuery:
     ids: list[int] = field(default_factory=list)  # only these tracks (e.g. a selection)
     like: list[int] | None = None  # tracks that sound like one, closest first (M13)
     sound_box: tuple[float, float, float, float] | None = None  # part of the sound map
+    # Dimensions: from, and up to but not including (core/dimensions.py).
+    dims: list[tuple[str, float | None, float | None]] = field(default_factory=list)
     statuses: list[str] = field(default_factory=lambda: ["present"])
     sort: str = "artist"
     desc: bool = False
@@ -226,6 +249,18 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
         where.append("t.sound_x BETWEEN ? AND ? AND t.sound_y BETWEEN ? AND ?")
         x0, y0, x1, y1 = query.sound_box
         args += [x0, x1, y0, y1]
+    for key, lo, hi in query.dims:
+        sql = DIMENSION_SQL[key]
+        # Half a thousandth of tolerance: 0.1 * 3 isn't quite 0.3.
+        ends = [(f"{sql} >= ?", lo), (f"{sql} < ?", hi)]
+        tests = [f"{sql} IS NOT NULL", *(test for test, v in ends if v is not None)]
+        args += [v - 1e-6 for _, v in ends if v is not None]
+        test = " AND ".join(tests)
+        where.append(
+            f"t.id IN (SELECT x.track_id FROM track_traits x WHERE {test})"
+            if sql.startswith("x.")
+            else f"({test})"
+        )
     if query.root_id is not None:
         where.append("t.root_id = ?")
         args.append(query.root_id)

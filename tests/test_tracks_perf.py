@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from cratewise.core import genres, labels
+from cratewise.core import dimensions, genres, labels
 from cratewise.core.explore import facets, song_map
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
@@ -190,4 +190,15 @@ def test_chart_counts_speed_50k(big_db: Path) -> None:
         dots, elapsed = timed(partial(song_map, conn, q))
         assert dots["dots"], name
         assert elapsed < LIMIT_S * CI_FACTOR, f"song map, {name}: {elapsed * 1000:.0f} ms"
+    conn.close()
+
+
+def test_landscape_speed_50k(big_db: Path) -> None:
+    """The first picture on the Overview, and the same one for one genre."""
+    conn = open_database(big_db)
+    house = _gid(conn, "House")
+    for name, q in {"all": TrackQuery(), "house": TrackQuery(genres=[house])}.items():
+        land, elapsed = timed(partial(dimensions.land, conn, q, "bpm", "energy"))
+        assert land["cells"], name
+        assert elapsed < LIMIT_S * CI_FACTOR, f"{name}: {elapsed * 1000:.0f} ms"
     conn.close()

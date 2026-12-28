@@ -1603,3 +1603,25 @@ Asked for by the user: "even more impressive and nice to explore. More animation
 - **Reads stored values only**, so looking needs no model. About 3 s with 50,000 songs of 7.5 minutes (measured, 0.3 GB), done while reading straight
   through the table; looking songs up one by one took 25 s.
 - Reading a song for it takes 2.5 s on top of decoding. New songs get it with the analysis, the others when the user asks.
+
+## D-096: The library in 3D, by any two or three attributes (2026-12-28)
+Asked for by the user: no visible flaws in the landscape, cut a piece out in both directions, choose the axes, as many attributes as possible, and
+the same pictures in Explore and on the Overview.
+- **One picture for both pages** (`components/charts/Space.svelte`, `lib/space/`), instead of the landscape (D-093) and the song map. As a landscape
+  (height = songs) or with every song as a light (a third attribute is the height, a fourth the colour). Six ready views; every axis can be chosen.
+- **WebGL 2, written by hand** (one file of shaders, no library): the old picture was thirty lines on a flat canvas, and its flaws came from where their
+  pieces overlapped. Without WebGL 2 the same picture is a flat map on a normal canvas.
+  So it is without a graphics chip: the processor would draw every point, and the page lagged (found on GitHub's computers). If pictures still
+  come late, it draws fewer points, then moves only when touched. Some computers name a chip and are as slow (a Mac at GitHub), so the first pictures are timed too.
+- **Dragging cuts a piece out**, which lifts up; the right mouse button or the buttons turn the picture. In Explore the piece is the filter at once; on the
+  Overview "Open in the Library" does it. Cells and filters use the same steps, so a piece holds exactly the songs it says (tested).
+- **Attributes are places in the user's own library** (`core/traits.py`, 0 to 1), not the models' numbers: those learned from all kinds of music, and
+  half of 450 songs of the test copy were 0.998 to 1.0 "danceable". So "80 to 100 %" means the top fifth of these songs. One new song moves the others a little,
+  so all are placed again after each analysis (5 s for 50,000 songs), from stored values: no song has to be read again.
+- **What there is:** tempo, energy, year, length, breaks, intro; danceability, positivity, excitement, party, happy, sad, relaxed, aggressive, dark,
+  dreamy, emotional, groovy; vocals, acoustic, loudness, bass, dynamics, busyness, brightness. Compared with Spotify's list there is no speechiness,
+  liveness or popularity. Not measured: how well these match what a person hears (USER_TESTS 46). "Melodic" was left out: the model puts
+  Melodic House at both ends.
+- **Cost** (built-in Intel graphics, 50,000 songs): one processor thread 6 % busy while it moves (18 % before), 26 % under the pointer, none when
+  held still or out of sight. An index (`idx_tracks_axes`) reads the first picture without the songs' wide rows. It starts with the tempo: with the status first,
+  SQLite took it for other questions too, and the genre tree needed twice as long (measured).

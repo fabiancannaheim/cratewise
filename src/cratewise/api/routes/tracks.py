@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
-from cratewise.core import albums, moments, proof, sound_models
+from cratewise.core import albums, dimensions, moments, proof, sound_models, traits
 from cratewise.core.artwork import thumbnail, thumbnail_of_file
 from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
@@ -70,6 +70,13 @@ def _old_genre(values: list[str]) -> str | None:
     return text if text and not all(v.isdigit() for v in _split(values)) else None
 
 
+def _dims(values: list[str]) -> list[tuple[str, float | None, float | None]]:
+    try:
+        return dimensions.parse(_split(values))
+    except QueryError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 def _box(text: str | None) -> tuple[float, float, float, float] | None:
     if not text:
         return None
@@ -112,6 +119,7 @@ def track_filters(
     feel: CsvList = [],  # noqa: B006 - label ids: mood, time of day, set role
     like: int | None = None,
     sound_box: str | None = None,
+    dims: CsvList = [],  # noqa: B006 - "dark:0.8:", see core/dimensions.py
     root_id: int | None = None,
     ids: CsvList = [],  # noqa: B006
     status: CsvList = [],  # noqa: B006
@@ -149,6 +157,7 @@ def track_filters(
         root_id=root_id,
         like=None if like is None else [i for i, _ in similar(conn, like)],
         sound_box=_box(sound_box),
+        dims=_dims(dims),
         ids=_ids(ids),
         statuses=_split(status) or ["present"],
     )
@@ -228,11 +237,28 @@ def tracks_facets(conn: Conn, query: Filters) -> dict[str, Any]:
         raise HTTPException(400, str(e)) from e
 
 
-@router.get("/tracks/map")
-def tracks_map(conn: Conn, query: Filters) -> dict[str, Any]:
-    """Tracks as dots for the tempo / energy map."""
+@router.get("/tracks/dimensions")
+def tracks_dimensions(conn: Conn) -> list[dict[str, Any]]:
+    """What songs can be measured by: the axes of the pictures, and filters."""
+    return dimensions.known(conn)
+
+
+@router.get("/tracks/land")
+def tracks_land(conn: Conn, query: Filters, x: str = "bpm", y: str = "energy") -> dict[str, Any]:
+    """How many matching songs lie where, for two dimensions."""
     try:
-        return song_map(conn, query)
+        return dimensions.land(conn, query, x, y)
+    except QueryError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.get("/tracks/map")
+def tracks_map(
+    conn: Conn, query: Filters, x: str = "bpm", y: str = "energy", z: str = "", c: str = ""
+) -> dict[str, Any]:
+    """Tracks as dots, placed by two or three dimensions; `c`: one more for their colour."""
+    try:
+        return song_map(conn, query, x, y, z, c)
     except QueryError as e:
         raise HTTPException(400, str(e)) from e
 
@@ -285,7 +311,7 @@ def track_sound_get(track_id: int, conn: Conn) -> dict[str, Any]:
     if close:
         rows, _ = search_tracks(conn, TrackQuery(like=list(close), sort="like"))
         items = [{**r, "likeness": close[r["id"]]} for r in rows]
-    return {"sound": sound, "similar": items}
+    return {"sound": sound, "traits": traits.of_track(conn, track_id), "similar": items}
 
 
 @router.get("/tracks/{track_id}/audio", response_model=None)

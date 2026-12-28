@@ -34,7 +34,7 @@ from cratewise.api.routes import (
 from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
 from cratewise.config import AppPaths, load_config
-from cratewise.core import backup, genres, labels, share_folder
+from cratewise.core import backup, genres, labels, share_folder, traits
 from cratewise.core.cues import prepare_ahead
 from cratewise.core.instance import AlreadyRunning
 from cratewise.core.jobs import JobRunner
@@ -105,6 +105,7 @@ def create_app(
         try:
             genres.ensure_seeded(conn)  # the first genre tree, once (M15)
             labels.ensure_seeded(conn)  # mood, time of day, set role (M17)
+            traits.ensure(conn)  # how every song sounds, once (D-096)
         finally:
             conn.close()
         runner = JobRunner(app_paths.db_file, lambda: load_config(app_paths.config_file))

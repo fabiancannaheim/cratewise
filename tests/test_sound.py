@@ -308,7 +308,8 @@ def test_map_area_filters_the_list_but_not_the_map(conn: sqlite3.Connection) -> 
     )
     q = TrackQuery(sound_box=(0, 0, 0.5, 1))
     assert {r["id"] for r in search_tracks(conn, q)[0]} == {1, 2}
-    assert len(song_map(conn, q)["dots"]) == 4
+    drawn = song_map(conn, q, "sound_x", "sound_y")["dots"]
+    assert [d["at"][0] for d in drawn] == [0.1, 0.2, 0.8]  # the fourth has no place
 
 
 def test_styles_become_questions_never_answers(conn: sqlite3.Connection) -> None:

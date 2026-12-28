@@ -220,7 +220,7 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
     from cratewise.analyzers.moments import Moments
     from cratewise.analyzers.sound import OPTION as SOUND_OPTION
     from cratewise.analyzers.sound import SoundAnalyzer
-    from cratewise.core import labels, sound_map, sound_models
+    from cratewise.core import labels, sound_map, sound_models, traits
     from cratewise.core.energy import update_energy
     from cratewise.core.pipeline import run_analysis
     from cratewise.core.plugins import load_builtin_plugins
@@ -251,6 +251,7 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
     if any(a.name == "tempo_key" for a in analyzers):
         ctx.phase("Rating energy across the library")
         out["energy_updated"] = update_energy(ctx.conn)
+        out["traits"] = traits.update(ctx.conn)
     if any(a.name == "sound" for a in analyzers):
         ctx.phase("Drawing the sound map")
         out["sound_map"] = sound_map.update(ctx.conn)

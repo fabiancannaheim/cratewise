@@ -472,7 +472,7 @@ def pretend_to_listen(db_file: Path) -> None:
     demo (licence, size), so this makes it up from genre and energy: alike genres get alike
     sounds. Only ever used on the demo's own database."""
     from cratewise.analyzers.sound import SIZES, SoundAnalyzer, pack
-    from cratewise.core import genre_hints, genres, labels, moments, sound_map
+    from cratewise.core import genre_hints, genres, labels, moments, sound_map, traits
     from cratewise.core.sound import COLUMNS, Sound
     from cratewise.db import open_database, transaction
 
@@ -535,6 +535,7 @@ def pretend_to_listen(db_file: Path) -> None:
             )
         genres.recompute(conn)
     sound_map.update(conn)
+    traits.update(conn)
     genre_hints.suggest(conn)
     labels.ensure_seeded(conn)
     labels.guess(conn)

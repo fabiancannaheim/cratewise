@@ -461,3 +461,5 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   Known, small: if Cratewise closes while cues are being moved after a swap, they stay with the old file until undo. If a song is replaced
   twice (X by A, A by K) and both are undone, a playlist names A, not X.
 - 2026-12-28: "Similar moments" on the cue page (S5, D-095). Of S5, the bass and kick tone and the vocals (five songs marked by the user, USER_TESTS 37) are open.
+- 2026-12-28: the library in 3D (D-096): one picture on the Overview and in Explore, any axes, pieces to cut out; 19 new attributes per song as axes,
+  filters ("Any character") and in the song panel. Waits for USER_TESTS 46. Possible later: sort and show columns by attribute.

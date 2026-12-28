@@ -13,7 +13,7 @@ from collections import Counter
 from dataclasses import replace
 from typing import Any
 
-from cratewise.core.tracks import TrackQuery, build_where
+from cratewise.core.tracks import QueryError, TrackQuery, build_where
 
 # The song map draws one dot per track; more dots than this add no information.
 MAP_LIMIT = 6000
@@ -135,33 +135,53 @@ def _kinds(conn: sqlite3.Connection, count: int = 8) -> list[str]:
     return sorted(r[0] for r in rows)
 
 
-def song_map(conn: sqlite3.Connection, query: TrackQuery, limit: int = MAP_LIMIT) -> dict[str, Any]:
-    """Tracks as dots for the song map, by tempo and energy or by sound; an even sample when
-    there are too many. Tempo, energy and sound area filters are left out: they are the map's
-    own axes, and the map shows them as a selection."""
-    own = {**_CHARTS["bpm"][1], **_CHARTS["energy"][1], "sound_box": None}
-    where, args = build_where(replace(query, **own))
-    known = "t.bpm IS NOT NULL AND t.energy IS NOT NULL"
+def song_map(
+    conn: sqlite3.Connection,
+    query: TrackQuery,
+    x: str = "bpm",
+    y: str = "energy",
+    z: str = "",
+    c: str = "",
+    limit: int = MAP_LIMIT,
+) -> dict[str, Any]:
+    """Tracks as dots in a space of two or three dimensions; an even sample when there are too
+    many. `at` is the place, 0-1 in each direction (the third is None where it isn't known),
+    `c` one more dimension for the colour. What the filters say about the directions is left
+    out: the picture shows it as a selection."""
+    from cratewise.core import dimensions
+
+    keys = [x, y, *([z] if z else [])]
+    if len(set(keys)) < len(keys):
+        raise QueryError("Every direction has to be different.")
+    places = [dimensions.get(k) for k in keys]
+    axes = [dimensions.axis(conn, d) for d in places]
+    tone = dimensions.get(c) if c else None
+    tones = dimensions.axis(conn, tone) if tone else None
+    where, args = build_where(dimensions.without(query, *keys))
+    known = f"{places[0].sql} IS NOT NULL AND {places[1].sql} IS NOT NULL"
     where = f"{where} AND {known}" if where else f" WHERE {known}"
-    ids = [r[0] for r in conn.execute(f"SELECT t.id FROM tracks AS t{where} ORDER BY t.id", args)]
+    source = f"FROM tracks t LEFT JOIN track_traits x ON x.track_id = t.id{where}"
+    ids = [r[0] for r in conn.execute(f"SELECT t.id {source} ORDER BY t.id", args)]
     total = len(ids)
     if total > limit:
         ids = [ids[int(i * total / limit)] for i in range(limit)]
+    values = "".join(f", {d.sql} AS v{i}" for i, d in enumerate(places))
     rows = conn.execute(
-        "SELECT id, bpm, energy, key_camelot, artist, title, mix, duration_s, has_artwork,"
-        f" filename, genre_names, sound_x, sound_y,"
+        "SELECT t.id, t.bpm, t.energy, t.key_camelot, t.artist, t.title, t.mix, t.duration_s,"
+        f" t.has_artwork, t.filename, t.genre_names{values}, {tone.sql if tone else 'NULL'} AS vc,"
         " (SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
-        "  WHERE tg.track_id = tracks.id AND tg.source IN ('model', 'library')"
+        "  WHERE tg.track_id = t.id AND tg.source IN ('model', 'library')"
         "  AND tg.status = 'review'"
-        "  LIMIT 1) AS sounds_like FROM tracks"
-        f" WHERE id IN ({', '.join('?' * len(ids))}) ORDER BY id",
+        "  LIMIT 1) AS sounds_like FROM tracks t"
+        " LEFT JOIN track_traits x ON x.track_id = t.id"
+        f" WHERE t.id IN ({', '.join('?' * len(ids))}) ORDER BY t.id",
         ids,
     )
     dots = [
         {
             "id": r["id"],
-            "bpm": round(r["bpm"], 1),
-            "energy": round(r["energy"], 3),
+            "bpm": None if r["bpm"] is None else round(r["bpm"], 1),
+            "energy": None if r["energy"] is None else round(r["energy"], 3),
             "key_camelot": r["key_camelot"],
             "artist": r["artist"],
             "title": r["title"] or r["filename"],
@@ -171,9 +191,15 @@ def song_map(conn: sqlite3.Connection, query: TrackQuery, limit: int = MAP_LIMIT
             "genre": (r["genre_names"] or "").split(", ")[0] or None,
             # A finer genre the sound models heard, not confirmed by the user.
             "sounds_like": r["sounds_like"],
-            "x": r["sound_x"],
-            "y": r["sound_y"],
+            "at": [
+                None if r[f"v{i}"] is None else round(a.at(r[f"v{i}"]), 4)
+                for i, a in enumerate(axes)
+            ],
+            "tone": None if r["vc"] is None or not tones else round(tones.at(r["vc"]), 3),
         }
         for r in rows
     ]
-    return {"dots": dots, "total": total, "sampled": total > limit, "kinds": _kinds(conn)}
+    return {
+        "dots": dots, "total": total, "sampled": total > limit, "kinds": _kinds(conn),
+        "axes": [a.dict() for a in axes],
+    }  # fmt: skip

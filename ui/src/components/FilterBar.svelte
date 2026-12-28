@@ -22,6 +22,8 @@
   import PickBars from './charts/PickBars.svelte'
   import RangeBars from './charts/RangeBars.svelte'
 
+  import RangeSlider from './RangeSlider.svelte'
+  import { dims, dimTexts, limitChange, limits, loadDims, usable } from '../lib/space/dims.svelte'
   import { remember, remembered } from '../lib/folds.svelte'
 
   let { params, onchange, tools }: { params: URLSearchParams; onchange: (p: URLSearchParams) => void; tools: Snippet } = $props()
@@ -60,6 +62,7 @@
   onDestroy(() => clearTimeout(qTimer))
   onMount(async () => {
     void loadLabels()
+    void loadDims()
     labels = await api.get<Counted[]>('/api/tracks/values/label').catch(() => [])
   })
 
@@ -134,6 +137,11 @@
       ...(params.has('status') ? [STATUS.find((s) => s.value === params.get('status'))?.label ?? 'Files'] : []),
     ]),
   )
+  const characterText = $derived((void dims.all, joinShort(dimTexts(params))))
+  const CHARACTER = [
+    { name: 'How it feels', group: 'feel' },
+    { name: 'How it sounds', group: 'sound' },
+  ]
   const feelText = $derived(joinShort(list('feel').map((id) => labelById(Number(id))?.name ?? '…')))
   let likeTitle = $state('…')
   $effect(() => {
@@ -241,6 +249,22 @@
       <p class="faint small">Compared with the rest of your library: 10 is your most intense tenth.</p>
     </div>
   </Popover>
+
+  {#if usable().some((d) => d.group !== 'facts') || characterText}
+    <Popover label="Character" empty="Any character" value={characterText} onclear={() => update({ dims: null })}>
+      <div class="body character">
+        <p class="faint small">Compared with your own library: 80–100 % is the top fifth of your songs.</p>
+        {#each CHARACTER as c (c.group)}
+          {#if usable().some((d) => d.group === c.group)}
+            <h2>{c.name}</h2>
+            {#each usable().filter((d) => d.group === c.group) as d (d.key)}
+              <RangeSlider name={d.name} low={d.low} high={d.high} value={limits(params, d.key)} onchange={(v) => update(limitChange(params, d.key, v))} />
+            {/each}
+          {/if}
+        {/each}
+      </div>
+    </Popover>
+  {/if}
 
   <Popover label="Sound" empty="Any sound" value={soundText} onclear={() => update({ format: null, lossless: null, verdict: null })}>
     <div class="body">
@@ -387,6 +411,11 @@
   }
   .keys {
     width: 280px;
+  }
+  .character {
+    max-height: 60vh;
+    padding-right: var(--s-4);
+    overflow: auto;
   }
   h2 {
     margin: 0 0 calc(var(--s-3) * -1);
