@@ -138,3 +138,8 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
 
 - **a) Only when you ask (chosen).** Per playlist, or all in Settings. New tracks are checked anyway.
 - b) With the next analysis. Nothing to think about, but it keeps the PC busy as long as the first one.
+
+## 23. Where do the pages for producers live?
+
+- **a) One menu item "Studio" (chosen).** First "My track against references", later the arrangement map, versions and loops.
+- b) Hidden under Playlists or only in Ctrl+K. A shorter menu, but nobody would find it.

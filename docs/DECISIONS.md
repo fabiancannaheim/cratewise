@@ -1449,3 +1449,25 @@ references, then S5. Stems only after a trial.
   It uses Cratewise's own beat grid. "Set cues" may use Rekordbox's, so the two can differ by a beat or bar.
 - **Finding the beats takes half the time** (scipy's FFT instead of numpy's, a direct lookup instead of `np.interp`), with the same grids on
   every test song compared.
+
+## D-083 My track against references (S3, 2026-12-28)
+
+- **A menu item "Studio"**, because S2, S4 and S6 are for producers too and will live there. Default picked by Claude; see QUESTIONS.md 23.
+- **The own track can be any audio file**, not only one from the library: a fresh bounce lies in a project folder. It isn't added to the library.
+- **Frequencies are compared as if all songs were equally loud** (level per band minus LUFS), in 29 bands of a third of an octave and six ranges.
+  Pauses and fades (20 dB below the average) don't count.
+- **Compared with the span of the references**, not with their average: inside it nothing is said. Small differences (`MARGIN`) aren't mentioned.
+  The margins are chosen by judgement, not measured.
+- **It says what differs, never what is right.**
+- **Listening:** the loudest 20 seconds of each song, turned down to the quietest one, on one clock. Switching doesn't interrupt.
+- The numbers are kept in the data folder (`reference-cache`, 400 songs) by path, date and size. Nothing goes into the database or a job:
+  about 6 s per song while the page says which one it is at.
+
+## D-084 Arrangement map (S2, 2026-12-28)
+
+- **Part of "Studio"**, below the comparison and for the same songs, so nothing has to be chosen twice. It loads after the rest: finding the
+  beats takes a few seconds per song, and nobody has to wait for it.
+- **In bars, all songs on one scale from bar 0.** Bass, mids and highs per bar, measured against the song's own loud bars (`STRENGTH_DB`), not against
+  the other songs.
+- Files outside the library get their tempo the way the analysis finds it. Without a sure beat the page says so.
+- **No markers for Ableton Live yet.** "Copy as text" gives the parts with bar and time. Live projects are never opened or changed.

@@ -434,3 +434,5 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: S1, second half: analyzer `parts`, migration 0022, filter "Intro and breaks", four columns, the strip in the song panel. Finding beats twice as fast.
 - 2026-12-28: "Hear the transitions" could hang for up to a minute on a busy computer: the listener waited for the helper that works
   ahead at the lowest priority. It now waits 3 s at most (55 s down to 10 s with every processor busy). Also the cause of the Windows browser test that sometimes ran out of time.
+- 2026-12-28: S3, page "Studio" (D-083): an own track against one to five references, heard at the same loudness, with what differs in words, as a curve and in tables. Waits for USER_TESTS 34.
+- 2026-12-28: S2, arrangement map in "Studio" (D-084): own track and references bar by bar, a click on a part plays it, copy as text.

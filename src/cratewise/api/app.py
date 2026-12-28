@@ -20,6 +20,7 @@ from cratewise.api.routes import (
     jobs,
     online,
     playlists,
+    reference,
     review,
     sets,
     settings,
@@ -181,6 +182,7 @@ def create_app(
     app.include_router(friends.router)
     app.include_router(sets.router)
     app.include_router(transitions.router)
+    app.include_router(reference.router)
     app.include_router(friends.share_router)
     app.include_router(friends.wish_router)
 

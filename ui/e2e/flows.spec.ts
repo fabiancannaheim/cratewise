@@ -865,6 +865,49 @@ test('a shared folder: start, find a friend, stop', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'See what your friends play' })).toBeVisible()
 })
 
+test('studio: my track from a file against two references, switched by ear', async ({ page }) => {
+  const dialog = page.getByRole('dialog')
+  // A file from a folder: go to the folder of a song by its path.
+  const song = (await (await page.request.get('/api/tracks?q=Wisłą')).json()).items[0].path as string
+  const parts = song.split(/[\\/]/)
+  const folder = song.slice(0, song.length - parts.at(-1)!.length - 1)
+  await page.route('**/api/fs/folders**', async (r) => {
+    const url = new URL(r.request().url())
+    if (!url.searchParams.get('path')) url.searchParams.set('path', folder)
+    await r.continue({ url: url.href })
+  })
+  await page.goto('/#/studio')
+  await page.getByRole('button', { name: 'Choose my track…' }).click()
+  await dialog.getByRole('button', { name: 'Up', exact: true }).click()
+  await dialog.getByRole('button', { name: parts.at(-2)!, exact: true }).click()
+  await dialog.getByRole('button', { name: parts.at(-1)!, exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Now add a reference' })).toBeVisible()
+  for (const q of ['Hollow Bloom', 'Glass Dunes']) {
+    await page.getByRole('button', { name: 'Add a reference…' }).click()
+    await dialog.getByRole('searchbox').fill(q)
+    await dialog.getByRole('list', { name: 'Songs' }).getByRole('button', { name: new RegExp(`^${q}`) }).first().click()
+  }
+  await expect(page.getByRole('heading', { name: 'What differs' })).toBeVisible({ timeout: 30000 })
+  await page.getByRole('region', { name: 'Listen' }).getByRole('button', { name: 'Play' }).click()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await page.keyboard.press('2')
+  const who = page.getByRole('group', { name: 'Which song you hear' })
+  await expect(who.getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('table', { name: 'Loudness' }).getByRole('row')).toHaveCount(6)
+  // How they are built: a part plays from where it starts.
+  const map = page.getByRole('region', { name: 'Arrangement' })
+  await map.getByRole('group', { name: 'Parts of My track' }).getByRole('button', { name: /^Drop 24 bars/ }).click({ timeout: 30000 })
+  await map.getByRole('button', { name: 'Stop my track' }).click()
+  await expect(map.getByRole('button', { name: 'Stop my track' })).toHaveCount(0)
+  // The choice survives a look at another page; the sound stops.
+  await page.goto('/#/library')
+  await page.goto('/#/studio')
+  await expect(page.getByRole('heading', { name: 'What differs' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Listen' }).getByRole('button', { name: 'Play' })).toBeVisible()
+  await page.getByRole('button', { name: 'Take out Hollow Bloom' }).click()
+  await expect(page.getByText('Your reference', { exact: true })).toBeVisible({ timeout: 30000 })
+})
+
 test('build a set: settings, keep, swap, never, undo, save', async ({ page }) => {
   await page.goto('/#/playlists')
   await page.getByRole('link', { name: 'Build a set…' }).click()
