@@ -111,6 +111,12 @@ Dropouts (30 ms to 3 s below -90 dBFS, louder than -40 dB right before and after
 inside, 5 s at the start) and bass lost in mono, all in `extra`. `on_request`: runs along when a
 track is decoded anyway; finished tracks are read again only when the user asks (`club: true`).
 
+## parts (S1, D-082)
+
+Intro, groove, break, build-up, drop and outro (`core/parts.py`), on Cratewise's own beat grid. Columns `intro_bars`, `bass_in_bars`,
+`breaks`, `outro_bars`; the parts with their times in `extra.parts`, or `extra.no_beat` without a sure grid. `on_request` like `club` (`parts: true`),
+and again whenever the tempo is measured again.
+
 ## quality
 
 Goal: estimate the effective bandwidth, i.e. the frequency above which there's

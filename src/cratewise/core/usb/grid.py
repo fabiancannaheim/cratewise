@@ -97,7 +97,9 @@ def _phase_scores(env: Floats, fps: float, bpm: float, steps: int) -> Floats:
     if n < 1:
         return np.zeros(steps)
     pos = np.arange(n)[None, :] * period + (np.arange(steps) * period / steps)[:, None]
-    vals = np.interp(pos, np.arange(len(env)), env)
+    at = pos.astype(np.int64)  # between two neighbours; faster than np.interp
+    after = np.minimum(at + 1, len(env) - 1)
+    vals = env[at] + (env[after] - env[at]) * (pos - at)
     return np.asarray(vals.mean(axis=1), dtype=np.float64)
 
 

@@ -12,6 +12,8 @@ function shortGenres(names: string | null): string {
   return all.length > 2 ? `${all.slice(0, 2).join(', ')} +${all.length - 2}` : all.join(', ')
 }
 
+const bars = (n: number | null) => (n === null ? '' : String(n))
+
 export type Column = {
   id: string
   label: string
@@ -93,6 +95,10 @@ export const COLUMNS: Column[] = [
     align: 'right',
     value: (t) => (t.cutoff_hz ? `${(t.cutoff_hz / 1000).toFixed(1)}k` : ''),
   },
+  { id: 'intro', label: 'Intro', width: 60, sort: 'intro', align: 'right', value: (t) => bars(t.intro_bars), title: (t) => (t.intro_bars === null ? '' : `Intro: ${t.intro_bars} bars`) },
+  { id: 'bass_in', label: 'Bass in', width: 66, sort: 'bass_in', align: 'right', value: (t) => bars(t.bass_in_bars), title: (t) => (t.bass_in_bars === null ? '' : `The bass comes in after ${t.bass_in_bars} bars`) },
+  { id: 'breaks', label: 'Breaks', width: 62, sort: 'breaks', align: 'right', value: (t) => bars(t.breaks) },
+  { id: 'outro', label: 'Outro', width: 60, sort: 'outro', align: 'right', value: (t) => bars(t.outro_bars), title: (t) => (t.outro_bars === null ? '' : `Outro: ${t.outro_bars} bars`) },
   { id: 'size', label: 'Size', width: 72, sort: 'size', align: 'right', value: (t) => f.bytes(t.size_bytes) },
   {
     id: 'tag_bpm',

@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
+import pytest
+from fastapi.testclient import TestClient
 
+from cratewise.analyzers.song_parts import SongParts
+from cratewise.api.app import create_app
+from cratewise.config import AppPaths
 from cratewise.core import parts
 from cratewise.core.audio import Signal
+from cratewise.core.tracks import TrackQuery, parts_known, search_tracks
+from cratewise.db import open_database
+from tests.cleanup_helpers import insert_track
+from tests.test_audio_analyzers import context
+from tests.test_cues import write
 
 HZ = [30.0, 60.0, 400.0, 1500.0, 5000.0]
 # What plays, as power per band: bass, bass, middle, middle, highs.
@@ -44,6 +55,11 @@ def test_bass_in_intro_and_outro() -> None:
     assert all(a.end == b.start for a, b in pairwise(p))
 
 
+@pytest.fixture
+def paths(tmp_path: Path) -> AppPaths:
+    return AppPaths(tmp_path / "config", tmp_path / "data", tmp_path / "logs")
+
+
 def _args(s: tuple[np.ndarray, list[int]]) -> tuple[np.ndarray, list[float], list[int]]:
     return s[0], HZ, s[1]
 
@@ -68,7 +84,7 @@ def test_the_same_all_the_way_silence_and_short_songs() -> None:
     assert parts.find(np.zeros((0, 5)), HZ, []) == []
 
 
-def test_from_sound() -> None:
+def club_song() -> Signal:
     """120 BPM: hats for 8 bars, kick and bass for 16, a pad for 8, all again for 16."""
     rate, beat = 44100, 22050
     t = np.arange(beat) / rate
@@ -78,6 +94,11 @@ def test_from_sound() -> None:
     pad = 0.2 * np.sin(2 * np.pi * 440 * t)
     blocks = [(hat, 8), (kick + hat + pad, 16), (pad, 8), (kick + hat + pad, 16)]
     x: Signal = np.concatenate([np.tile(b, 4 * n) for b, n in blocks]).astype(np.float32)
+    return x
+
+
+def test_from_sound() -> None:
+    rate, x = 44100, club_song()
     beats = [(i * 500, i % 4 + 1) for i in range(48 * 4)]
     found = parts.of_song(x, rate, beats)
     assert [(p["kind"], p["start_ms"], p["end_ms"]) for p in found] == [
@@ -94,3 +115,71 @@ def test_levels_do_not_depend_on_the_pieces() -> None:
     assert levels.shape == (200, len(hz)) and hz[0] < 25
     alone, _ = parts.beat_levels(x[: 44100 * 40], 44100, starts[:70])
     assert np.allclose(levels[:69], alone[:69], rtol=1e-5)
+
+
+def _part(kind: str, bars: int, bass: bool) -> dict[str, object]:
+    return {"kind": kind, "bars": bars, "bass": bass}
+
+
+def test_summary() -> None:
+    song = [
+        _part("intro", 16, False), _part("groove", 32, True), _part("break", 8, False),
+        _part("build", 8, False), _part("drop", 32, True), _part("outro", 16, True),
+    ]  # fmt: skip
+    full = {"intro_bars": 16, "bass_in_bars": 16, "breaks": 1, "outro_bars": 16}
+    assert parts.summary(song) == full
+    # Of a long mix only the beginning is read: nothing is said about the rest.
+    assert parts.summary(song, whole=False) == {**full, "breaks": None, "outro_bars": None}
+    plain = {"intro_bars": 0, "bass_in_bars": 0, "breaks": 0, "outro_bars": 0}
+    assert parts.summary([_part("groove", 80, True)]) == plain
+    assert parts.summary([]) == {}
+
+
+def test_the_analyzer(tmp_path: Path) -> None:
+    x = club_song()[::2]  # `write` makes files with 22,050 samples a second
+    ctx = context(write(tmp_path / "ü.wav", x), bpm=120.0)
+    r = SongParts().analyze(ctx)
+    assert r.fields == {"intro_bars": 8, "bass_in_bars": 8, "breaks": 1, "outro_bars": 0}
+    kinds = [p["kind"] for p in r.extra["parts"]]
+    assert kinds == ["intro", "groove", "break", "drop"]
+    noise = np.random.default_rng(4).normal(0, 0.1, 44100 * 60).astype("f4")
+    r = SongParts().analyze(context(write(tmp_path / "noise.wav", noise), bpm=120.0))
+    assert r.fields == {} and r.extra == {"no_beat": True}
+    r = SongParts().analyze(context(tmp_path / "noise.wav"))  # no tempo known
+    assert r.extra == {"no_beat": True}
+
+
+def test_filters(paths: AppPaths) -> None:
+    conn = open_database(paths.db_file)
+    conn.execute("INSERT INTO library_roots (path, path_key, added_at) VALUES ('m', 'm', 'x')")
+    numbers = {"long": (32, 32, 2, 16), "short": (0, 0, 0, 0), "mix": (16, 16, None, None)}
+    for name, (intro, bass, breaks, outro) in numbers.items():
+        tid = insert_track(conn, 1, Path(f"{name}.mp3"), title=name)
+        conn.execute(
+            "UPDATE tracks SET intro_bars=?, bass_in_bars=?, breaks=?, outro_bars=? WHERE id=?",
+            (intro, bass, breaks, outro, tid),
+        )
+        conn.execute(
+            "INSERT INTO analysis_runs (track_id, analyzer, version, status, ran_at)"
+            " VALUES (?, 'parts', 1, 'ok', 'x')",
+            (tid,),
+        )
+    insert_track(conn, 1, Path("unread.mp3"), title="unread")
+    conn.commit()
+
+    def found(**query: int) -> set[str]:
+        return {t["title"] for t in search_tracks(conn, TrackQuery(**query))[0]}  # type: ignore[arg-type]
+
+    assert found(intro_min=16) == {"long", "mix"}
+    assert found(bass_in_min=32) == {"long"}
+    assert found(outro_min=8) == {"long"}
+    assert found(breaks_min=0, breaks_max=0) == {"short"}
+    assert found(breaks_min=1) == {"long"}
+    assert parts_known(conn) == {"songs": 4, "done": 3}
+    order = [t["title"] for t in search_tracks(conn, TrackQuery(sort="intro", desc=True))[0]]
+    assert order == ["long", "mix", "short", "unread"]
+    conn.close()
+    with TestClient(create_app(paths=paths), base_url="http://127.0.0.1") as web:
+        assert web.get("/api/tracks/parts").json() == {"songs": 4, "done": 3}
+        items = web.get("/api/tracks", params={"intro_min": 16, "breaks_min": 2}).json()["items"]
+        assert [(t["title"], t["intro_bars"]) for t in items] == [("long", 32)]

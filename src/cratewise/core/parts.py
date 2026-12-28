@@ -21,6 +21,7 @@ from cratewise.core.audio import Signal
 
 Floats = NDArray[np.float64]
 
+SURE = 0.6  # confidence of the beat grid, as in the export: below, there are no parts
 MIN_BARS = 16  # shorter songs have no parts worth showing
 LONGEST = 64  # bars in one part, before parts with the same name are joined
 RANGE_DB = 30.0  # below a band's own loud level, everything counts as silent
@@ -90,6 +91,24 @@ def of_song(x: Signal, rate: int, beats: Sequence[tuple[int, int]]) -> list[dict
         times = {"start_ms": beats[a][0], "end_ms": beats[b][0] if b < len(beats) else end}
         out.append({**d, **times})
     return out
+
+
+def summary(song: Sequence[dict[str, Any]], whole: bool = True) -> dict[str, int | None]:
+    """The parts in numbers, for lists and filters. `whole`: the song was read to its end."""
+    if not song:
+        return {}
+    bass = 0
+    for p in song:
+        if p["bass"]:
+            break
+        bass += p["bars"]
+    ends = {k: sum(p["bars"] for p in song if p["kind"] == k) for k in ("intro", "outro")}
+    return {
+        "intro_bars": ends["intro"],
+        "bass_in_bars": bass,
+        "breaks": sum(p["kind"] == "break" for p in song) if whole else None,
+        "outro_bars": ends["outro"] if whole else None,
+    }
 
 
 def _db(power: Floats) -> Floats:

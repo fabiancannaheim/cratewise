@@ -33,6 +33,7 @@ from cratewise.core.tracks import (
     QueryError,
     TrackQuery,
     facet_values,
+    parts_known,
     search_tracks,
     track_detail,
     track_ids,
@@ -95,6 +96,11 @@ def track_filters(
     in_duplicates: bool | None = None,
     not_analyzed: bool | None = None,
     has_cues: bool | None = None,
+    intro_min: int | None = None,
+    bass_in_min: int | None = None,
+    outro_min: int | None = None,
+    breaks_min: int | None = None,
+    breaks_max: int | None = None,
     year_min: int | None = None,
     year_max: int | None = None,
     label: str | None = None,
@@ -126,6 +132,11 @@ def track_filters(
         in_duplicates=in_duplicates,
         not_analyzed=not_analyzed,
         has_cues=has_cues,
+        intro_min=intro_min,
+        bass_in_min=bass_in_min,
+        outro_min=outro_min,
+        breaks_min=breaks_min,
+        breaks_max=breaks_max,
         year_min=year_min,
         year_max=year_max,
         label=label or None,
@@ -170,6 +181,12 @@ def tracks_ids(conn: Conn, query: Filters, sort: str = "artist", desc: bool = Fa
         return track_ids(conn, replace(query, sort=sort, desc=desc))
     except QueryError as e:
         raise HTTPException(400, str(e)) from e
+
+
+@router.get("/tracks/parts")
+def tracks_parts(conn: Conn) -> dict[str, int]:
+    """In how many songs the parts were looked for: the filter offers to read the others."""
+    return parts_known(conn)
 
 
 @router.get("/tracks/facets")

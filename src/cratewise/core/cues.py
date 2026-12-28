@@ -37,7 +37,6 @@ COLORS = ("green", "aqua", "blue", "purple", "pink", "red", "orange", "yellow")
 FIELDS = ("kind", "slot", "time_ms", "end_ms", "beats", "color", "name")
 
 PER_SECOND = 150  # columns of the large waveform, as many as a player shows
-MIN_CONFIDENCE = 0.6  # as in the export: below, snapping to the beat starts switched off
 VERSION = 3  # part of the cache name: raise it when the picture, the grid or the parts change
 KEEP_PREPARED = 400  # 0.3 MB each
 
@@ -392,7 +391,7 @@ def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
         beats = [(round(b.time_s * 1000), b.beat_in_bar) for b in own.beats(audio.seconds)]
         origin, sure, bpm = "own", own.confidence, own.bpm
     beats = [b for b in beats if b[0] >= 0]
-    certain = sure >= MIN_CONFIDENCE
+    certain = sure >= parts.SURE  # else snapping to the beat starts switched off
     bands = np.concatenate([w.peak, w.low, w.mid, w.high])
     return {
         "seconds": round(audio.seconds, 3),

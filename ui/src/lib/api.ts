@@ -139,6 +139,10 @@ export type Track = {
   lufs: number | null
   quality_verdict: string | null
   cutoff_hz: number | null
+  intro_bars: number | null
+  bass_in_bars: number | null
+  breaks: number | null
+  outro_bars: number | null
 }
 
 export type TrackPage = { items: Track[]; total: number; limit: number; offset: number }
