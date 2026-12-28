@@ -16,6 +16,7 @@ import math
 import os
 import re
 import sqlite3
+import time
 import unicodedata
 import zlib
 from collections import defaultdict
@@ -299,6 +300,20 @@ def pack(shared: Shared, header: Header) -> bytes:
     return out.getvalue()
 
 
+def _replace(tmp: Path, file: Path) -> None:
+    """Windows refuses while a sync program or a virus scanner reads the old file: that takes a
+    moment, and giving up would tell the user that the folder is gone."""
+    until = time.monotonic() + PATIENCE_S
+    while True:
+        try:
+            tmp.replace(file)
+            return
+        except PermissionError:
+            if time.monotonic() >= until:
+                raise
+            time.sleep(0.05)
+
+
 def write(file: Path, data: bytes) -> None:
     """Never half: written next to it, then put in its place in one step."""
     tmp = file.with_name(f".{file.name}.tmp")
@@ -307,7 +322,7 @@ def write(file: Path, data: bytes) -> None:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        tmp.replace(file)
+        _replace(tmp, file)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -315,6 +330,7 @@ def write(file: Path, data: bytes) -> None:
 # ---------------------------------------------------------------------- reading
 
 
+PATIENCE_S = 3.0
 BROKEN = "The file is damaged or not completely there yet."
 
 

@@ -197,3 +197,18 @@ def test_the_round_in_the_background(mira: Person, oru: Person, folder: Path) ->
     assert not t.is_alive()
     sf.look(oru.conn)
     assert oru.known() == {"Mira": 2}
+
+
+def test_my_file_is_open_elsewhere_for_a_moment(mira: Person, folder: Path) -> None:
+    """A sync program reads it: on Windows it can't be replaced until that is done."""
+    mira.share(folder)
+    mira.song("Two")
+    file = folder / "Mira.cratewise-share"
+    held = file.open("rb")
+    timer = threading.Timer(0.4, held.close)
+    timer.start()
+    sf.update(mira.conn)
+    timer.join()
+    assert sf.status(mira.conn)["error"] is None
+    assert len(share.read(file)[1].songs) == 2
+    assert [p.name for p in folder.iterdir()] == [file.name]
