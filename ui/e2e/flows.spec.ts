@@ -725,7 +725,7 @@ test('the parts of a song are shown and played, and suggested cues are only set 
 })
 
 test('songs are found by how they are built, and the song panel shows the parts', async ({ page }) => {
-  await page.goto('/#/library')
+  await openLibrary(page)
   await openFilter(page, 'Intro and breaks')
   await page.getByRole('group', { name: 'Breaks' }).getByRole('button', { name: '1', exact: true }).click()
   await expect(page).toHaveURL(/breaks_min=1&breaks_max=1/)
