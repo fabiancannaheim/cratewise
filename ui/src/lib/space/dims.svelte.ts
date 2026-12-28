@@ -118,7 +118,7 @@ export function spanText(a: Axis, s: Span): string {
   if (a.key.startsWith('sound_')) return ''
   if (a.key === 'energy') return `Energy ${s[0]}–${s[1] + 1}`
   if (d.place) return `${d.name} ${Math.round(s[0] * a.step * 100)}–${Math.round((s[1] + 1) * a.step * 100)} %`
-  const whole = a.step >= 1 && a.key !== 'intro'
+  const whole = a.step === 1
   const from = a.lo + s[0] * a.step + (whole ? 0.5 : 0)
   const to = a.lo + (s[1] + 1) * a.step - (whole ? 0.5 : 0)
   const text = rangeText([s[0] <= 0 ? -Infinity : from, s[1] >= a.steps - 1 ? Infinity : to], d.unit)

@@ -119,3 +119,8 @@ export const VERDICTS: Record<string, { label: string; tone: string; help: strin
 export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
+
+/** The note nearest to a frequency: 49 is "G" (A = 440 Hz). */
+export function note(hz: number): string {
+  return ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'][Math.round(69 + 12 * Math.log2(hz / 440)) % 12]
+}

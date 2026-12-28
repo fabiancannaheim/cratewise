@@ -123,6 +123,11 @@ and again whenever the tempo is measured again.
 and four of their themes, loudness (LUFS), notes per second and brightness from `tempo_key`, and from the small waveform the share of the song with full bass
 ("Bass") and the distance between its quiet and loud parts ("Dynamics"). Made again after every analysis; once at the start for older libraries.
 
+## kick (S5, D-097)
+
+Tone and length of the kick (`core/kick.py`): all beats laid on top of each other, then a tone that glides down to its resting pitch fitted to what is left.
+Columns `kick_hz`, `kick_ms`, NULL when not sure. Runs with `parts: true`, on the same beat grid.
+
 ## moments (S5, D-095)
 
 What every 8.2 seconds sound like: the EffNet embedding of two of its four patches, averaged and made smaller by a fixed random projection

@@ -1625,3 +1625,11 @@ the same pictures in Explore and on the Overview.
 - **Cost** (built-in Intel graphics, 50,000 songs): one processor thread 6 % busy while it moves (18 % before), 26 % under the pointer, none when
   held still or out of sight. An index (`idx_tracks_axes`) reads the first picture without the songs' wide rows. It starts with the tempo: with the status first,
   SQLite took it for other questions too, and the genre tree needed twice as long (measured).
+
+## D-097: The tone of the kick (S5, 2026-12-28)
+- **What:** the note a song's kick comes to rest on, and its length. In the song panel, as two more axes for the pictures (D-096), and in the Studio, where
+  an own track stands beside its references.
+- **Checked before building** (docs/PLAN_SOUND.md, S5): right within half a semitone in about 85 % of made-up kicks where it is sure, within one in 95 %. So the
+  app says "around G", and nothing where it isn't sure: the beats must resemble each other and both halves of the song must agree.
+- **Read together with the parts,** which need the beats of the whole song too: one click, one reading. A song counts as read when both are known.
+- Not built: which songs go together in the low end. That would be a rule about taste, and nothing here measures it.

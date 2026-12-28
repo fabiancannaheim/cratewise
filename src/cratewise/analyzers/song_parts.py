@@ -11,6 +11,19 @@ from cratewise.core.plugins import AnalysisContext, Analyzer, AnalyzerResult, re
 from cratewise.core.usb import grid
 
 
+def beat_grid(ctx: AnalysisContext) -> grid.Grid | None:
+    """Found once per song: `kick` needs it too."""
+
+    def find() -> grid.Grid | None:
+        tempo = ctx.results.get("tempo_key")
+        bpm = tempo.fields.get("bpm") if tempo else ctx.track.fields.get("bpm")
+        audio = ctx.audio()
+        return grid.find(audio.samples, audio.sample_rate, float(bpm or 0))
+
+    found: grid.Grid | None = ctx.cached("beat_grid", find)
+    return found
+
+
 class SongParts(Analyzer):
     name = "parts"
     version = parts.VERSION
@@ -22,10 +35,7 @@ class SongParts(Analyzer):
     columns = ("intro_bars", "bass_in_bars", "breaks", "outro_bars")
 
     def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
-        tempo = ctx.results.get("tempo_key")
-        bpm = tempo.fields.get("bpm") if tempo else ctx.track.fields.get("bpm")
-        audio = ctx.audio()
-        found = grid.find(audio.samples, audio.sample_rate, float(bpm or 0))
+        audio, found = ctx.audio(), beat_grid(ctx)
         if found is None or found.confidence < parts.SURE:
             return AnalyzerResult(extra={"no_beat": True})
         beats = [(round(b.time_s * 1000), b.beat_in_bar) for b in found.beats(audio.seconds)]

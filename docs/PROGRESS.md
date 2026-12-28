@@ -463,3 +463,5 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: "Similar moments" on the cue page (S5, D-095). Of S5, the bass and kick tone and the vocals (five songs marked by the user, USER_TESTS 37) are open.
 - 2026-12-28: the library in 3D (D-096): one picture on the Overview and in Explore, any axes, pieces to cut out; 19 new attributes per song as axes,
   filters ("Any character") and in the song panel. Waits for USER_TESTS 46. Possible later: sort and show columns by attribute.
+- 2026-12-28: tone and length of the kick (S5, D-097), read together with the parts. Of S5 only the vocals are open (USER_TESTS 37). The 3D picture falls back
+  to a flat map on computers that are too slow for it.

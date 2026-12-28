@@ -140,6 +140,8 @@ export type Track = {
   quality_verdict: string | null
   cutoff_hz: number | null
   intro_bars: number | null
+  kick_hz: number | null
+  kick_ms: number | null
   bass_in_bars: number | null
   breaks: number | null
   outro_bars: number | null

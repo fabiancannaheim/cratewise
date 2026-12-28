@@ -21,7 +21,7 @@ export type Result = {
 }
 
 /** `bars`: bass, mids and highs of each bar, 0 to 9. Empty without a clear beat. */
-export type Arrangement = { bpm: number | null; bars: number[][]; parts: Part[]; seconds: number; capped: boolean }
+export type Arrangement = { bpm: number | null; bars: number[][]; parts: Part[]; seconds: number; capped: boolean; kick: { hz: number; ms: number } | null }
 
 export const MOST = 5
 export const keyOf = (s: Song): string => ('path' in s.source ? `f${s.source.path}` : `t${s.source.track_id}`)

@@ -907,6 +907,10 @@ test('studio: my track from a file against two references, switched by ear', asy
   await map.getByRole('group', { name: 'Parts of My track' }).getByRole('button', { name: /^Drop 24 bars/ }).click({ timeout: 30000 })
   await map.getByRole('button', { name: 'Stop my track' }).click()
   await expect(map.getByRole('button', { name: 'Stop my track' })).toHaveCount(0)
+  // The tone of the kick, for each of the songs or that it isn't clear.
+  const kicks = page.getByRole('table', { name: 'Kick' }).getByRole('row')
+  await expect(kicks).toHaveCount(4, { timeout: 30000 })
+  await expect(kicks.filter({ hasText: /around [A-G]b? .*Hz.*ms/ }).first()).toBeVisible()
   // The choice survives a look at another page; the sound stops.
   await page.goto('/#/library')
   await page.goto('/#/studio')
