@@ -168,6 +168,7 @@ export async function openPart(page, name) {
 /** @param {Page} page @param {string} name */
 export async function openFilter(page, name) {
   const filters = page.getByRole('button', { name: 'Filters', exact: true })
+  await filters.or(page.getByRole('button', { name, exact: true })).first().waitFor() // the page may still be loading
   if ((await filters.count()) && (await filters.getAttribute('aria-expanded')) === 'false') await filters.click()
   await page.getByRole('button', { name, exact: true }).click()
 }
