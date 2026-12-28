@@ -440,3 +440,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: fixed: a shared file that another program had open for a moment (kDrive, a virus scanner) made Cratewise say that the
   folder can't be reached, and it tried again only ten minutes later. It waits up to 3 seconds now.
 - 2026-12-28: S4, "Its versions" in the Studio (D-086), migration 0023. Waits for USER_TESTS 36. Next: S5 (find by sound).
+- 2026-12-28: the program starts faster: 2.6 s instead of 3.6 to 4.1 s until it answers (run from source on the user's PC; the installed app not measured).
+  scipy was loaded at the start only for the USB export; `tests/test_start.py` keeps slow libraries out. First look at Playlists with 50,000 songs: 3.8 s
+  instead of 5.2 s.
+- 2026-12-28: fixed: of several equally good files for a playlist song, another one could be chosen after a restart. Now always the same.

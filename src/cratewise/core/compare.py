@@ -130,7 +130,7 @@ def run(
         key = (t.title_n, t.main, t.mix_n) if t.title_n and t.main else (t.id,)
         if t.id in known:
             shared.add(key)
-        if key not in best or t.quality > best[key].quality:
+        if key not in best or t.rank < best[key].rank:
             best[key] = t
     mine = [(run_id, t.id) for k, t in best.items() if k not in shared]
     for start in range(0, len(mine), STEP):
