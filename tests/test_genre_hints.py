@@ -206,3 +206,11 @@ def test_api(isolated_app_home: Path, tmp_path: Path) -> None:
         assert c.get("/api/genres/suggestions").json()["items"][0]["raw_name"] == "artist"
         genre = c.get("/api/stats/filled").json()[-1]
         assert (genre["file"], genre["missing"], genre["waiting"]) == (2, 1, 1)
+
+
+def test_the_overview_counts_every_spelling_once() -> None:
+    from cratewise.core.stats import _top
+
+    assert _top(["Techno", "techno", "Techno", "ÉLAN", "élan", "", None]) == [
+        {"value": "Techno", "n": 3}, {"value": "ÉLAN", "n": 2},
+    ]  # fmt: skip

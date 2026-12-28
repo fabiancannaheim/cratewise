@@ -7,6 +7,7 @@ import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Any
 
 from cratewise.core import genres
@@ -14,10 +15,6 @@ from cratewise.core.values import FIELDS, is_junk
 
 BPM_RANGE = (70, 180)
 EPOCH = date(1970, 1, 1)
-
-
-def _pairs(conn: sqlite3.Connection, sql: str) -> list[dict[str, Any]]:
-    return [{"value": r[0], "n": r[1]} for r in conn.execute(sql)]
 
 
 def _counted(values: Iterable[Any]) -> list[dict[str, Any]]:
@@ -99,72 +96,71 @@ _EXTRA_COPIES = """
 def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
     """The Overview's second layer (U4): library health, top genres and labels, and how
     the library grew. Separate from `library_stats` so the first numbers show at once."""
-    present = "status = 'present'"
-    h = conn.execute(
-        f"""WITH extra AS ({_EXTRA_COPIES})
-            SELECT COUNT(*),
-                   COALESCE(SUM(bpm IS NOT NULL
-                       AND COALESCE(quality_verdict, '') NOT IN
-                           ('fake_lossless', 'low_bitrate', 'suspicious')
-                       AND COALESCE(artist, '') != '' AND COALESCE(title, '') != ''
-                       AND id NOT IN (SELECT track_id FROM extra)), 0),
-                   COALESCE(SUM(id IN (SELECT track_id FROM extra)), 0),
-                   COALESCE(SUM(bpm IS NULL), 0)
-            FROM tracks NOT INDEXED WHERE {present}"""
-    ).fetchone()
+    # One straight pass, counted here, as in `library_stats`.
+    cur = conn.cursor()
+    cur.row_factory = None
+    rows = cur.execute(
+        """SELECT id, COALESCE(quality_verdict, '') NOT IN
+                      ('fake_lossless', 'low_bitrate', 'suspicious')
+                  AND COALESCE(artist, '') != '' AND COALESCE(title, '') != '',
+                  genre_tag, label, mtime_ns / 86400000000000, CAST(ROUND(bpm) AS INTEGER),
+                  MIN(4, CAST(energy * 5 AS INTEGER)), genre_names, year
+           FROM tracks NOT INDEXED WHERE status = 'present'"""
+    ).fetchall()
+    columns: list[tuple[Any, ...]] = list(zip(*rows, strict=True)) if rows else [()] * 9
+    ids, good, tags, labels, days, bpms, energies, genre_names, years = columns
+    extra = {r[0] for r in conn.execute(_EXTRA_COPIES)}
+    months: Counter[str] = Counter()
+    for day, n in Counter(d for d in days if d is not None).items():
+        months[(EPOCH + timedelta(days=day)).strftime("%Y-%m")] += n
+    tempo = Counter((b, e) for b, e in zip(bpms, energies, strict=True) if b is not None)
+    genre_ids = {r[0]: int(r[1]) for r in conn.execute("SELECT name, id FROM genres")}
     return {
         # "Clean": analyzed, no quality problem, has artist + title, not an extra copy.
         "health": {
-            "tracks": int(h[0]),
-            "clean": int(h[1]),
-            "extra_copies": int(h[2]),
-            "not_analyzed": int(h[3]),
+            "tracks": len(rows),
+            "clean": sum(
+                1
+                for i, ok, b in zip(ids, good, bpms, strict=True)
+                if ok and b is not None and i not in extra
+            ),
+            "extra_copies": sum(1 for i in ids if i in extra),
+            "not_analyzed": sum(1 for b in bpms if b is None),
         },
-        "genres": _pairs(
-            conn,
-            f"SELECT genre_tag, COUNT(*) FROM tracks NOT INDEXED WHERE {present}"
-            " AND COALESCE(genre_tag, '') != '' GROUP BY genre_tag COLLATE NOCASE"
-            " ORDER BY 2 DESC, 1 LIMIT 12",
-        ),
-        "labels": _pairs(
-            conn,
-            f"SELECT label, COUNT(*) FROM tracks NOT INDEXED WHERE {present}"
-            " AND COALESCE(label, '') != '' GROUP BY label COLLATE NOCASE"
-            " ORDER BY 2 DESC, 1 LIMIT 12",
-        ),
+        "genres": _top(tags),
+        "labels": _top(labels),
         # Files per month of their date on disk (see year_added), for the growth chart.
-        "added_by_month": _pairs(
-            conn,
-            "SELECT strftime('%Y-%m', mtime_ns / 1000000000, 'unixepoch'), COUNT(*)"
-            f" FROM tracks NOT INDEXED WHERE {present} AND mtime_ns IS NOT NULL"
-            " GROUP BY 1 ORDER BY 1",
-        ),
-        "tempo_energy": _tempo_energy(conn),
-        "tempo_genre": _per_genre(conn, "CAST(ROUND(bpm) AS INTEGER)"),
-        "year_genre": _per_genre(conn, "year"),
+        "added_by_month": [{"value": m, "n": months[m]} for m in sorted(months)],
+        # [BPM, energy in five steps (0-4, None = not known), tracks]
+        "tempo_energy": [
+            [b, e, n]
+            for (b, e), n in sorted(
+                tempo.items(), key=lambda kv: (kv[0][0], -1 if kv[0][1] is None else kv[0][1])
+            )
+        ],
+        "tempo_genre": _per_genre(genre_ids, genre_names, bpms),
+        "year_genre": _per_genre(genre_ids, genre_names, years),
     }
 
 
-def _tempo_energy(conn: sqlite3.Connection) -> list[list[int | None]]:
-    """[BPM, energy in five steps (0-4, None = not known), tracks]."""
-    rows = conn.execute(
-        "SELECT CAST(ROUND(bpm) AS INTEGER), MIN(4, CAST(energy * 5 AS INTEGER)), COUNT(*)"
-        " FROM tracks NOT INDEXED WHERE status = 'present' AND bpm IS NOT NULL"
-        " GROUP BY 1, 2 ORDER BY 1, 2"
-    )
-    return [[r[0], r[1], r[2]] for r in rows]
+def _top(values: Iterable[str | None], most: int = 12) -> list[dict[str, Any]]:
+    """The most common, "techno" and "Techno" as one, spelled the way most files do."""
+    spelled: dict[str, Counter[str]] = defaultdict(Counter)
+    for value, n in Counter(v for v in values if v).items():
+        spelled[value.lower()][value] += n
+    counts = [(c.most_common(1)[0][0], c.total()) for c in spelled.values()]
+    return [{"value": v, "n": n} for v, n in sorted(counts, key=lambda c: (-c[1], c[0]))[:most]]
 
 
-def _per_genre(conn: sqlite3.Connection, what: str) -> list[list[int]]:
+def _per_genre(
+    ids: dict[str, int], names: Iterable[str | None], values: Iterable[int | None]
+) -> list[list[int]]:
     """[genre id, value, tracks]. A track counts once, for its strongest genre (the first in
     `genre_names`); genre 0 = none."""
-    ids = {r[0]: int(r[1]) for r in conn.execute("SELECT name, id FROM genres")}
     seen: Counter[tuple[int, int]] = Counter()
-    for names, value, n in conn.execute(
-        f"SELECT genre_names, {what}, COUNT(*) FROM tracks NOT INDEXED"
-        f" WHERE status = 'present' AND {what} IS NOT NULL GROUP BY 1, 2"
-    ):
-        seen[ids.get((names or "").split(", ")[0], 0), int(value)] += n
+    for (name, value), n in Counter(zip(names, values, strict=True)).items():
+        if value is not None:
+            seen[ids.get((name or "").split(", ")[0], 0), int(value)] += n
     return [[genre, value, n] for (genre, value), n in sorted(seen.items())]
 
 
@@ -187,6 +183,8 @@ def library_filled(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     total = 0
     cur = conn.cursor()
     cur.row_factory = None
+    # The same artists, albums and labels come again and again.
+    junk = lru_cache(maxsize=50_000)(is_junk)
     for tid, sources_json, guessed_json, *pairs in cur.execute(
         f"""SELECT t.id, t.value_sources, (SELECT json_extract(r.extra, '$.from_filename')
               FROM analysis_runs r WHERE r.track_id = t.id AND r.analyzer = 'tags'), {cols}
@@ -197,9 +195,9 @@ def library_filled(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         guessed = json.loads(guessed_json) if guessed_json else ()
         for i, f in enumerate(FILLED_FIELDS):
             tag, shown = pairs[2 * i], pairs[2 * i + 1]
-            if f not in guessed and not is_junk(f, tag):
+            if f not in guessed and not junk(f, tag):
                 had[f] += 1
-            elif not is_junk(f, shown):
+            elif not junk(f, shown):
                 by[f][sources.get(f, "filename")] += 1
             else:
                 missing[f] += 1
