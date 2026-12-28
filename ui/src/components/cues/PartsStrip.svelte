@@ -11,13 +11,13 @@
 
 <div class="parts" role="group" aria-label="Parts of the song">
   {#each parts as p (p.start_ms)}
-    {@const { name, color } = PARTS[p.kind]}
+    {@const { name, color, what } = PARTS[p.kind]}
     <button
       class={{ now: inside(p) }}
       style:left="{percent(p.start_ms)}%"
       style:width="{percent(p.end_ms - p.start_ms)}%"
       style:--hue={css(color)}
-      title="{name}: {p.bars} bars from {fmt(p.start_ms / 1000)}{p.bass ? '' : ', no bass'}"
+      title="{name}: {what}. {p.bars} bars from {fmt(p.start_ms / 1000)}"
       onclick={() => onplay(p.start_ms)}
     >
       <span class="name">{name}<span class="sr-only">{' '}{p.bars} bars, play from {fmt(p.start_ms / 1000)}</span></span>

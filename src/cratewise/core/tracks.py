@@ -246,10 +246,14 @@ def _order(query: TrackQuery) -> str:
 
 
 def parts_known(conn: sqlite3.Connection) -> dict[str, int]:
-    """In how many songs the parts were looked for (S1)."""
+    """In how many songs the parts were looked for (S1), by the way it is done now."""
+    from cratewise.core import parts  # numpy: not needed to start the program
+
     songs, done = conn.execute(
         "SELECT count(*), count(r.track_id) FROM tracks t LEFT JOIN analysis_runs r"
-        " ON r.track_id = t.id AND r.analyzer = 'parts' WHERE t.status = 'present'"
+        " ON r.track_id = t.id AND r.analyzer = 'parts' AND r.version = ?"
+        " WHERE t.status = 'present'",
+        (parts.VERSION,),
     ).fetchone()
     return {"songs": int(songs), "done": int(done)}
 

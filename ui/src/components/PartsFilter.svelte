@@ -55,7 +55,7 @@
     {#each BREAKS as b (b.name)}<button aria-pressed={params.get('breaks_min') === b.from && params.get('breaks_max') === b.to} onclick={() => update({ breaks_min: b.from, breaks_max: b.to })}>{b.name}</button>{/each}
   </div>
   {#if missing > 0}
-    <p class="muted">{read!.done ? `${missing.toLocaleString()} of ${read!.songs.toLocaleString()} songs aren't read for this yet.` : 'Your songs have to be read once more for this.'} It runs in the background and can take as long as the first analysis.</p>
+    <p class="muted">{read!.done ? `${missing.toLocaleString()} of ${read!.songs.toLocaleString()} songs aren't read for this yet, or were read before it got better.` : 'Your songs have to be read once more for this.'} It runs in the background and can take as long as the first analysis.</p>
     <button disabled={asked} onclick={start}><AudioLines size={16} /> {asked ? 'Asked for' : 'Find the parts'}</button>
   {:else}<p class="muted">Found by listening for changes, so take it as a hint. Songs without a clear beat have no parts.</p>{/if}
 </div>

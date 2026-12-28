@@ -13,7 +13,7 @@ from cratewise.core.usb import grid
 
 class SongParts(Analyzer):
     name = "parts"
-    version = 1
+    version = parts.VERSION
     cost = "expensive"
     requires_audio = True
     on_request = True
