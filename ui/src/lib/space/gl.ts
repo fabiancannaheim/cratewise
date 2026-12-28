@@ -185,7 +185,10 @@ export class Stage {
 
   /** null: this computer can't (then there is a flat picture instead). */
   static on(canvas: HTMLCanvasElement): Stage | null {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' })
+    // Without a graphics chip the processor would have to draw every point, and the whole page
+    // would lag. 'cratewise.space.always' is for the tests, whose computers have none.
+    const failIfMajorPerformanceCaveat = localStorage.getItem('cratewise.space.always') !== 'yes'
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat })
     if (!gl) return null
     try {
       return new Stage(gl)

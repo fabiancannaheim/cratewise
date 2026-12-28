@@ -886,7 +886,7 @@ test('studio: my track from a file against two references, switched by ear', asy
   })
   await page.goto('/#/studio')
   await page.getByRole('button', { name: 'Choose my track…' }).click()
-  await dialog.getByRole('combobox', { name: 'Up' }).click()
+  await dialog.getByRole('button', { name: 'Up', exact: true }).click()
   await dialog.getByRole('button', { name: parts.at(-2)!, exact: true }).click()
   await dialog.getByRole('button', { name: parts.at(-1)!, exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Now add a reference' })).toBeVisible()
@@ -1442,15 +1442,13 @@ test('the picture on the Overview: read it, let one genre shape it, take a piece
   await page.keyboard.press('ArrowRight') // starts where most songs are
   await expect(land).toHaveAccessibleName(/\d+ BPM.* songs?$/)
   const genre = page.getByRole('group', { name: 'Which music' }).getByRole('button').nth(1)
+  const drawn = page.waitForResponse(/tracks\/land.*genre=/)
   await genre.click()
   await expect(genre).toHaveAttribute('aria-pressed', 'true')
-  const still = page.getByRole('button', { name: 'Hold the picture still' })
-  await still.click()
-  await page.reload()
-  await page.getByRole('button', { name: 'Move the picture' }).click() // remembered, and taken back
-  await expect(still).toBeVisible()
+  await drawn
   await land.focus()
   await page.keyboard.press('ArrowRight')
+  await expect(land).toHaveAccessibleName(/\d+ BPM.* songs?$/)
   await page.keyboard.press('Shift+ArrowRight')
   await page.keyboard.press('Shift+ArrowUp')
   await page.keyboard.press('Enter')
@@ -1478,7 +1476,6 @@ test('any two attributes make a picture, and any of them is a filter', async ({ 
   await page.getByRole('button', { name: 'Every song' }).click()
   await page.getByRole('combobox', { name: 'Up' }).click()
   await page.getByRole('option', { name: 'Tempo' }).click()
-  await page.getByRole('button', { name: 'From above' }).click()
   await page.reload()
   await expect(land).toBeVisible() // the axes are remembered
   await page.goto('/#/library')
@@ -1495,6 +1492,25 @@ test('any two attributes make a picture, and any of them is a filter', async ({ 
   await from.focus()
   await page.keyboard.press('Home')
   await expect(page).not.toHaveURL(/dims=/)
+})
+
+test('the picture in 3D: turn it, see it from above, hold it still', async ({ page }) => {
+  test.slow() // these computers have no graphics chip
+  const errors: string[] = []
+  page.on('console', (m) => m.type() !== 'log' && /3D|WebGL|shader/i.test(m.text()) && errors.push(m.text()))
+  await page.addInitScript(() => localStorage.setItem('cratewise.space.always', 'yes'))
+  await page.goto('/#/overview')
+  await page.getByRole('button', { name: 'Turn left' }).click()
+  const above = page.getByRole('button', { name: 'From above' })
+  await above.click()
+  await expect(above).toHaveAttribute('aria-pressed', 'true')
+  await above.click()
+  const still = page.getByRole('button', { name: 'Hold the picture still' })
+  await still.click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Move the picture' }).click() // remembered, and taken back
+  await expect(still).toBeVisible()
+  expect(errors.filter((e) => !/GPU stall|fallback/i.test(e))).toEqual([])
 })
 
 test('without 3D graphics the picture is a flat map', async ({ page }) => {

@@ -339,6 +339,17 @@
   let request = 0
   let clock = 0
   let before = 0
+  // A slow computer: first fewer points, then it only moves when touched.
+  let late = 0
+  let coarse = false
+  let tired = false
+  function pace(ms: number) {
+    late = ms > 80 ? late + 1 : Math.max(0, late - 1)
+    if (late < 12) return
+    late = 0
+    if (coarse || devicePixelRatio <= 1) tired = true
+    coarse = true
+  }
   function frame(at: number) {
     request = 0
     if (!width || !look3.ramp.length) return
@@ -346,6 +357,7 @@
     const quick = hover || drag || morph < 1 || fly < 1 || clock < 1.6 || Math.abs(turning.yaw - yaw) + Math.abs(turning.pitch - pitch) > 0.002
     if (!quick && at - before < 30) return wake()
     const dt = before ? Math.min(0.1, (at - before) / 1000) : 0.016
+    if (before) pace(at - before)
     clock += dt
     before = at
     if (draw(dt) && seen) wake()
@@ -355,7 +367,7 @@
 
   /** Returns whether something still moves. */
   function draw(dt: number): boolean {
-    const calm = reduced || paused
+    const calm = reduced || paused || tired
     morph = Math.min(1, morph + dt * 1.6)
     fly = Math.min(1, fly + dt * 0.9)
     yaw = eased(yaw, turning.yaw, 9, dt)
@@ -377,7 +389,7 @@
     const span = tempo ? tempo.steps * tempo.step : 60
     if (stage)
       stage.draw({
-        camera: c, dpr: Math.min(devicePixelRatio || 1, 2), time: t, light: ui.light,
+        camera: c, dpr: coarse ? 1 : Math.min(devicePixelRatio || 1, 2), time: t, light: ui.light,
         bg: look3.bg, text: look3.text, accent: look3.accent, ramp: look3.ramp, tint: tintNow, tinted,
         rise, morph: ease(morph), sun,
         sway: [calm ? 0 : tempo ? 0.055 : 0.02, 14 - Math.abs((t % 28) - 14), tempo ? tempo.lo : 90],
