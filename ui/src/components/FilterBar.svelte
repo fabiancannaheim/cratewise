@@ -4,7 +4,7 @@
   // parameters). Each filter opens the matching chart, and shows what is set as a chip with
   // a remove button.
   import { Search, SlidersHorizontal, X } from '@lucide/svelte'
-  import { onMount, type Snippet } from 'svelte'
+  import { onDestroy, onMount, type Snippet } from 'svelte'
   import { api, type Counted } from '../lib/api'
   import { formatColor, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
   import {
@@ -57,6 +57,7 @@
   let q = $state('')
   let qTimer: ReturnType<typeof setTimeout> | undefined
 
+  onDestroy(() => clearTimeout(qTimer))
   onMount(async () => {
     void loadLabels()
     labels = await api.get<Counted[]>('/api/tracks/values/label').catch(() => [])
