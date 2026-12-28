@@ -43,6 +43,12 @@ and loudness; the page shows what changed (level, length, bands). Notes at a mom
 
 - Mark a few bars, find songs with a similar moment. Built (D-095): "Similar moments" on the cue page.
 - Tone of the bass and kick: root note and length of the kick, which songs go together in the low end.
+
+  Trial, 2026-12-28 (nothing built): all beats of a song laid on top of each other leave the kick; a tone that glides down to its resting pitch is fitted to it.
+  Made-up kicks with a known tone under four kinds of bassline (200): where the measurement calls itself sure (the beats alike by 0.7, both halves of the
+  song within half a semitone), 85 % are right within half a semitone and 95 % within one. 20 songs of the test copy, read only: 19 count as sure. The tone
+  has no known truth there. So it can be shown as "about G", not as a tuning to the cent. The first try, without the glide, was wrong by 1 to 2 semitones.
+  Next: tone and length in the song panel, as attributes (D-096), and beside the references in the Studio.
 - Vocals: where someone sings, so that M37 can warn when two voices meet. This closes the gap the set builder is honest about.
 
   Trial, 2026-12-28 (nothing built): the voice model that is already there, every 2 seconds over 42 whole files of the test copy. It answers in
