@@ -3,12 +3,15 @@
   // are the Library's own; clicking one opens the Library with that filter.
   import { ArrowRight, ChartColumn, Copy, Gauge, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
+  import { cubicOut } from 'svelte/easing'
+  import { prefersReducedMotion, Tween } from 'svelte/motion'
   import Filled from '../components/Filled.svelte'
   import GenreRings from '../components/charts/GenreRings.svelte'
   import GrowthChart from '../components/charts/GrowthChart.svelte'
   import PickBars from '../components/charts/PickBars.svelte'
   import RangeBars from '../components/charts/RangeBars.svelte'
   import RankedBars from '../components/charts/RankedBars.svelte'
+  import TempoLand from '../components/charts/TempoLand.svelte'
   import TempoByGenre from '../components/charts/TempoByGenre.svelte'
   import Artwork from '../components/Artwork.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
@@ -18,7 +21,8 @@
   import { FORMAT_ORDER, formatColor, pct, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
   import { bins, bpmChange, byValue, energyChange, energyText, facets, loadFacets, yearChange } from '../lib/facets.svelte'
   import { bytes, longDuration, VERDICTS } from '../lib/format'
-  import { familySlots, genreState, loadGenres, seriesColor, slotOf } from '../lib/genres.svelte'
+  import { familyOf, familySlots, genreState, loadGenres, seriesColor, slotOf } from '../lib/genres.svelte'
+  import { inview } from '../lib/inview'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { showKey } from '../lib/keys'
   import { fromList, play, player } from '../lib/player.svelte'
@@ -146,22 +150,27 @@
       { title: 'Labels', head: 'Label', rows: rows(ins.labels) },
     ]
   })
-  /** Tempo by energy: calm outside, intense in the middle, like the colours of a waveform. */
-  const byEnergy = $derived.by(() => {
-    const out = new Map<number, { n: number; color: string }[]>()
-    for (const [bpm, step, n] of ins?.tempo_energy ?? []) {
-      const list = out.get(bpm) ?? []
-      list.push({ n, color: step === null ? 'var(--chart-rest)' : energies[step] })
-      out.set(bpm, list)
+  // ---- the genre families, and the one the pointer is on in any chart
+  const slots = $derived(genreState.tree ? familySlots(genreState.tree, genreState.byId) : new Map<number, number>())
+  const familyId = (genre: number) => familyOf(genre, slots, genreState.byId)?.id
+  const families = $derived.by(() => {
+    const n = new Map<number, number>()
+    for (const [genre, , , k] of ins?.tempo ?? []) {
+      const id = familyId(genre)
+      if (id !== undefined) n.set(id, (n.get(id) ?? 0) + k)
     }
-    return out
+    return [...n]
+      .map(([id, k]) => ({ id, n: k, name: genreState.byId.get(id)?.name ?? '', color: seriesColor(slots.get(id) ?? 8) }))
+      .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+      .slice(0, 8)
   })
+  let focus = $state<number | null>(null)
+  const focusColor = $derived(focus === null ? null : seriesColor(slots.get(focus) ?? 8))
+  const tempoByGenre = $derived((ins?.tempo ?? []).map(([genre, bpm, , n]): [number, number, number] => [genre, bpm, n]))
   /** Years by genre family, in the colours of the genre rings. */
   const byFamily = $derived.by(() => {
     const out = new Map<number, { n: number; color: string }[]>()
-    const tree = genreState.tree
-    if (!tree) return out
-    const slots = familySlots(tree, genreState.byId)
+    if (!genreState.tree) return out
     for (const [genre, year, n] of ins?.year_genre ?? []) {
       const slot = genre ? slotOf(genre, slots, genreState.byId) : 8
       const color = slot < 0 ? 'var(--series-other)' : seriesColor(slot)
@@ -174,9 +183,50 @@
     for (const list of out.values()) list.sort((a, b) => a.color.localeCompare(b.color))
     return out
   })
-  const RING = 2 * Math.PI * 54
+  const partsOfYear = (x: number) =>
+    (byFamily.get(x) ?? []).map((p) => (focusColor && p.color !== focusColor ? { ...p, color: 'var(--chart-rest)' } : p))
+
+  // ---- numbers that count up once
+  const counted = new Tween(0, { easing: cubicOut })
+  $effect(() => {
+    if (s) void counted.set(1, { duration: prefersReducedMotion.current ? 0 : 1100 })
+  })
+  const up = (n: number) => Math.round(n * counted.current)
+
+  // ---- the song that plays, in the landscape
+  let known = $state<{ id: number; bpm: number | null; energy: number | null } | null>(null)
+  $effect(() => {
+    const t = player.track
+    if (!t) return
+    if (t.bpm != null && t.energy != null) known = { id: t.id, bpm: t.bpm, energy: t.energy }
+    else if (known?.id !== t.id)
+      void api.get<Track>(`/api/tracks/${t.id}`).then((x) => {
+        if (player.track?.id === x.id) known = { id: x.id, bpm: x.bpm, energy: x.energy }
+      }, () => {})
+  })
+  const playing = $derived(
+    player.track && known?.id === player.track.id && known.bpm
+      ? { title: player.track.title ?? 'Playing', bpm: known.bpm, energy: known.energy ?? 0.5 }
+      : null,
+  )
+  let screen = $state(900)
+  let wheelSeen = $state(prefersReducedMotion.current)
+  function wheel(node: HTMLElement) {
+    const eye = new IntersectionObserver(([e]) => (wheelSeen ||= e.isIntersecting))
+    eye.observe(node)
+    return () => eye.disconnect()
+  }
+  /** A cover leans towards the pointer, and the light on it follows. */
+  function lean(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement
+    const r = el.getBoundingClientRect()
+    el.style.setProperty('--x', ((e.clientX - r.left) / r.width).toFixed(3))
+    el.style.setProperty('--y', ((e.clientY - r.top) / r.height).toFixed(3))
+  }
   const energies = Array.from({ length: 5 }, (_, i) => `var(--energy-${i + 1})`)
 </script>
+
+<svelte:window bind:innerHeight={screen} />
 
 <div class="page">
   {#if error}
@@ -187,31 +237,33 @@
     <h1>Overview</h1>
     <div class="wait" aria-busy="true"><Skeleton height="220px" radius="var(--radius-lg)" /><Skeleton height="240px" radius="var(--radius-lg)" /></div>
   {:else}
+    {@const land = !numbers && ins.tempo.length > 0}
+    <div class={{ hero: land }}>
     <header class="top">
       <div>
         <h1>Your library</h1>
-        <p><b>{total.toLocaleString()}</b> songs, <b>{longDuration(s.totals.duration_s)}</b> of music, <b>{bytes(s.totals.size_bytes)}</b> on disk, <b>{pct(s.totals.lossless, total)}</b> lossless</p>
+        <p class="facts">
+          <span><b><span class="sr-only">{total.toLocaleString()}</span><span aria-hidden="true">{up(total).toLocaleString()}</span></b> songs</span>
+          <span><b>{longDuration(s.totals.duration_s)}</b> of music</span>
+          <span><b>{bytes(s.totals.size_bytes)}</b> on disk</span>
+          <span><b>{pct(s.totals.lossless, total)}</b> lossless</span>
+        </p>
       </div>
       <button aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={16} /> Show charts{:else}<Table2 size={16} /> Show numbers{/if}</button>
     </header>
-
-    {#if !numbers && f.bpm.length}
-      <section class="hero">
-        <RangeBars data={bins(f.bpm, f.bpm)} onselect={(r) => open(bpmChange(r))} label="Tempo" name={(x) => `${x} BPM`} parts={(x) => byEnergy.get(x) ?? []} thick={11} mirror height={210} />
-        <div class="line">
-          <h2>Tempo and energy</h2>
-          <span class="scale"><span>calm</span>{#each energies as c (c)}<i style:background={c}></i>{/each}<span>intense</span></span>
-          <p>Drag over the tempos you want to play, and the Library shows those songs.</p>
-        </div>
-      </section>
+    {#if land}
+      <TempoLand data={ins.tempo} {families} {familyId} {playing} height={Math.round(Math.max(360, Math.min(560, screen * 0.56)))} onselect={(r, family) => open({ ...bpmChange(r), genre: family === null ? null : String(family) })} />
+      <p class="how"><span class="scale"><span>calm in front</span>{#each energies as c (c)}<i style:background={c}></i>{/each}<span>intense at the back</span></span> Tempo from left to right; the higher, the more songs. Click a tempo or drag over several to open them.</p>
     {/if}
+    </div>
 
-    <section class="health">
+    <section class="health" {@attach inview}>
       <div class="shape">
-        <svg viewBox="0 0 128 128" width="148" height="148" role="img" aria-label="{score} % in good shape">
-          <circle cx="64" cy="64" r="54" />
-          <circle cx="64" cy="64" r="54" class="done" style:stroke-dasharray="{(RING * score) / 100} {RING}" />
-          <text x="64" y="66" dy="0.32em">{score} %</text>
+        <svg viewBox="0 0 128 128" width="172" height="172" role="img" aria-label="{score} % in good shape">
+          {#each { length: 100 } as _, i (i)}
+            <g transform="rotate({i * 3.6} 64 64)"><line x1="64" x2="64" y1="3" y2="15" />{#if i < score}<line class="lit in-up" style:--i={i * 0.9} style:--p="{i}%" x1="64" x2="64" y1="3" y2="15" />{/if}</g>
+          {/each}
+          <text x="64" y="66" dy="0.32em">{up(score)} %</text>
         </svg>
         <div>
           <h2>in good shape</h2>
@@ -231,14 +283,14 @@
     </section>
 
     {#if fresh.length}
-      <section>
+      <section {@attach inview}>
         <div class="line"><h2>Latest in your library</h2><a href={href('library', { sort: 'added', desc: 'true' })}>Show all, newest first</a></div>
         <ul class="covers">
-          {#each fresh as t (t.id)}
+          {#each fresh as t, i (t.id)}
             {@const on = player.track?.id === t.id && player.playing}
-            <li>
-              <button class={{ on }} aria-label="{on ? 'Pause' : 'Listen to'} {t.title ?? t.filename}" onclick={() => play(t, { list: fromList(fresh) })}>
-                <Artwork trackId={t.id} size="fill" seed={t.artist} radius="var(--radius)" /><span class="disc"><PlayIcon playing={on} size={20} /></span>
+            <li class="in-fade" style:--i={i * 4}>
+              <button class={{ on }} onpointermove={lean} aria-label="{on ? 'Pause' : 'Listen to'} {t.title ?? t.filename}" onclick={() => play(t, { list: fromList(fresh) })}>
+                <Artwork trackId={t.id} size="fill" seed={t.artist} radius="var(--radius)" /><span class="shine"></span><span class="disc"><PlayIcon playing={on} size={20} /></span>
               </button>
               <a class="clip" href={href('library', { track: t.id })} title={t.title ?? t.filename}>{t.title ?? t.filename}</a>
               <span class="clip">{t.artist ?? 'Unknown artist'}</span>
@@ -262,35 +314,35 @@
         {/each}
       </section>
     {:else}
-      <section class="two">
+      <section class="two" {@attach inview}>
         <div>
           <div class="line"><h2>Genres</h2><a href={href('genres')}>Genre map</a></div>
-          <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={264} rows={8} />
+          <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={300} rows={8} {focus} onfocus={(id) => (focus = id)} />
         </div>
         <div>
           <div class="line"><h2>Where each genre sits in tempo</h2></div>
-          <TempoByGenre data={ins.tempo_genre} />
+          <TempoByGenre data={tempoByGenre} {focus} onfocus={(id) => (focus = id)} />
         </div>
       </section>
-      <section class="two keys">
+      <section class="two keys" {@attach inview}>
         <div>
           <h2>Keys</h2>
-          <div class="wheel"><KeyWheel counts={byValue(f.key)} size={340} onpick={(key) => open({ key })} /></div>
+          <div class="wheel" {@attach wheel}><KeyWheel counts={byValue(f.key)} grown={wheelSeen} size={340} onpick={(key) => open({ key })} /></div>
         </div>
         <div class="stack">
           <div>
             <div class="line"><h2>Year released</h2><p>in the colours of the genres</p></div>
             {#if f.year.length}
-              <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--series-other)'} parts={(x) => byFamily.get(x) ?? []} height={150} every={f.year.length > 40 ? 10 : 5} />
+              <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--series-other)'} parts={partsOfYear} height={150} every={f.year.length > 40 ? 10 : 5} />
             {:else}<p>No year tags.</p>{/if}
           </div>
           <div>
             <h2>Energy</h2>
-            <RangeBars data={bins(f.energy, f.energy, 0, 9)} onselect={(r) => open(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} thick={120} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={110} />
+            <RangeBars data={bins(f.energy, f.energy, 0, 9)} onselect={(r) => open(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} leds thick={120} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={138} />
           </div>
         </div>
       </section>
-      <section class="three">
+      <section class="three" {@attach inview}>
         <div>
           <h2>Sound quality</h2>
           <PickBars items={quality} onpick={(verdict) => open({ verdict })} label="Sound quality" />
@@ -305,9 +357,9 @@
         </div>
       </section>
       {#if ins.added_by_month.length > 1}
-        <section>
+        <section {@attach inview}>
           <h2>How it grew</h2>
-          <GrowthChart data={ins.added_by_month} height={200} />
+          <GrowthChart data={ins.added_by_month} height={240} />
         </section>
       {/if}
     {/if}
@@ -361,11 +413,39 @@
   .line h2 {
     margin: 0;
   }
-  .hero {
-    margin-top: calc(var(--s-6) * -1);
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-7);
+    margin-top: var(--s-4);
   }
-  .hero .line {
-    margin: var(--s-4) 0 0;
+  .facts b {
+    font-size: var(--t-4);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The landscape goes from edge to edge; the title stands in its sky. */
+  .hero {
+    position: relative;
+    margin: calc(var(--s-7) * -1) calc(var(--s-8) * -1) 0;
+  }
+  .hero .top {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    align-items: flex-start;
+    padding: var(--s-7) var(--s-8) 0;
+    pointer-events: none;
+  }
+  .hero .top button {
+    pointer-events: auto;
+  }
+  .how {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) var(--s-6);
+    padding: var(--s-5) var(--s-8) 0;
+    font-size: var(--t-2);
   }
   .scale {
     display: flex;
@@ -402,15 +482,13 @@
     margin-bottom: var(--s-3);
     font-size: var(--t-5);
   }
-  circle {
-    fill: none;
+  line {
     stroke: var(--chart-rest);
-    stroke-width: 9;
+    stroke-width: 2;
+    stroke-linecap: round;
   }
-  circle.done {
-    stroke: var(--ok-fill);
-    transform: rotate(-90deg);
-    transform-origin: center;
+  line.lit {
+    stroke: color-mix(in oklab, var(--ok-fill) var(--p), var(--energy-1));
   }
   text {
     fill: var(--text);
@@ -489,6 +567,25 @@
     margin-bottom: var(--s-3);
     background: none;
     border-radius: var(--radius);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .covers button {
+      transition: transform var(--slow) var(--ease);
+    }
+    .covers button:hover {
+      transform: perspective(420px) rotateX(calc((0.5 - var(--y, 0.5)) * 16deg)) rotateY(calc((var(--x, 0.5) - 0.5) * 16deg)) scale(1.03);
+    }
+  }
+  .shine {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    background: radial-gradient(circle at calc(var(--x, 0.5) * 100%) calc(var(--y, 0.5) * 100%), color-mix(in oklab, white 34%, transparent), transparent 60%);
+    opacity: 0;
+    transition: opacity var(--slow) var(--ease);
+  }
+  .covers button:hover .shine {
+    opacity: 1;
   }
   .covers a {
     color: var(--text);

@@ -1366,6 +1366,47 @@ test("a friend's song I am asked about: listen, answer, change my mind", async (
   await expect(page.getByRole('button', { name: 'Remove Oru' })).toHaveCount(0)
 })
 
+test('answering: a comparison that ends meanwhile moves no song away', async ({ page }) => {
+  await page.goto('/#/friends')
+  await page.getByLabel("A friend's library file").setInputFiles(`${FIRST_MUSIC}/../Oru.cratewise-share`)
+  const unsure = page.getByRole('group', { name: 'Which songs' }).getByRole('button', { name: /^Not sure \d/ })
+  await expect(unsure).toBeVisible()
+  const job = (await (await page.request.get('/api/jobs')).json()).items.find((j: { kind: string }) => j.kind === 'friend_compare').id
+  const friend = page.url().match(/id=(\d+)/)![1]
+  const now = await (await page.request.get(`/api/friends/${friend}/compare`)).json()
+  let end = () => {}
+  const running = new Promise<void>((r) => (end = r))
+  await page.route(/\/api\/friends\/\d+\/compare$/, async (r) => {
+    if (r.request().method() === 'POST') return r.fulfill({ json: { ...now, fresh: false, job } })
+    await running
+    await r.continue()
+  })
+  // The list of jobs may arrive after the answer that names the job.
+  await page.route('**/api/jobs/stream', async (r) => {
+    await new Promise((later) => setTimeout(later, 1500))
+    await r.continue()
+  })
+  await page.reload()
+  await unsure.click()
+  const row = page.getByRole('table', { name: "Oru's songs" }).getByRole('row').nth(1)
+  const title = (await row.locator('.song b').textContent())!
+  const same = row.getByRole('button', { name: /^Same song/ })
+  await same.click()
+  await expect(same).toHaveAttribute('aria-pressed', 'true')
+  const told = page.waitForResponse((r) => r.request().method() === 'GET' && /\/compare$/.test(r.url()))
+  end()
+  await told
+  await page.waitForTimeout(500) // a list read again would be there by now
+  await expect(row.locator('.song b')).toHaveText(title)
+  await same.click() // the answer is taken back on the same song
+  await expect(same).toHaveAttribute('aria-pressed', 'false')
+  await page.unroute(/\/api\/friends\/\d+\/compare$/)
+  await page.goto('/#/friends')
+  await page.getByRole('button', { name: 'Remove Oru' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Remove Oru' })).toHaveCount(0)
+})
+
 test('leaving a page while its search is still typing leaves it for good', async ({ page }) => {
   await openLibrary(page)
   await page.goto('/#/library')
@@ -1384,4 +1425,35 @@ test('leaving a page while its search is still typing leaves it for good', async
   await page.waitForTimeout(500)
   await expect(page).toHaveURL(/#\/friends$/)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+})
+
+test('the landscape on the Overview: read it, let one genre shape it, open tempos', async ({ page }) => {
+  await openLibrary(page)
+  await page.goto('/#/overview')
+  const land = page.getByRole('group', { name: /^Tempo and energy/ })
+  await land.focus()
+  await page.keyboard.press('ArrowRight') // starts where most songs are
+  await expect(land).toHaveAccessibleName(/\d+ BPM: \d+ songs?$/)
+  const music = page.getByRole('group', { name: 'Which music' })
+  const genre = music.getByRole('button').nth(1)
+  await genre.click()
+  await expect(genre).toHaveAttribute('aria-pressed', 'true')
+  const still = page.getByRole('button', { name: 'Hold the picture still' })
+  await still.click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Move the picture' }).click() // remembered, and taken back
+  await expect(still).toBeVisible()
+  await genre.click()
+  await land.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#\/library\?.*bpm_min=.*genre=\d+/)
+  await page.goBack()
+  const box = (await land.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.7)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.7, { steps: 4 })
+  await page.mouse.up()
+  await expect(page).toHaveURL(/#\/library\?bpm_min=/)
 })

@@ -2,6 +2,7 @@
   // Overview → "What got filled" (M24): per detail, what the files said themselves, what was
   // added since and by whom, and what is still missing.
   import { onMount } from 'svelte'
+  import { inview } from '../lib/inview'
   import { api, errorText, type FilledRow } from '../lib/api'
   import { count } from '../lib/format'
   import { SOURCE_NAMES } from '../lib/genres.svelte'
@@ -40,7 +41,7 @@
 {#if error}
   <p class="error" role="alert">{error}</p>
 {:else if rows?.[0]?.total}
-  <section>
+  <section {@attach inview}>
     <header>
       <h2>What got filled</h2>
       <p>
@@ -52,10 +53,10 @@
     <table>
       <thead class="sr-only"><tr><th>Detail</th><th>Share</th><th>Now, and before</th><th>Added by</th><th>Missing</th></tr></thead>
       <tbody>
-        {#each rows as r (r.field)}
+        {#each rows as r, i (r.field)}
           <tr>
             <th scope="row">{r.label}</th>
-            <td class="share"><span class="bar" aria-hidden="true"><i class="file" style:flex-grow={r.file}></i><i class="added" style:flex-grow={added(r)}></i><i class="none" style:flex-grow={r.missing}></i></span></td>
+            <td class="share"><span class="bar in-side" style:--i={i * 5} aria-hidden="true"><i class="file" style:flex-grow={r.file}></i><i class="added" style:flex-grow={added(r)}></i><i class="none" style:flex-grow={r.missing}></i></span></td>
             <td class="now"><strong>{pct(r.file + added(r), r.total)}</strong>{#if added(r)}{' '}<span class="muted">was {pct(r.file, r.total)}</span>{/if}</td>
             <td class="muted">{Object.entries(r.filled).map(([s, n]) => `${count(n)} from ${NAMES[s] ?? s}`).join(', ')}</td>
             <td class="num">

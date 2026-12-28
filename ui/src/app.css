@@ -132,6 +132,7 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --fast: 120ms;
   --slow: 200ms;
+  --enter: 800ms; /* a chart building itself up, once (Overview, D-093) */
   /* layout */
   --control: 36px; /* the least height of anything to click */
   --control-l: 48px; /* the main action of a page */
@@ -759,6 +760,70 @@ kbd {
 @keyframes cw-shimmer {
   to {
     background-position: -200% 0;
+  }
+}
+
+/* Entrances: charts inside something with `data-seen` (lib/inview.ts) build themselves up when
+   they are first seen, one part after the other (--i). Everywhere else these classes do nothing. */
+[data-seen] :is(.in-up, .in-mid, .in-side, .in-pop, .in-fade, .in-line) {
+  transform-box: fill-box;
+  animation: cw-in-fade var(--enter) var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 14ms);
+  animation-play-state: paused;
+}
+[data-seen='yes'] :is(.in-up, .in-mid, .in-side, .in-pop, .in-fade, .in-line) {
+  animation-play-state: running;
+}
+[data-seen] .in-up {
+  transform-origin: 50% 100%;
+  animation-name: cw-in-up;
+}
+[data-seen] .in-mid {
+  transform-origin: 50% 50%;
+  animation-name: cw-in-up;
+}
+[data-seen] .in-side {
+  transform-origin: 0 50%;
+  animation-name: cw-in-side;
+}
+[data-seen] .in-pop {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation-name: cw-in-pop;
+}
+[data-seen] .in-line {
+  stroke-dasharray: 1;
+  animation-name: cw-in-line;
+  animation-duration: calc(2 * var(--enter));
+}
+@keyframes cw-in-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes cw-in-side {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes cw-in-pop {
+  from {
+    opacity: 0;
+    transform: rotate(-40deg) scale(0.7);
+  }
+}
+@keyframes cw-in-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes cw-in-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 

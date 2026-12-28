@@ -32,6 +32,8 @@
   const BOTTOM = 22
   const plotW = $derived(Math.max(10, width - LEFT - 8))
   const plotH = $derived(height - TOP - BOTTOM)
+  const uid = $props.id()
+  const most = $derived(Math.max(1, ...points.map((p) => p.added)))
   const ticks = $derived(niceTicks(points[points.length - 1]?.total ?? 1))
   const top = $derived(ticks[ticks.length - 1] || 1)
   const x = (i: number) => LEFT + (points.length > 1 ? (plotW * i) / (points.length - 1) : plotW / 2)
@@ -75,6 +77,11 @@
     onkeydown={key}
     onblur={() => (hover = null)}
   >
+    <defs>
+      <linearGradient id="{uid}-l" gradientUnits="userSpaceOnUse" x1={LEFT} x2={LEFT + plotW} y1="0" y2="0">{#each [1, 2, 3, 4, 5] as k (k)}<stop offset={(k - 1) / 4} style:stop-color="var(--energy-{k})" />{/each}</linearGradient>
+      <linearGradient id="{uid}-a" x1="0" x2="0" y1="0" y2="1"><stop class="shade" offset="0" /><stop class="none" offset="1" /></linearGradient>
+      <mask id="{uid}-m"><rect x="0" y="0" {width} {height} fill="url(#{uid}-a)" /></mask>
+    </defs>
     {#each ticks as t (t)}
       <line class="grid" x1={LEFT} x2={LEFT + plotW} y1={y(t)} y2={y(t)} />
       <text class="ytick" x={LEFT - 6} y={y(t)}>{t >= 10000 ? `${t / 1000}K` : t.toLocaleString()}</text>
@@ -82,8 +89,14 @@
     {#each years as p (p.i)}
       <text class="xtick" x={x(p.i)} y={height - 6}>{p.y}</text>
     {/each}
-    <path class="area" d={area} />
-    <path class="line" d={line} />
+    <path class="area in-fade" style:--i={40} d={area} fill="url(#{uid}-l)" mask="url(#{uid}-m)" />
+    {#each points as p, i (i)}
+      {#if p.added}
+        {@const h = Math.max(2, (p.added / most) * plotH * 0.3)}
+        <rect class="month in-up" style:--i={(i / points.length) * 60} x={x(i) - Math.max(1, plotW / points.length / 2 - 0.5)} y={TOP + plotH - h} width={Math.max(2, plotW / points.length - 1)} height={h} fill="url(#{uid}-l)" />
+      {/if}
+    {/each}
+    <path class="line in-line" pathLength="1" d={line} stroke="url(#{uid}-l)" />
     {#if hp && hover !== null}
       <line class="cross" x1={x(hover)} x2={x(hover)} y1={TOP} y2={TOP + plotH} />
       <circle class="dot" cx={x(hover)} cy={y(hp.total)} r="4.5" />
@@ -128,14 +141,20 @@
   .xtick {
     text-anchor: middle;
   }
-  .area {
-    fill: var(--wave-low);
-    opacity: 0.1;
+  .shade {
+    stop-color: white;
+    stop-opacity: 0.42;
+  }
+  .none {
+    stop-color: white;
+    stop-opacity: 0.02;
+  }
+  .month {
+    opacity: 0.55;
   }
   .line {
     fill: none;
-    stroke: var(--wave-low);
-    stroke-width: 2;
+    stroke-width: 3;
     stroke-linejoin: round;
     stroke-linecap: round;
   }
@@ -144,8 +163,8 @@
     stroke-width: 1;
   }
   .dot {
-    fill: var(--wave-low);
-    stroke: var(--surface);
+    fill: var(--text);
+    stroke: var(--bg);
     stroke-width: 2;
   }
   .tip {

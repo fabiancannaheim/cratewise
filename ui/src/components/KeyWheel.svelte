@@ -13,11 +13,14 @@
     selected = [],
     counts = null,
     size = 240,
+    grown = true,
     onpick,
   }: {
     selected?: string[]
     counts?: Record<string, number> | null
     size?: number
+    /** False: the marks wait, to grow when the wheel is seen. */
+    grown?: boolean
     onpick?: (code: string) => void
   } = $props()
 
@@ -37,11 +40,13 @@
 
   const still = () => prefersReducedMotion.current
   const max = $derived(counts ? Math.max(1, ...Object.values(counts)) : 1)
-  const shares = $derived(KEYS.map((k) => (counts?.[k.code] ?? 0) / max))
+  const shares = $derived(KEYS.map((k) => grown ? (counts?.[k.code] ?? 0) / max : 0))
   // The rays grow in, and move when the filters change.
+  let first = untrack(() => !grown)
   const long = new Tween(KEYS.map(() => 0), { easing: cubicOut })
   $effect(() => {
-    void long.set(shares, { duration: untrack(still) ? 0 : 250 })
+    void long.set(shares, { duration: untrack(still) ? 0 : first ? 900 : 250 })
+    if (grown) first = false
   })
 
   function at(r: number, deg: number): string {

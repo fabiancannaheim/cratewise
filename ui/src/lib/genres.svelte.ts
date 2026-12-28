@@ -237,6 +237,11 @@ export function familySlots(tree: GenreTree, byId: Map<number, GenreNode>): Map<
 }
 
 /** The colour slot of any genre: its family's (first path), -1 neutral, 8 other. */
+/** The family a genre belongs to in charts, if it has one. */
+export function familyOf(id: number, slots: Map<number, number>, byId: Map<number, GenreNode>): GenreNode | undefined {
+  return pathOf(id, byId).findLast((g) => (slots.get(g.id) ?? -1) >= 0);
+}
+
 export function slotOf(id: number, slots: Map<number, number>, byId: Map<number, GenreNode>): number {
   const path = pathOf(id, byId);
   for (let i = path.length - 1; i >= 0; i--) {

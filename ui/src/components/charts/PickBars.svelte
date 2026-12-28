@@ -15,7 +15,7 @@
 </script>
 
 <div class="picks" role="group" aria-label={label}>
-  {#each items as i (i.value)}
+  {#each items as i, k (i.value)}
     <button
       aria-pressed={selected.includes(i.value)}
       class={{ off: selected.length > 0 && !selected.includes(i.value) }}
@@ -25,7 +25,7 @@
       <span class="name">{i.label}</span>
       <span class="track">
         <i class="all" style:width="{(i.all / max) * 100}%"></i>
-        <i style:width="{(Math.min(i.now, i.all) / max) * 100}%" style:background={i.color}></i>
+        <i class="lit in-side" style:--i={k * 4} style:width="{(Math.min(i.now, i.all) / max) * 100}%" style:--c={i.color}></i>
       </span>
       <span class="num">{i.now.toLocaleString()}</span>
     </button>
@@ -82,6 +82,9 @@
   }
   i[style*="width: 0%"] {
     min-width: 0;
+  }
+  .lit {
+    background: linear-gradient(90deg, color-mix(in oklab, var(--c) 62%, var(--bg)), var(--c));
   }
   .all {
     background: var(--chart-rest);

@@ -14,6 +14,12 @@ is built and tested. Tick them off or just tell Claude what happened.
 | 7 | M17 Moods | the sound models, 5 minutes | open |
 | 8 | M16 AI fact search | an Anthropic key, about 20 cents | open |
 
+**Still open** (2026-12-28), most useful first:
+- 40 the parts of a song (does "Drop" end in the right place?), 41 cues from a playlist, 42 "Is it the same song?" with a friend's file
+- once, when the PC is free: Filters → "Intro and breaks" → "Find the parts"
+- 25 to 27 and 29 to 37, when there is time
+
+
 1. **Identify online.** Settings → Online services: enter both AcoustID keys, press "Check
    key", switch the three services on. Run "Identify new tracks" on the **test copy**. Report
    how many were accepted, asked and not found, and whether a few accepted ones are right.
@@ -128,3 +134,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 41. **Cues from a playlist.** Open a playlist, click a song, "Set cues", then "Next song" through the list. Is anything still in the way?
 42. **Is it the same song?** (Needs a friend's file.) Friends → a friend → "Not sure": listen to your copy and answer. Is it clear what is asked, and
     are the suggestions sensible?
+43. **The new Overview.** Look at the landscape with your own songs: do you see at once where your music sits? Choose a genre under it, play a song, scroll
+    down slowly, point at a genre in the rings. Is anything too much or too slow? (✔ 2026-12-28: the key wheel looks better, the page is faster.)

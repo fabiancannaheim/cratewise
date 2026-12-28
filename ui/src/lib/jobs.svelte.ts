@@ -11,6 +11,8 @@ export const jobState = $state<{ jobs: Job[]; connected: boolean }>({
 
 type Listener = (finished: Job) => void
 const onFinish: Listener[] = []
+// Told as soon as their job is in the list as finished, also if that is the very first list.
+const awaited = new Set<{ id: number; fn: Listener }>()
 
 /** Call `fn` whenever a job finishes (e.g. to reload the track list after a scan). */
 export function whenJobFinishes(fn: Listener): () => void {
@@ -29,12 +31,9 @@ export function whenJobDone(id: number, fn: Listener): () => void {
     fn(known)
     return () => {}
   }
-  const off = whenJobFinishes((j) => {
-    if (j.id !== id) return
-    off()
-    fn(j)
-  })
-  return off
+  const one = { id, fn }
+  awaited.add(one)
+  return () => void awaited.delete(one)
 }
 
 let source: EventSource | null = null
@@ -58,6 +57,10 @@ export function connectJobs(): void {
     first = false
     jobState.jobs = next
     jobState.connected = true
+    for (const one of [...awaited]) {
+      const j = next.find((x) => x.id === one.id)
+      if (j && !ACTIVE.includes(j.status) && awaited.delete(one)) one.fn(j)
+    }
   })
 }
 

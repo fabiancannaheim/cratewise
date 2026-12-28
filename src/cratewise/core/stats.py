@@ -104,7 +104,7 @@ def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
                       ('fake_lossless', 'low_bitrate', 'suspicious')
                   AND COALESCE(artist, '') != '' AND COALESCE(title, '') != '',
                   genre_tag, label, mtime_ns / 86400000000000, CAST(ROUND(bpm) AS INTEGER),
-                  MIN(4, CAST(energy * 5 AS INTEGER)), genre_names, year
+                  MIN(9, CAST(energy * 10 AS INTEGER)), genre_names, year
            FROM tracks NOT INDEXED WHERE status = 'present'"""
     ).fetchall()
     columns: list[tuple[Any, ...]] = list(zip(*rows, strict=True)) if rows else [()] * 9
@@ -113,8 +113,16 @@ def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
     months: Counter[str] = Counter()
     for day, n in Counter(d for d in days if d is not None).items():
         months[(EPOCH + timedelta(days=day)).strftime("%Y-%m")] += n
-    tempo = Counter((b, e) for b, e in zip(bpms, energies, strict=True) if b is not None)
     genre_ids = {r[0]: int(r[1]) for r in conn.execute("SELECT name, id FROM genres")}
+    main = {names: _main_genre(genre_ids, names) for names in set(genre_names)}
+    tempo = [
+        [*key, n]
+        for key, n in Counter(
+            (main[g], b, e)
+            for g, b, e in zip(genre_names, bpms, energies, strict=True)
+            if b is not None
+        ).items()
+    ]
     return {
         # "Clean": analyzed, no quality problem, has artist + title, not an extra copy.
         "health": {
@@ -131,14 +139,8 @@ def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
         "labels": _top(labels),
         # Files per month of their date on disk (see year_added), for the growth chart.
         "added_by_month": [{"value": m, "n": months[m]} for m in sorted(months)],
-        # [BPM, energy in five steps (0-4, None = not known), tracks]
-        "tempo_energy": [
-            [b, e, n]
-            for (b, e), n in sorted(
-                tempo.items(), key=lambda kv: (kv[0][0], -1 if kv[0][1] is None else kv[0][1])
-            )
-        ],
-        "tempo_genre": _per_genre(genre_ids, genre_names, bpms),
+        # [genre id (0 = none), BPM, energy in ten steps (0-9, None = not known), tracks]
+        "tempo": sorted(tempo, key=lambda r: (r[0], r[1], -1 if r[2] is None else r[2])),
         "year_genre": _per_genre(genre_ids, genre_names, years),
     }
 
@@ -152,15 +154,19 @@ def _top(values: Iterable[str | None], most: int = 12) -> list[dict[str, Any]]:
     return [{"value": v, "n": n} for v, n in sorted(counts, key=lambda c: (-c[1], c[0]))[:most]]
 
 
+def _main_genre(ids: dict[str, int], names: str | None) -> int:
+    """A track counts once, for its strongest genre (the first in `genre_names`); 0 = none."""
+    return ids.get((names or "").split(", ")[0], 0)
+
+
 def _per_genre(
     ids: dict[str, int], names: Iterable[str | None], values: Iterable[int | None]
 ) -> list[list[int]]:
-    """[genre id, value, tracks]. A track counts once, for its strongest genre (the first in
-    `genre_names`); genre 0 = none."""
+    """[genre id (0 = none), value, tracks]."""
     seen: Counter[tuple[int, int]] = Counter()
     for (name, value), n in Counter(zip(names, values, strict=True)).items():
         if value is not None:
-            seen[ids.get((name or "").split(", ")[0], 0), int(value)] += n
+            seen[_main_genre(ids, name), int(value)] += n
     return [[genre, value, n] for (genre, value), n in sorted(seen.items())]
 
 

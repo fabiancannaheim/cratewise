@@ -454,3 +454,5 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: new key wheel (D-091), wherever keys are shown: Overview, Library charts and filter, Genres.
 - 2026-12-28: a friend's songs under "Not sure" can be settled by ear; the Overview's lower part is about six times faster (D-092).
 - 2026-12-28: fixed: a search typed just before leaving a page was written to the next page's address, or brought the old page back.
+- 2026-12-28: the Overview comes alive (D-093): the library as a landscape, linked charts, charts that build themselves up. The user likes the new key
+  wheel and finds the Overview faster. Still to be tested by the user: see "Still open" in USER_TESTS.md.
