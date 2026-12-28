@@ -302,7 +302,7 @@
           </label>
           <label class="tags">
             <input type="checkbox" checked={usb.tags} onchange={(e) => setTags(e.currentTarget.checked)} />
-            <span>With tags <span class="muted small">Genre, mood, time of day and set role. On the player, open a list of songs and hold TRACK FILTER for over a second to choose. (TAG LIST is something else: songs you mark on the player itself.)</span></span>
+            <span>With tags <span class="muted small">Genre, mood, time of day and set role. Wider genres count too: House also finds Deep House. On the player, open a list of songs and hold TRACK FILTER for over a second to choose. (TAG LIST is something else: songs you mark on the player itself.)</span></span>
           </label>
         {/if}
       </section>

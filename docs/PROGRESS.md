@@ -448,3 +448,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   more found on the way: long songs on the stick (D-088) and changes of the same length (D-087). Each has a test that fails with the old code.
   Faster at 50,000 songs: a song's details 0.52 to 0.04 s, a playlist 0.22 to 0.03 s, building a set 2.7 to about 2 s.
   Still slow there: the overview's figures (1.4 s and 0.9 s). Waiting for the user: a long song on the XDJ (test 38).
+- 2026-12-28: on the stick, songs also have the wider genres as tags (D-089). Not yet tried on the player (test 39).
