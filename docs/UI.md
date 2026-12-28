@@ -273,6 +273,8 @@ right-click menu or C, and from a playlist's "…". Every change is saved at onc
 are tokens (`--cue-*`), the same in both themes, with dark letters on them.
 Under the small waveform the parts of the song (D-082): a click plays from there. "Suggested" offers their starts as hot cues, one by one
 or all at once (one undo step); nothing is set before a click. No parts: no strip and no suggestions.
+Under the bar, "Similar moments" (F, D-095): `components/cues/Moments.svelte`. Songs played there replace the page's song in the player; closing the
+dialog brings it back to where it was looked for.
 
 ## Friends and sharing (M35, D-074)
 

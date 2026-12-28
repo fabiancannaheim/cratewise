@@ -1591,3 +1591,15 @@ Asked for by the user: "even more impressive and nice to explore. More animation
   undo; edits and playlist places follow also if a third copy is missing; "not duplicates" said after the plan counts; the duplicate search
   and file moves take turns; cues that can't follow are said in the message.
 - Migration 0026: `wanted_upgrades`, `upgrades`, `playlist_decisions.inherited_from`.
+
+## D-095: Songs with a similar moment (S5, 2026-12-28)
+- **Where:** "Similar moments" (F) on the cue page. Looked for: the chosen loop, the part at the line, or 8 bars from there. Each song is played from
+  its place; "Tempo fits" (6 %, also half and double) and "Key fits" narrow it down. Each song once, closest first; no percentage is shown.
+- **Checked before building**, on 110 songs of the test copy, read only: marking a stretch without bass, the ten closest songs had no bass at the
+  found place in 79 to 88 % of the cases; by chance it would be 13 %, and with today's "sounds like this" (one value per song) it is 13 %. This says that it
+  finds the same kind of moment, not that a DJ finds it similar: that is for ears (USER_TESTS 45).
+- **Small enough to keep:** half of the patches and 128 numbers instead of 1280 cost little of that (87 to 82 %). NumPy's `RandomState` makes the projection,
+  because its numbers never change between versions.
+- **Reads stored values only**, so looking needs no model. About 3 s with 50,000 songs of 7.5 minutes (measured, 0.3 GB), done while reading straight
+  through the table; looking songs up one by one took 25 s.
+- Reading a song for it takes 2.5 s on top of decoding. New songs get it with the analysis, the others when the user asks.

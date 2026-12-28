@@ -1,10 +1,10 @@
 <script lang="ts">
   // Set cues (M34, PLAN_CUES.md 3): one song at a time. The large waveform runs past a line in the
   // middle; A to H set a hot cue there, or jump to the one that is set.
-  import { ArrowLeft, ChevronLeft, ChevronRight, Download, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
+  import { ArrowLeft, AudioWaveform, ChevronLeft, ChevronRight, Download, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'
   import { api, ApiError, errorText, type TrackDetail } from '../lib/api'
-  import { COLORS, counts, css, LETTERS, loadBeats, loopEnd, LOOPS, NAMES, nearest, order, queue, same, suggest, type Beats, type Color, type Cue } from '../lib/cues.svelte'
+  import { COLORS, counts, css, LETTERS, loadBeats, PARTS, loopEnd, LOOPS, NAMES, nearest, order, queue, same, suggest, type Beats, type Color, type Cue } from '../lib/cues.svelte'
   import { currentTime, load as loadSong, pause, player, resume, seek, toggle, type Playing } from '../lib/player.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -17,6 +17,7 @@
   import Volume from '../components/Volume.svelte'
   import Waveform from '../components/Waveform.svelte'
   import BigWave from '../components/cues/BigWave.svelte'
+  import Moments, { type Stretch } from '../components/cues/Moments.svelte'
   import SaveLoop from '../components/cues/SaveLoop.svelte'
   import PartsStrip from '../components/cues/PartsStrip.svelte'
 
@@ -32,6 +33,8 @@
   /** The loop that is running, if one was started. */
   let looping = $state.raw<Cue | null>(null)
   let saving = $state.raw<Cue | null>(null)
+  /** What songs with a similar moment can be looked for with, the best first. */
+  let similar = $state.raw<Stretch[] | null>(null)
 
   const list = queue()
   const at = $derived(list.indexOf(of))
@@ -220,6 +223,39 @@
     // Not a new step in the history: "Back" leads to the list, not through every song.
     if (id !== undefined) replaceParams(new URLSearchParams({ of: String(id) }))
   }
+  function openSimilar() {
+    if (!data) return
+    const at = Math.round(now() * 1000)
+    const end = Math.round(data.seconds * 1000)
+    const found: Stretch[] = []
+    if (chosen?.end_ms) found.push({ id: 'loop', name: 'My loop', start_ms: chosen.time_ms, end_ms: chosen.end_ms })
+    const p = data.parts.find((x) => at >= x.start_ms && at < x.end_ms)
+    if (p) found.push({ id: 'part', name: `This ${PARTS[p.kind].name.toLowerCase()}`, start_ms: p.start_ms, end_ms: Math.min(p.end_ms, end) })
+    // Always something: eight bars from the line, or the last ones of the song.
+    const long = Math.min(end, Math.round((32 * 60000) / (data.bpm || 120)))
+    const from = Math.min(here(), end - long)
+    found.push({ id: 'here', name: '8 bars from here', start_ms: from, end_ms: from + long })
+    pause()
+    looping = null
+    similar = found
+  }
+  /** Another song may have been played in the meantime: this page's song comes back. */
+  function mineAgain(ms: number) {
+    if (player.track?.id === of || !song) return
+    loadSong(song as unknown as Playing)
+    seek(ms / 1000)
+  }
+  function hearMine(ms: number) {
+    if (mine && player.playing) return pause()
+    mineAgain(ms)
+    playFrom(ms)
+  }
+  function closeSimilar() {
+    const ms = similar?.[0].start_ms ?? 0
+    similar = null
+    pause()
+    mineAgain(ms)
+  }
   function seekTo(s: number) {
     looping = null
     seek(s)
@@ -243,6 +279,7 @@
     } else if (e.key.toLowerCase() === 'm') memory()
     else if (e.key.toLowerCase() === 'l') chosen ? loop(chosen.end_ms === null ? length : null) : memory(true)
     else if (e.key.toLowerCase() === 's') snap = !snap
+    else if (e.key.toLowerCase() === 'f') openSimilar()
     else if (e.key.toLowerCase() === 'n') go(1)
     else if (e.key.toLowerCase() === 'b') go(-1)
     else if (e.key === '+' || e.key === '=') zoom = Math.max(2, zoom / 1.5)
@@ -314,6 +351,7 @@
         <button class="icon" aria-label="Zoom out" title="-" onclick={() => (zoom = Math.min(64, zoom * 1.5))}><Minus size={16} /></button>
         <button class="icon" aria-label="Zoom in" title="+" onclick={() => (zoom = Math.max(2, zoom / 1.5))}><Plus size={16} /></button>
       </div>
+      <button title="Songs with a moment like this one (F)" onclick={openSimilar}><AudioWaveform size={16} /> Similar moments</button>
       <Volume />
       <button class="ghost undo" disabled={!past.length} onclick={undo}><Undo2 size={16} /> Undo <kbd>Z</kbd></button>
     </div>
@@ -388,6 +426,7 @@
   {/if}
 </div>
 
+{#if similar}<Moments trackId={of} choices={similar} onhear={hearMine} onclose={closeSimilar} />{/if}
 {#if saving}<SaveLoop trackId={of} loop={saving} onclose={() => (saving = null)} />{/if}
 
 <style>

@@ -1,6 +1,6 @@
 # Plan: deeper into the sound wave, for DJs and producers
 
-Status: **S1, S2, S3, S4 and S6 are built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
+Status: **S1, S2, S3, S4, S6 and the first part of S5 are built** (2026-12-28, D-082 to D-095), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
 produces electronic music. Each part gets its own short plan before it starts.
 
 What exists: tempo, key, beat grid with the "1", loudness, bass lost in mono, dropouts, spectrum and cutoff, the waveform in
@@ -41,7 +41,7 @@ and loudness; the page shows what changed (level, length, bands). Notes at a mom
 
 ## S5 Find by sound
 
-- Mark a few bars, find songs with a similar moment (a sound-model value per part instead of one per song).
+- Mark a few bars, find songs with a similar moment. Built (D-095): "Similar moments" on the cue page.
 - Tone of the bass and kick: root note and length of the kick, which songs go together in the low end.
 - Vocals: where someone sings, so that M37 can warn when two voices meet. This closes the gap the set builder is honest about.
 

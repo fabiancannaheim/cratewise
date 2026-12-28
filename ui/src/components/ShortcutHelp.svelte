@@ -55,6 +55,7 @@
     {
       title: 'Set cues',
       keys: [
+        [['F'], 'Songs with a moment like this one'],
         [['1', '–', '8'], 'Hot cue A to H: set it, or play from it'],
         [['Shift', '1 – 8'], 'Remove the hot cue'],
         [['M'], 'Set a memory point'],
