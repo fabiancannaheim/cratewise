@@ -472,16 +472,18 @@ def pretend_to_listen(db_file: Path) -> None:
     demo (licence, size), so this makes it up from genre and energy: alike genres get alike
     sounds. Only ever used on the demo's own database."""
     from cratewise.analyzers.sound import SIZES, SoundAnalyzer, pack
-    from cratewise.core import genre_hints, genres, labels, sound_map
+    from cratewise.core import genre_hints, genres, labels, moments, sound_map
     from cratewise.core.sound import COLUMNS, Sound
     from cratewise.db import open_database, transaction
 
     conn = open_database(db_file)
     rng = np.random.default_rng(11)
     kinds: dict[str, Any] = {}
+    part_sounds: dict[str, Any] = {}
     with transaction(conn):
         rows = conn.execute(
-            "SELECT id, genre_tag, energy, mtime_ns FROM tracks WHERE energy NOT NULL ORDER BY id"
+            "SELECT id, genre_tag, energy, duration_s, mtime_ns FROM tracks"
+            " WHERE energy NOT NULL ORDER BY id"
         ).fetchall()
         for r in rows:
             name = r["genre_tag"] or "Tech House"
@@ -509,6 +511,28 @@ def pretend_to_listen(db_file: Path) -> None:
                 (r["id"], SoundAnalyzer.version, r["mtime_ns"],
                  json.dumps({"styles": [[name, 0.62], ["House", 0.21]]})),
             )  # fmt: skip
+            if r["id"] % 9 == 0:
+                continue  # some songs aren't read for similar moments yet
+            pieces = []  # breaks sound like breaks, a little like their genre (S5)
+            found = conn.execute(
+                "SELECT extra FROM analysis_runs WHERE track_id = ? AND analyzer = 'parts'",
+                (r["id"],),
+            ).fetchone()
+            parts = json.loads(found[0] or "{}").get("parts") or [] if found else []
+            for n in range(int((r["duration_s"] or 0) / moments.PIECE_S)):
+                at = (n + 0.5) * moments.PIECE_S * 1000
+                part = next((p["kind"] for p in parts if p["start_ms"] <= at < p["end_ms"]), "")
+                own = part_sounds.setdefault(part, rng.normal(size=moments.SIZE))
+                pieces.append(2 * own + kind[: moments.SIZE] + rng.normal(0, 0.5, moments.SIZE))
+            conn.execute(
+                "INSERT OR REPLACE INTO track_blobs VALUES (?, 'moments', ?)",
+                (r["id"], moments.pack(np.array(pieces, np.float32).reshape(-1, moments.SIZE))),
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO analysis_runs (track_id, analyzer, version, status,"
+                " file_mtime_ns, ran_at) VALUES (?, 'moments', ?, 'ok', ?, '2026-01-01')",
+                (r["id"], moments.VERSION, r["mtime_ns"]),
+            )
         genres.recompute(conn)
     sound_map.update(conn)
     genre_hints.suggest(conn)

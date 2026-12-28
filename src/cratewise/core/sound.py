@@ -107,21 +107,22 @@ def patches(m: Floats32, size: int, hop: int) -> Floats32:
     return np.ascontiguousarray(view.transpose(0, 2, 1))
 
 
+def session(file: Path, threads: int = 1) -> Any:
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = threads
+    options.inter_op_num_threads = 1
+    options.log_severity_level = 3
+    return ort.InferenceSession(str(file), options, providers=["CPUExecutionProvider"])
+
+
 class Models:
     """The loaded models. One thread each: the analysis already runs several processes."""
 
     def __init__(self, folder: Path, threads: int = 1) -> None:
-        import onnxruntime as ort
-
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = threads
-        options.inter_op_num_threads = 1
-        options.log_severity_level = 3
-
         def load(name: str) -> Any:
-            return ort.InferenceSession(
-                str(folder / name), options, providers=["CPUExecutionProvider"]
-            )
+            return session(folder / name, threads)
 
         self.effnet = load(EFFNET)
         self.musicnn = load(MUSICNN)

@@ -217,6 +217,7 @@ def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str,
 
 
 def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.analyzers.moments import Moments
     from cratewise.analyzers.sound import OPTION as SOUND_OPTION
     from cratewise.analyzers.sound import SoundAnalyzer
     from cratewise.core import labels, sound_map, sound_models
@@ -230,7 +231,7 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
     data_dir = _data_dir(ctx.conn)
     if not params.get("cheap_only") and sound_models.installed(data_dir):
         if sound_models.intact(data_dir):
-            analyzers.append(SoundAnalyzer())
+            analyzers += [SoundAnalyzer(), Moments()]
             options[SOUND_OPTION] = str(sound_models.folder(data_dir))
         else:
             ctx.error("A sound model file is damaged. Delete the models in Settings and download"
@@ -244,7 +245,7 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         force=bool(params.get("force")),
         workers=cfg.analysis.workers,
         options=options,
-        also=[name for name in ("club", "parts") if params.get(name)],
+        also=[name for name in ("club", "parts", "moments") if params.get(name)],
     )
     out = res.to_dict()
     if any(a.name == "tempo_key" for a in analyzers):

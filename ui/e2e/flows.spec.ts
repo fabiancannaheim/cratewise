@@ -1061,7 +1061,7 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   await expect(page.getByText('never in this set').first()).toBeVisible()
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect.poll(names).toEqual(swapped)
-  await page.getByRole('button', { name: `More for ${swapped[3]}`, exact: true }).click()
+  await set.locator('.song').nth(3).getByRole('button', { name: /^More for/ }).click() // two songs can share a title
   await page.getByRole('menuitem', { name: 'Play it first' }).click()
   await expect.poll(async () => (await names())[0]).toBe(swapped[3])
 
@@ -1387,10 +1387,13 @@ test('answering: a comparison that ends meanwhile moves no song away', async ({ 
     await r.continue()
   })
   await page.reload()
+  const listed = page.waitForResponse(/have=unsure/)
   await unsure.click()
+  await listed
   const row = page.getByRole('table', { name: "Oru's songs" }).getByRole('row').nth(1)
-  const title = (await row.locator('.song b').textContent())!
   const same = row.getByRole('button', { name: /^Same song/ })
+  await expect(same).toBeVisible()
+  const title = (await row.locator('.song b').textContent())!
   await same.click()
   await expect(same).toHaveAttribute('aria-pressed', 'true')
   const told = page.waitForResponse((r) => r.request().method() === 'GET' && /\/compare$/.test(r.url()))
@@ -1503,4 +1506,29 @@ test('poor quality goes on the shopping list for a better copy, and off again', 
   // Leave the list as it was.
   const ids = (await (await page.request.get('/api/upgrades/wanted')).json()).map((w: { id: number }) => w.id)
   await page.request.put('/api/upgrades/wanted', { data: { track_ids: ids, wanted: false }, headers: { 'X-Cratewise': '1' } })
+})
+
+test('similar moments: hear one at its place, narrow down, and come back to the own song', async ({ page }) => {
+  await openLibrary(page)
+  await openCues(page)
+  const title = (await page.getByRole('heading', { level: 1 }).textContent())!.trim()
+  await page.keyboard.press('f')
+  const dialog = page.getByRole('dialog', { name: 'Similar moments' })
+  const rows = dialog.getByRole('list', { name: 'Songs with a similar moment' }).getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  const all = await rows.count()
+  await rows.first().getByRole('button', { name: /^Listen to / }).click()
+  await expect(rows.first().getByRole('button', { name: /^Pause / })).toBeVisible()
+  await dialog.getByRole('checkbox', { name: 'Key fits' }).check()
+  await expect.poll(() => rows.count()).toBeLessThan(all)
+  const looking = dialog.getByRole('group', { name: 'What to look for' })
+  await looking.getByRole('button', { name: /^8 bars from here/ }).click()
+  await expect(looking.getByRole('button', { name: /^8 bars from here/ })).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: 'Listen to my moment' }).click()
+  await expect(dialog.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+  await page.getByRole('button', { name: 'Play', exact: true }).click() // the page still plays its own song
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
 })

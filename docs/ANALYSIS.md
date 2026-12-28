@@ -117,6 +117,11 @@ Intro, groove, break, build-up, drop and outro (`core/parts.py`), on Cratewise's
 `breaks`, `outro_bars`; the parts with their times in `extra.parts`, or `extra.no_beat` without a sure grid. `on_request` like `club` (`parts: true`),
 and again whenever the tempo is measured again.
 
+## moments (S5, D-095)
+
+What every 8.2 seconds sound like: the EffNet embedding of two of its four patches, averaged and made smaller by a fixed random projection
+(1280 to 128 numbers, one byte each). Blob `moments`, about 5 KB per song. Only with the optional sound models; `on_request` (`moments: true`).
+
 ## quality
 
 Goal: estimate the effective bandwidth, i.e. the frequency above which there's

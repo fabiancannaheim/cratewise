@@ -16,7 +16,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 
 **Still open** (2026-12-28), most useful first:
 - 40 the parts of a song (does "Drop" end in the right place?), 41 cues from a playlist, 42 "Is it the same song?" with a friend's file
-- 43 the new Overview, 44 upgrades
+- 43 the new Overview, 44 upgrades, 45 similar moments
 - once, when the PC is free: Filters → "Intro and breaks" → "Find the parts"
 - 25 to 27 and 29 to 37, when there is time
 
@@ -140,3 +140,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 44. **Upgrades.** (Clean up → Upgrades.) Download two or three songs again from Beatport as lossless, into any music folder, then scan and
     analyze. Do they show up under "Ready to swap" with the right old file? Listen to both, swap them, look into a playlist that had the old
     file, then undo once in History. Also: Issues → "Low bitrate" → "Get better copies": are the shop links useful?
+45. **Similar moments.** Needs the sound models (Settings) and your songs read once ("Read my songs" in the dialog; let it run overnight). Open "Set
+    cues" for a song you know, go to its break, press F. Are the first five songs' moments really like it? Try a drop too, and "Tempo fits".

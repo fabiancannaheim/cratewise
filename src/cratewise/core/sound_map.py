@@ -76,11 +76,11 @@ def similar(
     scores = vectors @ vectors[at[0]]
     order = np.argsort(-scores)
     order = order[scores[order] <= SAME_RECORDING]
-    seen = set(_song_names(conn, [track_id]).values())
+    seen = set(song_names(conn, [track_id]).values())
     out: list[tuple[int, float]] = []
     for start in range(0, len(order), 500):  # the first few are nearly always enough
         part = [(int(ids[i]), float(scores[i])) for i in order[start : start + 500]]
-        names = _song_names(conn, [tid for tid, _ in part])
+        names = song_names(conn, [tid for tid, _ in part])
         for tid, score in part:
             song = names.get(tid)
             if tid == track_id or song is None or song in seen:
@@ -92,7 +92,7 @@ def similar(
     return out
 
 
-def _song_names(conn: sqlite3.Connection, ids: list[int]) -> dict[int, tuple[str, str, str]]:
+def song_names(conn: sqlite3.Connection, ids: list[int]) -> dict[int, tuple[str, str, str]]:
     marks = ",".join("?" * len(ids))
     return {
         r["id"]: (

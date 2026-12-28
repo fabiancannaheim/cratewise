@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
-from cratewise.core import albums, proof
+from cratewise.core import albums, moments, proof, sound_models
 from cratewise.core.artwork import thumbnail, thumbnail_of_file
 from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
@@ -187,6 +187,36 @@ def tracks_ids(conn: Conn, query: Filters, sort: str = "artist", desc: bool = Fa
 def tracks_parts(conn: Conn) -> dict[str, int]:
     """In how many songs the parts were looked for: the filter offers to read the others."""
     return parts_known(conn)
+
+
+@router.get("/tracks/moments")
+def tracks_moments(conn: Conn, paths: Paths) -> dict[str, Any]:
+    """How many songs were read for similar moments (S5), and whether the models are there."""
+    return {**moments.known(conn), "models": sound_models.installed(paths.data_dir)}
+
+
+@router.get("/tracks/{track_id}/moments")
+def track_moments(
+    track_id: int,
+    conn: Conn,
+    start_ms: Annotated[int, Query(ge=0)],
+    end_ms: Annotated[int, Query(gt=0)],
+    tempo: bool = False,
+    key: bool = False,
+) -> dict[str, Any]:
+    """Songs with a moment like this stretch. `read`: false when this song wasn't read for it."""
+    if end_ms <= start_ms:
+        raise HTTPException(400, "The moment ends before it starts.")
+    found = moments.find(conn, track_id, start_ms, end_ms, tempo=tempo, key=key)
+    if not found:
+        return {"read": found is not None, "items": []}
+    rows, _ = search_tracks(conn, TrackQuery(like=[f["id"] for f in found], sort="like"))
+    songs = {r["id"]: r for r in rows}
+    return {
+        "read": True,
+        "items": [{**songs[f["id"]], "at_ms": f["at_ms"], "part": f["part"]} for f in found
+                  if f["id"] in songs],
+    }  # fmt: skip
 
 
 @router.get("/tracks/facets")

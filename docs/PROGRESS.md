@@ -125,7 +125,7 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 | M37 Hear the transitions | ◐ built (D-078); waits for USER_TESTS 31 |
 | M38 Sets page | ☐ planned (docs/PLAN_SETS.md); needs a stick after a longer DJ session |
 | S1 Parts of a song | ◐ on the cue page, in the song panel, the transitions and as Library filters (D-082); waits for USER_TESTS 32 |
-| S2–S7 Deeper into the sound wave | ideas (docs/PLAN_SOUND.md, D-079); the user chooses |
+| S2–S7 Deeper into the sound wave | ◐ S2, S3, S4, S6 and similar moments (S5) built; bass tone, vocals and stems (S7) open (docs/PLAN_SOUND.md) |
 | M21 Upgrade loop | ◐ built (D-094), to be tried by the user |
 | M28–M31 Benchmark, keys, matching measured, showing it | ☐ planned (docs/PLAN_READY.md); M27 postponed by the user |
 
@@ -460,3 +460,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   answered when a comparison ends (found by a browser test that failed now and then).
   Known, small: if Cratewise closes while cues are being moved after a swap, they stay with the old file until undo. If a song is replaced
   twice (X by A, A by K) and both are undone, a playlist names A, not X.
+- 2026-12-28: "Similar moments" on the cue page (S5, D-095). Of S5, the bass and kick tone and the vocals (five songs marked by the user, USER_TESTS 37) are open.

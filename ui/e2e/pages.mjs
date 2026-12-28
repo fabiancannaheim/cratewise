@@ -68,6 +68,7 @@ export const PAGES = {
   friends: { hash: 'friends' },
   friendunsure: { hash: 'friend?id=1&have=unsure', ready: (page) => page.getByRole('button', { name: /^Same song/ }).first().waitFor() },
   friend: { hash: 'friend?id=1', ready: (page) => page.getByRole('table').getByRole('row').nth(3).waitFor() },
+  moments: { hash: 'library', ready: async (page) => { await openCues(page); await page.getByRole('button', { name: 'Similar moments' }).click(); await page.getByRole('list', { name: 'Songs with a similar moment' }).waitFor() } },
   shopping: { hash: 'shopping', ready: (page) => page.getByRole('list', { name: 'To get' }).waitFor() },
   studio: { hash: 'studio', ready: (page) => openStudio(page) },
   studioempty: { hash: 'studio' },
