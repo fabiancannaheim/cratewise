@@ -43,6 +43,7 @@ export function undo(): void {
   const was = draft.past.pop()
   if (!was || !draft.built) return
   turn++
+  made.now = ''
   draft.busy = false
   const { keep, ban, ...drawn } = was
   Object.assign(draft, { keep, ban })
@@ -50,7 +51,9 @@ export function undo(): void {
 }
 
 let turn = 0
-let builtFor = ''
+/** The settings the set was made with, and those one is being made with. If that one is overtaken
+    by a change to the set, `now` is empty again and the page asks for it once more. */
+const made = $state({ with: '', now: '' })
 /** `rest`: every other song stays at its place, only the gaps are filled. */
 export async function build(opts: { rest?: number[]; must?: number[]; past?: boolean; other?: boolean } = {}): Promise<void> {
   if (!ready()) return
@@ -58,7 +61,7 @@ export async function build(opts: { rest?: number[]; must?: number[]; past?: boo
   const stay = new Set(opts.rest ?? draft.keep)
   const keep = ids().flatMap((id, place) => (stay.has(id) ? [{ place, id }] : []))
   const body = { ...wish(), keep, must: opts.must ?? [], unlike: opts.other ? ids() : [], ...(opts.rest ? { places: ids().length } : {}) }
-  builtFor = JSON.stringify($state.snapshot(draft.settings))
+  const settings = (made.now = JSON.stringify($state.snapshot(draft.settings)))
   draft.busy = true
   try {
     const got = await api.post<Built>('/api/sets/build', body)
@@ -67,6 +70,7 @@ export async function build(opts: { rest?: number[]; must?: number[]; past?: boo
     else if (opts.past !== false) remember()
     draft.built = got
     draft.error = null
+    Object.assign(made, { with: settings, now: '' })
   } catch (e) {
     if (mine !== turn) return
     draft.error = errorText(e)
@@ -75,12 +79,14 @@ export async function build(opts: { rest?: number[]; must?: number[]; past?: boo
 }
 /** After a setting was changed; not when the page is only opened again. */
 export function settingsChanged(): boolean {
-  return builtFor !== JSON.stringify($state.snapshot(draft.settings))
+  const wanted = JSON.stringify($state.snapshot(draft.settings))
+  return made.with !== wanted && made.now !== wanted
 }
 
 /** The songs in this order from now on; `chosen` is the user's own choice and stays. */
 async function arrange(order: number[], chosen: number, added?: SetSong): Promise<void> {
   const mine = ++turn
+  made.now = ''
   remember()
   draft.keep = [...new Set([...draft.keep, chosen])].filter((id) => order.includes(id))
   // The new order shows at once, so a second step right after it starts from there.
@@ -132,6 +138,7 @@ export function another(): Promise<void> {
 /** Start from another place: what was kept there says nothing here. */
 export function from(source: Source, source_id: number | null): void {
   turn++
+  made.now = ''
   Object.assign(draft.settings, { source, source_id })
   Object.assign(draft, { keep: [], ban: [], built: null, past: [], seed: 0, busy: false, error: null })
 }

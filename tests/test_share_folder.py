@@ -212,3 +212,81 @@ def test_my_file_is_open_elsewhere_for_a_moment(mira: Person, folder: Path) -> N
     assert sf.status(mira.conn)["error"] is None
     assert len(share.read(file)[1].songs) == 2
     assert [p.name for p in folder.iterdir()] == [file.name]
+
+
+def _locked(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """Another program has the file: it is there, but can't be read."""
+    real = share.read
+
+    def read(file: Path) -> Any:
+        if file.name == name:
+            raise PermissionError(13, "in use")
+        return real(file)
+
+    monkeypatch.setattr(share, "read", read)
+
+
+def test_sharing_ends_while_my_file_is_in_use(
+    mira: Person, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mira.share(folder)
+    with monkeypatch.context() as m:
+        _locked(m, "Mira.cratewise-share")
+        assert sf.stop(mira.conn) == "later"
+        sf.look(mira.conn)  # still in use
+        assert mira.status()["remove_later"] == 1 and len(names(folder)) == 1
+    sf.look(mira.conn)
+    assert mira.status()["remove_later"] == 0 and names(folder) == []
+
+
+def test_a_friends_file_in_use_is_read_the_next_time(
+    mira: Person, oru: Person, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mira.share(folder)
+    oru.share(folder)
+    sf.add(oru.conn, "Mira.cratewise-share")
+    mira.song("Two")
+    sf.update(mira.conn)
+    with monkeypatch.context() as m:
+        _locked(m, "Mira.cratewise-share")
+        sf.look(oru.conn)
+        assert oru.known() == {"Mira": 1} and len(oru.status()["problems"]) == 1
+    sf.look(oru.conn)  # the file itself hasn't changed
+    assert oru.known() == {"Mira": 2} and oru.status()["problems"] == []
+
+
+def test_a_write_that_failed_is_said_and_tried_again(
+    mira: Person, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mira.share(folder)
+    mira.song("Two")
+    tries: list[bool] = []
+    seen: list[str | None] = []
+    real, look = share.write, sf.look
+
+    def write(*a: Any) -> None:
+        tries.append(True)
+        if len(tries) == 1:
+            raise PermissionError(13, "in use")
+        real(*a)
+
+    def looked(conn: sqlite3.Connection) -> None:
+        look(conn)
+        seen.append(sf.status(conn)["error"])
+
+    monkeypatch.setattr(share, "write", write)
+    monkeypatch.setattr(sf, "look", looked)
+    monkeypatch.setattr(sf, "LOOK_S", 0.02)
+    db = Path(str(mira.conn.execute("PRAGMA database_list").fetchone()[2]))
+    stopping = threading.Event()
+    t = threading.Thread(target=sf.rounds, args=(db, stopping))
+    t.start()
+    for _ in range(200):
+        if len(tries) > 1 and len(seen) > 3:
+            break
+        time.sleep(0.05)
+    stopping.set()
+    t.join(10)
+    assert len(tries) == 2 and "tries again" in str(seen[1])  # the look after it keeps it
+    assert mira.status()["error"] is None
+    assert len(share.read(folder / "Mira.cratewise-share")[1].songs) == 2

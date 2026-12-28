@@ -10,16 +10,19 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from cratewise.core.playlist_export import song_label
 from cratewise.core.playlist_match import (
     STATUSES,
+    LibraryIndex,
     LibTrack,
     Verdict,
     library_index,
-    library_signature,
+    library_version,
     load_decisions,
     match_item,
     want_of,
@@ -41,7 +44,7 @@ def signature(conn: sqlite3.Connection) -> str:
         "SELECT count(*), max(decided_at), sum(verdict = 'same') FROM playlist_decisions"
     ).fetchone()
     off = conn.execute("SELECT group_concat(id) FROM library_roots WHERE enabled = 0").fetchone()
-    parts = repr((library_signature(conn), tuple(said), tuple(off)))
+    parts = repr((library_version(conn), tuple(said), tuple(off)))
     return hashlib.sha256(parts.encode()).hexdigest()[:32]
 
 
@@ -61,6 +64,36 @@ def state(conn: sqlite3.Connection, friend_id: int) -> dict[str, Any] | None:
         "fresh": row is not None and row["signature"] == signature(conn),
         "job": job[0] if job else None,
     }
+
+
+class Writing:
+    """Numbers of the versions that are being written right now, in portions: nobody shows them
+    yet, but nobody may clear them away or take the same number either."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._now: set[int] = set()
+        self._last = 0  # no number is used twice, even if what had it is gone
+
+    @contextmanager
+    def number(self, conn: sqlite3.Connection, highest: str) -> Iterator[int]:
+        with self._lock:
+            n = self._last = 1 + max(self._last, conn.execute(highest).fetchone()[0])
+            self._now.add(n)
+        try:
+            yield n
+        finally:
+            with self._lock:
+                self._now.discard(n)
+
+    def listed(self) -> str:
+        """For SQL. Only sure inside the transaction that deletes: what is finished by then
+        can be seen there."""
+        with self._lock:
+            return f"({', '.join(map(str, sorted(self._now)))})"
+
+
+_runs = Writing()
 
 
 def _last(conn: sqlite3.Connection, friend_id: int) -> sqlite3.Row | None:
@@ -99,14 +132,26 @@ def run(
     now = signature(conn)  # before reading: a change from here on makes the result out of date
     idx = library_index(conn)
     decisions = load_decisions(conn)
-    run_id = conn.execute(
-        "SELECT 1 + max(coalesce((SELECT max(run_id) FROM friend_compares), 0),"
-        " coalesce((SELECT max(run_id) FROM friend_matches), 0))"
-    ).fetchone()[0]
+    highest = (
+        "SELECT max(coalesce((SELECT max(run_id) FROM friend_compares), 0),"
+        " coalesce((SELECT max(run_id) FROM friend_matches), 0),"
+        " coalesce((SELECT max(run_id) FROM friend_only_mine), 0))"
+    )
+    with _runs.number(conn, highest) as run_id:
+        counts = _write(conn, run_id, friend_id, friend["load_id"], now, idx, decisions, progress)
+    sweep(conn)
+    return counts
+
+
+def _write(
+    conn: sqlite3.Connection, run_id: int, friend_id: int, load_id: int, now: str,
+    idx: LibraryIndex, decisions: dict[str, list[tuple[int, str]]],
+    progress: Callable[[int, int], None],
+) -> dict[str, Any]:  # fmt: skip
     theirs = conn.execute(
         "SELECT id, artist, title, mix, isrc, duration_s FROM friend_tracks WHERE load_id = ?"
         " ORDER BY id",
-        (friend["load_id"],),
+        (load_id,),
     ).fetchall()
     counts = dict.fromkeys(STATUSES, 0)
     known: set[int] = set()  # my files of songs they have
@@ -141,10 +186,9 @@ def run(
     with transaction(conn):
         conn.execute(
             "INSERT OR REPLACE INTO friend_compares VALUES (?, ?, ?, ?, ?, ?)",
-            (friend_id, run_id, friend["load_id"], now, utc_now(),
+            (friend_id, run_id, load_id, now, utc_now(),
              json.dumps({**counts, "mine": len(mine)})),
         )  # fmt: skip
-    sweep(conn)
     progress(len(theirs), len(theirs))
     return {**counts, "mine": len(mine)}
 
@@ -153,13 +197,14 @@ def sweep(conn: sqlite3.Connection) -> None:
     """Delete results nobody shows any more, a little at a time."""
     conn.execute("DELETE FROM friend_compares WHERE friend_id NOT IN (SELECT id FROM friends)")
     for table, column in (("friend_matches", "friend_track_id"), ("friend_only_mine", "track_id")):
-        old = [
-            r[0]
-            for r in conn.execute(
-                f"SELECT DISTINCT run_id FROM {table}"
-                " WHERE run_id NOT IN (SELECT run_id FROM friend_compares)"
-            )
-        ]
+        with transaction(conn):
+            old = [
+                r[0]
+                for r in conn.execute(
+                    f"SELECT DISTINCT run_id FROM {table} WHERE run_id NOT IN"
+                    f" (SELECT run_id FROM friend_compares) AND run_id NOT IN {_runs.listed()}"
+                )
+            ]
         for run_id in old:
             while True:
                 with transaction(conn):

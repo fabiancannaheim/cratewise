@@ -233,35 +233,26 @@ def _lib_track(row: sqlite3.Row, isrcs: frozenset[str]) -> LibTrack:
 
 
 _cache_lock = threading.Lock()
-_cache: dict[str, tuple[tuple[Any, ...], LibraryIndex]] = {}
+_cache: dict[str, tuple[int, LibraryIndex]] = {}
 
 
-def library_signature(conn: sqlite3.Connection) -> tuple[Any, ...]:
-    """Changes when tracks do (scan, analysis, clean-up)."""
-    return tuple(
-        conn.execute(
-            "SELECT count(*), max(id), max(last_seen_at), sum(status = 'present'),"
-            " total(length(coalesce(artist, '')) + length(coalesce(title, ''))"
-            " + length(coalesce(mix, '')) + length(coalesce(isrc, ''))),"
-            " total(bpm), total(energy), total(length(key_camelot)), total(has_artwork),"
-            " (SELECT count(*) || ':' || coalesce(max(id), 0) FROM track_values"
-            "  WHERE field = 'isrc')"
-            " FROM tracks"
-        ).fetchone()
-    )
+def library_version(conn: sqlite3.Connection) -> int:
+    """Goes up when a track changes in anything that matters here (triggers, migration 0024)."""
+    return int(conn.execute("SELECT n FROM library_version").fetchone()[0])
 
 
 def library_index(conn: sqlite3.Connection) -> LibraryIndex:
     """Cached per database until tracks change."""
     db = next((f for _s, n, f in conn.execute("PRAGMA database_list") if n == "main"), "")
-    sig = library_signature(conn)
+    now = library_version(conn)
     with _cache_lock:
         hit = _cache.get(db)
-        if hit and hit[0] == sig and db:
+        if hit and hit[0] == now and db:
             return hit[1]
     idx = build_index(conn, hit[1] if hit else None)
-    with _cache_lock:
-        _cache[db] = (sig, idx)
+    if not conn.in_transaction:  # what isn't final may be taken back
+        with _cache_lock:
+            _cache[db] = (now, idx)
     return idx
 
 
@@ -530,13 +521,18 @@ SHAPE = 24
 # The sidebar, Playlists, USB ... ask for the overviews at the same moment. One works them
 # out, the others wait for that answer; it holds until the library, the user's decisions or
 # the playlist itself change.
+Files = dict[int, list[tuple[int, str]]]  # track -> positions it stands at, with the status
 _overview_lock = threading.Lock()
-_overview_cache: dict[int, tuple[Any, LibraryIndex, dict[str, Any]]] = {}
+_overview_cache: dict[int, tuple[Any, LibraryIndex, dict[str, Any], Files]] = {}
 
 
 def overviews(conn: sqlite3.Connection) -> dict[int, dict[str, Any]]:
     """Per imported playlist: counts per status, and up to four owned files with cover
     art in playlist order (a 2x2 mosaic for playlists without an image, U6)."""
+    return {pid: about for pid, (about, _) in _overviews(conn).items()}
+
+
+def _overviews(conn: sqlite3.Connection) -> dict[int, tuple[dict[str, Any], Files]]:
     with _overview_lock:
         idx = library_index(conn)
         decisions = load_decisions(conn)
@@ -549,13 +545,13 @@ def overviews(conn: sqlite3.Connection) -> dict[int, dict[str, Any]]:
         ):
             entries[r[0]].append(tuple(r))
         said = sorted(decisions.items())
-        out: dict[int, dict[str, Any]] = {}
+        out: dict[int, tuple[dict[str, Any], Files]] = {}
         for pid, rows in entries.items():
             hit = _overview_cache.get(pid)
             if hit is None or hit[1] is not idx or hit[0] != (said, rows):
-                hit = ((said, rows), idx, _overview(conn, pid, idx, decisions))
+                hit = ((said, rows), idx, *_overview(conn, pid, idx, decisions))
                 _overview_cache[pid] = hit
-            out[pid] = hit[2]
+            out[pid] = hit[2], hit[3]
         for gone in set(_overview_cache) - set(entries):
             del _overview_cache[gone]
     return out
@@ -566,8 +562,9 @@ def _overview(
     pid: int,
     idx: LibraryIndex,
     decisions: dict[str, list[tuple[int, str]]],
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], Files]:
     statuses: list[dict[str, Any]] = []
+    files: Files = {}
     covers: list[int] = []
     energies: list[float] = []
     seconds = 0.0
@@ -575,6 +572,8 @@ def _overview(
         v = match_entry(it, idx, decisions)
         statuses.append({"match": {"status": v.status}})
         t = v.track
+        if t is not None and v.status != "missing":
+            files.setdefault(t.id, []).append((it["position"], v.status))
         if t is not None and v.status in ("owned", "owned_edit"):
             seconds += t.duration_s or 0
             if t.energy is not None:
@@ -592,7 +591,7 @@ def _overview(
         "covers": covers,
         "shape": shape(energies),
         "seconds": round(seconds),
-    }
+    }, files
 
 
 def shape(energies: list[float], parts: int = SHAPE) -> list[float]:
@@ -610,18 +609,10 @@ def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:
 def playlists_with_track(conn: sqlite3.Connection, track_id: int) -> list[dict[str, Any]]:
     """The playlists in which this file stands for a song (owned, other edit or still to
     check), with the song's positions (for the track detail: "in playlists")."""
-    idx = library_index(conn)
-    if track_id not in idx.tracks:
-        return []
-    decisions = load_decisions(conn)
+    known = _overviews(conn)
     out = []
     for pl in conn.execute("SELECT id, name, source, image_url FROM playlists ORDER BY name"):
-        hits = []
-        for it in _items(conn, pl["id"]):
-            v = match_entry(it, idx, decisions)
-            if v.track is not None and v.track.id == track_id and v.status != "missing":
-                hits.append((it["position"], v.status))
-        if hits:
+        if pl["id"] in known and (hits := known[pl["id"]][1].get(track_id)):
             out.append({
                 **dict(pl), "positions": [p for p, _ in hits], "status": hits[0][1],
             })  # fmt: skip

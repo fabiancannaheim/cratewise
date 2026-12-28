@@ -69,6 +69,19 @@ test('review: take some out of a group, answer once, undo after a reload', async
   await expect.poll(() => waiting(page)).toEqual(before)
 })
 
+test('review: from the questions about one detail back to all of them', async ({ page }) => {
+  await page.goto('/#/review')
+  await expect(heading(page)).toHaveText(/^\d+ questions/)
+  const all = await heading(page).innerText()
+  const { questions } = await page.evaluate(() => fetch('/api/review/questions').then((r) => r.json()))
+  const { key } = questions.find((q: { kind: string }) => q.kind === 'detail')
+  expect(key).toBeTruthy()
+  await page.goto('/#/review?kind=detail&field=label')
+  await expect(heading(page)).toHaveText(/\?$/)
+  await page.getByRole('button', { name: 'All questions' }).click()
+  await expect(heading(page)).toHaveText(all)
+})
+
 test('review: a recording can be left for later and comes back', async ({ page }) => {
   await page.goto('/#/review?kind=recording')
   await expect(heading(page)).toHaveText('Which recording is this?')

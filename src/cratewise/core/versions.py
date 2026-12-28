@@ -228,9 +228,9 @@ def _alike(new: tuple[Floats, Floats], old: tuple[Floats, Floats], shift: int) -
     rows = np.zeros((n, 3 * len(BANDS) + 1))
     rows[a:b] = np.hstack([x * y, x * x, y * y, np.maximum(0, 1 - apart / 15)])
     sums = rows[: steps * STEP_S * FPS].reshape(steps, STEP_S * FPS, -1).sum(axis=1)
-    around = np.ones(3)
-    sums = np.stack([np.convolve(row, around, "same") for row in sums.T], axis=1)
-    size = np.convolve(np.full(steps, STEP_S * FPS), around, "same")
+    around = np.ones(3)  # "same" would give three values for one or two steps
+    sums = np.stack([np.convolve(row, around)[1:-1] for row in sums.T], axis=1)
+    size = np.convolve(np.full(steps, STEP_S * FPS), around)[1:-1]
     both, one, two = (sums[:, k : k + len(BANDS)] for k in range(0, 3 * len(BANDS), len(BANDS)))
     hits = both / np.maximum(1e-9, np.sqrt(one * two))
     # Every band counts the same: many songs share a kick. One where nothing happens doesn't.
@@ -242,12 +242,12 @@ def _alike(new: tuple[Floats, Floats], old: tuple[Floats, Floats], shift: int) -
 def line_up(new_db: Floats, old_db: Floats) -> list[dict[str, float]]:
     """Pieces of the new version that are in the old one too: from, to, and by how much later
     they come now. What lies between them is new or can't be recognised."""
+    if min(len(new_db), len(old_db)) < STEP_S * FPS:
+        return []
     new, old = _features(new_db), _features(old_db)
     shifts = _shifts(new[0], old[0])
     fit = np.stack([_alike(new, old, s) for s in shifts])
     steps = fit.shape[1]
-    if not steps:
-        return []
     fit = np.vstack([fit, np.full(steps, NOTHING)])  # the last one: in no piece
     # The best way through: stay with a shift unless another one fits better for a while.
     total = fit[:, 0].copy()

@@ -1496,3 +1496,21 @@ references, then S5. Stems only after a trial.
 - Limits: where the same loop goes on, the exact place of added bars can't be known. Changes under 1.5 dB or 3 seconds aren't listed.
 - **Notes** are in Cratewise's database (migration 0023), under the track's name, so they stay for the next bounce.
 - Both players of the Studio share one (`lib/together.svelte.ts`).
+
+## D-087: The database counts changes itself (2026-12-28)
+
+- To notice that the library has changed, the matching compared sums and text lengths of all tracks. That took 0.2 s at 50,000 songs with every
+  look, and it missed a change of the same length ("Bjork" to "Björk"): playlists went on with the old name.
+- Now triggers raise a number (`library_version`, migration 0024) with every change that matters for matching. A scan that finds nothing new
+  doesn't raise it. An index built inside an open transaction isn't kept, because the transaction may be taken back.
+- After the update every comparison with a friend is made once more.
+
+## D-088: Long songs are read up to 20 minutes where their end matters (2026-12-28)
+
+- Audio is read for 10 minutes at most. For the stick that meant: no beat grid after 10:00, a waveform that didn't fit the length, and
+  Rekordbox's own grid was refused because it was longer. On the cue page a cue after 10:00 landed at 10:00.
+- The stick and the cue page now read 20 minutes (`WHOLE_SECONDS`). The grid is still found in the first 10, so nothing changes for shorter songs.
+  For even longer ones the beats go on to the end, but the waveform still covers only the first 20 minutes: a whole hour would need too much memory.
+- Tracks of 10 minutes and more get new analysis files with the next export. All others stay as they are on the stick.
+- The waveforms are worked out in pieces and all four at once: the same bytes, 1.9 GB down to 0.7 GB and 7.7 s down to 3.8 s for 15 minutes.
+- Not yet tried on a player.

@@ -7,6 +7,7 @@ from __future__ import annotations
 import struct
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
 from cratewise.core.usb import anlz, pdb
@@ -43,11 +44,11 @@ def test_files_have_the_rekordbox_tags_in_order() -> None:
 
 def test_waveforms_follow_the_sound() -> None:
     sig = _signal(20)
-    b = anlz.bands(sig, RATE, 400)
+    b, fine = anlz.bands(sig, RATE, 400, 3000)
     assert b.peak.max() == 1.0
     first, second = slice(0, 200), slice(200, 400)
     assert b.high[second].mean() > 5 * b.high[first].mean()  # hats only in the 2nd half
-    tag = anlz.color_detail_tag(anlz.bands(sig, RATE, 3000))
+    tag = anlz.color_detail_tag(fine)
     v = np.frombuffer(tag[24:], dtype=">u2").astype(int)
     red, blue, height = v >> 13 & 7, v >> 7 & 7, v >> 2 & 31
     assert height.max() == 31 and red[:1500].mean() > blue[:1500].mean()
@@ -69,3 +70,10 @@ def test_analysis_folder_follows_rekordboxs_rule() -> None:
     ):
         found = pdb.analyze_path(f"{folder}/{file}")
         assert found == f"/PIONEER/USBANLZ/{expected}/ANLZ0000.DAT"
+
+
+def test_pieces_give_the_same_as_the_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    sig = _signal(20)
+    whole = anlz.build("/Contents/x.mp3", sig, RATE, [], len(sig))
+    monkeypatch.setattr(anlz, "BLOCK", 10_007)
+    assert anlz.build("/Contents/x.mp3", sig, RATE, [], len(sig)) == whole

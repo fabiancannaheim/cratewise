@@ -272,7 +272,7 @@ def test_overviews_are_kept_until_something_changes(
     worked: list[int] = []
     real = pm._overview
 
-    def counted(c: Any, pid: int, idx: Any, decisions: Any) -> dict[str, Any]:
+    def counted(c: Any, pid: int, idx: Any, decisions: Any) -> Any:
         worked.append(pid)
         return real(c, pid, idx, decisions)
 
@@ -342,3 +342,36 @@ def test_the_index_takes_over_what_is_unchanged(conn: Any) -> None:
     assert [t.id for t in after.by_title["other"]] == [two]
     conn.execute("DELETE FROM tracks WHERE id = ?", (one,))
     assert one not in pm.build_index(conn, after).tracks
+
+
+def test_every_change_is_noticed_and_nothing_else(conn: Any) -> None:
+    """Also one that leaves all lengths and sums as they were, e.g. "Bjork" to "Björk"."""
+    tid = IDS["joga"]
+    first = pm.library_index(conn)
+    assert pm.library_index(conn) is first
+    conn.execute("UPDATE tracks SET last_seen_at = 'later', title = title")  # a scan, nothing new
+    assert pm.library_index(conn) is first
+    title = first.tracks[tid].title
+    conn.execute("UPDATE tracks SET title = ? WHERE id = ?", (title[::-1], tid))
+    assert pm.library_index(conn).tracks[tid].title == title[::-1]
+    conn.execute("UPDATE library_roots SET enabled = 0")
+    assert not pm.library_index(conn).tracks
+    conn.execute("UPDATE library_roots SET enabled = 1")
+    conn.execute(
+        "INSERT INTO track_values (track_id, field, value, source, status, fetched_at)"
+        " VALUES (?, 'isrc', 'GBAYE0601498', 'user', 'accepted', 'x')", (tid,),
+    )  # fmt: skip
+    assert pm.library_index(conn).tracks[tid].isrcs == {"GBAYE0601498"}
+    conn.execute("DELETE FROM tracks WHERE id = ?", (tid,))
+    assert tid not in pm.library_index(conn).tracks
+
+
+def test_what_is_taken_back_is_never_remembered(conn: Any) -> None:
+    tid = IDS["joga"]
+    was = pm.library_index(conn).tracks[tid].title
+    conn.execute("BEGIN")
+    conn.execute("UPDATE tracks SET title = 'Other' WHERE id = ?", (tid,))
+    assert pm.library_index(conn).tracks[tid].title == "Other"
+    conn.execute("ROLLBACK")
+    conn.execute("UPDATE tracks SET energy = 5 WHERE id != ?", (tid,))
+    assert pm.library_index(conn).tracks[tid].title == was

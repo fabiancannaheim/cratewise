@@ -166,7 +166,9 @@
     back = to < cur
     cur = to
     await tick()
-    listEl?.querySelector(`[data-index="${cur}"]`)?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+    const entry = listEl?.querySelector<HTMLElement>(`[data-index="${cur}"]`)
+    if (listEl?.contains(document.activeElement)) entry?.focus({ preventScroll: true })
+    entry?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
     if (cur >= groups.length - 3 && groups.length < total && !loading) load(true)
   }
 
@@ -174,8 +176,8 @@
     if (quarantine.stage !== 'closed' || overlayOpen() || proving) return
     const target = e.target as HTMLElement
     if (target.closest('input, select, textarea')) return
-    // A focused button handles its own Enter/Space.
-    if (target.closest('button, a') && (e.key === 'Enter' || e.key === ' ')) return
+    // A focused button handles its own Enter/Space. The open group's entry in the list has nothing to do itself.
+    if (target.closest('button:not([aria-current]), a') && (e.key === 'Enter' || e.key === ' ')) return
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'j' || e.key === 'ArrowDown') focusGroup(cur + 1)
     else if (e.key === 'k' || e.key === 'ArrowUp') focusGroup(cur - 1)

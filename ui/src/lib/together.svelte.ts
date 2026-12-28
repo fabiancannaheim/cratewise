@@ -20,6 +20,10 @@ let output: GainNode | null = null
 let began = 0
 let asked = 0
 
+/** The files may have changed: read them again next time. */
+export function forget(): void {
+  kept = null
+}
 async function fetched({ source, start_s }: Piece): Promise<AudioBuffer> {
   const q = new URLSearchParams({ start_s: String(start_s), seconds: String(PIECE_S) })
   if ('path' in source) q.set('path', source.path)

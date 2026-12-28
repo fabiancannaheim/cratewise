@@ -15,7 +15,7 @@
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
 
   // Links from other pages go straight to the questions: ?kind=genre, ?field=label, ?track=12
-  const field = route.params.get('field')
+  const field = $derived(route.params.get('field'))
   const track = Number(route.params.get('track')) || null
 
   let started = $state(false)
@@ -78,6 +78,15 @@
   $effect(() => {
     const seen = new Set<string>()
     picks = new Set((song?.values ?? []).filter((d) => !seen.has(d.field) && seen.add(d.field)).map((d) => d.id))
+  })
+
+  // The address can change while the page is open: other questions belong to it.
+  let asked = field
+  $effect(() => {
+    if (field === asked) return
+    asked = field
+    started = false
+    void review.load(field).then(() => field && field === asked && start('detail'))
   })
 
   function start(kind: Kind | null, first?: Question) {

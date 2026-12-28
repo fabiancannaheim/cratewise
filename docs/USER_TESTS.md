@@ -119,3 +119,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     what it says about the changes true, and does switching with 1 and 2 stay in step? Write a note and look at it after your next bounce.
 37. **Where does someone sing?** (Needed before Cratewise can warn about two clashing vocals.) Name five songs of yours with vocals and write down
     roughly from when to when someone sings, for example "1:02 to 1:30, 2:45 to 3:20".
+38. **A song longer than 10 minutes on the stick.** Export a playlist with one. On the XDJ: are there beat lines after 10:00, does the waveform fit
+    what you hear, and does quantize work there?

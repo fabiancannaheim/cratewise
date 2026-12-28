@@ -16,6 +16,7 @@ import numpy as np
 
 from cratewise.config import Config
 from cratewise.core import artwork, keys, playlist_match, playlists
+from cratewise.core.audio import MAX_DECODE_SECONDS, WHOLE_SECONDS
 from cratewise.core.cues import of_track as cues_of
 from cratewise.core.usb import anlz, grid, history, rekordbox, sticks
 from cratewise.core.usb import export as usb
@@ -181,7 +182,9 @@ def _track(
         sample_depth=int(t["bit_depth"] or 16),
         total_samples=round(seconds * rate),
         analyse=analyser(t) if analyser else None,
-        analysis_key=f"{ANALYSIS_VERSION}/{bpm:.2f}",
+        analysis_key=f"{ANALYSIS_VERSION}/{bpm:.2f}"
+        # Up to 2026-12 only the first ten minutes were read (D-088).
+        + ("/whole" if seconds >= MAX_DECODE_SECONDS - 1 else ""),
         cover=cover,
         tags=_tags(conn, track_id),
         cues=_cues(conn, track_id, source, seconds) if with_cues else (),
@@ -233,18 +236,21 @@ def _make_analyser(
             from cratewise.core.audio import decode
 
             path = Path(t["path"])
-            audio = decode(long_path(path))
+            audio = decode(long_path(path), WHOLE_SECONDS)
             x, rate = audio.samples, audio.sample_rate
             offset = grid.mp3_offset_s(path)
             late = np.concatenate([np.zeros(round(offset * rate), np.float32), x])
             if beats := library.beats(path.name, x, rate):
                 return Analysis(late, rate, beats, beats[0].bpm, "rekordbox")
             bpm = float(t["bpm"] or t["tag_bpm"] or 0.0)
-            g = grid.find(x, rate, bpm)
+            g = grid.find(x[: MAX_DECODE_SECONDS * rate], rate, bpm)  # enough to find it
             if g is None or g.confidence < MIN_GRID_CONFIDENCE:
                 return Analysis(late, rate, bpm=bpm)
             g = grid.shifted(g, offset)
-            return Analysis(late, rate, g.beats(len(late) / rate), g.bpm, "own")
+            end = len(late) / rate
+            if audio.capped:  # an even longer one: the beats go on to its end
+                end = max(end, float(t["duration_s"] or 0.0) + offset)
+            return Analysis(late, rate, g.beats(end), g.bpm, "own")
 
         return analyse
 

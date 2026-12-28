@@ -124,3 +124,38 @@ def test_a_load_that_was_stopped_halfway_is_not_seen_and_cleaned_up(
     assert friends.load(conn, give(tmp_path, many, serial=6))["state"] == "updated"
     assert titles(conn, fid) == [f"T{i}" for i in range(7)]
     assert conn.execute("SELECT count(*) FROM friend_tracks").fetchone()[0] == 7
+
+
+def test_nothing_clears_away_a_library_that_is_being_loaded(
+    conn: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The background round loads one while the user removes another friend or opens a file."""
+    (tmp_path / "zoe").mkdir()
+    (tmp_path / "kim").mkdir()
+    zoe = friends.load(conn, give(tmp_path / "zoe", id="f" * 32, name="Zoe"))["friend"]
+    kim = give(tmp_path / "kim", id="e" * 32, name="Kim")
+    many = [{"artist": "Mira", "title": f"T{i}"} for i in range(7)]
+    file = give(tmp_path, many)
+    other = open_database(tmp_path / "a.sqlite3")
+    monkeypatch.setattr(friends, "STEP", 2)
+    done: list[bool] = []
+
+    def meanwhile() -> None:  # the songs are written, but nobody shows them yet
+        if not done:
+            done.append(True)
+            assert friends.remove(other, zoe)
+            assert friends.load(other, kim)["state"] == "new"
+
+    real = friends.transaction  # type: ignore[attr-defined]
+
+    def before_the_last(c: sqlite3.Connection) -> Any:
+        if c is conn and c.execute("SELECT count(*) FROM friend_tracks WHERE title = 'T6'"
+                                   ).fetchone()[0]:  # fmt: skip
+            meanwhile()
+        return real(c)
+
+    monkeypatch.setattr(friends, "transaction", before_the_last)
+    fid = friends.load(conn, file)["friend"]
+    assert done and titles(conn, fid) == [f"T{i}" for i in range(7)]
+    assert {f["name"]: f["songs"] for f in friends.overview(conn)} == {"Oru": 7, "Kim": 3}
+    assert conn.execute("SELECT count(*) FROM friend_tracks").fetchone()[0] == 10

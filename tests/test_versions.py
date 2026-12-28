@@ -170,3 +170,14 @@ def test_api(tmp_path: Path) -> None:
         [back] = web.post("/api/versions/notes", json={**note, "done": True}).json()
         assert back["done"] is True
     assert [(p.read_bytes(), p.stat().st_mtime_ns) for p in (one, two)] == before
+
+
+@pytest.mark.parametrize("seconds", [0.6, 1.5, 2.2, 3.1])
+def test_very_short_files(tmp_path: Path, seconds: float) -> None:
+    whole = song()
+    short = whole[: int(seconds * RATE)]
+    for new, old in ((short, whole), (whole, short), (short, short)):
+        c = compared(tmp_path, new, old)
+        assert c["new"]["seconds"] == pytest.approx(len(new) / RATE, abs=0.1)
+    if seconds > 1:
+        assert c["same"] and [p["shift"] for p in c["pieces"]] == [0]
