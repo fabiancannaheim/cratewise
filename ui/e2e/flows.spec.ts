@@ -1387,10 +1387,13 @@ test('answering: a comparison that ends meanwhile moves no song away', async ({ 
     await r.continue()
   })
   await page.reload()
+  const listed = page.waitForResponse(/have=unsure/)
   await unsure.click()
+  await listed
   const row = page.getByRole('table', { name: "Oru's songs" }).getByRole('row').nth(1)
-  const title = (await row.locator('.song b').textContent())!
   const same = row.getByRole('button', { name: /^Same song/ })
+  await expect(same).toBeVisible()
+  const title = (await row.locator('.song b').textContent())!
   await same.click()
   await expect(same).toHaveAttribute('aria-pressed', 'true')
   const told = page.waitForResponse((r) => r.request().method() === 'GET' && /\/compare$/.test(r.url()))
