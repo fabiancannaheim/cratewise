@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  let tooSlow = false // found out once, for every picture until the page is loaded again
   export type Playing = { id: number; title: string }
 </script>
 
@@ -17,7 +18,7 @@
   import { currentTime, fromList, play, player, type Playing as Song } from '../../lib/player.svelte'
   import { camera, pick, place, project, type Camera } from '../../lib/space/camera'
   import { changes, dim, dims, loadDims, marks, spanOf, spanText, usable, type Axis, type Span } from '../../lib/space/dims.svelte'
-  import { NX, NY, sample, shape, Stage, type Rect, type Rgb } from '../../lib/space/gl'
+  import { always, NX, NY, sample, shape, Stage, type Rect, type Rgb } from '../../lib/space/gl'
   import { toast } from '../../lib/toast.svelte'
   import { ui } from '../../lib/ui.svelte'
   import Artwork from '../Artwork.svelte'
@@ -339,16 +340,40 @@
   let request = 0
   let clock = 0
   let before = 0
-  // A slow computer: first fewer points, then it only moves when touched.
+  // A slow computer: first fewer points, then it only moves when touched, then a flat map. Some
+  // computers name a graphics chip and still take a second per picture, so the first ones are timed.
   let late = 0
   let coarse = false
   let tired = false
+  let timed: number[] = []
   function pace(ms: number) {
-    late = ms > 80 ? late + 1 : Math.max(0, late - 1)
+    late = ms > 80 ? late + (ms > 300 ? 4 : 1) : Math.max(0, late - 1)
     if (late < 12) return
     late = 0
+    if (tired) return giveUp()
     if (coarse || devicePixelRatio <= 1) tired = true
     coarse = true
+  }
+  function time(from: number) {
+    if (!stage || timed.length > 4 || always()) return
+    stage.finish()
+    timed.push(performance.now() - from)
+    if (timed.length === 1) return // this one also had to get everything ready
+    if (timed.at(-1)! > 400) return giveUp()
+    if (timed.length < 5) return
+    const usual = Math.min(...timed.slice(1))
+    if (usual > 80) giveUp()
+    else if (usual > 30) coarse = true
+  }
+  function giveUp() {
+    if (always()) return
+    tooSlow = flatOnly = true
+    stage?.end()
+    stage = null
+    turning = { yaw: 0, pitch: ABOVE }
+    pitch = ABOVE
+    yaw = 0
+    wake()
   }
   function frame(at: number) {
     request = 0
@@ -360,7 +385,10 @@
     if (before) pace(at - before)
     clock += dt
     before = at
-    if (draw(dt) && seen) wake()
+    const began = performance.now()
+    const moves = draw(dt)
+    if (land && ready) time(began)
+    if (moves && seen) wake()
     else before = 0
   }
   const wake = () => void (request ||= requestAnimationFrame(frame))
@@ -609,7 +637,7 @@
     wake()
   })
   $effect(() => {
-    stage = Stage.on(base)
+    stage = tooSlow ? null : Stage.on(base)
     flatOnly = !stage
     if (!stage) turning.pitch = pitch = ABOVE
     stage?.setLand(now, next)
@@ -797,7 +825,7 @@
     onkeydown={keydown}
     onblur={() => ((cursor = null), (stretch = null), (hover = null))}
   >
-    <canvas bind:this={base} aria-hidden="true"></canvas>
+    <canvas bind:this={base} style:visibility={flatOnly ? 'hidden' : null} aria-hidden="true"></canvas>
     <canvas bind:this={over} class="over" aria-hidden="true"></canvas>
     {#if tip}
       <ChartTip x={tip.x} y={tip.y} {width}><b>{songs(tip.n)}</b> · {tip.text}{#if tip.genres.length}<br />{tip.genres.join(', ')}{/if}</ChartTip>

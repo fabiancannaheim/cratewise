@@ -187,7 +187,7 @@ export class Stage {
   static on(canvas: HTMLCanvasElement): Stage | null {
     // Without a graphics chip the processor would have to draw every point, and the whole page
     // would lag. 'cratewise.space.always' is for the tests, whose computers have none.
-    const failIfMajorPerformanceCaveat = localStorage.getItem('cratewise.space.always') !== 'yes'
+    const failIfMajorPerformanceCaveat = !always()
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat })
     if (!gl) return null
     try {
@@ -310,6 +310,11 @@ export class Stage {
     this.fill(this.buffers.paint, paint)
   }
 
+  /** Waits until the last picture is really finished, to time it. */
+  finish() {
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4))
+  }
+
   draw(s: Scene) {
     const { gl } = this
     const canvas = gl.canvas as HTMLCanvasElement
@@ -381,6 +386,9 @@ export class Stage {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 }
+
+/** 3D however slow it is: for the tests. */
+export const always = () => localStorage.getItem('cratewise.space.always') === 'yes'
 
 export const gridU = (i: number) => -PAD + ((1 + 2 * PAD) * i) / (NX - 1)
 export const gridV = (j: number) => -PAD + ((1 + 2 * PAD) * j) / (NY - 1)

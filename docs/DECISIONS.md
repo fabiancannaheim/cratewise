@@ -1612,7 +1612,7 @@ the same pictures in Explore and on the Overview.
 - **WebGL 2, written by hand** (one file of shaders, no library): the old picture was thirty lines on a flat canvas, and its flaws came from where their
   pieces overlapped. Without WebGL 2 the same picture is a flat map on a normal canvas.
   So it is without a graphics chip: the processor would draw every point, and the page lagged (found on GitHub's computers). If pictures still
-  come late, it draws fewer points, then moves only when touched.
+  come late, it draws fewer points, then moves only when touched. Some computers name a chip and are as slow (a Mac at GitHub), so the first pictures are timed too.
 - **Dragging cuts a piece out**, which lifts up; the right mouse button or the buttons turn the picture. In Explore the piece is the filter at once; on the
   Overview "Open in the Library" does it. Cells and filters use the same steps, so a piece holds exactly the songs it says (tested).
 - **Attributes are places in the user's own library** (`core/traits.py`, 0 to 1), not the models' numbers: those learned from all kinds of music, and
