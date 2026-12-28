@@ -1298,9 +1298,13 @@ test('playlists: a song opens beside the list, its cues are set from there, and 
     const cues = page.url()
     await page.getByRole('button', { name: /^Next/ }).first().click()
     await expect(page).not.toHaveURL(cues)
+    // Closed before the slow list is there: the focus still lands on the song.
+    const slow = new RegExp(`/api/playlists/${id}$`)
+    await page.route(slow, async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue() })
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(page).toHaveURL(here)
     await expect(panel).toBeVisible()
+    await expect(songs).toHaveCount(0)
 
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)

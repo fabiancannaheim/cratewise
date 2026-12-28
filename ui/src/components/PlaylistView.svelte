@@ -300,10 +300,20 @@
     replaceParams(p)
   }
   function closeSong() {
-    const link = page?.querySelector<HTMLElement>('.shown a')
+    left = shown
     showSong(null)
-    link?.focus({ preventScroll: true })
   }
+  // Closed: the focus goes back to the song, once the list is there, unless it is somewhere else by then.
+  let left = $state<number | null>(null)
+  $effect(() => {
+    if (!left || !detail) return
+    const song = left
+    left = null
+    void tick().then(() => {
+      const now = document.activeElement
+      if (!now || now === document.body) page?.querySelector<HTMLElement>(`li a[href$="track=${song}"]`)?.focus({ preventScroll: true })
+    })
+  })
   // The row stays in view: when stepping through the list, and when coming back.
   $effect(() => {
     if (!shown || !detail) return
