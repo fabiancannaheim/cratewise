@@ -35,6 +35,7 @@ BASS_ON_DB = -8.0
 FULL = 0.72  # how full a part has to be to count as the main sound
 LONGEST_EDGE = 32  # bars an intro or outro can have
 LONGEST_BUILD = 16
+STRENGTH_DB = 20.0  # this far below the loud bars a band counts as gone
 SHORTEST = 4  # bars; less at the start or the end is a pick-up or the last sound fading
 TOP_HZ = 11025.0
 BANDS = 28
@@ -80,17 +81,28 @@ def beat_levels(x: Signal, rate: int, starts_s: Sequence[float]) -> tuple[Floats
 
 def of_song(x: Signal, rate: int, beats: Sequence[tuple[int, int]]) -> list[dict[str, Any]]:
     """The parts with their times. `beats`: (ms, place in the bar)."""
+    return with_bars(x, rate, beats)[0]
+
+
+def with_bars(
+    x: Signal, rate: int, beats: Sequence[tuple[int, int]]
+) -> tuple[list[dict[str, Any]], list[list[int]]]:
+    """The parts with their times, and for each bar how strong bass, mids and highs are
+    (0 to 9, against the song's own loud bars)."""
     if len(beats) < 4 * MIN_BARS:
-        return []
+        return [], []
     levels, hz = beat_levels(x, rate, [ms / 1000 for ms, _ in beats])
     end = round(len(x) / rate * 1000)
     out = []
-    for p in find(levels, hz, [n for _, n in beats]):
+    numbers = [n for _, n in beats]
+    for p in find(levels, hz, numbers):
         d = asdict(p)
         a, b = d.pop("start"), d.pop("end")
         times = {"start_ms": beats[a][0], "end_ms": beats[b][0] if b < len(beats) else end}
         out.append({**d, **times})
-    return out
+    groups = _by_bar(levels, hz, numbers)[2]
+    strength = np.rint(9 * np.clip(1 + groups / STRENGTH_DB, 0, 1)).astype(int)
+    return out, [[int(v) for v in bar] for bar in strength]
 
 
 def summary(song: Sequence[dict[str, Any]], whole: bool = True) -> dict[str, int | None]:
@@ -144,18 +156,27 @@ def cuts(sound: Floats) -> list[int]:
     return out[::-1]
 
 
-def find(levels: Floats, hz: Sequence[float], numbers: Sequence[int]) -> list[Part]:
-    """`levels`: beats x bands, as power. `hz`: where each band starts. `numbers`: each beat's
-    place in the bar (1 to 4)."""
+def _by_bar(
+    levels: Floats, hz: Sequence[float], numbers: Sequence[int]
+) -> tuple[NDArray[np.int_], Floats, Floats]:
+    """The beats where bars start (and the end), the bars x bands as power, and bass, mids and
+    highs of each bar in dB against the loud bars."""
     ones = [i for i, n in enumerate(numbers) if n == 1]
-    if len(ones) < MIN_BARS:
-        return []
     edges = np.array([0, *ones[1:], len(numbers)] if ones[0] else [*ones, len(numbers)])
     total = np.concatenate([np.zeros((1, levels.shape[1])), np.cumsum(levels, axis=0)])
     bars = (total[edges[1:]] - total[edges[:-1]]) / np.diff(edges)[:, None]
     low = np.asarray(hz) < BASS_HZ
     high = np.asarray(hz) >= BRIGHT_HZ
     groups = _db(np.stack([bars[:, g].sum(axis=1) for g in (low, ~low & ~high, high)], axis=1))
+    return edges, bars, groups
+
+
+def find(levels: Floats, hz: Sequence[float], numbers: Sequence[int]) -> list[Part]:
+    """`levels`: beats x bands, as power. `hz`: where each band starts. `numbers`: each beat's
+    place in the bar (1 to 4)."""
+    if sum(n == 1 for n in numbers) < MIN_BARS:
+        return []
+    edges, bars, groups = _by_bar(levels, hz, numbers)
     at = cuts(_db(bars))
     if len(at) > 2 and at[1] < SHORTEST:
         del at[1]

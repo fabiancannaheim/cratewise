@@ -7,12 +7,9 @@ only because it isn't mastered yet.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import math
 import re
 import subprocess
-import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +20,7 @@ from numpy.typing import NDArray
 
 from cratewise.core.audio import DECODE_TIMEOUT_S, MAX_DECODE_SECONDS, SAMPLE_RATE, DecodeError
 from cratewise.core.binaries import find_tool, no_window
+from cratewise.core.keep import kept
 from cratewise.paths import long_path
 
 Floats = NDArray[np.floating[Any]]
@@ -183,29 +181,9 @@ def loudest_stretch(curve: Sequence[tuple[float, float]]) -> tuple[float, float]
     return max(0.0, curve[k][0] - 3), 10 * math.log10(float(mean[k]))
 
 
-_one = threading.Lock()  # a whole song as stereo takes a few hundred megabytes
-
-
 def measure(path: Path, keep: Path) -> dict[str, Any]:
     """The numbers of one file, from `keep` if it hasn't changed since."""
-    st = long_path(path).stat()
-    key = f"{VERSION}|{path}|{st.st_mtime_ns}|{st.st_size}"
-    kept = keep / f"{hashlib.sha256(key.encode('utf-8', 'surrogatepass')).hexdigest()[:32]}.json"
-    with _one:
-        try:
-            found: dict[str, Any] = json.loads(kept.read_text(encoding="utf-8"))
-            return found
-        except (OSError, ValueError):
-            pass
-        found = numbers(read(path))
-        keep.mkdir(parents=True, exist_ok=True)
-        tmp = kept.with_suffix(".tmp")
-        tmp.write_text(json.dumps(found), encoding="utf-8")
-        tmp.replace(kept)
-        old = sorted(keep.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for p in old[KEPT:]:
-            p.unlink(missing_ok=True)
-        return found
+    return kept(keep, path, f"reference{VERSION}", KEPT, lambda: numbers(read(path)))
 
 
 def _beside(kind: str, mine: float, refs: Sequence[float]) -> dict[str, Any]:

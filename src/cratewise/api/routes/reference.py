@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
-from cratewise.core import reference
+from cratewise.core import arrangement, reference
 from cratewise.core.audio import DecodeError
 from cratewise.core.preview import PreviewError, clip
 from cratewise.core.scanner import AUDIO_EXTENSIONS
@@ -75,6 +75,18 @@ def reference_compare(body: Compare, conn: Conn, paths: Paths) -> dict[str, Any]
     mine = _measured(body.mine, conn, paths)
     refs = [_measured(r, conn, paths) for r in body.refs]
     return {"mine": mine, "refs": refs, **reference.compare(mine, refs)}
+
+
+@router.post("/arrangement")
+def reference_arrangement(body: Source, conn: Conn, paths: Paths) -> dict[str, Any]:
+    """How a song is built, bar by bar (S2). A few seconds the first time."""
+    path, bpm = _file(body, conn), None
+    if body.track_id is not None:
+        bpm = conn.execute("SELECT bpm FROM tracks WHERE id = ?", (body.track_id,)).fetchone()[0]
+    try:
+        return arrangement.of_file(path, bpm, paths.data_dir / "arrangement-cache")
+    except DecodeError as e:
+        raise HTTPException(415, f"{path.name}: {e}") from e
 
 
 @router.get("/clip")

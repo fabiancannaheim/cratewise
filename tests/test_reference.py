@@ -157,6 +157,9 @@ def test_over_the_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         one = web.post("/api/reference/measure", json={"path": str(mine)}).json()
         assert one == first.json()["mine"]
 
+        built = web.post("/api/reference/arrangement", json={"path": str(mine)})
+        assert built.status_code == 200 and built.json()["bars"] == []  # noise has no beat
+
         clip = web.get(
             "/api/reference/clip", params={"path": str(mine), "start_s": 2, "seconds": 3}
         )

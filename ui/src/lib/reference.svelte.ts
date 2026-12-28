@@ -1,6 +1,8 @@
 // An own track against references (S3). The choice lives here, so it is still there after a look
 // at another page. Songs play as loops on one clock; switching only changes which one is heard.
 import { api, errorText } from './api'
+import { PARTS, type Part } from './cues.svelte'
+import { duration } from './format'
 import { pause as pausePlayer, player } from './player.svelte'
 
 export type Source = { track_id: number } | { path: string }
@@ -19,12 +21,15 @@ export type Result = {
   ranges: { name: string; level: Beside; width: Beside }[]; hz: number[]; low: number[]; high: number[]
 }
 
+/** `bars`: bass, mids and highs of each bar, 0 to 9. Empty without a clear beat. */
+export type Arrangement = { bpm: number | null; bars: number[][]; parts: Part[]; seconds: number; capped: boolean }
+
 export const MOST = 5
 export const EXCERPT_S = 20
 export const keyOf = (s: Song): string => ('path' in s.source ? `f${s.source.path}` : `t${s.source.track_id}`)
 
-export const studio = $state<{ mine: Song | null; refs: Song[]; result: Result | null; done: number; busy: boolean; error: string | null; folder: string | null }>({
-  mine: null, refs: [], result: null, done: 0, busy: false, error: null, folder: null,
+export const studio = $state<{ mine: Song | null; refs: Song[]; result: Result | null; done: number; busy: boolean; error: string | null; folder: string | null; built: { built: Arrangement | null; error: string | null }[] }>({
+  mine: null, refs: [], result: null, done: 0, busy: false, error: null, folder: null, built: [],
 })
 
 let turn = 0
@@ -33,7 +38,7 @@ export async function compare(): Promise<void> {
   const mine = ++turn
   stop()
   buffers = null
-  Object.assign(studio, { result: null, error: null, done: 0, busy: false })
+  Object.assign(studio, { result: null, error: null, done: 0, busy: false, built: [] })
   if (!studio.mine || !studio.refs.length) return
   studio.busy = true
   const songs = [studio.mine, ...studio.refs].map((s) => $state.snapshot(s.source) as Source)
@@ -46,11 +51,34 @@ export async function compare(): Promise<void> {
     const result = await api.post<Result>('/api/reference/compare', { mine: songs[0], refs: songs.slice(1) })
     if (mine !== turn) return
     studio.result = result
+    void build(songs, mine)
   } catch (e) {
     if (mine !== turn) return
     studio.error = errorText(e)
   }
   studio.busy = false
+}
+/** How they are built comes after the comparison, song by song: nobody has to wait for it. */
+async function build(songs: Source[], mine: number): Promise<void> {
+  studio.built = songs.map(() => ({ built: null, error: null }))
+  for (const [i, s] of songs.entries()) {
+    const got = await api.post<Arrangement>('/api/reference/arrangement', s).then((built) => ({ built, error: null }), (e) => ({ built: null, error: errorText(e) }))
+    if (mine !== turn) return
+    studio.built[i] = got
+  }
+}
+/** To paste into notes: one line per part. */
+export function asText(songs: { name: string; built: Arrangement | null }[]): string {
+  return songs.flatMap(({ name, built }) => {
+    if (!built?.parts.length) return []
+    let bar = 1
+    const lines = built.parts.map((p) => {
+      const line = `  bar ${bar}\t${duration(p.start_ms / 1000)}\t${PARTS[p.kind].name}, ${p.bars} bars${p.bass ? '' : ', no bass'}`
+      bar += p.bars
+      return line
+    })
+    return [`${name} (${built.bpm?.toFixed(1)} BPM)`, ...lines, '']
+  }).join('\n')
 }
 export function setMine(s: Song | null): void {
   studio.mine = s
@@ -69,7 +97,7 @@ export function dropRef(s: Song): void {
 // ---------------------------------------------------------------- listening
 
 /** `heard`: 0 is the own track, then the references in their order. */
-export const ear = $state<{ playing: boolean; loading: boolean; heard: number; error: string | null }>({ playing: false, loading: false, heard: 0, error: null })
+export const ear = $state<{ playing: boolean; loading: boolean; heard: number; from: number | null; error: string | null }>({ playing: false, loading: false, heard: 0, from: null, error: null })
 let ctx: AudioContext | null = null
 let buffers: AudioBuffer[] | null = null
 let gains: GainNode[] = []
@@ -81,8 +109,8 @@ export const evenOut = (r: Result): number[] => {
   const all = [r.mine, ...r.refs].map((n) => n.excerpt.lufs)
   return all.map((l) => 10 ** ((Math.min(...all) - l) / 20))
 }
-async function piece(s: Song, n: Numbers): Promise<AudioBuffer> {
-  const q = new URLSearchParams({ start_s: String(n.excerpt.start_s), seconds: String(EXCERPT_S) })
+async function piece(s: Song, start_s: number): Promise<AudioBuffer> {
+  const q = new URLSearchParams({ start_s: String(start_s), seconds: String(EXCERPT_S) })
   if ('path' in s.source) q.set('path', s.source.path)
   else q.set('track_id', String(s.source.track_id))
   const resp = await fetch(`/api/reference/clip?${q}`)
@@ -95,7 +123,8 @@ export function stop(): void {
   sources = []
   gains = []
   output = null
-  Object.assign(ear, { playing: false, loading: false })
+  moment++
+  Object.assign(ear, { playing: false, loading: false, from: null })
 }
 export async function hear(which: number): Promise<void> {
   ear.heard = which
@@ -106,11 +135,12 @@ export async function hear(which: number): Promise<void> {
   }
   const { result, mine, refs } = studio
   if (!result || !mine) return
+  stop() // a part may be playing
   const now = turn
   ctx ??= new AudioContext()
   Object.assign(ear, { loading: true, error: null })
   try {
-    buffers ??= await Promise.all([mine, ...refs].map((s, i) => piece(s, i ? result.refs[i - 1] : result.mine)))
+    buffers ??= await Promise.all([mine, ...refs].map((s, i) => piece(s, (i ? result.refs[i - 1] : result.mine).excerpt.start_s)))
     await ctx.resume()
   } catch (e) {
     if (now === turn) Object.assign(ear, { loading: false, error: errorText(e) })
@@ -140,6 +170,35 @@ export async function hear(which: number): Promise<void> {
   Object.assign(ear, { playing: true, loading: false })
 }
 let levels: number[] = []
+/** One song from a moment on, as loud as in the comparison. */
+export async function hearFrom(which: number, ms: number): Promise<void> {
+  const { result, mine, refs } = studio
+  if (!result || !mine) return
+  stop()
+  const now = turn
+  const asked = ++moment
+  ctx ??= new AudioContext()
+  ear.error = null
+  try {
+    const buffer = await piece([mine, ...refs][which], ms / 1000)
+    await ctx.resume()
+    if (now !== turn || asked !== moment) return
+    pausePlayer()
+    const source = ctx.createBufferSource()
+    output = ctx.createGain()
+    output.gain.value = (player.muted ? 0 : player.volume) * evenOut(result)[which]
+    output.connect(ctx.destination)
+    source.buffer = buffer
+    source.connect(output)
+    source.onended = () => sources[0] === source && stop()
+    source.start()
+    sources = [source]
+    ear.from = which
+  } catch (e) {
+    if (now === turn && asked === moment) ear.error = errorText(e)
+  }
+}
+let moment = 0
 
 // ------------------------------------------------------------------ in words
 

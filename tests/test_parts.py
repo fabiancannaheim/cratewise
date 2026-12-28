@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from cratewise.analyzers.song_parts import SongParts
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
-from cratewise.core import parts
+from cratewise.core import arrangement, parts
 from cratewise.core.audio import Signal
 from cratewise.core.tracks import TrackQuery, parts_known, search_tracks
 from cratewise.db import open_database
@@ -183,3 +183,19 @@ def test_filters(paths: AppPaths) -> None:
         assert web.get("/api/tracks/parts").json() == {"songs": 4, "done": 3}
         items = web.get("/api/tracks", params={"intro_min": 16, "breaks_min": 2}).json()["items"]
         assert [(t["title"], t["intro_bars"]) for t in items] == [("long", 32)]
+
+
+def test_bar_by_bar(tmp_path: Path) -> None:
+    song = write(tmp_path / "ü.wav", club_song()[::2])  # a file no analysis has seen
+    found = arrangement.of_file(song, None, tmp_path / "keep")
+    assert found["bpm"] == pytest.approx(120, abs=0.1)
+    assert [p["kind"] for p in found["parts"]] == ["intro", "groove", "break", "drop"]
+    assert sum(p["bars"] for p in found["parts"]) == len(found["bars"])
+    bass = [bar[0] for bar in found["bars"]]
+    first = found["parts"][0]["bars"]
+    assert max(bass[:first]) == 0 and min(bass[first : first + 8]) >= 7
+    assert arrangement.of_file(song, None, tmp_path / "keep") == found
+
+    noise = np.random.default_rng(4).normal(0, 0.1, 22050 * 60).astype("f4")
+    nothing = arrangement.of_file(write(tmp_path / "n.wav", noise), None, tmp_path / "keep")
+    assert (nothing["bpm"], nothing["bars"], nothing["parts"]) == (None, [], [])

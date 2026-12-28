@@ -894,6 +894,11 @@ test('studio: my track from a file against two references, switched by ear', asy
   const who = page.getByRole('group', { name: 'Which song you hear' })
   await expect(who.getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('table', { name: 'Loudness' }).getByRole('row')).toHaveCount(6)
+  // How they are built: a part plays from where it starts.
+  const map = page.getByRole('region', { name: 'Arrangement' })
+  await map.getByRole('group', { name: 'Parts of My track' }).getByRole('button', { name: /^Drop 24 bars/ }).click({ timeout: 30000 })
+  await map.getByRole('button', { name: 'Stop my track' }).click()
+  await expect(map.getByRole('button', { name: 'Stop my track' })).toHaveCount(0)
   // The choice survives a look at another page; the sound stops.
   await page.goto('/#/library')
   await page.goto('/#/studio')

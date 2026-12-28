@@ -1,6 +1,6 @@
 # Plan: deeper into the sound wave, for DJs and producers
 
-Status: **S1 and S3 are built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
+Status: **S1, S2 and S3 are built** (2026-12-28, D-082), the rest are ideas (2026-12-27, D-079), asked for by the user, who also
 produces electronic music. Each part gets its own short plan before it starts.
 
 What exists: tempo, key, beat grid with the "1", loudness, bass lost in mono, dropouts, spectrum and cutoff, the waveform in
@@ -17,12 +17,14 @@ Risk: songs without clear parts. Measure it on songs the user has marked before 
 
 ## S2 Arrangement map (producer)
 
+Built as part of "Studio" (D-084), except markers for Ableton Live.
+
 One song as a grid of bars: which band is active when, how long each part lasts. Two or more songs on top of each other,
 in bars instead of minutes: "how do my ten favourites build up?" Copy as text, or as markers for Ableton Live.
 
 ## S3 My track against references (producer)
 
-Built (D-083), except the length of the parts, which comes with S2.
+Built (D-083).
 
 Choose a bounce of your own and one to five songs from the library. Compared at the same loudness, with switching while playing:
 - balance of the frequencies as a curve against the span of the references,

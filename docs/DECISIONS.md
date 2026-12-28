@@ -1462,4 +1462,12 @@ references, then S5. Stems only after a trial.
 - **Listening:** the loudest 20 seconds of each song, turned down to the quietest one, on one clock. Switching doesn't interrupt.
 - The numbers are kept in the data folder (`reference-cache`, 400 songs) by path, date and size. Nothing goes into the database or a job:
   about 6 s per song while the page says which one it is at.
-- **Not in it yet:** the length of the parts side by side. That is S2.
+
+## D-084 Arrangement map (S2, 2026-12-28)
+
+- **Part of "Studio"**, below the comparison and for the same songs, so nothing has to be chosen twice. It loads after the rest: finding the
+  beats takes a few seconds per song, and nobody has to wait for it.
+- **In bars, all songs on one scale from bar 0.** Bass, mids and highs per bar, measured against the song's own loud bars (`STRENGTH_DB`), not against
+  the other songs.
+- Files outside the library get their tempo the way the analysis finds it. Without a sure beat the page says so.
+- **No markers for Ableton Live yet.** "Copy as text" gives the parts with bar and time. Live projects are never opened or changed.

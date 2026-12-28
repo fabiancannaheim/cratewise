@@ -267,13 +267,17 @@ export async function openCues(page) {
   if (await a.isVisible()) await a.click()
 }
 
-/** The first song of the library as the own track, two others as references.
+/** One song of the library as the own track, two others as references.
  * @param {import('@playwright/test').Page} page */
 async function openStudio(page) {
   for (const song of [0, 1, 2]) {
     await page.getByRole('button', { name: song ? 'Add a reference…' : 'Choose my track…' }).click()
     await page.getByRole('button', { name: 'My library' }).click()
-    await page.getByRole('list', { name: 'Songs' }).locator('.row').nth(song).click()
+    if (!song) {
+      await page.getByRole('searchbox', { name: 'Search the library' }).fill('Wisłą') // long enough for every kind of part
+      await page.getByRole('list', { name: 'Songs' }).locator('.row').filter({ hasText: 'Wisłą' }).first().click()
+    } else await page.getByRole('list', { name: 'Songs' }).locator('.row').nth(song).click()
   }
   await page.getByRole('heading', { name: 'What differs' }).waitFor({ timeout: 45000 })
+  await page.getByText('Finding the beats…').first().waitFor({ state: 'detached', timeout: 45000 })
 }

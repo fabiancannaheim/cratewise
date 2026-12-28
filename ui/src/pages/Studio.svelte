@@ -1,12 +1,14 @@
 <script lang="ts">
   // An own track against references (S3): choose on the left, hear and read what differs on the right.
   import { onDestroy } from 'svelte'
-  import { AudioWaveform, Pause, Play, Plus, X } from '@lucide/svelte'
+  import { AudioWaveform, Copy, Pause, Play, Plus, Square, X } from '@lucide/svelte'
   import * as f from '../lib/format'
-  import { addRef, compare, dropRef, ear, EXCERPT_S, hear, keyOf, MOST, num, RANGE, sentences, setMine, stop, studio, type Beside, type Song, type Whole } from '../lib/reference.svelte'
+  import { addRef, asText, compare, dropRef, ear, EXCERPT_S, hear, hearFrom, keyOf, MOST, num, RANGE, sentences, setMine, stop, studio, type Beside, type Song, type Whole } from '../lib/reference.svelte'
+  import { toast } from '../lib/toast.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import Loading from '../components/Loading.svelte'
   import SongPicker from '../components/SongPicker.svelte'
+  import ArrangementMap from '../components/charts/ArrangementMap.svelte'
   import ChartCard from '../components/charts/ChartCard.svelte'
   import CurveSpan from '../components/charts/CurveSpan.svelte'
 
@@ -28,6 +30,17 @@
   const span = (b: Beside, digits = num) => (b.low === b.high ? digits(b.low) : `${digits(b.low)} to ${digits(b.high)}`)
   const whole = (n: number) => String(Math.round(n))
   const rows = $derived(r ? r.hz.map((h, i) => [h, r.mine.curve[i], r.low[i], r.high[i]]) : [])
+
+  const built = $derived(songs.map((s, i) => ({ name: i ? s.title : 'My track', built: studio.built[i]?.built ?? null, error: studio.built[i]?.error })))
+  const known = $derived(built.some((b) => b.built?.parts.length))
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(asText(built))
+      toast('Copied. Paste it into your notes.')
+    } catch {
+      toast("Couldn't copy to the clipboard.", { tone: 'error' })
+    }
+  }
 
   function pick(s: Song) {
     if (picking === 'mine') setMine(s)
@@ -109,6 +122,16 @@
         <div class="legend"><span><i class="mine"></i> My track</span><span><i class={['span', { one }]}></i> {one ? 'Your reference' : `Span of your ${studio.refs.length} references`}</span></div>
         <CurveSpan hz={r.hz} mine={r.mine.curve} low={r.low} high={r.high} {one} label="Balance of the frequencies" />
       </ChartCard>
+
+      <section aria-label="Arrangement">
+        <header>
+          <div><h2>Arrangement</h2><p class="muted small">In bars, so songs of different tempo line up. Click a part to hear it.</p></div>
+          {#if ear.from !== null}<button onclick={stop}><Square size={15} /> Stop {ear.from ? songs[ear.from]?.title : 'my track'}</button>{/if}
+          <button disabled={!known} onclick={copy}><Copy size={16} /> Copy as text</button>
+        </header>
+        <ArrangementMap songs={built} onplay={(n, ms) => void hearFrom(n, ms)} />
+        {#if known}<p class="muted small">Parts are found by listening for changes, so take their names as a hint.</p>{/if}
+      </section>
 
       <div class="tables">
         <table class="plain" aria-label="Loudness">
@@ -258,6 +281,19 @@
   i.one {
     height: 2px;
     background: var(--muted);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    margin-bottom: var(--s-5);
+  }
+  header div {
+    flex: 1;
+    min-width: 0;
+  }
+  header p {
+    margin: var(--s-1) 0 0;
   }
   .tables {
     display: grid;
