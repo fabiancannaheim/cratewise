@@ -121,3 +121,5 @@ is built and tested. Tick them off or just tell Claude what happened.
     roughly from when to when someone sings, for example "1:02 to 1:30, 2:45 to 3:20".
 38. **A song longer than 10 minutes on the stick.** Export a playlist with one. On the XDJ: are there beat lines after 10:00, does the waveform fit
     what you hear, and does quantize work there?
+39. **Wider genres on the stick.** Export with "With tags". On the XDJ: open a playlist, hold TRACK FILTER, choose "House". Do Deep House and Tech
+    House songs come too? Is the list of genres still easy to use?

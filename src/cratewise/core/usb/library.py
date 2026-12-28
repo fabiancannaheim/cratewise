@@ -216,11 +216,19 @@ def tag_columns(conn: sqlite3.Connection) -> list[str]:
     return ["Genre", *names]
 
 
+# Above nearly every song here, so as a tag it would find everything.
+TOO_BROAD = "electronic"
+
+
 def _tags(conn: sqlite3.Connection, track_id: int) -> list[tuple[str, str]]:
+    """With each genre also the wider ones above it: "House" finds Deep House and Tech House."""
     return [
         *(("Genre", r[0]) for r in conn.execute(
-            "SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
-            " WHERE tg.track_id = ? AND tg.shown = 1", (track_id,))),
+            "SELECT DISTINCT g.name FROM track_genres tg"
+            " JOIN genre_closure c ON c.descendant_id = tg.genre_id"
+            " JOIN genres g ON g.id = c.ancestor_id"
+            " WHERE tg.track_id = ? AND tg.shown = 1 AND (c.depth = 0 OR g.name_norm != ?)"
+            " ORDER BY g.name", (track_id, TOO_BROAD))),
         *((r[0], r[1]) for r in conn.execute(
             "SELECT s.name, l.name FROM track_labels tl JOIN labels l ON l.id = tl.label_id"
             " JOIN label_sets s ON s.id = l.set_id WHERE tl.track_id = ? AND tl.shown = 1",

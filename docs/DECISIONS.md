@@ -1514,3 +1514,10 @@ references, then S5. Stems only after a trial.
 - Tracks of 10 minutes and more get new analysis files with the next export. All others stay as they are on the stick.
 - The waveforms are worked out in pieces and all four at once: the same bytes, 1.9 GB down to 0.7 GB and 7.7 s down to 3.8 s for 15 minutes.
 - Not yet tried on a player.
+
+## D-089: Wider genres are tags on the stick too (2026-12-28)
+
+- The user wanted to find all house songs on the player with one tag. With each genre the stick now also gets all those above it in the
+  genre tree: Deep House also has "House". Melodic Techno has both "House" and "Techno", because the tree puts it under both.
+- Not "Electronic": nearly every song would have it. A song of which nothing else is known keeps it.
+- Only the tags for the Track Filter change. The player's GENRE menu still has one genre per song; files and the library stay as they are.

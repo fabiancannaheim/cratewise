@@ -7,8 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from cratewise.core.usb import pdb, tags
+from cratewise.core import genres
+from cratewise.core.usb import library, pdb, tags
 from cratewise.core.usb.export import ExportError, export
+from cratewise.db import open_database
+from tests.cleanup_helpers import insert_track
 from tests.test_usb_export import _track, _wav
 
 COLUMNS = ("Genre", "Mood", "Time of day", "Set role")
@@ -80,3 +83,27 @@ def test_tags_go_on_the_stick_and_off_again(tmp_path: Path) -> None:
     with pytest.raises(ExportError, match="Rekordbox already exported"):
         export(stick, [two], [("p", [0])], tag_columns=COLUMNS)
     assert file.read_bytes() == b"Rekordbox was here"
+
+
+@pytest.mark.parametrize(
+    ("own", "on_stick"),
+    [
+        (["Deep House"], ["Deep House", "House"]),
+        (["Deep House", "Tech House"], ["Deep House", "House", "Tech House"]),  # House once
+        (["Melodic Techno"], ["Melodic House & Techno", "Melodic Techno", "House", "Techno"]),
+        (["Techno"], ["Techno"]),  # not "Electronic": nearly every song would have it
+        (["Electronic"], ["Electronic"]),  # but if it is all that is known
+        (["Dance Pop"], ["Dance Pop", "Pop"]),
+        ([], []),
+    ],
+)
+def test_wider_genres_are_tags_too(tmp_path: Path, own: list[str], on_stick: list[str]) -> None:
+    conn = open_database(tmp_path / "a.sqlite3")
+    genres.ensure_seeded(conn)
+    conn.execute("INSERT INTO library_roots (path, path_key, added_at) VALUES ('/m', '/m', 'x')")
+    tid = insert_track(conn, 1, _wav(tmp_path / "a.wav"), title="A")
+    ids = genres.load_tree(conn).by_norm
+    for name in own:
+        genres.set_track_genre(conn, [tid], ids[genres.normalize(name)], "accepted")
+    assert sorted(n for _c, n in library._tags(conn, tid)) == sorted(on_stick)
+    conn.close()
