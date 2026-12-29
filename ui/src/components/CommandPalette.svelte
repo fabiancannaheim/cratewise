@@ -56,6 +56,7 @@
     { id: 'p-yardstick', group: 'Go to', label: 'Yardstick: say the genre by ear', icon: Ear, words: 'measure genre label test accuracy benchmark', run: go('yardstick') },
     { id: 'p-ear', group: 'Go to', label: 'Your ear: teach Cratewise', icon: Ear, words: 'train learn teach label guess peak warm-up machine learning experiment', run: go('ear') },
     { id: 'p-anatomy', group: 'Go to', label: 'Anatomy of your library', icon: ChartNetwork, words: 'attributes ring fingerprint profile correlation together picture', run: go('anatomy') },
+    { id: 'p-games', group: 'Go to', label: 'Genre games: odd one out, where does it live', icon: Ear, words: 'play sort listen genre mess wrong', run: go('games') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
     { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },
     { id: 'p-genre-unmapped', group: 'Go to', label: 'Unmapped genre tags', icon: Network, words: 'genres map tags', run: go('genres', { tab: 'unmapped' }) },
