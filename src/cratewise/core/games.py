@@ -280,7 +280,7 @@ def _home_rounds(
 def places(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """Where a game is worth it: what says next to nothing first, then the biggest genres."""
     tree = genres.load_tree(conn)
-    out = []
+    out: list[dict[str, Any]] = []
     nothing = len(_members(conn, None, "home"))
     if nothing >= FEWEST["home"]:
         out.append({"kind": "home", "genre_id": None, "name": "No genre yet", "songs": nothing})
@@ -299,7 +299,21 @@ def places(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                 out.append({"kind": "home", "genre_id": g, "name": tree.names[g], "songs": only})
         elif n >= FEWEST["odd"]:
             out.append({"kind": "odd", "genre_id": g, "name": tree.names[g], "songs": n})
-    return sorted(out, key=lambda p: (p["kind"] != "home", -int(p["songs"] or 0), str(p["name"])))
+    out.sort(key=lambda p: (p["kind"] != "home", -int(p["songs"] or 0), str(p["name"])))
+    for kind in ("home", "odd"):
+        first = next((p for p in out if p["kind"] == kind), None)
+        if first:  # a few covers for its picture
+            some = _members(conn, first["genre_id"], kind)
+            marks = ",".join("?" * min(len(some), 500))
+            first["covers"] = [
+                r[0]
+                for r in conn.execute(
+                    f"SELECT min(id) FROM tracks WHERE id IN ({marks}) AND has_artwork = 1"
+                    " GROUP BY coalesce(album, id) ORDER BY 1 LIMIT 4",
+                    some[:500],
+                )
+            ]
+    return [{"covers": [], **p} for p in out]
 
 
 # ------------------------------------------------------------------------ playing

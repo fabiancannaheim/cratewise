@@ -10,8 +10,8 @@
   import Waveform from '../Waveform.svelte'
 
   let { game, round, picked, borderline, onpick, hear }: RoundProps = $props()
-  const H = 480
-  const COVER = 104
+  const H = 500
+  const COVER = $derived(game.kind === 'odd' ? 104 : 76)
   const RIM = 0.72 // nearer to the rim than this: only just
   let width = $state(0)
   const odd = $derived(game.kind === 'odd')
@@ -22,10 +22,10 @@
   type Point = { x: number; y: number }
   type Ring = Point & { id: number; name: string; r: number; song: Song | null }
   const rings = $derived.by((): Ring[] => {
-    if (odd) return [{ id: game.genre_id ?? 0, name: game.name, x: width / 2, y: H / 2, r: H / 2 - 8, song: null }]
+    if (odd) return [{ id: game.genre_id ?? 0, name: game.name, x: width / 2, y: H / 2, r: H / 2 - 4, song: null }]
     const n = round.homes.length
-    const gap = Math.min(width / (n + 0.2), 270)
-    const r = Math.min(gap * 0.6, 165)
+    const gap = Math.min(width / (n + 0.28), 275)
+    const r = Math.min(gap * 0.64, 176)
     return round.homes.map((h, i) => ({ ...h, x: width / 2 + (i - (n - 1) / 2) * gap, y: H - r - 4, r }))
   })
   // A dot for so many songs of the genre: how big it is can be seen. Always in the same places.
@@ -38,21 +38,18 @@
     })
   }
   const rest = (i: number): Point =>
-    odd ? { x: width / 2 + 122 * Math.sin((i * 2 * Math.PI) / 3), y: H / 2 + 12 - 100 * Math.cos((i * 2 * Math.PI) / 3) } : { x: width / 2, y: COVER / 2 + 4 }
+    odd ? { x: width / 2 + (i - 1) * 156, y: i === 1 ? 128 : 236 } : { x: width / 2, y: COVER / 2 + 4 }
 
   // Where a song lies: where it was dropped, else where the answer (by click or key) puts it.
   let dropped = $state<{ id: number; at: Point } | null>(null)
   let drag = $state<{ id: number; from: Point; start: Point; moved: boolean } | null>(null)
   function placed(s: Song, i: number): Point {
     if (dropped?.id === s.id) return dropped.at
-    if (odd) {
-      if (!picked.includes(s.id)) return rest(i)
-      return { x: width / 2 + (i === 2 ? -1 : 1) * (H / 2 + COVER / 2 + 12), y: H / 2 }
-    }
+    if (odd) return picked.includes(s.id) ? { x: width / 2 + (i === 0 ? -1 : 1) * (H / 2 + 100), y: H / 2 - 40 } : rest(i)
     const on = rings.filter((g) => picked.includes(g.id))
     if (!on.length) return rest(i)
     const x = on.reduce((n, g) => n + g.x, 0) / on.length
-    const down = borderline ? -on[0].r * 0.84 : on.length > 1 ? 0 : -on[0].r * 0.4
+    const down = borderline ? -on[0].r * 0.86 : on.length > 1 ? 0 : -on[0].r * 0.4
     return { x, y: on[0].y + down }
   }
   const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -94,30 +91,36 @@
   $effect(() => {
     if (!picked.length && !drag) dropped = null
   })
+  const verdict = $derived(picked.map((id) => rings.find((g) => g.id === id)?.name).join(' and also '))
   const all = $derived([...round.songs, ...round.homes.map((h) => h.song)])
   const sounding = $derived(all.find(here) ?? round.songs[0])
 </script>
 
-<div class="field" bind:clientWidth={width} style:height="{H}px">
+<div class="field" bind:clientWidth={width} style:height="{H}px" style:--cover="{COVER}px">
   {#if width}
   <svg viewBox="0 0 {width} {H}" aria-hidden="true">
     {#each rings as g (g.id)}
       {@const on = !odd && picked.includes(g.id)}
       <g style:--c={colour(g.id)} class={{ on }}>
         <circle class="halo" cx={g.x} cy={g.y} r={g.r} />
-        {#if !odd}<circle class="core" cx={g.x} cy={g.y} r={g.r * RIM} />{/if}
+        {#if !odd}
+          <circle class="core" cx={g.x} cy={g.y} r={g.r * RIM} />
+          <text x={g.x} y={g.y - g.r * 0.8}>only just</text>
+          <text x={g.x} y={g.y - g.r * 0.52}>yes</text>
+        {/if}
         {#each dots(g) as d, i (i)}<circle class="dot" cx={d.x} cy={d.y} r="1.8" />{/each}
       </g>
     {/each}
   </svg>
   {#if odd}
-    <span class="genre" style:left="{rings[0].x}px" style:top="{rings[0].y + 12}px">{game.name}</span>
+    <span class="genre" style:left="{rings[0].x}px" style:top="{H - 60}px">{game.name}</span>
   {:else}
     {#each rings as g, i (g.id)}
-      <div class="home" style:left="{g.x}px" style:top="{g.y + g.r * 0.28}px">
+      <div class="home" style:left="{g.x}px" style:top="{g.y - g.r * 0.08}px" style:width="{g.r * 1.3}px">
         <button class={['name', { on: picked.includes(g.id) }]} aria-pressed={picked.includes(g.id)} onclick={() => choose(g.id)}>{g.name} <kbd>⇧{i + 1}</kbd></button>
         {#if g.song}
-          <PlayCover trackId={g.song.id} seed={g.song.artist} size={56} name="{g.song.title}, which stands for {g.name}" on={here(g.song) && player.playing} onclick={() => hear(g.song!)} />
+          <PlayCover trackId={g.song.id} seed={g.song.artist} size={72} name="{g.song.title}, which stands for {g.name}" on={here(g.song) && player.playing} onclick={() => hear(g.song!)} />
+          <span class="title" title="{titleOf(g.song)}, {g.song.artist ?? 'Unknown artist'}">{titleOf(g.song)}</span>
         {/if}
       </div>
     {/each}
@@ -132,16 +135,23 @@
       onpointerdown={(e) => down(e, s, i)} onpointermove={move} onpointerup={() => up(s)} onpointercancel={() => (drag = null)}
       onclick={(e) => { if (e.detail === 0) hear(s) }}
     ><Artwork trackId={s.id} size="fill" seed={s.artist} radius="var(--r-full)" />{#if odd}<span class="num">{i + 1}</span>{/if}</button>
+    {#if odd}
+      <div class={['label', { held: drag?.id === s.id && drag.moved }]} style:transform="translate({at.x - 76}px, {at.y + COVER / 2 + 8}px)">
+        <b class="title" title={titleOf(s)}>{titleOf(s)}</b>
+        <span class="title muted">{s.artist ?? 'Unknown artist'}</span>
+        <button class="ghost" aria-pressed={picked.includes(s.id)} onclick={() => choose(s.id)}>{picked.includes(s.id) ? 'Put back' : 'Take out'} <kbd>⇧{i + 1}</kbd></button>
+      </div>
+    {/if}
   {/each}
   {/if}
 </div>
-{#if odd}
-  <div class="pull">
-    {#each round.songs as s, i (s.id)}
-      <button aria-pressed={picked.includes(s.id)} class={{ chosen: picked.includes(s.id) }} onclick={() => choose(s.id)}>{i + 1} doesn’t belong <kbd>⇧{i + 1}</kbd></button>
-    {/each}
-  </div>
-{/if}
+<p class="verdict" role="status">
+  {#if odd}
+    {#if picked.length}<b>{titleOf(round.songs.find((s) => s.id === picked[0])!)}</b> isn’t {game.name}{:else}<span class="muted">Click a cover to listen, pull the odd one out of the circle</span>{/if}
+  {:else if picked.length}
+    <b>{verdict}</b>{borderline ? ', but only just' : ''}
+  {:else}<span class="muted">Put the song where it lives. Where two circles meet, it is both.</span>{/if}
+</p>
 <section class="now" aria-label="Playing">
   <div><b title={titleOf(sounding)}>{titleOf(sounding)}</b><span class="muted">{sounding.artist ?? 'Unknown artist'}</span></div>
   <Waveform trackId={sounding.id} duration={sounding.duration_s ?? 0} position={here(sounding) ? player.time : null} getPosition={currentTime} animate={here(sounding) && player.playing} height={48}
@@ -192,8 +202,7 @@
   .name {
     white-space: nowrap;
   }
-  .name.on,
-  .chosen {
+  .name.on {
     background: var(--accent);
     color: var(--accent-text);
   }
@@ -208,8 +217,8 @@
     position: absolute;
     top: 0;
     left: 0;
-    width: 104px;
-    height: 104px;
+    width: var(--cover);
+    height: var(--cover);
     padding: 0;
     border-radius: var(--r-full);
     background: none;
@@ -243,10 +252,38 @@
     color: var(--picture-text);
     font-size: var(--t-2);
   }
-  .pull {
-    display: flex;
-    justify-content: center;
-    gap: var(--s-4);
+  text {
+    fill: var(--muted);
+    font-size: var(--t-1);
+    text-anchor: middle;
+  }
+  .title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .home .title {
+    max-width: 132px;
+    font-size: var(--t-1);
+  }
+  .label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    justify-items: center;
+    width: 152px;
+    font-size: var(--t-2);
+    transition: transform var(--slow) var(--ease);
+  }
+  .label.held {
+    transition: none;
+  }
+  .verdict {
+    margin: 0;
+    text-align: center;
+    font-size: var(--t-4);
   }
   .now {
     display: grid;

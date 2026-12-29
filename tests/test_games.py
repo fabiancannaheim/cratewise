@@ -179,7 +179,8 @@ def test_leaving_early_and_taking_back(conn: sqlite3.Connection, lib: Songs) -> 
 def test_places_and_too_little(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
     places = {p["name"]: p for p in games.places(conn)}
     assert places["Electronic"] == {
-        "kind": "home", "genre_id": gid(conn, "Electronic"), "name": "Electronic", "songs": 12
+        "kind": "home", "genre_id": gid(conn, "Electronic"), "name": "Electronic", "songs": 12,
+        "covers": [],
     }  # fmt: skip
     assert places["Deep House"]["kind"] == "odd" and places["Deep House"]["songs"] == 24
     for kind, name in (("odd", "Electronic"), ("odd", "Ambient"), ("home", "Ambient")):

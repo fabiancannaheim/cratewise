@@ -1,11 +1,10 @@
 <script lang="ts">
   // The end of a game (D-120): what the answers come to, song by song, to hear and to change. Nothing has happened yet.
-  import { Check } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../../lib/api'
   import { genreChange, genreState } from '../../lib/genres.svelte'
   import { player } from '../../lib/player.svelte'
-  import { titleOf, type Do, type Game, type Item, type Song } from '../../lib/games'
+  import { titleOf, type Do, type Game, type Item, type Moved, type Song } from '../../lib/games'
   import GenrePicker from '../GenrePicker.svelte'
   import Loading from '../Loading.svelte'
   import PlayCover from '../PlayCover.svelte'
@@ -13,11 +12,11 @@
   let { game, hear, onsettled }: {
     game: Game
     hear: (s: Song) => void
-    /** `moved`: genres and how many songs they have now and had before. */
-    onsettled: (step: number, moved: { id: number; name: string; was: number; now: number }[]) => void
+    onsettled: (step: number, moved: Moved[]) => void
   } = $props()
 
-  type Row = Item & { on: boolean; to: number[] }
+  /** `choice` null and no genres: this song stays as it is. */
+  type Row = Item & { choice: Do | null; to: number[] }
   let rows = $state<Row[] | null>(null)
   let error = $state<string | null>(null)
   let busy = $state(false)
@@ -27,8 +26,13 @@
     error = null
     try {
       const p = await api.get<{ items: Item[] }>(`/api/games/${game.id}/proposal`)
-      // What was played is ticked as answered; what only sounds alike waits for a yes.
-      rows = p.items.map((i) => ({ ...i, on: i.heard, to: odd ? [] : i.genres.slice(0, i.heard ? 2 : 1).map((g) => g.id) }))
+      // What was played is set as answered; what only sounds alike waits for a yes.
+      rows = p.items.map((i) => ({
+        ...i,
+        genres: odd ? i.genres.toSorted((a, b) => a.name.localeCompare(b.name)) : i.genres,
+        choice: i.heard ? i.do : null,
+        to: odd || !i.heard ? [] : i.genres.slice(0, 2).map((g) => g.id),
+      }))
     } catch (e) {
       error = errorText(e)
     }
@@ -39,11 +43,11 @@
     const all = rows ?? []
     return [
       { title: odd ? `You said these don’t belong in ${game.name}` : 'Where you said they live', hint: odd ? 'If you like, say where they live instead.' : '', rows: all.filter((r) => r.heard && r.do !== 'stay') },
-      { title: 'These sound much the same', hint: 'Only a guess from the sound. Listen, and tick what you agree with.', rows: all.filter((r) => !r.heard) },
-      { title: `Doubtful, but you said they belong in ${game.name}`, hint: 'Ticked, this is remembered, and nobody asks again.', rows: all.filter((r) => r.heard && r.do === 'stay') },
+      { title: 'These sound much the same', hint: 'Only a guess from the sound. Listen, and choose where you agree. The others stay as they are.', rows: all.filter((r) => !r.heard) },
+      { title: `Doubtful, but you said they belong in ${game.name}`, hint: 'This is remembered, and nobody asks again.', rows: all.filter((r) => r.heard && r.do === 'stay') },
     ].filter((g) => g.rows.length)
   })
-  const ticked = $derived((rows ?? []).filter((r) => r.on))
+  const ticked = $derived((rows ?? []).filter((r) => (odd ? r.choice : r.to.length)))
   const named = (id: number) => genreState.byId.get(id)?.name ?? ''
   const WAYS: [Do, string][] = [['out', 'Not this genre'], ['borderline', 'Only just'], ['stay', 'Belongs here']]
   let asking = $state<number | null>(null) // the song whose own genre is being typed
@@ -54,7 +58,13 @@
   }
   function toggleTo(r: Row, id: number) {
     r.to = r.to.includes(id) ? r.to.filter((x) => x !== id) : [...r.to, id].slice(-2)
-    r.on = true
+    if (odd && (!r.choice || r.choice === 'stay')) r.choice = 'out'
+  }
+  function agree(some: Row[]) {
+    for (const r of some) {
+      if (odd) r.choice ??= 'out'
+      else if (!r.to.length) r.to = [r.genres[0].id]
+    }
   }
 
   async function settle(songs: Row[]) {
@@ -64,13 +74,18 @@
     const about = new Set([...(game.genre_id === null ? [] : [game.genre_id]), ...songs.flatMap((r) => r.to)])
     const r = await genreChange(() =>
       api.post<{ step: number }>(`/api/games/${game.id}/settle`, {
-        songs: songs.map((s) => ({ song: s.song.id, do: s.do, genres: s.to })),
+        songs: songs.map((s) => ({ song: s.song.id, do: s.choice ?? s.do, genres: s.to })),
       }),
     )
     busy = false
-    if (r) onsettled(r.step, [...about].map((id) => ({ id, name: named(id), was: was.get(id)?.tracks ?? 0, now: genreState.byId.get(id)?.tracks ?? 0 })))
+    if (!r) return
+    const left = (s: Row) => (odd ? s.choice === 'out' : true)
+    onsettled(r.step, [...about].map((id) => ({
+      id, name: named(id), was: was.get(id)?.tracks ?? 0, now: genreState.byId.get(id)?.tracks ?? 0,
+      gone: id === game.genre_id ? songs.filter(left).map((s) => s.song) : [],
+      came: songs.filter((s) => s.to.includes(id) || (odd && id === game.genre_id && !left(s))).map((s) => s.song),
+    })))
   }
-  const ready = $derived(ticked.every((r) => odd || r.to.length))
 </script>
 
 {#if error}
@@ -88,22 +103,21 @@
   <p class="muted lead">Nothing has changed yet. Listen again, change what you like, then decide.</p>
   {#each groups as g (g.title)}
     <section aria-label={g.title}>
-      <h2>{g.title}</h2>
-      {#if g.hint}<p class="muted">{g.hint}</p>{/if}
+      <h2>{g.title} <span class="num muted">{g.rows.length}</span></h2>
+      <div class="hint"><p class="muted">{g.hint}</p>{#if !g.rows[0].heard}<button onclick={() => agree(g.rows)}>Agree with all {g.rows.length}</button>{/if}</div>
       <ul>
         {#each g.rows as r (r.song.id)}
           {@const on = player.track?.id === r.song.id && player.playing}
-          <li class={{ off: !r.on }}>
-            <button class={['tick', { on: r.on }]} role="checkbox" aria-checked={r.on} aria-label="Change {titleOf(r.song)}" onclick={() => (r.on = !r.on)}>{#if r.on}<Check size={18} />{/if}</button>
+          <li>
             <PlayCover trackId={r.song.id} seed={r.song.artist} size={48} name={r.song.title} {on} onclick={() => hear(r.song)} />
             <div class="who"><b title={titleOf(r.song)}>{titleOf(r.song)}</b><span class="muted">{r.song.artist ?? 'Unknown artist'}</span></div>
             {#if odd}
               <div class="seg" role="group" aria-label="{titleOf(r.song)}: does it belong in {game.name}?">
-                {#each WAYS as [id, label] (id)}<button aria-pressed={r.do === id} onclick={() => { r.do = id; r.on = true; if (id === 'stay') r.to = [] }}>{label}</button>{/each}
+                {#each WAYS as [id, label] (id)}<button aria-pressed={r.choice === id} onclick={() => { r.choice = r.choice === id ? null : id; if (r.choice !== 'out' && r.choice !== 'borderline') r.to = [] }}>{label}</button>{/each}
               </div>
             {/if}
             <div class="to" role="group" aria-label="{titleOf(r.song)}: genres">
-              {#if !odd || r.do !== 'stay'}
+              {#if !odd || r.choice !== 'stay'}
                 {#each r.genres as x (x.id)}<button class={{ chosen: r.to.includes(x.id) }} aria-pressed={r.to.includes(x.id)} onclick={() => toggleTo(r, x.id)}>{x.name}</button>{/each}
                 {#if asking === r.song.id}<div class="own"><GenrePicker label="Another genre for {titleOf(r.song)}" placeholder="Another genre…" autofocus onpick={(g) => other(r, g)} /></div>
                 {:else}<button class="ghost" onclick={() => (asking = r.song.id)}>Other…</button>{/if}
@@ -116,9 +130,8 @@
     </section>
   {/each}
   <div class="decide">
-    <button class="primary big" disabled={busy || !ticked.length || !ready} onclick={() => settle(ticked)}>Change {ticked.length} {ticked.length === 1 ? 'song' : 'songs'}</button>
+    <button class="primary big" disabled={busy || !ticked.length} onclick={() => settle(ticked)}>Change {ticked.length} {ticked.length === 1 ? 'song' : 'songs'}</button>
     <button class="big ghost" disabled={busy} onclick={() => settle([])}>Leave everything as it is</button>
-    {#if !ready}<span class="muted">A ticked song has no genre yet.</span>{/if}
   </div>
 {/if}
 
@@ -165,9 +178,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .off b {
-    color: var(--muted);
-    font-weight: 500;
+  .hint {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4);
+    min-height: 36px;
   }
   .to {
     display: flex;
@@ -178,18 +194,7 @@
   .own {
     width: 200px;
   }
-  .tick {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 1px solid var(--border-strong);
-    background: none;
-  }
-  .tick.on,
   .chosen {
-    border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-text);
   }
@@ -203,5 +208,6 @@
     padding: var(--s-5) 0;
     border-top: 1px solid var(--border);
     background: var(--bg);
+    box-shadow: var(--shadow);
   }
 </style>

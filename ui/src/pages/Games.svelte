@@ -9,11 +9,13 @@
   import { href, navigate, replaceParams, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
-  import type { Game, Place, Song } from '../lib/games'
+  import type { Game, Moved, Place, Song } from '../lib/games'
+  import Artwork from '../components/Artwork.svelte'
   import Cards from '../components/games/Cards.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import Field from '../components/games/Field.svelte'
   import Loading from '../components/Loading.svelte'
+  import PlayCover from '../components/PlayCover.svelte'
   import Proposal from '../components/games/Proposal.svelte'
 
   let places = $state.raw<Place[] | null>(null)
@@ -23,7 +25,7 @@
   let picked = $state<number[]>([])
   let borderline = $state(false)
   let early = $state(false)
-  let done = $state.raw<{ step: number; moved: { id: number; name: string; was: number; now: number }[] } | null>(null)
+  let done = $state.raw<{ step: number; moved: Moved[] } | null>(null)
 
   const id = $derived(route.params.get('id'))
   const look = $derived(route.params.get('look') === 'field' ? 'field' : 'cards')
@@ -136,9 +138,12 @@
     e.preventDefault()
     e.stopPropagation() // the player bar listens for the same keys
   }
-  const biggest = $derived(Math.max(1, ...(done?.moved ?? []).flatMap((m) => [m.was, m.now])))
-  const empties = $derived((places ?? []).filter((p) => p.kind === 'home'))
-  const mixed = $derived((places ?? []).filter((p) => p.kind === 'odd'))
+  const panels = $derived(
+    [
+      { kind: 'home', title: 'Where does it live?', text: 'A song without a real genre, and a few genres it sounds close to. You decide where it belongs.' },
+      { kind: 'odd', title: 'Odd one out', text: 'Three songs of one genre. Which one doesn’t belong, or do they all?' },
+    ].map((p) => ({ ...p, places: (places ?? []).filter((x) => x.kind === p.kind) })).filter((p) => p.places.length),
+  )
 </script>
 
 <svelte:window onkeydowncapture={keydown} />
@@ -150,7 +155,7 @@
     {#if game && round}
       <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
-      <button class="ghost" disabled={!game.done} onclick={() => (early = true)}>That’s enough</button>
+      <button disabled={!game.done} onclick={() => (early = true)}>That’s enough</button>
     {/if}
     <div class="seg" role="group" aria-label="Look">
       <button aria-pressed={look === 'cards'} onclick={() => setLook('cards')}>Cards</button>
@@ -168,25 +173,19 @@
         <a class="button" href="#/jobs">Go to Activity</a>
       </EmptyState>
     {:else}
-      <h1>What feels off?</h1>
-      {#if empties.length}
-        <section>
-          <h2>Where does it live?</h2>
-          <p class="muted">A song without a real genre, and a few genres it sounds close to. You decide where it belongs. About four minutes.</p>
-          <div class="places">
-            {#each empties as p (p.genre_id)}<button class="place" disabled={busy} onclick={() => start(p)}><b>{p.name}</b><span class="muted num">{p.songs.toLocaleString()} songs</span></button>{/each}
-          </div>
-        </section>
-      {/if}
-      {#if mixed.length}
-        <section>
-          <h2>Odd one out</h2>
-          <p class="muted">Three songs of one genre. Which one doesn’t belong, or do they all? About four minutes.</p>
-          <div class="places">
-            {#each mixed as p (p.genre_id)}<button class="place" disabled={busy} onclick={() => start(p)}><b>{p.name}</b><span class="muted num">{p.songs.toLocaleString()} songs</span></button>{/each}
-          </div>
-        </section>
-      {/if}
+      <h1>Sort by ear</h1>
+      <div class="panels">
+        {#each panels as p (p.kind)}
+          <section>
+            <div class="covers" aria-hidden="true">{#if p.places[0].covers.length === 4}{#each p.places[0].covers as c (c)}<Artwork trackId={c} size="fill" radius="0" />{/each}{/if}</div>
+            <h2>{p.title}</h2>
+            <p class="muted">{p.text} About four minutes.</p>
+            <div class="places">
+              {#each p.places as x (x.genre_id)}<button class="place" disabled={busy} onclick={() => start(x)}><b>{x.name}</b> <span class="muted num">{x.songs.toLocaleString()} songs</span></button>{/each}
+            </div>
+          </section>
+        {/each}
+      </div>
     {/if}
   {:else if !game}
     <Loading />
@@ -196,7 +195,14 @@
       {#if done?.step}
         <ul>
           {#each done.moved as m (m.id)}
-            <li><a href={href('genres', { g: String(m.id) })}>{m.name}</a><span class="track"><i style:width="{(100 * m.now) / biggest}%"></i></span><b class="num">{m.now}</b><span class="muted num">{m.now === m.was ? 'as before' : `${m.now > m.was ? '+' : '−'}${Math.abs(m.now - m.was)}`}</span></li>
+            <li>
+              <h2><a href={href('genres', { g: String(m.id) })}>{m.name}</a> <span class="num muted">{m.now === m.was ? `${m.now} songs` : `${m.was} → ${m.now} songs`}</span></h2>
+              {#each [[m.gone, 'No longer here'], [m.came, m.now > m.was ? 'New here' : 'Said to belong here']] as [Song[], string][] as [songs, what] (what)}
+                {#if songs.length}
+                  <div class="row"><span class="muted">{what}</span>{#each songs as s (s.id)}<PlayCover trackId={s.id} seed={s.artist} size={64} name={s.title} on={player.track?.id === s.id && player.playing} onclick={() => hear(s)} />{/each}</div>
+                {/if}
+              {/each}
+            </li>
           {/each}
         </ul>
       {:else}<p class="muted">Your answers are kept.</p>{/if}
@@ -215,7 +221,7 @@
     <div class="acts">
       <button class="big" disabled={busy} onclick={() => say({ what: odd ? 'all' : 'none' })}>{odd ? 'They all belong' : 'None of these'} <kbd>↑</kbd></button>
       <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
-      {#if !odd}<button class={['big', { chosen: borderline }]} aria-pressed={borderline} disabled={busy || !picked.length} onclick={() => (borderline = !borderline)}>Only just <kbd>B</kbd></button>{/if}
+      {#if !odd && look === 'field'}<button class={['big', { chosen: borderline }]} aria-pressed={borderline} disabled={busy || !picked.length} onclick={() => (borderline = !borderline)}>Only just <kbd>B</kbd></button>{/if}
       <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
       <button class="primary big" disabled={busy || !picked.length} onclick={next}>Next <kbd>↵</kbd></button>
     </div>
@@ -256,8 +262,7 @@
     border-radius: var(--radius-sm);
     background: var(--surface-3);
   }
-  .bar i,
-  .track i {
+  .bar i {
     display: block;
     height: 100%;
     border-radius: var(--radius-sm);
@@ -278,20 +283,30 @@
   section p {
     margin: var(--s-3) 0 var(--s-5);
   }
-  .places {
+  .panels {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: var(--s-4);
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    align-items: start;
+    gap: var(--s-6);
   }
-  .place {
+  .panels section {
+    overflow: hidden;
+    padding: 0 var(--s-6) var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .covers {
     display: grid;
-    justify-content: start;
-    justify-items: start;
-    gap: var(--s-2);
-    height: auto;
-    padding: var(--s-5);
-    text-align: left;
-    white-space: normal;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0 calc(-1 * var(--s-6)) var(--s-6);
+  }
+  .places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
+  }
+  .place .muted {
+    font-weight: 400;
   }
   .acts {
     justify-content: center;
@@ -317,16 +332,22 @@
   }
   li {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr) 60px 90px;
-    align-items: center;
     gap: var(--s-4);
+    padding: var(--s-5) 0;
+    border-top: 1px solid var(--border);
   }
-  li b {
-    text-align: right;
+  li h2 .muted {
+    margin-left: var(--s-4);
+    font-size: var(--t-3);
+    font-weight: 400;
   }
-  .track {
-    height: 12px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-3);
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3);
+  }
+  .row .muted {
+    width: 160px;
   }
 </style>

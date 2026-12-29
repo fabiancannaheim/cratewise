@@ -46,8 +46,9 @@
         {@render wave(c.song, 40)}
       </div>
       <button class={['big', { chosen: on }]} aria-pressed={on} onclick={() => choose(c.id)}>
-        {#if on}<Check size={18} />{/if}{odd ? 'Doesn’t belong' : on && borderline ? 'Only just' : 'Lives here'} <kbd>⇧{i + 1}</kbd>
+        {#if on}<Check size={18} />{/if}{odd ? 'Doesn’t belong' : 'Lives here'} <kbd>⇧{i + 1}</kbd>
       </button>
+      {#if !odd && on}<button class={{ chosen: borderline }} aria-pressed={borderline} onclick={() => onpick(picked, !borderline)}>Only just <kbd>B</kbd></button>{/if}
     </section>
   {/each}
 </div>
@@ -72,8 +73,15 @@
   b,
   .muted {
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
+  .muted {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
   .cards {
     display: grid;

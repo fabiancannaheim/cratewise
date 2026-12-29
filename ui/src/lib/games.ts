@@ -2,7 +2,7 @@
 import type { Playing } from './player.svelte'
 
 export type Song = Playing & { title: string; start_s: number }
-export type Place = { kind: 'odd' | 'home'; genre_id: number | null; name: string; songs: number }
+export type Place = { kind: 'odd' | 'home'; genre_id: number | null; name: string; songs: number; covers: number[] }
 export type Home = { id: number; name: string; song: Song }
 export type Round = { place: number; songs: Song[]; homes: Home[] }
 export type Game = {
@@ -15,6 +15,8 @@ export type Game = {
   settled: boolean
   round: Round | null
 }
+/** A genre a decision touched: how many songs it had and has, and which ones went and came. */
+export type Moved = { id: number; name: string; was: number; now: number; gone: Song[]; came: Song[] }
 export type Do = 'out' | 'borderline' | 'stay' | 'live'
 export type Item = { song: Song; do: Do; genres: { id: number; name: string }[]; heard: boolean; like?: number }
 
