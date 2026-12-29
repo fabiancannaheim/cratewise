@@ -794,6 +794,27 @@ def _model_suggestions(
     return {best: (tree.names[best], min(1.0, round(total[best], 3)))}
 
 
+def _second_opinion(
+    tree: Tree, mapper: Mapper, own: set[int], blocked: set[int], styles: Sequence[str]
+) -> dict[int, str]:
+    """genre -> style: the file names one branch of the tree and Discogs only others. That is a
+    question for the user (D-118), not something to decide or to show side by side."""
+    if len(styles) > MAX_STYLES or too_general(tree, own):
+        return {}
+    said: dict[int, str] = {}
+    for raw in styles:
+        for g in mapper.resolve(DISCOGS, raw).genres:
+            if not too_general(tree, [g]):
+                said.setdefault(g, raw)
+    if any(tree.is_ancestor(g, h) or tree.is_ancestor(h, g) for g in said for h in own):
+        return {}  # they agree on something
+    open_ = [g for g in said if g not in blocked]
+    if not open_:
+        return {}
+    best = max(open_, key=lambda g: (len(tree.ancestors.get(g, ())), -styles.index(said[g])))
+    return {best: said[best]}
+
+
 def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) -> int:
     """Recompute source rows and `genre_names` (all tracks if None). Idempotent; never
     touches user rows. Returns how many tracks changed. Runs in the caller's
@@ -872,6 +893,12 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
         )
         for g, (style, sure) in heard.items():
             want[(g, MODEL)] = (style, sure, "review", 0)
+        clash = {} if user_ok or not had else _second_opinion(tree, mapper, had, blocked, styles)
+        if clash:  # one question per track, and this one first
+            heard, hints = {}, set()
+            want = {k: v for k, v in want.items() if v[2] != "review"}
+        for g, raw in clash.items():
+            want[(g, DISCOGS)] = (raw, CONFIDENCE[DISCOGS], "review", 0)
         for g in set() if library else hints - set(heard):
             want[(g, TEMPO)] = (None, CONFIDENCE[TEMPO], "review", 0)
         dirty = False

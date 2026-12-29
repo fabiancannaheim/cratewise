@@ -146,6 +146,67 @@ def test_the_file_of_answers_has_both(
     assert json.loads(raw)["links"] == answers.export(other)["links"]
 
 
+def discogs(c: sqlite3.Connection, song: int, *styles: str) -> None:
+    with transaction(c):
+        c.execute(
+            "INSERT OR REPLACE INTO discogs_matches VALUES (?, 1, '20260101', ?, 'x')",
+            (song, json.dumps({"styles": list(styles)})),
+        )
+        genres.recompute(c, [song])
+
+
+def asked(c: sqlite3.Connection) -> dict[str, list[int]]:
+    return {
+        f"{q['other']} | {q['name']}": q["ids"]
+        for q in review.questions(c)
+        if q["kind"] == "genre" and q["other"]
+    }
+
+
+def names(c: sqlite3.Connection, song: int) -> str:
+    return str(c.execute("SELECT genre_names FROM tracks WHERE id = ?", (song,)).fetchone()[0])
+
+
+def test_two_sources_two_branches(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811
+    a, b, c = (add(conn, music, "Afro House") for _ in range(3))
+    for song in (a, b, c):
+        discogs(conn, song, "Deep House")
+    assert asked(conn) == {"Afro House | Deep House": [a, b, c]}
+    assert names(conn, a) == "Afro House"  # nothing changes before the answer
+    q = next(q for q in review.questions(conn) if q["kind"] == "genre" and q["other"])
+    assert [i["id"] for i in review.items(conn, q["key"], q["ids"])] == [a, b, c]
+    deep = gid(conn, "Deep House")
+    done = review.answer_genre(conn, deep, [a], [b], [c])
+    assert (names(conn, a), names(conn, b), names(conn, c)) == (
+        "Deep House, Afro House",
+        "Afro House",
+        "Deep House",
+    )
+    with transaction(conn):
+        genres.recompute(conn)
+    assert asked(conn) == {}  # an answer is final
+    assert names(conn, c) == "Deep House"
+    assert done is not None and review.undo(conn, done)["restored"] == 3
+    assert asked(conn) == {"Afro House | Deep House": [a, b, c]}
+
+
+def test_no_question_without_a_real_disagreement(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811
+    for tag, styles in (
+        ("Deep House", ["Deep House", "Techno"]),  # they agree on something
+        ("House", ["Deep House"]),  # finer
+        ("Deep House", ["House"]),  # wider
+        ("Electronic", ["Techno"]),  # the file says next to nothing
+        (None, ["Techno"]),
+        ("Afro House", ["Deep House", "Techno", "Ambient", "Dub"]),  # too many to mean much
+        ("Afro House", ["Electronic"]),
+    ):
+        discogs(conn, add(conn, music, tag), *styles)
+    said = add(conn, music, "Afro House")
+    genres.set_track_genre(conn, [said], gid(conn, "Afro House"), "accepted")
+    discogs(conn, said, "Deep House")
+    assert asked(conn) == {}
+
+
 def test_api(client: tuple[TestClient, int]) -> None:
     web, song = client
     ids = {g["name"]: g["id"] for g in web.get("/api/genres").json()["nodes"]}

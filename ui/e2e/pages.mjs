@@ -58,6 +58,11 @@ export const PAGES = {
   genre: { hash: 'genres?g=2' },
   unmapped: { hash: 'genres?tab=unmapped' },
   genrechanges: { hash: 'genres?tab=history' },
+  clash: { hash: 'review', ready: async (page) => {
+    await page.getByRole('button', { name: 'See all as a list' }).click()
+    await page.getByRole('button', { name: /^Afro House or Deep House/ }).click()
+    await page.getByRole('heading', { name: 'Afro House or Deep House?' }).waitFor()
+  } },
   duplicates: { hash: 'duplicates' },
   issues: { hash: 'issues' },
   review: { hash: 'review' },

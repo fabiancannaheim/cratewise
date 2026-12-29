@@ -94,17 +94,22 @@ def questions(conn: sqlite3.Connection, field: str | None = None) -> list[dict[s
     `field`: only suggestions for this detail."""
     out: list[dict[str, Any]] = []
     if field is None:
-        per: dict[int, dict[str, Any]] = {}
+        per: dict[str, dict[str, Any]] = {}
         for r in conn.execute(
             """SELECT tg.genre_id, g.name, tg.track_id, tg.source, tg.raw_name,
-                      MAX(tg.confidence) AS sure
+                      MAX(tg.confidence) AS sure, t.genre_names,
+                      CASE tg.source WHEN 'discogs' THEN (SELECT group_concat(genre_id, '-')
+                        FROM track_genres o WHERE o.track_id = t.id AND o.shown = 1) END AS other
                FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
                JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
                WHERE tg.status = 'review' GROUP BY tg.track_id, tg.genre_id
                ORDER BY sure DESC, t.bpm, tg.track_id"""
         ):
-            q = per.setdefault(r["genre_id"], {
-                "key": f"genre:{r['genre_id']}", "kind": "genre", "name": r["name"],
+            # Two sources name different genres: a question of its own per pair (D-118).
+            key = f"genre:{r['genre_id']}" + (f":{r['other']}" if r["other"] else "")
+            q = per.setdefault(key, {
+                "key": key, "kind": "genre", "name": r["name"],
+                "other": r["genre_names"] if r["other"] else None,
                 "genre_id": r["genre_id"], "ids": [], "why": Counter(),
             })  # fmt: skip
             q["ids"].append(r["track_id"])
@@ -156,7 +161,7 @@ def items(
             "SELECT track_id, source, raw_name, confidence FROM track_genres"
             " WHERE track_id IN ({ids}) AND genre_id = ? AND status = 'review'"
             " ORDER BY confidence DESC",
-            ids, rest,
+            ids, rest.split(":")[0],
         ).items():  # fmt: skip
             extra[tid] = {"source": rows[0]["source"], "raw_name": rows[0]["raw_name"]}
     elif kind == "detail":
@@ -230,9 +235,14 @@ def _store(conn: sqlite3.Connection, kind: str, changes: dict[int, Any]) -> int 
 
 
 def answer_genre(
-    conn: sqlite3.Connection, genre_id: int, yes: Iterable[int], no: Iterable[int]
+    conn: sqlite3.Connection,
+    genre_id: int,
+    yes: Iterable[int],
+    no: Iterable[int],
+    instead: Iterable[int] = (),
 ) -> int | None:
-    """These songs are this genre, those aren't. Only songs still asked about: another answer
+    """These songs are this genre, those aren't. `instead`: they are, and what they are called now
+    is wrong. Only songs still asked about: another answer
     may have settled one meanwhile. Returns the answer's number, for undo."""
     with transaction(conn):
         waiting = {
@@ -242,12 +252,25 @@ def answer_genre(
                 (genre_id,),
             )
         }
-        good = sorted(set(yes) & waiting)
+        swap = sorted(set(instead) & waiting)
+        good = sorted((set(yes) | set(swap)) & waiting)
         bad = sorted((set(no) & waiting) - set(good))
         ids = good + bad
         before, hints = _user_genres(conn, ids), _hints(conn, ids)
         if good:
             genres.set_track_genre(conn, good, genre_id, "accepted")
+        wrong: dict[int, list[int]] = defaultdict(list)
+        for i, rows in _by_track(
+            conn,
+            "SELECT track_id, genre_id FROM track_genres WHERE track_id IN ({ids})"
+            " AND shown = 1 AND genre_id NOT IN (SELECT ancestor_id FROM genre_closure"
+            " WHERE descendant_id = ?)",
+            swap, genre_id,
+        ).items():  # fmt: skip
+            for r in rows:
+                wrong[r["genre_id"]].append(i)
+        for g, those in wrong.items():
+            genres.set_track_genre(conn, those, g, "rejected")
         if bad:
             genres.set_track_genre(conn, bad, genre_id, "rejected")
         after = _user_genres(conn, ids)

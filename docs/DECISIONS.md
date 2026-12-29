@@ -1804,3 +1804,11 @@ Context: step G3. "Is it Deep House?" often has a better answer than yes or no.
 - **It changes no genre by itself:** borderline still counts as yes, close as no. The newest answer counts.
 - **"Is a kind of" alone builds the tree.** "Often confused with" and "comes from" are notes (`genre_links`): they never give a song a genre. The first is the same both ways.
 - Both go along in a merge, in the file of answers and in Undo.
+
+## D-118: Two sources, two branches: one question (2026-12-29)
+Context: step G3. When the file said "Melodic House & Techno" and Discogs "Deep House", the second opinion was silently dropped.
+- **It becomes one question on Review:** both, the new one instead, or only what is there. "Instead" is a yes to the one and a no to the other, so neither comes back.
+- **Only for a real disagreement:** the file names a real genre, Discogs has at most three styles, and none of them is the same as, above or below it. If they agree on something, or the user has already said a genre, nobody asks.
+- **One question per song:** while this one is open, weaker suggestions for the song wait.
+- **Nothing changes until the answer.** Songs with the same pair of genres share one question.
+- In the copy of the user's library that is about 90 songs.

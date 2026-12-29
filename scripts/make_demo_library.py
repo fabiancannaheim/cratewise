@@ -546,6 +546,12 @@ def pretend_to_listen(db_file: Path) -> None:
                 " file_mtime_ns, ran_at) VALUES (?, 'moments', ?, 'ok', ?, '2026-01-01')",
                 (r["id"], moments.VERSION, r["mtime_ns"]),
             )
+        # Discogs says something else than the file: one question for both songs (D-118).
+        for r in [r for r in rows if r["genre_tag"] == "Afro House"][:2]:
+            conn.execute(
+                "INSERT OR REPLACE INTO discogs_matches VALUES (?, 1, '20260101', ?, '2026-01-01')",
+                (r["id"], json.dumps({"styles": ["Deep House"]})),
+            )
         genres.recompute(conn)
     sound_map.update(conn)
     traits.update(conn)

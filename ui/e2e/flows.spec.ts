@@ -615,11 +615,33 @@ test('genres: undo a merge, bring it back, and return to an earlier moment', asy
   await expect(genre('Trip-Hop')).toBeVisible()
 })
 
+test('review: the file and Discogs name different genres', async ({ page }) => {
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'See all as a list' }).click()
+  const row = page.getByRole('button', { name: /^Afro House or Deep House\?/ })
+  const open = async () => {
+    await row.click()
+    await expect(page.getByRole('heading', { name: 'Afro House or Deep House?' })).toBeVisible()
+  }
+  await open()
+  await expect(page.getByText('For 2 songs your files say Afro House, Discogs says Deep House.')).toBeVisible()
+  await page.getByRole('button', { name: /^Deep House instead for 2/ }).click()
+  await expect(page.getByText('Deep House instead of Afro House for 2 songs.')).toBeVisible()
+  await page.keyboard.press('z')
+  await expect(page.getByRole('heading', { name: 'Afro House or Deep House?' })).toBeVisible()
+  await page.keyboard.press('n') // only what the file says: asked no more
+  await expect(page.getByText('Not Deep House: 2 songs.')).toBeVisible()
+  await page.goto('/#/library')
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'See all as a list' }).click()
+  await expect(page.getByRole('list').first()).toBeVisible()
+  await expect(row).toHaveCount(0)
+})
+
 test('genres: say how well a song fits, and note what is easy to mix up', async ({ page }) => {
   await openLibrary(page)
   await rows(page).getByRole('row').nth(1).click()
-  const add = page.getByRole('button', { name: 'Genre', exact: true })
-  await add.click()
+  await page.locator('.genres').getByRole('button', { name: 'Genre', exact: true }).click()
   await page.getByRole('combobox', { name: 'Add a genre' }).fill('Ambient')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'How well it fits Ambient' }).click()
