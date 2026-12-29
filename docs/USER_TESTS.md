@@ -16,6 +16,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 
 **Still open** (2026-12-28), most useful first:
 - 40 the parts of a song (does "Drop" end in the right place?), 41 cues from a playlist, 42 "Is it the same song?" with a friend's file
+- 49 samples by sound, 50 dragging into Ableton, 51 a kick like in a song
 - 48 swing, pumping and the other measured attributes, 46 the library in 3D and the new attributes (replaces 43), 47 the tone of the kick, 44 upgrades, 45 similar moments
 - once, when the PC is free: Filters → "Intro and breaks" → "Find the parts"
 - 25 to 27 and 29 to 37, when there is time
@@ -149,3 +150,8 @@ is built and tested. Tick them off or just tell Claude what happened.
     at most one note beside it? Try three of your tracks. For the other songs: Filters → "Intro and breaks" → "Find the parts" reads the kick too.
 48. **Measured attributes.** Filters → "Intro and breaks" → "Find the parts" (reads them too, best overnight). Then "Any character" → Groove: set "Swing" to 80–100 % and
     listen to five songs, then "Pumping", and Bass → "Rumble". Is it what the name says? Overview: the views "Groove", "Breaks and drops", "Hypnotic or melodic".
+49. **Samples.** (Samples in the menu.) Add the Splice and Ableton folders it offers; reading takes about a minute. Move over the stars: do alike sounds lie together? Choose a kick you
+    use often → "More like this": are the first five usable instead of it? Look into "Not sure" and "Same sound twice". Which kinds are wrong?
+50. **Into Ableton.** Desktop app → Samples → drag a sample from the list onto a drum pad or an audio track in Ableton. Does it land there? Also into an Explorer folder: the original must
+    still be in its place.
+51. **A kick like in a song.** Samples → "A kick like in a song…" → a song whose kick you love. Are the first five usable instead of it?

@@ -1647,3 +1647,27 @@ Asked for by the user: as many attributes as are more or less reliable, to explo
 - **Read together with parts and kick,** which need the same beats. Songs read before count as not read until this is done too; parts and kick aren't read again.
 - **The filter has five groups, one open at a time,** measured ones first, the sound models' guesses last and named as such. The user found the guessed labels wrong; rules
   for mood, time of day and set role (D-049) were never checked against a person. What to do with them is open.
+
+## D-099: Samples by sound (2026-12-29)
+Asked for by the user, who also produces: sort samples by sound, "more like this", duplicates, later what fits a track, a kick like in a song, and dragging into Ableton.
+- **Folders are chosen by the user and only read.** Splice's and Ableton Live's folders are offered if they exist. They have nothing to do with the music folders: samples are
+  never songs. Taking a folder out forgets its samples, the files stay.
+- **What a sample is: the name first, then the sound.** Tried on 200 Splice samples and 2,496 labelled Ableton one-shots: learned from Ableton alone, the sound named 55 % of the Splice samples
+  correctly (70 % of the half it was surest about); within Ableton 79 %. File and folder names say it for 193 of the 200. So the sound only names what the names leave open, and only where
+  it was right 85 % of the time on packs it hadn't learned from. Everything else is "Not sure", and the user's word beats both.
+- **It learns on this computer, from the user's own named samples.** Nothing from Splice or Ableton is shipped with Cratewise or sent anywhere.
+- **32 numbers per sample** (balance of the bands, attack, decay, brightness, tone; `core/samples.py`), no sound model needed. The map is drawn like the one of the songs (D-049): alike
+  sounds lie close together. "More like this" compares the numbers themselves, not the places on the map.
+- **Tempo and note come from the name;** a kick's tone is measured (D-097). Notes of other sounds aren't measured yet.
+- **Equal means the same sound, sample by sample in 16 bits,** whatever the file is called and whether it is WAV or AIFF.
+- **WAV and AIFF at 44.1 kHz are read directly,** everything else with ffmpeg. Both give the same numbers (150 real files, largest difference 0.0000001). 3,767 samples take 56 seconds on the user's PC.
+- **The map is a flat canvas, not the 3D stage of D-096:** it needs no graphics chip and has no ground or height to show. 3,766 stars are drawn in under 17 ms. Eight colours for 14 kinds: kinds
+  used alike share one, names stand on the map. The list beside it has the same samples for the keyboard and screen readers.
+- **"A kick like in a song"** lays all beats on top of each other (D-097), which leaves the low end of the kick, and compares its shape with every kick sample. In 60 made-up songs (a real kick
+  with bass, hats and claps on top) the right one of 406 kicks came first 55 times and was always among the first ten. For 12 of 13 real songs it found a kick to compare; how good those
+  suggestions are only the ear can tell. It knows nothing of the click above 220 Hz. Below a likeness of 0.85 the page says that none is very close.
+
+## D-100: Dragging a sample into Ableton (2026-12-29)
+- **Only in the desktop app:** a browser can't hand a file on the disk to another program. New Rust dependency `drag` (Apache-2.0/MIT, by CrabNebula, works on Windows, macOS and Linux).
+- **Always a copy.** The other program is offered "copy" and nothing else, so dropping a sample in the Explorer can't move the original away.
+- **The page can only hand out existing audio files** (`desktop/src/dragging.rs`), and only the page of the local server may ask for it.

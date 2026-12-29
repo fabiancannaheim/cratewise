@@ -15,3 +15,6 @@ export const installUpdate = () => internals!.invoke('update_install') as Promis
 export async function pickFolder(start: string | null): Promise<string | null> {
   return (await internals!.invoke('pick_folder', { start })) as string | null
 }
+
+/** Starts dragging a file out of the window, into Ableton or a folder. As a copy, never a move. */
+export const dragFile = (path: string) => internals!.invoke('drag_file', { path }) as Promise<void>

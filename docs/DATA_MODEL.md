@@ -354,3 +354,6 @@ folder that matters for matching songs.
 **0026_upgrades (M21, D-094):** `wanted_upgrades` (songs to get a better copy of), `upgrades` (which file replaced which, with the measured
 numbers of both; whether it still holds is in `action_log`), `playlist_decisions.inherited_from` (the removed copy an answer came from; undo
 deletes it).
+
+**0030_samples (D-099):** `sample_folders` (chosen by the user) and `samples`: one row per audio file in them, apart from `tracks`. `kind_from` says who named the kind
+(`user`, `name`, `sound`), `digest` finds equal sounds, `features` holds the 32 numbers "more like this" compares, `x`/`y` the place on the map, `kick_shape` a kick's low end, `version` the reading.

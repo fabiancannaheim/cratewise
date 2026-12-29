@@ -1607,3 +1607,77 @@ test('similar moments: hear one at its place, narrow down, and come back to the 
   await page.getByRole('button', { name: 'Play', exact: true }).click() // the page still plays its own song
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
 })
+
+test('samples: add a folder, find by ear and by likeness, correct a kind', async ({ page }) => {
+  // A second try starts from the beginning as well.
+  const headers = { 'X-Cratewise': '1' }
+  const known = (await (await page.request.get('/api/samples/folders', { headers })).json()) as { folders: { id: number }[] }
+  for (const f of known.folders) await page.request.delete(`/api/samples/folders/${f.id}`, { headers })
+  await page.goto('/#/samples')
+  await page.getByRole('main').getByRole('button', { name: 'Add', exact: true }).click()
+  const list = page.getByRole('listbox', { name: 'Samples' })
+  const chips = page.getByRole('group', { name: 'Kind' })
+  await expect(chips.getByRole('button', { name: /^All/ })).toHaveText(/213/, { timeout: 45000 })
+
+  // The keyboard goes through the list, and every step is heard.
+  const heard: string[] = []
+  page.on('request', (r) => /samples\/\d+\/audio/.test(r.url()) && heard.push(r.url()))
+  await chips.getByRole('button', { name: /^Kicks/ }).click()
+  await expect(chips.getByRole('button', { name: /^Kicks/ })).toHaveText(/31/)
+  await list.focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('region', { name: 'Chosen sample' })).toContainText('Kick 12')
+  await expect.poll(() => heard.length).toBe(2)
+
+  await page.getByRole('button', { name: 'More like this' }).click()
+  await expect(page.getByText('Sounds like Kick 12')).toBeVisible()
+  await expect(list.getByRole('option').nth(1)).toContainText('Kick')
+  await page.getByRole('button', { name: 'Back to all' }).click()
+
+  // A kick like in a song: the demo songs have one on every beat.
+  await page.getByRole('button', { name: 'A kick like in a song…' }).click()
+  await page.getByRole('searchbox', { name: 'Search the library' }).fill('Hollow Bloom')
+  await page.getByRole('list', { name: 'Songs' }).getByRole('button', { name: /^Hollow Bloom/ }).first().click()
+  await expect(page.getByText(/^Kicks like in/)).toBeVisible({ timeout: 45000 })
+  await expect(list.getByRole('option').first()).toContainText('Kick')
+  await page.getByRole('button', { name: 'Back to all' }).click()
+
+  await chips.getByRole('button', { name: /^Same sound twice/ }).click()
+  await expect(list.getByRole('option')).toHaveCount(2)
+  await list.getByRole('option').last().click()
+  await expect(page.getByRole('region', { name: 'Chosen sample' })).toContainText('Kick from Harbour')
+
+  const kind = page.getByRole('combobox', { name: /^Kind/ })
+  await kind.click()
+  await page.getByRole('option', { name: 'Hand drum', exact: true }).click()
+  await expect(chips.getByRole('button', { name: /^Hand drums/ })).toHaveText(/1/)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(kind).toHaveText(/Kick/)
+
+  await page.getByRole('button', { name: 'Folders' }).click()
+  await page.getByRole('button', { name: /^Take out/ }).click()
+  await page.getByRole('button', { name: 'Take out', exact: true }).last().click()
+  await expect(page.getByRole('dialog', { name: 'Sample folders' }).getByRole('button', { name: 'Add', exact: true })).toBeVisible()
+})
+
+test('samples: point at a star to hear it, click to choose it', async ({ page }) => {
+  await page.goto('http://127.0.0.1:8802/#/samples')
+  const map = page.locator('.galaxy canvas')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await page.waitForTimeout(1200) // the stars have come out
+  const box = (await map.boundingBox())!
+  const heard = page.waitForRequest(/samples\/\d+\/audio/)
+  let found = false
+  for (let y = 60; y < box.height - 40 && !found; y += 14)
+    for (let x = 60; x < box.width - 40 && !found; x += 22) {
+      await page.mouse.move(box.x + x, box.y + y)
+      found = await page.locator('.galaxy .tip').isVisible()
+    }
+  expect(found).toBe(true)
+  await heard
+  const name = await page.locator('.galaxy .tip b').innerText()
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByRole('region', { name: 'Chosen sample' })).toContainText(name)
+})

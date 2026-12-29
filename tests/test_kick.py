@@ -102,3 +102,31 @@ def test_the_analyzer(tmp_path: Path) -> None:
     noise = np.random.default_rng(4).normal(0, 0.1, 22050 * 30).astype("f4")
     unsure = KickAnalyzer().analyze(context(write(tmp_path / "noise.wav", noise), bpm=120.0))
     assert unsure.fields == {"kick_hz": None, "kick_ms": None}
+
+
+@pytest.mark.parametrize("bass", ["", "off", "sixteenths"])
+def test_a_song_leads_to_its_own_kick(bass: str) -> None:
+    """Twenty kicks as samples: the one a song was made with comes first."""
+    alone = []
+    for seed in range(20):
+        x, beats, _, _ = song(seed)
+        a = int(beats[4] * RATE)
+        alone.append(kick.of_one(x[a : a + int(0.4 * RATE)] * 0.3, RATE).shape)
+    shapes = np.stack([s for s in alone if s is not None])
+    assert len(shapes) == 20
+    first = 0
+    for seed in range(20):
+        x, beats, _, _ = song(seed, bass, 0.3)
+        found = kick.shape(x, RATE, beats)
+        first += found is not None and int(kick.alike(found, shapes).argmax()) == seed
+    assert first >= 17
+
+
+def test_no_kick_to_look_for() -> None:
+    r = np.random.default_rng(1)
+    noise = r.normal(0, 0.2, 60 * RATE).astype(np.float32)
+    beats = [i * 0.5 for i in range(110)]
+    assert kick.shape(noise, RATE, beats) is None
+    assert kick.shape(np.zeros_like(noise), RATE, beats) is None
+    assert kick.shape(noise[: 5 * RATE], RATE, beats) is None
+    assert kick.of_one(np.zeros(100, np.float32), RATE) == kick.Alone()

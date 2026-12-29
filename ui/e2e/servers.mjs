@@ -19,6 +19,8 @@ export function server(name) {
       // Never the keys in this computer's own password store.
       // A folder that plays the USB stick.
       CRATEWISE_STICKS: name === 'flows' ? `${run}/STICK` : `${run}/STICK-view`,
+      // Never the sounds of this computer.
+      CRATEWISE_SAMPLES: `${run}/samples`,
       // Looks like a key, isn't one. No test starts a question.
       CRATEWISE_ANTHROPIC: 'not-a-key',
       PYTHON_KEYRING_BACKEND: 'keyring.backends.null.Keyring',
