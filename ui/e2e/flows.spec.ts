@@ -3,7 +3,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openFlight, openPart, openSound } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -1531,6 +1531,42 @@ test('the picture in 3D: turn it, see it from above, hold it still', async ({ pa
   await page.getByRole('button', { name: 'Move the picture' }).click() // remembered, and taken back
   await expect(still).toBeVisible()
   expect(errors.filter((e) => !/GPU stall|fallback/i.test(e))).toEqual([])
+})
+
+test('one song as a landscape: a click plays from there, the arrows go through it', async ({ page }) => {
+  test.slow()
+  await page.goto('/#/library')
+  await openSound(page)
+  const land = page.getByRole('slider', { name: /^Place in/ })
+  const at = async () => Number(await land.getAttribute('aria-valuenow'))
+  const most = Number(await land.getAttribute('aria-valuemax'))
+  await land.click()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Pause' }).first()).toBeVisible()
+  await expect.poll(at).toBeGreaterThan(most * 0.2)
+  await land.press('Home')
+  await expect.poll(at).toBeLessThan(4)
+  await page.getByRole('button', { name: '8 bars' }).click()
+  await land.press('ArrowRight')
+  await expect.poll(at).toBeGreaterThanOrEqual(5)
+  await page.goto('/#/sound?id=999999')
+  await expect(page.getByText("This song isn't here")).toBeVisible()
+})
+
+test('a playlist as a flight: every song a stop, a taste of each', async ({ page }) => {
+  test.slow()
+  await page.goto('/#/playlists')
+  await openFlight(page)
+  const songs = page.getByRole('list', { name: 'The songs in their order' }).getByRole('listitem')
+  await songs.nth(1).getByRole('button', { name: /^Listen to/ }).click()
+  await expect(songs.nth(1).getByRole('button', { name: /^Pause/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Fly through' }).click()
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(songs.nth(1).getByRole('button', { name: /^Listen to/ })).toBeVisible()
+  const view = page.getByRole('group', { name: 'Views' }).getByRole('button').nth(1)
+  await view.click()
+  await expect(view).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(view).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('without 3D graphics the picture is a flat map', async ({ page }) => {

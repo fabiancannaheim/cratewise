@@ -1693,4 +1693,18 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **Left out:** tempo drift (up to 30 ms in tracks made by machines: it heard the bass line), how loosely the kicks land (the same), a half-time snare (0.52), wobbling bass and echoing
   room (wrong on made-up songs), rolling bass and dotted echoes (worked, but the test copy has almost no song with a rolling bass, and the echoes came out much like swing). Mono compatibility says the same as width.
 - **"Find the parts" has to run once more** for songs read with the first version.
+
+## D-104: One song as a landscape (2026-12-29)
+- **Time from left to right, bass in front, highs at the back, loudness upwards**, on the 3D stage of D-096. The parts (D-084) and the time stand along the front edge, a light runs over the hills
+  with the song, and a click plays from there. Whole song, 32 bars or 8 bars; closer up the picture goes along with the song and lifts with the beat.
+- **Real sound, not decoration:** 60 bands from 30 Hz to 16 kHz every 46 ms, 60 dB from flat ground to the top, highs raised by 3 dB per octave because music gets quieter there.
+- **Read when it is opened** (about 3 seconds for a song of 8 minutes on the user's PC), then kept in `relief-cache` for the last 100 songs. The file is only read.
+- **For the keyboard and screen readers it is a slider** through the song that names the time and the part. Without 3D graphics it is the same picture flat, from above.
 - **When checking, keep the peaks:** songs stored in 16 bits after resampling were clipped, and "moving filter" fell from 0.96 to 0.81.
+
+## D-105: A playlist or set as a flight over the library (2026-12-29)
+- **The land is the user's own music, every stop a song in its order**, a bow from each to the next; red where keys clash or the tempo jumps (the rule of "Build a set"). Views: sounds alike (at first,
+  where a sound model has listened), tempo and energy, mood, groove, breaks and drops. Except in "Sounds alike" only the land around the songs is shown: a set often stays within a few BPM.
+- **"Fly through"** plays ten seconds of every song from its middle; files that can't be played are skipped.
+- **The strip of covers below has the same songs** for the keyboard and screen readers. At most 300 songs.
+- **One base for these pictures** (`charts/Ground.svelte`, `lib/space/pace.ts`): turning, slow computers and the flat picture without 3D work the same as in the picture of the Overview.

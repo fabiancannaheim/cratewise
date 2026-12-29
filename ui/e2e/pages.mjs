@@ -66,6 +66,8 @@ export const PAGES = {
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
+  landscape: { hash: 'library', ready: (page) => openSound(page) },
+  flight: { hash: 'playlists', ready: (page) => openFlight(page) },
   parts: { hash: 'library', ready: (page) => openParts(page) },
   saveloop: { hash: 'library', ready: async (page) => { await openCues(page); await page.getByRole('button', { name: /^A .*play hot cue/ }).click(); await page.getByRole('button', { name: '4 beats', exact: true }).click(); await page.getByRole('button', { name: 'Save loop as WAV…' }).click(); await page.getByRole('dialog').waitFor() } },
   friends: { hash: 'friends' },
@@ -281,6 +283,23 @@ async function openParts(page) {
     location.hash = `/cues?of=${id}`
   })
   await page.getByRole('group', { name: 'Parts of the song' }).waitFor({ timeout: 30000 })
+}
+
+/** A song as a landscape, with its parts. @param {Page} page */
+export async function openSound(page) {
+  await page.getByRole('region', { name: 'Track' }).getByRole('button', { name: 'Landscape' }).click()
+  await page.getByRole('slider', { name: /^Place in/ }).waitFor({ timeout: 30000 })
+}
+
+/** The first playlist with songs of the library, as a flight. @param {Page} page */
+export async function openFlight(page) {
+  await page.evaluate(async () => {
+    for (const p of await (await fetch('/api/playlists')).json()) {
+      const d = await (await fetch(`/api/playlists/${p.id}`)).json()
+      if (d.items.filter((/** @type {any} */ i) => i.match.track).length > 3) return void (location.hash = `/flight?playlist=${p.id}`)
+    }
+  })
+  await page.getByRole('list', { name: 'The songs in their order' }).waitFor()
 }
 
 /** The cue page of the first song, with a hot cue A. @param {Page} page */

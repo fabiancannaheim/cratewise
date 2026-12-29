@@ -1,6 +1,6 @@
 <script lang="ts">
   // Ctrl+K: jump to a page, find a track, or run an action (U7).
-  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, Copy, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Orbit, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, TriangleAlert, Usb, Users } from '@lucide/svelte'
+  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, Copy, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Mountain, Network, Orbit, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, TriangleAlert, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
@@ -78,7 +78,8 @@
     { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings') },
     { id: 'a-issues', group: 'Actions', label: 'Check for issues again', icon: ScanSearch, words: 'problems', run: () => startJob('find_issues', 'Issue check') },
     ...(player.track
-      ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle }]
+      ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle },
+         { id: 'a-scene', group: 'Actions' as const, label: 'See the playing song as a landscape', icon: Mountain, words: 'sound 3d spectrum picture frequencies', run: go('sound', { id: String(player.track.id) }) }]
       : []),
     { id: 'a-theme', group: 'Actions', label: ui.light ? 'Dark theme' : 'Light theme', icon: ui.light ? Moon : Sun, words: 'colours mode', run: toggleTheme },
     ...DENSITIES.filter((d) => d !== ui.density).map((d) => ({ id: `a-${d}`, group: 'Actions' as const, label: `${d[0].toUpperCase()}${d.slice(1)} view`, icon: AArrowUp, words: 'text size density bigger smaller spacing rows', run: () => setDensity(d) })),

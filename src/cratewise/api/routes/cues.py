@@ -12,11 +12,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, load_config
-from cratewise.core import cues, loops, transitions
+from cratewise.core import cues, loops, relief, transitions
 from cratewise.core.audio import DecodeError
 from cratewise.core.playlist_export import song_label
 from cratewise.core.plugins import AnalyzerError
 from cratewise.core.usb import rekordbox
+from cratewise.paths import long_path
 
 router = APIRouter(prefix="/api/tracks/{track_id}", tags=["cues"])
 all_router = APIRouter(prefix="/api/cues", tags=["cues"])
@@ -118,6 +119,18 @@ def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
         seconds = max(float(row["duration_s"] or 0) if row else 0.0, d["seconds"])
         d = {**d, "seconds": seconds, "beats": transitions.go_on(d["beats"], d["bpm"], seconds)}
     return d
+
+
+@router.get("/relief")
+def relief_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
+    """How loud every pitch is at every moment, for the song as a landscape. Kept once made."""
+    path = Path(_track(conn, track_id)["path"])
+    if not long_path(path).is_file():
+        raise HTTPException(404, "The file can't be found.")
+    try:
+        return relief.of_file(path, paths.data_dir / "relief-cache")
+    except (DecodeError, OSError) as e:
+        raise HTTPException(422, f"Can't read the audio: {e}") from e
 
 
 @router.post("/loop")

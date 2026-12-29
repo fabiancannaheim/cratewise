@@ -299,5 +299,8 @@ dialog brings it back to where it was looked for.
 - **Samples** (`#/samples`, D-099): a map where alike sounds lie close together (point: hear, click: choose, wheel or two fingers: nearer, drag: move) and the same samples as a list (arrows: next one,
   heard at once; space: again or stop). Kinds as chips above both; the chosen sample with waveform, kind to correct, "More like this", in the desktop
   app dragging into Ableton (D-100). "A kick like in a song…" compares the kicks with a song's; "What fits a song…" lists loops near its tempo and sounds in its key, each with the reason (D-101). Kind, length and search are in the address.
+- **One song as a landscape** (`#/sound?id=…`, D-104; from a song's panel, its menu and Ctrl K): click plays from there, arrows 5 seconds, with Shift 30, Page up/down a minute;
+  right mouse button or buttons turn it, "From above"; whole song, 32 or 8 bars.
+- **Flight** (`#/flight?playlist=…`, without it the draft of "Build a set"; D-105): a set as a way over the land of the library, with "Fly through"; from a playlist's menu and "Build a set".
 - **Studio** (`#/studio`, D-083): own track and references on the left; on the right first listening (keys 1 to 6 switch while it plays), then
   what differs in words, the balance as a curve against the span of the references, loudness and width as tables.

@@ -2,7 +2,7 @@
   // Build a DJ set (M36): settings on the left, the draft on the right. Every change of a setting
   // makes a new draft; what the user chose by hand stays.
   import { onDestroy } from 'svelte'
-  import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, Headphones, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, Headphones, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2, Plane } from '@lucide/svelte'
   import { api, errorText, type Playlist } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
@@ -10,7 +10,7 @@
   import { getReady } from '../lib/mix.svelte'
   import { fromList, play, player, toggle } from '../lib/player.svelte'
   import { createPlaylist } from '../lib/playlists'
-  import { route } from '../lib/router.svelte'
+  import { navigate, route } from '../lib/router.svelte'
   import { another, build, draft, from, ids, move, never, putIn, ready, settingsChanged, take, toggleKeep, undo, wish, type Fit, type SetSong, type Shape, type Source, type Why } from '../lib/setdraft.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import EnergyMeter from '../components/EnergyMeter.svelte'
@@ -218,6 +218,7 @@
           {:else}<h2>No set yet</h2>{/if}
         </div>
         <button class="icon" title="Undo" aria-label="Undo" disabled={!draft.past.length} onclick={() => ((open = null), undo())}><Undo2 size={18} /></button>
+        <button disabled={songs.length < 2} onclick={() => navigate('flight')}><Plane size={16} /> Flight</button>
         <button disabled={songs.length < 2} onclick={() => (hearing = 0)}><Headphones size={16} /> Hear the transitions</button>
         <button disabled={draft.busy || !songs.length} title="Songs you kept stay" onclick={() => ((open = null), another())}><Shuffle size={16} /> Another draft</button>
         <button class="primary" disabled={draft.busy || !songs.length} onclick={use}>Use this…</button>

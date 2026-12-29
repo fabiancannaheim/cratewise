@@ -25,7 +25,7 @@
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, MapPin, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
+    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, MapPin, Mountain, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
     PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
   } from '@lucide/svelte'
 
@@ -334,6 +334,7 @@
         'separator',
         { label: `Add to playlist…${many}`, icon: ListPlus, hint: 'P', onclick: () => (listIds = [...selected]) },
         { label: `Set cues${many}`, icon: MapPin, hint: 'C', onclick: () => openCues(t.id, [...selected]) },
+        { label: 'See it as a landscape', icon: Mountain, disabled: n !== 1, onclick: () => navigate('sound', { id: String(t.id) }) },
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
         { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
@@ -517,6 +518,7 @@
           <button onclick={() => (listIds = [t.id])} title="P"><ListPlus size={16} /> Add to playlist</button>
           <button onclick={() => (editIds = [t.id])} title="E"><Pencil size={16} /> Edit</button>
           <button onclick={() => openCues(t.id)} title="C"><MapPin size={16} /> Set cues</button>
+          <button onclick={() => navigate('sound', { id: String(t.id) })} title="The whole song as a landscape of its sound"><Mountain size={16} /> Landscape</button>
           <button class="icon" aria-label="More for this song" title="More" onclick={(e) => ((selected = new Set([t.id])), openMenu({ x: e.clientX, y: e.clientY }, t))}><Ellipsis size={18} /></button>
         {/snippet}
       </TrackDetail>
