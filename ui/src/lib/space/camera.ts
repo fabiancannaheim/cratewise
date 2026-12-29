@@ -19,8 +19,11 @@ const F = 1 / Math.tan(FOV / 2)
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
+/** Closer to one place: how much, and how far the picture is moved (-1 to 1 is all of it). */
+export type Zoom = { by: number; x: number; y: number }
+
 /** `top`, `bottom`: what stays free above and below, in pixels. */
-export function camera(e: Eye, w: number, h: number, top: number, bottom: number): Camera {
+export function camera(e: Eye, w: number, h: number, top: number, bottom: number, zoom: Zoom = { by: 1, x: 0, y: 0 }): Camera {
   const [sy, cy, sp, cp] = [Math.sin(e.yaw), Math.cos(e.yaw), Math.sin(e.pitch), Math.cos(e.pitch)]
   const back: V3 = [sy * cp, sp, cy * cp] // from the stage to the eye
   const right: V3 = [cy, 0, -sy]
@@ -57,9 +60,9 @@ export function camera(e: Eye, w: number, h: number, top: number, bottom: number
   const [a, b] = [(f + n) / (n - f), (2 * f * n) / (n - f)]
   // projection x view; `shift` moves the finished picture up or down
   const row = (r: V3, k: number) => [r[0] * k, r[1] * k, r[2] * k, -dot(r, eye) * k]
-  const X = row(right, F / aspect)
   const Z = row(back, 1)
-  const Y = row(up, F).map((v, i) => v - shift * Z[i])
+  const X = row(right, F / aspect).map((v, i) => v * zoom.by - zoom.x * Z[i])
+  const Y = row(up, F).map((v, i) => (v - shift * Z[i]) * zoom.by - zoom.y * Z[i])
   const m = new Float32Array(16)
   for (let i = 0; i < 4; i++) {
     m[i * 4] = X[i]

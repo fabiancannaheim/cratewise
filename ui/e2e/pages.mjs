@@ -67,6 +67,7 @@ export const PAGES = {
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
   ear: { hash: 'ear' },
+  sharepicture: { hash: 'overview?share=1', ready: (page) => page.getByRole('dialog').getByRole('img', { name: /^Landscape/ }).waitFor() },
   earresult: { hash: 'ear', ready: openEar },
   anatomy: { hash: 'anatomy?song=3', ready: (page) => page.getByRole('heading', { name: 'What stands out' }).waitFor() },
   landscape: { hash: 'library', ready: (page) => openSound(page) },

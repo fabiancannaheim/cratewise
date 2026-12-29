@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from cratewise.core import anatomy, dimensions, ear, genres, labels
+from cratewise.core import anatomy, dimensions, ear, genres, labels, picture
 from cratewise.core.explore import facets, song_map
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
@@ -226,4 +226,13 @@ def test_ear_speed_50k(big_db: Path) -> None:
     got, elapsed = timed(partial(ear.result, conn, "peak"))
     assert got["ready"]
     assert elapsed < 3 * CI_FACTOR, f"{elapsed * 1000:.0f} ms"
+    conn.close()
+
+
+def test_picture_speed_50k(big_db: Path) -> None:
+    """The landscape for others, in all its views at once."""
+    conn = open_database(big_db)
+    got, elapsed = timed(partial(picture.collect, conn, picture.Wish()))
+    assert got["views"]
+    assert elapsed < 1.5 * CI_FACTOR, f"{elapsed * 1000:.0f} ms"
     conn.close()

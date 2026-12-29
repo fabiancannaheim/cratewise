@@ -1730,3 +1730,13 @@ Context: the user found the guessed labels unreasonable. First it has to be know
 - **The scale** is a weighted sum of everything known about a song (Bradley-Terry, ridge). Tempo, energy and the built-in guess count three times as much from the start. Chosen with *simulated* ears
   on 450 songs: about 0.85 of new pairs right after 100 answers, 0.5 for an ear that answers by chance. What it reaches with a real ear is not known yet.
 - **Nothing changes by itself.** "Use it for all my songs" adds the attribute "Your peak time"; labels stay. It is only offered when it is right at least 60 times in 100.
+
+## D-109: The landscape as a page for others (2026-12-29)
+Context: the user wants people to share the picture itself, to turn it, not only an image of it.
+- **One HTML file.** The app's own 3D drawing is built a second time as one script (`ui/vite.share.config.ts` -> `static/share/viewer.js`, about 230 KB with the font); `core/picture.py` puts it
+  together with the data. It opens in any browser, on a computer without Cratewise and without the internet.
+- **What is in it is a list written by hand** (`picture.collect`): songs per step for eight views, names of the directions, up to eight genre names, a title. Titles, artists, files and folders never
+  get there; a test fails if the page gets a new kind of content. Genres, numbers and single views can be left out; without numbers only proportions remain.
+- **Nothing is sent.** The user gets a file in the downloads and decides. The page itself forbids every connection and every script but its own (content policy with the script's hash).
+- **Images are made in the app** from the same picture: 1920 x 1080, and 1080 x 1350 for phones, seen from higher up.
+- Not done: a link. It needs a place on the internet and the user's decision (QUESTIONS 26).

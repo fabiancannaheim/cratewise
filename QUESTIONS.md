@@ -153,3 +153,8 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
 
 - **a) Leave it unticked (chosen).** It stays in the list, and nothing more to learn.
 - b) A "Keep for now" button that hides it. A shorter list, but one more list of hidden songs to look after.
+
+## 26. Sharing the landscape: a file or a link?
+
+- **a) A file (chosen).** Nothing leaves the computer until the user sends it. Phones often don't open such a file properly from a chat.
+- b) A link. Opens everywhere with one tap, but the page has to lie on a website, where everyone with the link sees it, and somebody has to look after that place.

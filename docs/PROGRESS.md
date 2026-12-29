@@ -472,3 +472,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-29: landscape, flight and anatomy (D-103 to D-106) merged (PR #54).
 - 2026-12-29: "Your ear" (D-108): comparing two songs for peak time, how good the guess is, and a scale learned from the answers. Waits for the user's 100 answers (USER_TESTS 58).
   Then: what happens to the guessed set role, and which question comes next.
+- 2026-12-29: sharing the landscape (D-109, branch `feat/share-picture`): one page for any browser and images, from the Overview. Waits for USER_TESTS 59 and QUESTIONS 26 (a link instead of a file).
