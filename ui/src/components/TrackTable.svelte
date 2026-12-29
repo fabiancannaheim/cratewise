@@ -97,6 +97,9 @@
   }
   const totalWidth = $derived(PLAY_W + columns.reduce((s, c) => s + width(c), 0))
 
+  /** The measured values the columns need. */
+  const show = $derived(columns.flatMap((c) => c.dim ?? []).sort().join())
+
   async function loadPage(p: number) {
     if (pages.has(p) || loading.has(p)) return
     loading.add(p)
@@ -104,7 +107,7 @@
     try {
       const sep = query ? '&' : ''
       const data = await api.get<TrackPage>(
-        `/api/tracks?${query}${sep}sort=${sort}&desc=${desc}&limit=${PAGE}&offset=${p * PAGE}`,
+        `/api/tracks?${query}${sep}sort=${sort}&desc=${desc}&limit=${PAGE}&offset=${p * PAGE}${show && `&show=${show}`}`,
       )
       if (gen !== generation) return
       pages.set(p, data.items)
@@ -136,9 +139,12 @@
 
   // Something in the library changed: the same rows again, without losing the place.
   let loaded = 0
+  let showed = ''
   $effect(() => {
-    if (reload === loaded) return
+    const more = show.split(',').some((k) => k && !showed.split(',').includes(k))
+    if (reload === loaded && !more) return
     loaded = reload
+    showed = show
     generation++
     old = pages
     pages = new Map()
@@ -462,7 +468,7 @@
               class={['cell', c.id, { right: c.align === 'right', center: c.align === 'center', held: moving?.id === c.id }]}
               style="width: {w(c)}px; translate: var(--m-{c.id})"
               role="gridcell"
-              title={c.kind ? undefined : c.value(t)}
+              title={c.kind && c.kind !== 'place' ? undefined : (c.title ?? c.value)(t)}
             >
               {#if c.kind === 'art'}
                 <span class="pic"><Artwork trackId={t.id} size={ROW - 10} seed={t.artist} radius="var(--radius-sm)" />{@render playButton(t)}</span>
@@ -474,6 +480,8 @@
                 <KeyChip code={t.key_camelot} size="sm" />
               {:else if c.kind === 'energy'}
                 <EnergyMeter value={t.energy} />
+              {:else if c.kind === 'place'}
+                {#if c.value(t)}<span class="place"><i style:--at="{c.value(t)}%"></i><b>{c.value(t)}</b></span>{/if}
               {:else if c.kind === 'quality'}
                 <QualityIcon verdict={t.quality_verdict} />
               {:else if c.kind === 'format'}
@@ -557,6 +565,26 @@
   }
   .movable:hover {
     color: var(--text);
+  }
+  /* A measured value: how far along the library, and the number. */
+  .place {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--s-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .place b {
+    min-width: 3ch;
+    font-weight: inherit;
+    text-align: right;
+  }
+  .place i {
+    flex: 1;
+    min-width: 0;
+    height: 4px;
+    border-radius: var(--r-full);
+    background: linear-gradient(to right, var(--muted) var(--at), var(--surface-4) var(--at));
   }
   /* A column on its way: it lies on top, the others slide aside. */
   .moving {

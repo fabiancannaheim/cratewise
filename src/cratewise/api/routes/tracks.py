@@ -174,8 +174,11 @@ def tracks_list(
     desc: bool = False,
     limit: Annotated[int, Query(ge=1, le=1000)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
+    show: Annotated[str, Query(max_length=2000)] = "",
 ) -> dict[str, Any]:
-    query = replace(query, sort=sort, desc=desc, limit=limit, offset=offset)
+    """`show`: what songs are measured by ("dark,swing"), as `dims` of every row."""
+    wanted = list(dict.fromkeys(k for k in show.split(",") if k))
+    query = replace(query, sort=sort, desc=desc, limit=limit, offset=offset, show=wanted)
     try:
         items, total = search_tracks(conn, query)
     except QueryError as e:

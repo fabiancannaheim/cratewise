@@ -2,10 +2,11 @@
   import { toast } from '../lib/toast.svelte'
   import { onMount, tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
-  import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, LAYOUT_VERSION, upgradeLayout, type ColumnLayout } from '../lib/columns'
+  import { COLUMN_BY_ID, COLUMNS, DEFAULT_VISIBLE, dimColumn, hasOwnColumn, LAYOUT_VERSION, upgradeLayout, type ColumnLayout } from '../lib/columns'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { ask } from '../lib/ask.svelte'
   import { facets, loadFacets } from '../lib/facets.svelte'
+  import { GROUPS, loadDims, usable } from '../lib/space/dims.svelte'
   import { overlayOpen, ui } from '../lib/ui.svelte'
   import { quarantineTracks } from '../lib/quarantine.svelte'
   import { openCues } from '../lib/cues.svelte'
@@ -16,6 +17,7 @@
   import TrackDetail from '../components/TrackDetail.svelte'
   import Splitter from '../components/Splitter.svelte'
   import { paneWidth } from '../lib/panes.svelte'
+  import Select from '../components/Select.svelte'
   import Menu, { type MenuItem } from '../components/Menu.svelte'
   import Popover from '../components/Popover.svelte'
   import AddToPlaylist from '../components/AddToPlaylist.svelte'
@@ -57,7 +59,13 @@
   $effect(() => {
     if (facets.now && !facets.loading) total = facets.now.total
   })
-  const columns = $derived(layout.visible.map((id) => COLUMN_BY_ID.get(id)).filter((c) => c !== undefined))
+  void loadDims()
+  // Everything songs are measured by can be a column too. The one the list is sorted by is always there.
+  const dimColumns = $derived(new Map(usable().filter((d) => !hasOwnColumn(d.key)).map((d) => [`dim_${d.key}`, dimColumn(d)])))
+  const columnOf = (id: string) => COLUMN_BY_ID.get(id) ?? dimColumns.get(id)
+  const guest = $derived(dimColumns.has(sort) && !layout.visible.includes(sort) ? [sort] : [])
+  const columns = $derived([...layout.visible, ...guest].map(columnOf).filter((c) => c !== undefined))
+  const moreDims = $derived([...dimColumns.values()].filter((c) => !layout.visible.includes(c.id)).map((c) => ({ value: c.id, label: c.label, group: GROUPS[usable().find((d) => d.key === c.dim)!.group] })))
 
   onMount(() => {
     api
@@ -160,7 +168,9 @@
     if (sort === s) next.set('desc', String(!desc))
     else {
       next.set('sort', s)
-      next.delete('desc')
+      // Of a measured value the most is what one looks for.
+      if (s.startsWith('dim_')) next.set('desc', 'true')
+      else next.delete('desc')
     }
     replaceParams(next)
   }
@@ -216,9 +226,11 @@
     headMenu = {
       ...at,
       items: [
-        { label: 'Move to the left', icon: ArrowLeft, onclick: () => moveColumn(id, -1), disabled: i === 0 },
-        { label: 'Move to the right', icon: ArrowRight, onclick: () => moveColumn(id, 1), disabled: i === layout.visible.length - 1 },
-        { label: 'Hide this column', icon: EyeOff, onclick: () => toggleColumn(id), disabled: layout.visible.length === 1 },
+        { label: 'Move to the left', icon: ArrowLeft, onclick: () => moveColumn(id, -1), disabled: i <= 0 },
+        { label: 'Move to the right', icon: ArrowRight, onclick: () => moveColumn(id, 1), disabled: i < 0 || i === layout.visible.length - 1 },
+        i < 0
+          ? { label: 'Keep this column', icon: Columns3, onclick: () => toggleColumn(id) }
+          : { label: 'Hide this column', icon: EyeOff, onclick: () => toggleColumn(id), disabled: layout.visible.length === 1 },
         'separator',
         { label: 'Usual width', icon: Columns3, onclick: () => onresize(id) },
       ],
@@ -441,7 +453,7 @@
         <div class="pop">
           <p class="muted">Drag a column’s name in the list to move it.</p>
           {#each layout.visible as id, i (id)}
-            {@const name = COLUMN_BY_ID.get(id)?.label}
+            {@const name = columnOf(id)?.label ?? 'Not measured here'}
             <div class="line">
               <label><input type="checkbox" checked onchange={() => toggleColumn(id)} /> {name}</label>
               <button class="icon" disabled={i === 0} onclick={() => moveColumn(id, -1)} aria-label="Move {name} to the left"><ArrowUp size={13} /></button>
@@ -452,6 +464,7 @@
           {#each COLUMNS.filter((c) => !layout.visible.includes(c.id)) as c (c.id)}
             <div class="line"><label><input type="checkbox" onchange={() => toggleColumn(c.id)} /> {c.label}</label></div>
           {/each}
+          {#if moreDims.length}<Select value="" options={moreDims} label="Add an attribute" placeholder="Add an attribute…" filter wide onchange={toggleColumn} />{/if}
           <button onclick={resetColumns}>Reset columns</button>
         </div>
       {/snippet}

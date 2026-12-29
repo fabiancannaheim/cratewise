@@ -110,6 +110,8 @@ export function errorText(e: unknown): string {
 
 export type Track = {
   id: number
+  /** Measured values, if the list asked for them (`show`). */
+  dims?: Record<string, number | null>
   root_id: number
   path: string
   rel_path: string | null

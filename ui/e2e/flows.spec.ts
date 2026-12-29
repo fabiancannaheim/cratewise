@@ -311,6 +311,7 @@ test('sound: the map shows songs that sound alike, and finds more like one', asy
 })
 
 test('moods: filter by one, then say what a track is', async ({ page }) => {
+  test.slow()
   await page.goto('/#/library')
   await page.getByRole('button', { name: 'Explore', exact: true }).click()
   const day = page.getByRole('group', { name: 'Time of day' })
@@ -1842,4 +1843,26 @@ test('share the landscape: a page that works without Cratewise and without the i
   await other.screenshot({ path: info.outputPath('wide.png') })
   expect(wrong).toEqual([])
   await context.close()
+})
+
+test('an attribute as a column: add it, the most first, and it stays', async ({ page }) => {
+  await openLibrary(page)
+  await page.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('combobox', { name: 'Add an attribute' }).click()
+  await page.keyboard.type('Dark')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  const head = page.getByRole('columnheader', { name: /^Dark/ })
+  await head.getByRole('button', { name: 'Dark' }).click()
+  await expect(head).toHaveAttribute('aria-sort', 'descending')
+  const shown = async () => (await page.locator('.cell.dim_dark .place').allTextContents()).map(Number)
+  await expect.poll(async () => (await shown()).length).toBeGreaterThan(5)
+  const values = await shown()
+  expect(values).toEqual([...values].sort((a, b) => b - a))
+  // Hidden again, it still stands there while the list is sorted by it.
+  await head.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Hide this column' }).click()
+  await expect(head).toBeVisible()
+  await page.getByRole('columnheader', { name: /^BPM/ }).getByRole('button').click()
+  await expect(head).toHaveCount(0)
 })

@@ -111,6 +111,8 @@ QUERIES = {
     "first page": TrackQuery(),
     "sort by bpm desc": TrackQuery(sort="bpm", desc=True),
     "sort by title, deep page": TrackQuery(sort="title", offset=40_000),
+    "sort by an attribute, shown": TrackQuery(sort="dim_dark", desc=True, show=["dark", "swing"]),
+    "sort by an attribute, deep page": TrackQuery(sort="dim_swing", offset=40_000),
     "search": TrackQuery(q="deep hou"),
     "search + sort": TrackQuery(q="night", sort="bpm"),
     "bpm range + compatible key": TrackQuery(bpm_min=122, bpm_max=126, compatible_with=["8A"]),

@@ -1740,3 +1740,9 @@ Context: the user wants people to share the picture itself, to turn it, not only
 - **Nothing is sent.** The user gets a file in the downloads and decides. The page itself forbids every connection and every script but its own (content policy with the script's hash).
 - **Images are made in the app** from the same picture: 1920 x 1080, and 1080 x 1350 for phones, seen from higher up.
 - Not done: a link. It needs a place on the internet and the user's decision (QUESTIONS 26).
+
+## D-110: Attributes as columns, and to sort by (2026-12-29)
+Context: attributes could be filtered and drawn, but not sorted ("the darkest first").
+- **Every attribute can be a column** (Columns -> "Add an attribute"): a bar for its place in the own library and the number. A click on the name sorts, the most first.
+- **A list sorted by an attribute always shows it**, also when its column is hidden; otherwise nobody could see why the songs stand in this order.
+- The rows bring only the values that are shown (`show=dark,swing`): the list stays as light as before for everybody else.
