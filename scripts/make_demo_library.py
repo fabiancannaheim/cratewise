@@ -443,7 +443,7 @@ def own_music(run: Path, home: Path) -> None:
             )
 
 
-TEMPLATE = 4  # one more whenever the template gets something new, so an old one is made again
+TEMPLATE = 5  # one more whenever the template gets something new, so an old one is made again
 
 
 def make_template(out: Path) -> None:
@@ -567,7 +567,8 @@ def pretend_to_listen(db_file: Path) -> None:
 
 
 def change_of_view(conn: sqlite3.Connection) -> None:
-    """Twice a yes in spring and a no in autumn for two songs that sound alike (D-119)."""
+    """Four times a yes in spring and a no in autumn for two songs that sound alike (D-119).
+    The closest there are: how the songs come out differs a little between computers."""
     from cratewise.core import genres, sound_map
     from cratewise.db import transaction
 
@@ -575,21 +576,25 @@ def change_of_view(conn: sqlite3.Connection) -> None:
     ids, vectors = sound_map.embeddings(conn)
     names = dict(conn.execute("SELECT id, genre_names FROM tracks WHERE status = 'present'"))
     known = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM genres")}
+    songs = [(n, int(t), names[int(t)]) for n, t in enumerate(ids) if names.get(int(t))]
+    alike = vectors @ vectors.T
+    np.fill_diagonal(alike, -2)
+    place = (-alike).argsort(axis=1).argsort(axis=1)  # place[b][a]: a is b's nth nearest
+    close = sorted(
+        (int(place[b][a]), no, yes, name)
+        for a, yes, name in songs
+        for b, no, other in songs
+        if name in known and name not in other
+    )
     used: set[int] = set()
-    for name in ("Techno", "Deep House"):
-        near = [
-            (float(vectors[a] @ vectors[b]), int(ids[a]), int(ids[b]))
-            for a in range(len(ids)) if names.get(int(ids[a])) == name
-            for b in range(len(ids)) if name not in (names.get(int(ids[b])) or name)
-        ]  # fmt: skip
-        pair = next((p for p in sorted(near, reverse=True) if used.isdisjoint(p[1:])), None)
-        if pair is None:
+    for _place, no, yes, name in close:
+        if not used.isdisjoint((yes, no)):
             continue
+        used |= {yes, no}
         for song, what, when in (
-            (pair[1], "accepted", "2026-04-11T20:15:00+00:00"),
-            (pair[2], "rejected", "2026-10-03T21:40:00+00:00"),
+            (yes, "accepted", "2026-04-11T20:15:00+00:00"),
+            (no, "rejected", "2026-10-03T21:40:00+00:00"),
         ):
-            used.add(song)
             genres.set_track_genre(conn, [song], known[name], what)
             with transaction(conn):
                 conn.execute(
@@ -597,6 +602,8 @@ def change_of_view(conn: sqlite3.Connection) -> None:
                     " AND source = 'user'",
                     (when, song, known[name]),
                 )
+        if len(used) == 8:
+            break
 
 
 def pretend_to_ask(conn: sqlite3.Connection) -> None:

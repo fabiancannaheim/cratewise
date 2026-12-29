@@ -1389,6 +1389,10 @@ test('playlists: a song opens beside the list, its cues are set from there, and 
     await expect(page.getByRole('region', { name: 'Hot cues' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toContainText(second)
     const cues = page.url()
+    // The next song comes slowly: left before it is there, it must not follow to the list.
+    const next = /\/api\/tracks\/\d+\/cues$/
+    await page.route(next, async (r) => { await new Promise((done) => setTimeout(done, 700)); await r.continue() })
+    const late = page.waitForResponse(next)
     await page.getByRole('button', { name: /^Next/ }).first().click()
     await expect(page).not.toHaveURL(cues)
     // Closed before the slow list is there: the focus still lands on the song.
@@ -1398,6 +1402,10 @@ test('playlists: a song opens beside the list, its cues are set from there, and 
     await expect(page).toHaveURL(here)
     await expect(panel).toBeVisible()
     await expect(songs).toHaveCount(0)
+    await (await late).finished()
+    await page.waitForTimeout(200)
+    await expect(page).toHaveURL(here)
+    await page.unroute(next)
 
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
@@ -2102,7 +2110,9 @@ test('genre games: drag a song to where it lives', async ({ page }) => {
 
 test('did your view change: answer, skip, undo, and the last word is kept', async ({ page }) => {
   await page.goto('/#/games')
-  await page.getByRole('link', { name: '2 pairs to look at' }).click()
+  const link = page.getByRole('link', { name: /^\d+ pairs to look at$/ })
+  const pairs = parseInt((await link.textContent())!)
+  await link.click()
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
   await expect(ask).toBeVisible()
   const first = await ask.textContent()
@@ -2114,7 +2124,11 @@ test('did your view change: answer, skip, undo, and the last word is kept', asyn
   await page.keyboard.press('y')
   await expect(ask).not.toHaveText(first!)
   await page.reload()
-  await expect(page.getByText('1 of 1')).toBeVisible()
+  await expect(page.getByText(`1 of ${pairs - 1}`)).toBeVisible()
+  for (let n = 2; n < pairs; n++) {
+    await page.getByRole('button', { name: /^Skip/ }).click()
+    await expect(page.getByText(`${n} of ${pairs - 1}`)).toBeVisible()
+  }
   await page.getByRole('button', { name: /^Both answers are right/ }).click()
   await expect(page.getByRole('heading', { name: 'That’s all' })).toBeVisible()
   await page.getByRole('button', { name: /^Undo/ }).click()
