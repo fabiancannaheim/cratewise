@@ -377,3 +377,6 @@ deletes it).
 
 ## How well a song fits, and links between genres (0038, D-117)
 `track_genres.fit` and `kept_answers.fit`: `core`, `borderline` (accepted) or `near` (rejected), only on the user's own answers. `genre_links`: notes between two genres, `influenced` (from comes from to) or `confused` (both ways, smaller id first).
+
+## Did your view change? (0039, D-119)
+`view_checks`: pairs of songs with a yes and a no to the same genre that the user was asked about, with the answer (`both`, `newer`, `older`) and what it changed.

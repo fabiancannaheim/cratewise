@@ -1812,3 +1812,11 @@ Context: step G3. When the file said "Melodic House & Techno" and Discogs "Deep 
 - **One question per song:** while this one is open, weaker suggestions for the song wait.
 - **Nothing changes until the answer.** Songs with the same pair of genres share one question.
 - In the copy of the user's library that is about 90 songs.
+
+## D-119: "Did your view change?" (2026-12-29)
+Context: step G3. A feeling for music moves on, and answers from different years end up contradicting each other.
+- **Asked only about** two songs that sound alike (one among the other's 10 nearest) with a yes and a no to the same genre, given at least 14 days apart. Borderline and "close, but not it" are no contradiction. A song comes up once at most.
+- **Three answers:** both are right; the newer one is how I hear it now; the newer one was a slip. The losing song follows, everything can be undone, and a pair is never asked about twice.
+- Cratewise never changes an answer by itself because of this.
+- 10 and 14 are first guesses: there are no answers yet that lie weeks apart.
+- So far the core only (`core/views.py`, migration 0039). The page comes with the first games.
