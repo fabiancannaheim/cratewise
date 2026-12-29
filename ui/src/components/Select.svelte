@@ -1,10 +1,10 @@
 <script lang="ts" generics="T extends string">
   // One value from a list, drawn by us. Keyboard: arrows, Home / End, first letters, Enter,
-  // Escape. `filter` adds a box to type in, for long lists (record labels).
+  // Escape. Options of one `group` stand together under its name. `filter` adds a box to type in, for long lists (record labels).
   import { Check, ChevronDown } from '@lucide/svelte'
   import { tick } from 'svelte'
 
-  type Option = { value: T; label: string; hint?: string }
+  type Option = { value: T; label: string; hint?: string; group?: string }
   let {
     value,
     options,
@@ -124,6 +124,7 @@
       onkeydown={keydown}
     >
       {#each shown as o, i (o.value)}
+        {#if o.group && o.group !== shown[i - 1]?.group}<div class="group" role="presentation">{o.group}</div>{/if}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <div
           id="{uid}-{i}"
@@ -187,7 +188,13 @@
     overflow: auto;
     outline: none;
   }
-  .list > div {
+  .list > .group {
+    padding: var(--s-4) var(--s-4) var(--s-2);
+    color: var(--muted);
+    font-size: var(--t-2);
+    font-weight: 600;
+  }
+  .list > [role='option'] {
     display: flex;
     align-items: center;
     gap: var(--s-3);

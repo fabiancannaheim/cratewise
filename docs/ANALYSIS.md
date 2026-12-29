@@ -128,6 +128,11 @@ and four of their themes, loudness (LUFS), notes per second and brightness from 
 Tone and length of the kick (`core/kick.py`): all beats laid on top of each other, then a tone that glides down to its resting pitch fitted to what is left.
 Columns `kick_hz`, `kick_ms`, NULL when not sure. Runs with `parts: true`, on the same beat grid.
 
+## character (D-098)
+
+Groove, bass, tones and course in 29 numbers (`core/character.py`), kept in `extra`. Runs with `parts: true` on the same beat grid; without a sure grid only the numbers
+that need no beats. Stereo width needs a second, short ffmpeg run. `core/traits.py` turns them into places in the library.
+
 ## moments (S5, D-095)
 
 What every 8.2 seconds sound like: the EffNet embedding of two of its four patches, averaged and made smaller by a fixed random projection
