@@ -62,7 +62,8 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
     power, hz = _bands(low)
 
     def band(a: float, b: float) -> Floats:
-        return np.asarray(power[:, (hz >= a) & (hz < b)].sum(axis=1), dtype=np.float64)
+        first, last = np.searchsorted(hz, (a, b))
+        return np.asarray(power[:, first:last].sum(axis=1), dtype=np.float64)
 
     out: dict[str, float] = {}
     total = band(20, 11025)
@@ -102,10 +103,11 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
         rise = np.diff(_db(band(a, b) + whole / loud.sum() * 1e-5), prepend=0)
         return _by_slot(np.maximum(rise, 0), beats - EARLY_S)
 
-    deep = np.sqrt(band(30, 120))
+    low_power = band(30, 120)
+    deep = np.sqrt(low_power)
     kicks = _by_slot(np.maximum(deep[4:] - deep[:-4], 0), beats + 2 * HOP / RATE)
     top = attacks(5000, 11025)
-    bass_level = _by_slot(_db(band(30, 120)), beats).max(axis=1)
+    bass_level = _by_slot(_db(low_power), beats).max(axis=1)
     with_kick = strong & (bass_level > np.quantile(bass_level, 0.9) - 9)
     # A straight beat has its strongest bass attack on the beat, a broken one often in between.
     k = kicks[with_kick]
@@ -183,7 +185,7 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
         np.mean(volume[i : i + 4]) - np.mean(volume[i - 4 : i]) for i in range(8, len(volume) - 7)
     ]
     out["drop_jump"] = float(max(jumps, default=0.0))
-    low_bar = _db(np.array([band(30, 120)[a:b].mean() for a, b in itertools.pairwise(bars)]))
+    low_bar = _db(np.array([low_power[a:b].mean() for a, b in itertools.pairwise(bars)]))
     has_bass = low_bar > np.quantile(low_bar, 0.9) - 9
     smooth = np.convolve(has_bass, np.ones(3), "same") >= 2
     out["without_bass"] = float(np.mean(~smooth[keep]))

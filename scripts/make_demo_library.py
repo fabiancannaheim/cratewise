@@ -472,7 +472,7 @@ def pretend_to_listen(db_file: Path) -> None:
     demo (licence, size), so this makes it up from genre and energy: alike genres get alike
     sounds. Only ever used on the demo's own database."""
     from cratewise.analyzers.sound import SIZES, SoundAnalyzer, pack
-    from cratewise.core import genre_hints, genres, labels, moments, sound_map, traits
+    from cratewise.core import character, genre_hints, genres, labels, moments, sound_map, traits
     from cratewise.core.sound import COLUMNS, Sound
     from cratewise.db import open_database, transaction
 
@@ -510,6 +510,14 @@ def pretend_to_listen(db_file: Path) -> None:
                 " file_mtime_ns, ran_at, extra) VALUES (?, 'sound', ?, 'ok', ?, '2026-01-01', ?)",
                 (r["id"], SoundAnalyzer.version, r["mtime_ns"],
                  json.dumps({"styles": [[name, 0.62], ["House", 0.21]]})),
+            )  # fmt: skip
+            measured = [t.source[10:] for t in traits.TRAITS if t.source.startswith("character:")]
+            conn.execute(
+                "INSERT OR REPLACE INTO analysis_runs (track_id, analyzer, version, status,"
+                " file_mtime_ns, ran_at, extra)"
+                " VALUES (?, 'character', ?, 'ok', ?, '2026-01-01', ?)",
+                (r["id"], character.VERSION, r["mtime_ns"],
+                 json.dumps({k: round(float(rng.normal()), 3) for k in measured})),
             )  # fmt: skip
             if r["id"] % 9 == 0:
                 continue  # some songs aren't read for similar moments yet

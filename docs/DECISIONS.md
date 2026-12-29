@@ -1633,3 +1633,17 @@ the same pictures in Explore and on the Overview.
   app says "around G", and nothing where it isn't sure: the beats must resemble each other and both halves of the song must agree.
 - **Read together with the parts,** which need the beats of the whole song too: one click, one reading. A song counts as read when both are known.
 - Not built: which songs go together in the low end. That would be a rule about taste, and nothing here measures it.
+
+## D-098: Measured attributes: groove, bass, tones and course (2026-12-29)
+Asked for by the user: as many attributes as are more or less reliable, to explore in the pictures.
+- **29 more attributes, measured from the audio without any model** (`core/character.py`): swing, kick on every beat, clap, hats, triplets, percussion, pumping; sub, rumble,
+  bass notes, off-beat bass; melodic, fast notes, moving filter, chord changes, major or minor, tension, warmth, presence, air, noise, punch, width; hypnotic or
+  changing, filter rides, drop impact, time without bass, loudest moment. They are places in the library like all others (D-096), so nothing else had to change.
+- **Two checks before one gets in:** made-up songs where the right answer is known (swing right within 0.08 of a triplet, bass notes counted), and real songs that
+  were cut at the start, made quieter and turned into a 128 kbit/s MP3. On 24 songs of the test copy 27 kept the songs in nearly the same order (rank correlation 0.96 to 1.00),
+  the clap 0.90. Width was only checked for one channel. Not every attribute has a made-up song yet.
+- **Left out because they failed:** loop length (0.56), the time of the first drop (0.68), growth (0.93, but the songs differ by a tenth of a dB).
+- **That is stability, not taste:** "pumping" is a level that rises towards the next beat, whatever causes it.
+- **Read together with parts and kick,** which need the same beats. Songs read before count as not read until this is done too; parts and kick aren't read again.
+- **The filter has five groups, one open at a time,** measured ones first, the sound models' guesses last and named as such. The user found the guessed labels wrong; rules
+  for mood, time of day and set role (D-049) were never checked against a person. What to do with them is open.

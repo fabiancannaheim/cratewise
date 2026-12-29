@@ -465,3 +465,5 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   filters ("Any character") and in the song panel. Waits for USER_TESTS 46. Possible later: sort and show columns by attribute.
 - 2026-12-28: tone and length of the kick (S5, D-097), read together with the parts. Of S5 only the vocals are open (USER_TESTS 37). The 3D picture falls back
   to a flat map on computers that are too slow for it.
+- 2026-12-29: 29 measured attributes of groove, bass, tones and course (D-098). Next: a sample library with a galaxy (the user's Splice folder, 200 files, read only): sort by
+  sound, more like this, what fits my track, a kick like in this song, duplicates, drag into Ableton; an arrangement as markers for Ableton. Then tuning, tempo drift, loudness range, phase.

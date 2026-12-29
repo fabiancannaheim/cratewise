@@ -1487,6 +1487,11 @@ test('any two attributes make a picture, and any of them is a filter', async ({ 
 
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await page.getByRole('button', { name: 'Any character' }).click()
+  // Measured things come first, one group at a time.
+  await page.locator('summary', { hasText: 'Groove' }).click()
+  await expect(page.getByRole('slider', { name: 'Swing from' })).toBeVisible()
+  await page.locator('summary', { hasText: 'How it feels' }).click()
+  await expect(page.getByRole('slider', { name: 'Swing from' })).toBeHidden()
   const from = page.getByRole('slider', { name: 'Dark from' })
   await from.focus()
   for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight')

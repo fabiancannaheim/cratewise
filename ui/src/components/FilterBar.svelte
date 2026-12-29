@@ -139,11 +139,12 @@
     ]),
   )
   const characterText = $derived((void dims.all, joinShort(dimTexts(params))))
-  // One group open at a time, first the one with a filter in it.
-  const CHARACTER = (['feel', 'sound', 'groove', 'bass', 'course'] as const).map((group) => ({ name: GROUPS[group], group }))
+  // One group open at a time, first the one with a filter in it. What is measured comes before
+  // what the sound models guess.
+  const CHARACTER = (['groove', 'bass', 'sound', 'course', 'feel'] as const).map((group) => ({ name: GROUPS[group], group }))
   const inGroup = (group: string) => usable().filter((d) => d.group === group)
   const limited = (group: string) => inGroup(group).filter((d) => limits(params, d.key))
-  const firstGroup = $derived((CHARACTER.find((c) => limited(c.group).length) ?? CHARACTER.find((c) => inGroup(c.group).length))?.group)
+  const firstGroup = $derived(CHARACTER.find((c) => limited(c.group).length)?.group)
   const feelText = $derived(joinShort(list('feel').map((id) => labelById(Number(id))?.name ?? '…')))
   let likeTitle = $state('…')
   $effect(() => {
@@ -258,9 +259,10 @@
         <p class="faint small">Compared with your own library: 80–100 % is the top fifth of your songs.</p>
         {#each CHARACTER as c (c.group)}
           {#if inGroup(c.group).length}
-            <details name="character" open={untrack(() => firstGroup === c.group)}>
+            <details name="character" {@attach (el) => untrack(() => void ((el as HTMLDetailsElement).open = firstGroup === c.group))}>
               <summary>{c.name} <small>{limited(c.group).length ? `${limited(c.group).length} set` : inGroup(c.group).length}</small></summary>
               <div class="limits">
+                {#if c.group === 'feel'}<p class="faint small">Guessed by the sound models, so trust your ears more.</p>{/if}
                 {#each inGroup(c.group) as d (d.key)}
                   <RangeSlider name={d.name} low={d.low} high={d.high} value={limits(params, d.key)} onchange={(v) => update(limitChange(params, d.key, v))} />
                 {/each}
