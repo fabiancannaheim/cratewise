@@ -1,0 +1,549 @@
+"""The genre games (G4, D-120): from a vague feeling to a change that can be taken back.
+
+Both run the same way: a few short rounds by ear, then a proposal with songs to hear, then the
+user's decision, stored as one step (core/genre_steps.py).
+
+- `odd`, "Odd one out": three songs of one genre, often one of them a doubtful one.
+- `home`, "Where does it live?": a song without a real genre, and the genres it sounds closest to,
+  each with a song that stands for it.
+
+The sound only chooses what to ask and what to propose. Nothing changes before the user decides,
+and a genre they once said no to is never offered for that song again.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import sqlite3
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Literal
+
+from cratewise.core import ear, genre_history, genres, yardstick
+from cratewise.core.genre_steps import step
+from cratewise.core.sound_map import embeddings
+from cratewise.core.values import USER
+from cratewise.db import transaction, utc_now
+
+if TYPE_CHECKING:
+    import numpy as np
+    from numpy.typing import NDArray
+
+    Floats = NDArray[np.float32]
+
+Kind = Literal["odd", "home"]
+ROUNDS = {"odd": 7, "home": 8}
+FEWEST = {"odd": 12, "home": 3}  # songs a genre needs for the game
+CALM = 4  # in "odd" one round in so many has no doubtful song: "all fit" must be a real answer
+NEAR = 15
+CONFIRMED = 3.0  # the user's own word counts for so many shop genres
+HOMES = 4
+MORE = 8  # songs proposed that were not played in the game
+AT_MOST = 1000  # songs of a genre looked at; more would take long and change nothing
+
+
+class GameError(ValueError):
+    """Something the user can read."""
+
+
+# ------------------------------------------------------------------------ what sounds like what
+
+
+@dataclass
+class _Sounds:
+    tree: genres.Tree
+    ids: list[int]
+    at: dict[int, int]
+    vectors: Floats
+    middle: Floats
+    length: Floats  # of every vector once the middle is taken off
+    real: list[int]  # genres that say something
+    votes: Floats  # songs x real: who may speak for which genre, and how loudly
+    no: dict[int, set[int]]  # song -> genres the user rejected
+    playable: set[int]
+    names: dict[int, str]  # song -> what copies of it share
+
+    def alike(self, songs: Sequence[int]) -> Floats:
+        """songs x library. The middle of the library is taken off: all music is a little alike."""
+        import numpy as np
+
+        q = self.vectors[[self.at[s] for s in songs]] - self.middle
+        q /= np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)
+        out: Floats = (q @ self.vectors.T - (q @ self.middle)[:, None]) / self.length
+        return out
+
+    def homes(self, songs: Sequence[int]) -> Floats:
+        """songs x real: how much the songs around each one speak for a genre, 0 to 1."""
+        import numpy as np
+
+        if not songs or not self.real:
+            return np.zeros((len(songs), len(self.real)), np.float32)
+        like = self.alike(songs)
+        like[:, self.votes.sum(1) == 0] = -2
+        like[np.arange(len(songs)), [self.at[s] for s in songs]] = -2
+        k = min(NEAR, like.shape[1])
+        near = np.argpartition(-like, k - 1, axis=1)[:, :k]
+        heard = np.take_along_axis(like, near, 1) > -2
+        said: NDArray[np.floating[Any]] = (self.votes[near] * heard[:, :, None]).sum(1)
+        said = said / np.sqrt(self.votes.sum(0) + 1)  # a big genre is near everything
+        for n, s in enumerate(songs):
+            for g in self.no.get(s, ()):
+                for i, real in enumerate(self.real):
+                    if self.tree.is_ancestor(g, real):
+                        said[n, i] = 0
+        whole = np.maximum(said.sum(1, keepdims=True), 1e-9)
+        return np.asarray(said / whole, np.float32)
+
+
+def _sounds(conn: sqlite3.Connection) -> _Sounds:
+    import numpy as np
+
+    found, vectors = embeddings(conn)
+    ids = [int(i) for i in found]
+    at = {s: n for n, s in enumerate(ids)}
+    tree = genres.load_tree(conn)
+    real = [g for g in sorted(tree.names) if not genres.too_general(tree, [g])]
+    column = {g: n for n, g in enumerate(real)}
+    votes = np.zeros((len(ids), len(real)), np.float32)
+    apart = yardstick.hidden(conn)
+    for s, g, own in conn.execute(
+        "SELECT track_id, genre_id, max(source = 'user') FROM track_genres"
+        " WHERE shown = 1 GROUP BY track_id, genre_id"
+    ):
+        if s in at and g in column and s not in apart:
+            votes[at[s], column[g]] = CONFIRMED if own else 1
+    no: dict[int, set[int]] = defaultdict(set)
+    for s, g in conn.execute(
+        "SELECT track_id, genre_id FROM track_genres WHERE source = ? AND status = 'rejected'",
+        (USER,),
+    ):
+        no[s].add(g)
+    measured = {
+        r[0] for r in conn.execute("SELECT k.track_id FROM yardstick y JOIN kept_songs k"
+                                   " ON k.id = y.song_id WHERE k.track_id IS NOT NULL")
+    }  # fmt: skip
+    names = {
+        r["id"]: r["match_key"] or f"#{r['id']}"
+        for r in conn.execute("SELECT id, match_key FROM tracks WHERE status = 'present'")
+    }
+    middle = vectors.mean(0) if ids else vectors.sum(0)
+    length = np.sqrt(np.maximum(1 - 2 * (vectors @ middle) + middle @ middle, 1e-9))
+    return _Sounds(
+        tree, ids, at, vectors, middle, length, real, votes, no,
+        set(ear._songs(conn)) & set(ids) - measured, names,
+    )  # fmt: skip
+
+
+def _members(conn: sqlite3.Connection, genre: int | None, kind: Kind) -> list[int]:
+    """`odd`: everything in the genre and below. `home`: only what has nothing more exact."""
+    if genre is None:
+        sql = (
+            "SELECT id FROM tracks t WHERE status = 'present' AND NOT EXISTS"
+            " (SELECT 1 FROM track_genres g WHERE g.track_id = t.id AND g.shown = 1)"
+        )
+        return [r[0] for r in conn.execute(sql + " ORDER BY id")]
+    below = "x.genre_id = ?"
+    if kind == "odd":
+        below = "x.genre_id IN (SELECT descendant_id FROM genre_closure WHERE ancestor_id = ?)"
+    return [
+        r[0]
+        for r in conn.execute(
+            "SELECT DISTINCT x.track_id FROM track_genres x JOIN tracks t ON t.id = x.track_id"
+            f" AND t.status = 'present' WHERE x.shown = 1 AND {below} ORDER BY x.track_id",
+            (genre,),
+        )
+    ]
+
+
+def _once(s: _Sounds, songs: Iterable[int], used: set[str]) -> list[int]:
+    """Songs that can be played, one file per recording, none of those `used`."""
+    out, seen = [], set(used)
+    for i in songs:
+        if i in s.playable and s.names.get(i) not in seen:
+            seen.add(s.names[i])
+            out.append(i)
+    return out
+
+
+def _belongs(s: _Sounds, songs: Sequence[int], genre: int) -> Floats:
+    """How much of what is around a song speaks for the genre or anything below it."""
+    inside = [i for i, g in enumerate(s.real) if s.tree.is_ancestor(genre, g)]
+    out: Floats = s.homes(songs)[:, inside].sum(1)
+    return out
+
+
+# ------------------------------------------------------------------------ choosing
+
+
+def _odd_rounds(
+    conn: sqlite3.Connection, s: _Sounds, genre: int, rng: random.Random
+) -> list[dict[str, Any]]:
+    import numpy as np
+
+    pool = _once(s, _members(conn, genre, "odd"), set())
+    if len(pool) > AT_MOST:
+        pool = rng.sample(pool, AT_MOST)
+    if len(pool) < FEWEST["odd"]:
+        return []
+    # Told already: a song the user put here themselves is no longer doubtful.
+    own = {
+        r[0]
+        for r in conn.execute(
+            "SELECT x.track_id FROM track_genres x JOIN genre_closure c ON c.descendant_id ="
+            " x.genre_id WHERE c.ancestor_id = ? AND x.source = ? AND x.status = 'accepted'",
+            (genre, USER),
+        )
+    }
+    belongs = _belongs(s, pool, genre)
+    x = s.vectors[[s.at[i] for i in pool]] - s.middle
+    middle = x[belongs >= np.median(belongs)].mean(0)
+    typical = (x @ middle) / np.maximum(np.linalg.norm(x, axis=1), 1e-9)
+    order = np.argsort(belongs + 0.1 * typical)  # the most doubtful first
+    rounds = min(ROUNDS["odd"], len(pool) // 3)
+    doubtful = [pool[i] for i in order if pool[i] not in own][:rounds]
+    calm = [i for i in (pool[n] for n in order[::-1]) if i not in doubtful]
+    calm = calm[: max(3 * rounds, len(calm) // 2)]  # the half that is surely at home
+    rng.shuffle(calm)
+    out: list[dict[str, Any]] = []
+    for n in range(rounds):
+        quiet = n % CALM == CALM - 1 or not doubtful
+        songs = [] if quiet else [doubtful.pop(0)]
+        while len(songs) < 3 and calm:
+            songs.append(calm.pop())
+        if len(songs) < 3:
+            break
+        doubt = None if quiet else songs[0]
+        rng.shuffle(songs)
+        out.append({"songs": songs, "doubt": doubt})
+    return out
+
+
+def _anchor(s: _Sounds, song: int, column: int, used: set[str]) -> int | None:
+    """A song that stands for a genre: of those the user or a shop put there, one well inside it."""
+    import numpy as np
+
+    there = np.flatnonzero(s.votes[:, column])
+    mine = _once(s, (s.ids[i] for i in there), used | {s.names.get(song, "")})
+    if not mine:
+        return None
+    x = s.vectors[[s.at[i] for i in mine]] - s.middle
+    x /= np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+    weight = s.votes[[s.at[i] for i in mine], column]
+    inside = x @ (x * weight[:, None]).mean(0)
+    return mine[int(np.argmax(inside + 0.05 * weight))]
+
+
+def _home_rounds(
+    conn: sqlite3.Connection, s: _Sounds, genre: int | None, rng: random.Random
+) -> list[dict[str, Any]]:
+    import numpy as np
+
+    pool = _once(s, _members(conn, genre, "home"), set())
+    if len(pool) > AT_MOST:
+        pool = rng.sample(pool, AT_MOST)
+    if len(pool) < FEWEST["home"]:
+        return []
+    like = s.alike(pool)[:, [s.at[i] for i in pool]]
+    k = min(NEAR + 1, len(pool))
+    near = np.argpartition(-like, k - 1, axis=1)[:, :k]
+    homes = s.homes(pool)
+    open_ = np.ones(len(pool), bool)
+    left = homes.max(1) > 0
+    out: list[dict[str, Any]] = []
+    while left.any() and len(out) < ROUNDS["home"]:
+        # The song that says something about the most others nobody asked about yet.
+        reach = np.where(left, open_[near].sum(1), -1)
+        n = int(np.argmax(reach))
+        left[n] = False
+        open_[near[n]] = False
+        choices: list[tuple[int, int]] = []
+        used: set[str] = set()
+        for column in np.argsort(-homes[n]):
+            g = s.real[int(column)]
+            if homes[n, column] <= 0 or len(choices) == HOMES:
+                break
+            # A genre and its own subgenre side by side would be a trick question.
+            if any(s.tree.is_ancestor(g, c) or s.tree.is_ancestor(c, g) for c, _ in choices):
+                continue
+            stands = _anchor(s, pool[n], int(column), used)
+            if stands is not None:
+                used.add(s.names[stands])
+                choices.append((g, stands))
+        if len(choices) > 1:
+            rng.shuffle(choices)
+            out.append({"songs": [pool[n]], "homes": choices})
+    return out
+
+
+def places(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Where a game is worth it: what says next to nothing first, then the biggest genres."""
+    tree = genres.load_tree(conn)
+    out = []
+    nothing = len(_members(conn, None, "home"))
+    if nothing >= FEWEST["home"]:
+        out.append({"kind": "home", "genre_id": None, "name": "No genre yet", "songs": nothing})
+    counts = {
+        g: (n, only)
+        for g, n, only in conn.execute(
+            "SELECT c.ancestor_id, count(DISTINCT x.track_id),"
+            " count(DISTINCT CASE WHEN x.genre_id = c.ancestor_id THEN x.track_id END)"
+            " FROM track_genres x JOIN tracks t ON t.id = x.track_id AND t.status = 'present'"
+            " JOIN genre_closure c ON c.descendant_id = x.genre_id WHERE x.shown = 1 GROUP BY 1"
+        )
+    }
+    for g, (n, only) in counts.items():
+        if genres.too_general(tree, [g]):
+            if only >= FEWEST["home"]:
+                out.append({"kind": "home", "genre_id": g, "name": tree.names[g], "songs": only})
+        elif n >= FEWEST["odd"]:
+            out.append({"kind": "odd", "genre_id": g, "name": tree.names[g], "songs": n})
+    return sorted(out, key=lambda p: (p["kind"] != "home", -int(p["songs"] or 0), str(p["name"])))
+
+
+# ------------------------------------------------------------------------ playing
+
+
+def begin(
+    conn: sqlite3.Connection, kind: Kind, genre: int | None, rng: random.Random | None = None
+) -> int:
+    rng = rng or random.Random()
+    if genre is not None:
+        genres._genre(conn, genre)
+    if kind == "odd" and (genre is None or genres.too_general(genres.load_tree(conn), [genre])):
+        raise GameError("This genre is too wide for “Odd one out”. Try “Where does it live?”.")
+    s = _sounds(conn)
+    rounds = (
+        _odd_rounds(conn, s, genre, rng)
+        if kind == "odd" and genre is not None
+        else _home_rounds(conn, s, genre, rng)
+    )
+    if not rounds:
+        raise GameError("There are not enough analyzed songs here for this game yet.")
+    with transaction(conn):
+        cur = conn.execute(
+            "INSERT INTO games (kind, genre_id, created_at) VALUES (?, ?, ?)",
+            (kind, genre, utc_now()),
+        )
+        game = int(cur.lastrowid or 0)
+        conn.executemany(
+            "INSERT INTO game_rounds (game_id, place, asked) VALUES (?, ?, ?)",
+            [(game, n, json.dumps(r)) for n, r in enumerate(rounds)],
+        )
+    return game
+
+
+def _game(conn: sqlite3.Connection, game: int) -> sqlite3.Row:
+    r = conn.execute("SELECT * FROM games WHERE id = ?", (game,)).fetchone()
+    if r is None:
+        raise LookupError("This game is no longer there.")
+    return r  # type: ignore[no-any-return]
+
+
+def _rounds(conn: sqlite3.Connection, game: int) -> list[dict[str, Any]]:
+    return [
+        {"place": r["place"], **json.loads(r["asked"]), "said": json.loads(r["said"] or "null")}
+        for r in conn.execute("SELECT * FROM game_rounds WHERE game_id = ? ORDER BY place", (game,))
+    ]
+
+
+def state(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
+    """How far the game is and the next round. Never which song is the doubtful one."""
+    g = _game(conn, game)
+    tree = genres.load_tree(conn)
+    rounds = _rounds(conn, game)
+    here = {r[0] for r in conn.execute("SELECT id FROM tracks WHERE status = 'present'")}
+    out: dict[str, Any] = {
+        "id": game, "kind": g["kind"], "genre_id": g["genre_id"],
+        "name": tree.names.get(g["genre_id"], "No genre yet"),
+        "total": len(rounds), "done": sum(r["said"] is not None for r in rounds),
+        "settled": g["settled_at"] is not None, "round": None,
+    }  # fmt: skip
+    for r in rounds:
+        # A genre deleted or a file gone since: that round is no longer a question.
+        homes = [(h, a) for h, a in r.get("homes", []) if h in tree.names and a in here]
+        whole = here.issuperset(r["songs"]) and (g["kind"] == "odd" or len(homes) > 1)
+        if r["said"] is None and whole and not g["settled_at"]:
+            described = {
+                d["id"]: d for d in ear._described(conn, [*r["songs"], *(a for _, a in homes)])
+            }
+            out["round"] = {
+                "place": r["place"],
+                "songs": [described[i] for i in r["songs"]],
+                "homes": [{"id": h, "name": tree.names[h], "song": described[a]} for h, a in homes],
+            }
+            break
+    return out
+
+
+def answer(conn: sqlite3.Connection, game: int, place: int, said: dict[str, Any]) -> None:
+    """odd: {"what": "odd", "song": id} | {"what": "all"} | {"what": "unsure"}
+    home: {"what": "home", "genres": [ids], "fit": "borderline"?} | "none" | "unsure"."""
+    g = _game(conn, game)
+    if g["settled_at"]:
+        raise GameError("This game is already decided.")
+    r = next((r for r in _rounds(conn, game) if r["place"] == place), None)
+    if r is None:
+        raise LookupError("This round doesn't exist.")
+    what = said.get("what")
+    clean: dict[str, Any] = {"what": what}
+    if what not in (("odd", "all", "unsure") if g["kind"] == "odd" else ("home", "none", "unsure")):
+        raise GameError("This answer doesn't fit the question.")
+    if what == "odd":
+        if said.get("song") not in r["songs"]:
+            raise GameError("This song isn't part of the round.")
+        clean["song"] = said["song"]
+    if what == "home":
+        chosen = list(dict.fromkeys(said.get("genres") or []))
+        if not chosen:
+            raise GameError("Choose a genre, or say that none fits.")
+        for c in chosen:
+            genres._genre(conn, c)
+        clean |= {"genres": chosen, "fit": "borderline" if said.get("fit") else None}
+    with transaction(conn):
+        conn.execute(
+            "UPDATE game_rounds SET said = ?, said_at = ? WHERE game_id = ? AND place = ?",
+            (json.dumps(clean), utc_now(), game, place),
+        )
+
+
+def take_back(conn: sqlite3.Connection, game: int) -> None:
+    """The last answer, while the game isn't decided."""
+    if _game(conn, game)["settled_at"]:
+        raise GameError("This game is already decided.")
+    with transaction(conn):
+        done = conn.execute(
+            "UPDATE game_rounds SET said = NULL, said_at = NULL WHERE game_id = ? AND place ="
+            " (SELECT max(place) FROM game_rounds WHERE game_id = ? AND said IS NOT NULL)",
+            (game, game),
+        )
+        if not done.rowcount:
+            raise GameError("There is no answer to take back.")
+
+
+# ------------------------------------------------------------------------ the proposal
+
+
+def _closest(s: _Sounds, song: int, leave: set[int], most: int = 3) -> list[int]:
+    import numpy as np
+
+    votes = s.homes([song])[0]
+    order = [s.real[int(i)] for i in np.argsort(-votes) if votes[i] > 0]
+    return [g for g in order if not any(s.tree.is_ancestor(x, g) for x in leave)][:most]
+
+
+def proposal(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
+    """What the answers come to. `do`: out | borderline | stay | live; `heard`: it was played in
+    the game (otherwise it only sounds like one that was, and waits for a yes)."""
+    import numpy as np
+
+    g = _game(conn, game)
+    s = _sounds(conn)
+    rounds = [r for r in _rounds(conn, game) if r["said"] and r["said"]["what"] != "unsure"]
+    items: list[dict[str, Any]] = []
+    if g["kind"] == "odd":
+        odd = [r["said"]["song"] for r in rounds if r["said"]["what"] == "odd"]
+        fits = [i for r in rounds for i in r["songs"] if i not in odd]
+        odd, fits = ([i for i in x if i in s.at] for x in (odd, fits))
+        items += [
+            {"song": i, "do": "out", "genres": _closest(s, i, {g["genre_id"]}), "heard": True}
+            for i in odd
+        ]
+        # In a round where all belonged, the doubtful one was heard and passed.
+        items += [
+            {"song": r["doubt"], "do": "stay", "genres": [], "heard": True}
+            for r in rounds
+            if r["said"]["what"] == "all" and r["doubt"] in s.at
+        ]
+        if odd and fits:
+            used = {s.names.get(i, "") for i in odd + fits}
+            rest = _once(s, _members(conn, g["genre_id"], "odd"), used)[:AT_MOST]
+            if rest:
+                x = s.vectors[[s.at[i] for i in rest]] - s.middle
+                x /= np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+                to = [
+                    (x @ ((s.vectors[[s.at[i] for i in some]] - s.middle).T))
+                    for some in (odd, fits)
+                ]
+                stranger = to[0].max(1) - to[1].max(1)
+                for n in np.argsort(-stranger)[:MORE]:
+                    if stranger[n] > 0:
+                        near = odd[int(np.argmax(to[0][n]))]
+                        items.append({"song": rest[int(n)], "do": "out", "like": near,
+                                      "genres": _closest(s, rest[int(n)], {g["genre_id"]}),
+                                      "heard": False})  # fmt: skip
+    else:
+        placed = {
+            r["songs"][0]: r["said"]
+            for r in rounds
+            if r["said"]["what"] == "home" and r["songs"][0] in s.at
+        }
+        for i, said in placed.items():
+            alive = [x for x in said["genres"] if x in s.tree.names]
+            if alive:
+                do = "borderline" if said["fit"] else "live"
+                items.append({"song": i, "do": do, "genres": alive, "heard": True})
+        clear = [i for i, said in placed.items() if not said["fit"]]
+        heard = {s.names.get(r["songs"][0], "") for r in rounds}
+        rest = _once(s, _members(conn, g["genre_id"], "home"), heard)[:AT_MOST] if clear else []
+        if rest:
+            like = s.alike(rest)[:, [s.at[i] for i in clear]]
+            homes = s.homes(rest)
+            found = []
+            for n, i in enumerate(rest):
+                near = clear[int(np.argmax(like[n]))]
+                best = s.real[int(np.argmax(homes[n]))] if homes[n].max() > 0 else None
+                # Two signs, not one: it sounds like that song, and what is around it agrees.
+                if best is not None and best in placed[near]["genres"]:
+                    found.append((float(like[n].max()), i, near, best))
+            for _, i, near, best in sorted(found, reverse=True)[: 2 * MORE]:
+                items.append(
+                    {"song": i, "do": "live", "genres": [best], "like": near, "heard": False}
+                )
+    described = {d["id"]: d for d in ear._described(conn, [i["song"] for i in items])}
+    names = s.tree.names
+    return {
+        "items": [
+            {**i, "song": described[i["song"]],
+             "genres": [{"id": x, "name": names[x]} for x in i["genres"]]}
+            for i in items if i["song"] in described
+        ],
+        "answers": sum(r["said"] is not None for r in _rounds(conn, game)),
+    }  # fmt: skip
+
+
+def settle(conn: sqlite3.Connection, game: int, decided: Sequence[dict[str, Any]]) -> int:
+    """What the user decided, per song: {"song", "do", "genres"}. One step in the history; returns
+    its number (0: nothing changed)."""
+    g = _game(conn, game)
+    if g["settled_at"]:
+        raise GameError("This game is already decided.")
+    mine = g["genre_id"]
+    title = "Odd one out" if g["kind"] == "odd" else "Where does it live?"
+    name = genres.load_tree(conn).names.get(mine, "No genre yet")
+    songs = f"{len(decided)} {'song' if len(decided) == 1 else 'songs'}"
+    with transaction(conn):
+        before = genre_history.latest(conn)
+        with step(conn, f"{title} {name}: {songs}"):
+            for d in decided:
+                do, to = d["do"], list(d.get("genres") or [])
+                if do not in ("out", "borderline", "stay", "live"):
+                    raise GameError("This decision doesn't exist.")
+                if do == "live" and not to:
+                    raise GameError("Choose a genre for this song first.")
+                if g["kind"] == "odd" and mine is not None:
+                    fit = "borderline" if do == "borderline" else None
+                    verdict = "rejected" if do == "out" else "accepted"
+                    genres.set_track_genre(conn, [d["song"]], mine, verdict, fit)
+                    fit = None
+                else:
+                    fit = "borderline" if do == "borderline" else None
+                for x in to:
+                    genres.set_track_genre(conn, [d["song"]], x, "accepted", fit)
+        conn.execute(
+            "UPDATE games SET settled_at = ?, decided = ? WHERE id = ?",
+            (utc_now(), json.dumps(list(decided)), game),
+        )
+        after = genre_history.latest(conn)
+    return after if after != before else 0
