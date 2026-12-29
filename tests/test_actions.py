@@ -14,6 +14,7 @@ import pytest
 
 from cratewise.core import actions
 from cratewise.core.library import add_root
+from cratewise.core.protection import Permit
 from cratewise.core.scanner import scan
 from cratewise.db import open_database
 from tests.cleanup_helpers import insert_track, write_file
@@ -272,7 +273,7 @@ def test_cross_drive_move_after_exdev(tmp_path: Path, monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(Path, "rename", rename)
     monkeypatch.setattr(os, "link", no_links)
-    actions.move_file(src, tmp_path / "q" / "src.mp3", cross_volume=False)
+    actions.move_file(Permit(), src, tmp_path / "q" / "src.mp3", cross_volume=False)
     assert (tmp_path / "q" / "src.mp3").read_bytes() == b"data"
     assert not src.exists()
 
@@ -281,7 +282,7 @@ def test_bad_copy_keeps_the_original(tmp_path: Path, monkeypatch: pytest.MonkeyP
     src = write_file(tmp_path / "src.mp3", b"data")
     monkeypatch.setattr(actions, "same_content", lambda a, b: False)
     with pytest.raises(OSError):
-        actions.move_file(src, tmp_path / "q" / "src.mp3", cross_volume=True)
+        actions.move_file(Permit(), src, tmp_path / "q" / "src.mp3", cross_volume=True)
     assert src.read_bytes() == b"data"
     assert list((tmp_path / "q").iterdir()) == []
 
@@ -303,7 +304,7 @@ def test_move_never_overwrites(tmp_path: Path) -> None:
     dst = write_file(tmp_path / "q" / "a.mp3", b"existing")
     for cross in (False, True):
         with pytest.raises(FileExistsError):
-            actions.move_file(src, dst, cross_volume=cross)
+            actions.move_file(Permit(), src, dst, cross_volume=cross)
     assert dst.read_bytes() == b"existing"
     assert src.read_bytes() == b"a"
 
@@ -368,9 +369,11 @@ def test_crash_between_planned_and_applied(
     real_move = actions.move_file
     moved = 0
 
-    def crashing_move(src: Path, dst: Path, cross_volume: bool | None = None) -> None:
+    def crashing_move(
+        permit: Permit, src: Path, dst: Path, cross_volume: bool | None = None
+    ) -> None:
         nonlocal moved
-        real_move(src, dst, cross_volume)
+        real_move(permit, src, dst, cross_volume)
         moved += 1
         if moved == 2:
             raise SystemExit("power cut")
@@ -545,7 +548,7 @@ def test_tries_again_while_windows_says_in_use(
     monkeypatch.setattr(Path, name, busy)
     monkeypatch.setattr(os, "link", no_links)
     monkeypatch.setattr(actions, "BUSY_STEP_S", 0.01)
-    actions.move_file(src, dst, cross_volume=cross_volume)
+    actions.move_file(Permit(), src, dst, cross_volume=cross_volume)
     assert left == [0]
     assert dst.read_bytes() == b"music" and not src.exists()
 
@@ -564,5 +567,5 @@ def test_a_missing_permission_is_not_waited_for(
     monkeypatch.setattr(Path, "rename", denied)
     monkeypatch.setattr(os, "link", no_links)
     with pytest.raises(PermissionError):
-        actions.move_file(src, tmp_path / "b.mp3", cross_volume=False)
+        actions.move_file(Permit(), src, tmp_path / "b.mp3", cross_volume=False)
     assert len(tries) == 1 and src.read_bytes() == b"music"

@@ -16,6 +16,7 @@
   import { inDesktopApp } from '../lib/desktop'
   import { lookForUpdate, updates } from '../lib/updates.svelte'
   import { api, errorText, type Root, type Settings } from '../lib/api'
+  import { loadProtection, protection, setProtection } from '../lib/protection.svelte'
   import { ask } from '../lib/ask.svelte'
   import { date } from '../lib/format'
   import { KEY_NOTATIONS, showKey } from '../lib/keys'
@@ -38,6 +39,7 @@
   const GROUPS = [
     { name: 'Your music', parts: [
       { id: 'folders', label: 'Music folders' },
+      { id: 'protect', label: 'Protect my files' },
       { id: 'copies', label: 'Which copy to keep' },
       { id: 'sound', label: 'Sound models' },
       { id: 'labels', label: 'Moods and roles' },
@@ -69,6 +71,22 @@
   let preferredFolders = $state<string[]>([])
 
   const say = (text: string, error = false) => toast(text, { tone: error ? 'error' : 'ok' })
+
+  onMount(() => void loadProtection())
+  async function setProtect(box: HTMLInputElement) {
+    const on = box.checked
+    if (!on && !(await ask({ title: 'Let Cratewise move files?', text: 'Every move still asks you first and can be undone. Make a copy of your music on another drive before you clean up for real. A synced cloud folder is not a backup: what changes here changes there too.', action: 'Switch protection off' }))) {
+      box.checked = true
+      return
+    }
+    try {
+      await setProtection(on)
+      say(on ? 'Your files are protected.' : 'Protection is off.')
+    } catch (e) {
+      box.checked = protection.on !== false
+      say(errorText(e), true)
+    }
+  }
 
   function fill(next: Settings) {
     s = next
@@ -204,6 +222,10 @@
 {#snippet club()}
   <button disabled={!roots.length} onclick={clubCheck}><AudioLines size={16} /> Check all songs</button>
 {/snippet}
+{#snippet protect()}
+  <input type="checkbox" class="switch" checked={protection.on !== false} disabled={protection.on === null} aria-label="Protect my files" onchange={(e) => setProtect(e.currentTarget)} />
+{/snippet}
+
 {#snippet density()}
   <div class="seg" role="group" aria-label="Text and spacing">
     {#each DENSITIES as d (d)}<button aria-pressed={ui.density === d} onclick={() => setDensity(d)}>{d[0].toUpperCase() + d.slice(1)}</button>{/each}
@@ -312,6 +334,15 @@
       </ul>
       {@render row('Add a folder', 'A folder on this computer, a cloud folder or a network drive.', addFolder)}
       {@render row('Club check', 'Looks for dropouts, long silences and bass that disappears in mono. It reads songs once more that were analyzed before this check existed, so it can take as long as the first analysis.', club)}
+    </section>{/if}
+
+    {#if here === 'protect'}<section>
+      <h1>Protect my files</h1>
+      <p class="intro">
+        While this is on, Cratewise moves, renames and removes none of your music files: no clean-up, no swapping for
+        better copies, no tidying, no putting back. Listening, analysis, genres, playlists and the USB stick work as always.
+      </p>
+      {@render row('Protect my files', protection.on === false ? 'Off: files can be moved from the clean-up pages, after you confirm.' : 'On: every page only looks.', protect)}
     </section>{/if}
 
     {#if here === 'display'}<section>

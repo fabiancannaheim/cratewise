@@ -1,7 +1,8 @@
 """File actions: move to quarantine, tidy into folders, undo. docs/CLEANUP.md.
 
-This is the only code in Cratewise that changes files in the music folders, and it
-only ever *moves* them (never deletes a user's file):
+This is the only code in Cratewise that changes files in the music folders (never while
+they are protected, core/protection.py), and it only ever *moves* them (never deletes a
+user's file):
 
 - quarantine: music folder -> `<quarantine>/<batch>/<path inside the music folder>`
 - tidy:       music folder -> another music folder (planned in core/tidy.py, D-053)
@@ -32,7 +33,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from cratewise.core import cues, own_playlists, playlist_match, values
+from cratewise.core import cues, own_playlists, playlist_match, protection, values
+from cratewise.core.protection import Permit
 from cratewise.db import transaction, utc_now
 from cratewise.paths import is_under, long_path, path_key
 
@@ -177,7 +179,7 @@ def _two_names(a: Path, b: Path) -> bool:
     )
 
 
-def move_file(src: Path, dst: Path, cross_volume: bool | None = None) -> None:
+def move_file(permit: Permit, src: Path, dst: Path, cross_volume: bool | None = None) -> None:
     """Move without ever overwriting. Between drives: copy, verify, then remove `src`."""
     _lp(dst.parent).mkdir(parents=True, exist_ok=True)
     if cross_volume is None:
@@ -414,6 +416,7 @@ def plan_quarantine(
 def record_plan(conn: sqlite3.Connection, plan: Plan) -> None:
     """Write the batch and one `planned` row per file, all or nothing. After this the
     apply step (a job) moves them; nothing has moved yet."""
+    protection.permit(conn)
     if not plan.moves:
         raise ActionError("Nothing to move.")
     now = utc_now()
@@ -519,11 +522,17 @@ def apply_batch(
                 raise
         src, dst = Path(r["src_path"]), Path(r["dst_path"])
         try:
+            allowed = protection.permit(conn)  # may be switched on while this runs
+        except protection.ProtectedError:
+            drop_planned(conn, batch_id, "Your files are protected; nothing changed.")
+            _resolve_groups(conn, batch_id)
+            raise
+        try:
             # Before "moving" is written down: recovery trusts that the place was free.
             _check_still_right(conn, r)
             with transaction(conn):
                 _set(conn, r["id"], status="moving")
-            move_file(src, dst)
+            move_file(allowed, src, dst)
         except OSError as e:
             msg = describe_error(e)
             with transaction(conn):
@@ -544,12 +553,16 @@ def apply_batch(
     return res
 
 
-def drop_planned(conn: sqlite3.Connection, batch_id: str) -> int:
+def drop_planned(
+    conn: sqlite3.Connection,
+    batch_id: str,
+    why: str = "Cancelled before this file's turn; nothing changed.",
+) -> int:
     """The batch was cancelled: its files not reached yet stay, and are free again."""
     with transaction(conn):
         cur = conn.execute(
             "UPDATE action_log SET status='failed', error=? WHERE batch_id=? AND status='planned'",
-            ("Cancelled before this file's turn; nothing changed.", batch_id),
+            (why, batch_id),
         )
     return cur.rowcount
 
@@ -735,6 +748,7 @@ def undo(
             progress(n, len(rows))
         if checkpoint:
             checkpoint()
+        allowed = protection.permit(conn)
         src, dst = Path(r["src_path"]), Path(r["dst_path"])
         if not _exists(dst):
             msg = (
@@ -757,7 +771,7 @@ def undo(
         with transaction(conn):
             _set(conn, r["id"], status="restoring", restored_path=str(target), error=None)
         try:
-            move_file(dst, target)
+            move_file(allowed, dst, target)
         except OSError as e:
             msg = describe_error(e)
             with transaction(conn):
@@ -819,11 +833,19 @@ def recover_actions(conn: sqlite3.Connection) -> dict[str, int]:
       failed; in both places (a checked copy whose original wasn't removed yet) ->
       finish the move.
     - `restoring`: the same, in the other direction.
+
+    While the files are protected, unfinished moves wait: settling them can mean removing a
+    second copy.
     """
     out = {"planned": 0, "moving": 0, "restoring": 0}
     rows = conn.execute(
         "SELECT * FROM action_log WHERE status IN ('planned', 'moving', 'restoring') ORDER BY id"
     ).fetchall()
+    if protection.is_on(conn):
+        rows = [r for r in rows if r["status"] == "planned"]
+        allowed = None
+    else:
+        allowed = protection.permit(conn)
     for r in rows:
         out[r["status"]] += 1
         try:
@@ -831,10 +853,10 @@ def recover_actions(conn: sqlite3.Connection) -> dict[str, int]:
                 with transaction(conn):
                     msg = "Not moved: Cratewise was closed before this file's turn."
                     _set(conn, r["id"], status="failed", error=msg)
-            elif r["status"] == "moving":
-                _recover_move(conn, r)
-            else:
-                _recover_restore(conn, r)
+            elif allowed and r["status"] == "moving":
+                _recover_move(allowed, conn, r)
+            elif allowed:
+                _recover_restore(allowed, conn, r)
         except (OSError, sqlite3.Error) as e:
             log.exception("recovery of action %s failed", r["id"])
             why = describe_error(e) if isinstance(e, OSError) else "another track is listed there"
@@ -857,7 +879,7 @@ def _is_our_copy(r: sqlite3.Row, original: Path, copy: Path) -> bool:
     return same_content(original, copy)
 
 
-def _recover_move(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
+def _recover_move(permit: Permit, conn: sqlite3.Connection, r: sqlite3.Row) -> None:
     src, dst = Path(r["src_path"]), Path(r["dst_path"])
     _remove_quietly(dst.with_name(dst.name + PARTIAL_SUFFIX))  # unfinished copy (ours)
     at_src, at_dst = _exists(src), _exists(dst)
@@ -877,7 +899,7 @@ def _recover_move(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
         _set(conn, r["id"], status="failed", error=error)
 
 
-def _recover_restore(conn: sqlite3.Connection, r: sqlite3.Row) -> None:
+def _recover_restore(permit: Permit, conn: sqlite3.Connection, r: sqlite3.Row) -> None:
     dst = Path(r["dst_path"])
     target = Path(r["restored_path"] or r["src_path"])
     _remove_quietly(target.with_name(target.name + PARTIAL_SUFFIX))

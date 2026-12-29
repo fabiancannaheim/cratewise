@@ -170,3 +170,4 @@ is built and tested. Tick them off or just tell Claude what happened.
     (click the name again). Does it fit? Which attributes are useful this way, and which are wrong?
 61. **Teach any attribute.** Review → "Compare songs": choose one that matters to you, or make your own (for example
     "Sunrise"). After 30 answers: how often does Cratewise agree with you? Which attributes can it learn, and which not?
+62. **"Aggressive", second try.** Review → "Compare songs" → Aggressive: without a new answer, the result should now say it is better than the guess. Switch it on, sort the Library by "Aggressive, by your ear", listen to the first ten and the last ten. Is it your order?

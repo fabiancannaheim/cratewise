@@ -4,6 +4,8 @@
   // message here) undoes it.
   import { ArrowRight, CircleCheck, Folder, FolderTree, TriangleAlert, Undo2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
+  import ProtectedNote from '../components/ProtectedNote.svelte'
+  import { protection } from '../lib/protection.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import FolderPicker from '../components/FolderPicker.svelte'
   import Loading from '../components/Loading.svelte'
@@ -232,7 +234,7 @@
           {#each plan.warnings as w (w)}<p class="note"><TriangleAlert size={16} /> <span>{w}</span></p>{/each}
           <p class="note"><TriangleAlert size={16} /> <span>Rekordbox remembers where files were. It shows them as missing until you point it to the new folder; you see how when it is done.</span></p>
           <p class="muted">Only music moves, nothing is overwritten. Covers and other files stay; folders that end up empty are removed.</p>
-          <div class="go"><button class="primary big" onclick={move}>Move {files(plan.count)}…</button></div>
+          <div class="go"><ProtectedNote /><button class="primary big" disabled={!!protection.on} onclick={move}>Move {files(plan.count)}…</button></div>
           <details>
             <summary>See every file</summary>
             <table class="plain">

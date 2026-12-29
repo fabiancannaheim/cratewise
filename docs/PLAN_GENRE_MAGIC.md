@@ -1,6 +1,6 @@
 # Plan: genre magic, then the rest, then daily use
 
-Status: **proposed 2026-12-29**, waiting for the user's answers to section 2. Source: the user's brief of 2026-12-29.
+Status: **accepted 2026-12-29**, all six decisions of section 2 as proposed. G0 in work: protection and separate data built (D-113). Source: the user's brief of 2026-12-29.
 Goal: a playful way to turn a vague, personal feeling about music into a structure that can be reshaped for life,
 and then a stable Cratewise on the real library. CLAUDE.md applies, above all "The user's music library is sacred".
 

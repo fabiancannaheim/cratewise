@@ -6,7 +6,9 @@ Library roots are deliberately NOT part of the config: they live in the database
 
 from __future__ import annotations
 
+import hashlib
 import os
+import sys
 import tomllib
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -17,11 +19,39 @@ import tomli_w
 
 APP_NAME = "cratewise"
 HOME_ENV = "CRATEWISE_HOME"  # if set, all app folders live under this directory
+REAL_ENV = "CRATEWISE_REAL_DATA"  # "1": a run from source may open the installed app's data
+PORT, SOURCE_PORT = 8765, 8766
 DB_FILENAME = "cratewise.sqlite3"
 
 
 class ConfigError(ValueError):
     """config.toml is unreadable or contains an invalid setting."""
+
+
+class RealDataError(ConfigError):
+    """A run from source, about to open the data of the installed app."""
+
+    user_facing = True
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This Cratewise runs from its source code, so it doesn't open the data of the "
+            "installed app: an unfinished version could damage it.\n"
+            "Give it a folder of its own first:\n"
+            '    $env:CRATEWISE_HOME = "$HOME\\cratewise-dev"\n'
+            f'To use the real data anyway: $env:{REAL_ENV} = "1"'
+        )
+
+
+def source_run() -> bool:
+    """Started from a copy of the repository, not from an installed app."""
+    root = Path(__file__).resolve().parents[2]
+    return not getattr(sys, "frozen", False) and (root / "pyproject.toml").is_file()
+
+
+def own_world() -> bool:
+    """Not the installed app with its usual data: keys and port of its own (G0)."""
+    return source_run() or bool(os.environ.get(HOME_ENV))
 
 
 @dataclass(frozen=True)
@@ -44,11 +74,18 @@ class AppPaths:
         if home:
             base = Path(home).expanduser()
             return cls(base / "config", base / "data", base / "logs")
+        if source_run() and os.environ.get(REAL_ENV) != "1":
+            raise RealDataError
         return cls(
             config_dir=Path(platformdirs.user_config_dir(APP_NAME, appauthor=False)),
             data_dir=Path(platformdirs.user_data_dir(APP_NAME, appauthor=False)),
             log_dir=Path(platformdirs.user_log_dir(APP_NAME, appauthor=False)),
         )
+
+
+def library_id(paths: AppPaths) -> str:
+    """Tells two data folders apart without saying where they are."""
+    return hashlib.sha256(str(paths.data_dir).casefold().encode("utf-8")).hexdigest()[:16]
 
 
 @dataclass
@@ -107,7 +144,7 @@ class UpdatesConfig:
 
 @dataclass
 class ServerConfig:
-    port: int = 8765
+    port: int = field(default_factory=lambda: SOURCE_PORT if source_run() else PORT)
     open_browser: bool = True
 
 

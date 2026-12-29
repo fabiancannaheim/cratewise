@@ -36,11 +36,12 @@ from cratewise.api.routes import (
 )
 from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
-from cratewise.config import AppPaths, load_config
+from cratewise.config import AppPaths, library_id, load_config
 from cratewise.core import backup, genres, labels, share_folder, traits
 from cratewise.core.cues import prepare_ahead
 from cratewise.core.instance import AlreadyRunning
 from cratewise.core.jobs import JobRunner
+from cratewise.core.protection import ProtectedError
 from cratewise.db import open_database
 
 # Built UI (ui/dist) is copied here by the build; absent in a fresh dev checkout.
@@ -170,7 +171,17 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, str]:
         # "app" lets a second start of the desktop app recognise a running Cratewise.
-        return {"status": "ok", "app": "cratewise", "version": __version__}
+        # "library" tells it whether that one works on the same data folder.
+        return {
+            "status": "ok",
+            "app": "cratewise",
+            "version": __version__,
+            "library": library_id(app_paths),
+        }
+
+    @app.exception_handler(ProtectedError)
+    async def protected(request: Request, exc: ProtectedError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, 409)
 
     app.include_router(jobs.router)
     app.include_router(tracks.router)

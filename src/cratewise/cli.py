@@ -48,6 +48,13 @@ def fail(message: str) -> typer.Exit:
     return typer.Exit(code=1)
 
 
+def get_paths() -> AppPaths:
+    try:
+        return AppPaths.default()
+    except ConfigError as e:
+        raise fail(str(e)) from e
+
+
 def get_config(paths: AppPaths) -> Config:
     try:
         return load_config(paths.config_file)
@@ -57,7 +64,7 @@ def get_config(paths: AppPaths) -> Config:
 
 @contextmanager
 def database() -> Iterator[sqlite3.Connection]:
-    paths = AppPaths.default()
+    paths = get_paths()
     try:
         conn = open_database(paths.db_file)
     except MigrationError as e:
@@ -71,7 +78,7 @@ def database() -> Iterator[sqlite3.Connection]:
 @contextmanager
 def alone() -> Iterator[None]:
     """Not while the app, or another terminal, works on the same library."""
-    lock = InstanceLock(AppPaths.default().data_dir)
+    lock = InstanceLock(get_paths().data_dir)
     try:
         lock.acquire()
     except AlreadyRunning as e:
@@ -104,7 +111,7 @@ def serve(
     from cratewise.api.app import create_app
     from cratewise.launcher import CLOSE_CONNECTIONS_AFTER_S
 
-    cfg = get_config(AppPaths.default())
+    cfg = get_config(get_paths())
     port = cfg.server.port if port is None else port
     open_browser = cfg.server.open_browser if open_browser is None else open_browser
 
@@ -139,7 +146,7 @@ def desktop_app(
 @app.command()
 def status() -> None:
     """Show where Cratewise keeps its data and what's in the library."""
-    paths = AppPaths.default()
+    paths = get_paths()
     get_config(paths)  # report a broken config.toml early
     with database() as conn:
         st = library_status(conn)
@@ -171,7 +178,7 @@ def run_cli_job(
 
     from cratewise.core.jobs import JobContext, create_job, get_job, run_job
 
-    cfg = get_config(AppPaths.default())
+    cfg = get_config(get_paths())
     job_id = create_job(conn, kind, params)
     with Progress(
         TextColumn("{task.description}"),

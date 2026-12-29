@@ -1755,3 +1755,18 @@ Context: the user asked why only peak time could be taught.
 - **What was learned stands beside the guess** ("Dark, by your ear" and "Dark"), so nothing disappears and both can be compared. It is an attribute like the others: filter, column, sort order, landscape, ring.
 - Stored as rows (`track_ears`), not as columns: a new question needs no change of the database. Only made-up keys (`own1`) get into the SQL, never the user's words.
 - Shared pictures (D-109) have a fixed list of attributes; own questions are never in them.
+
+## D-112: What was learned by ear comes from the sound first (2026-12-29)
+Context: the first real answers (180 for "Aggressive"). Learned from everything at once: 115 of 158 unseen answers right; the guess: 109.
+- **The single attributes were in the way.** 57 of them hid what the sound models' own numbers say. On the same answers the sound alone gets 121 of 158 (77 %), for the first time clearly better than the guess (69 %).
+- **Not for every ear:** in simulations, somebody who goes by tempo or energy is understood far worse from the sound alone (78 instead of 95 %). So there are two ways, *everything* (attributes count less than before) and *the sound alone*, and for each question the answers decide.
+- **The choice is tested too:** it is made anew without the answers that are tested, so the result doesn't flatter itself.
+- Still open: this rests on one attribute and one person, and the two ways were found on these same answers, so new answers may come out a little lower.
+- With 150 clear answers and no clear lead, the page now says that more answers will hardly change it.
+
+## D-113: Protect my files, and development apart from the real data (2026-12-29)
+Context: step G0 of `PLAN_GENRE_MAGIC.md`; the user will soon use Cratewise on the real library.
+- **"Protect my files"** (Settings): on from the start in the installed app, off in a run from source. While it is on, nothing is moved, renamed or removed: clean-up, upgrades, tidy, undo, and repair after a crash (which can mean removing a second copy, so it waits).
+- **The lock is in the core.** Moving a file needs a `Permit`, asked for anew for each file, so switching it on also stops a move under way. A test lists every place in the code that can remove or rename a file and fails when a new one appears.
+- **A run from source refuses the installed app's data folder** unless `CRATEWISE_REAL_DATA=1`; it needs `CRATEWISE_HOME`. It has its own port (8766) and its own name in the password store (`cratewise-dev`).
+- **Two Cratewise side by side** recognise each other by their data folder: the same one opens the running app, another one is just another program.

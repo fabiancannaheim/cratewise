@@ -1885,3 +1885,30 @@ test('your ear: a question of my own, and away with it again', async ({ page }) 
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('link', { name: /^Sunrise/ })).toHaveCount(0)
 })
+
+test('protect my files: nothing can be moved, and the pages say why', async ({ page }) => {
+  await page.goto('/#/settings?to=protect')
+  const box = page.getByRole('checkbox', { name: 'Protect my files' })
+  await expect(box).not.toBeChecked() // a run from source
+  await box.check()
+  await expect(page.getByText('Your files are protected.')).toBeVisible()
+  try {
+    await page.goto('/#/library')
+    await page.locator('[role=row][aria-rowindex="2"]').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: /^Move to quarantine/ }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('Your files are protected: nothing is moved.')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: /^Move / })).toHaveCount(0)
+    await dialog.getByRole('link', { name: 'Change this in Settings' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // Off again only after a question, which can be refused.
+    await box.click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(box).toBeChecked()
+    await box.click()
+    await page.getByRole('button', { name: 'Switch protection off' }).click()
+    await expect(box).not.toBeChecked()
+  } finally {
+    await page.request.put('/api/protection', { headers: { 'X-Cratewise': '1' }, data: { on: false } })
+  }
+})

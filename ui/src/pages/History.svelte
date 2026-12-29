@@ -1,6 +1,8 @@
 <script lang="ts">
   // Everything Cratewise moved, newest first, each with its way back. The files that wait in
   // the quarantine folder are summed up at the top.
+  import ProtectedNote from '../components/ProtectedNote.svelte'
+  import { protection } from '../lib/protection.svelte'
   import Loading from '../components/Loading.svelte'
   import { Archive, ChevronRight, FolderOpen, FolderTree, History as HistoryIcon, Undo2 } from '@lucide/svelte'
   import EmptyState from '../components/EmptyState.svelte'
@@ -160,6 +162,7 @@
       <button disabled={!folder?.exists} onclick={openFolder}><FolderOpen size={16} /> Open the folder</button>
     </section>
 
+    <ProtectedNote />
     <div class="tabs" role="tablist" aria-label="What was done">
       {#each KINDS as k (k.id)}
         <button role="tab" aria-selected={kind === k.id} onclick={() => (kind = k.id)}>{k.label} <span class="muted num">{f.count(k.id ? batches.filter((b) => kindOf(b) === k.id).length : batches.length)}</span></button>
@@ -180,7 +183,7 @@
                 <span class="muted when">{f.date(b.created_at)}</span>
                 <span class={['chev', { isOpen }]}><ChevronRight size={16} /></span>
               </button>
-              <span class="way">{#if b.applied && !b.busy}<button disabled={running} onclick={() => undo(b)}><Undo2 size={15} /> Undo</button>{/if}</span>
+              <span class="way">{#if b.applied && !b.busy}<button disabled={running || !!protection.on} onclick={() => undo(b)}><Undo2 size={15} /> Undo</button>{/if}</span>
               {#if isOpen}
                 <ul class="files">
                   {#each files.slice(0, shown) as file (file.id)}
@@ -192,7 +195,7 @@
                         {#if file.error}<span class="tone-warn">{file.error}</span>{/if}
                       </div>
                       <span class="muted">{file.status === 'applied' && b.action === 'tidy' ? 'moved' : (FILE_STATUS[file.status] ?? file.status)}</span>
-                      <span>{#if file.status === 'applied'}<button disabled={running} onclick={() => undo(b, [file.id])}>Put back</button>{/if}</span>
+                      <span>{#if file.status === 'applied'}<button disabled={running || !!protection.on} onclick={() => undo(b, [file.id])}>Put back</button>{/if}</span>
                     </li>
                   {:else}<li class="muted">Loading…</li>{/each}
                 </ul>

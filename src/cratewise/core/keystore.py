@@ -10,13 +10,20 @@ from __future__ import annotations
 
 import os
 
+from cratewise.config import own_world
+
 SERVICE = "cratewise"
+OWN_SERVICE = "cratewise-dev"  # never the installed app's keys (G0)
 KEYS = {
     "acoustid_client": "AcoustID application key",
     # Required for lookups from 1 January 2027 (PLAN_ENRICH.md, Q12).
     "acoustid_user": "AcoustID user key",
     "anthropic": "Anthropic API key",
 }
+
+
+def _service() -> str:
+    return OWN_SERVICE if own_world() else SERVICE
 
 
 class KeyStoreError(Exception):
@@ -42,7 +49,7 @@ def get_key(name: str) -> str | None:
     try:
         import keyring
 
-        value = keyring.get_password(SERVICE, name)
+        value = keyring.get_password(_service(), name)
     except Exception:  # no usable backend: treat as "not set"
         return None
     return value.strip() or None if value else None
@@ -66,8 +73,8 @@ def set_key(name: str, value: str) -> None:
     try:
         import keyring
 
-        keyring.set_password(SERVICE, name, value)
-        stored = keyring.get_password(SERVICE, name)
+        keyring.set_password(_service(), name, value)
+        stored = keyring.get_password(_service(), name)
     except Exception as e:
         raise KeyStoreError(
             "This computer's password store can't be used "
@@ -86,6 +93,6 @@ def delete_key(name: str) -> None:
     try:
         import keyring
 
-        keyring.delete_password(SERVICE, name)
+        keyring.delete_password(_service(), name)
     except Exception:  # not stored, or no backend: nothing to delete
         pass
