@@ -29,6 +29,19 @@ def existing(data_dir: Path) -> list[Path]:
     return sorted(p for p in folder.iterdir() if _NAME.match(p.name))
 
 
+def before(db_file: Path, what: str) -> Path:
+    """A copy right before something big, replacing the last one of its kind. Raises when it
+    doesn't work out: then the big thing must not happen."""
+    target = db_file.parent / FOLDER / f"cratewise-before-{what}.sqlite3"
+    target.parent.mkdir(exist_ok=True)
+    conn = connect(db_file)
+    try:
+        copy_database(conn, target)
+    finally:
+        conn.close()
+    return target
+
+
 def daily(db_file: Path, today: date | None = None) -> Path | None:
     """Make today's copy unless there is one; keep the newest few. Never raises: a copy that
     doesn't work out must not stop the app."""

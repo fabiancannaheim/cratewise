@@ -1912,3 +1912,16 @@ test('protect my files: nothing can be moved, and the pages say why', async ({ p
     await page.request.put('/api/protection', { headers: { 'X-Cratewise': '1' }, data: { on: false } })
   }
 })
+
+test('your answers: save them as a file and take the file in again', async ({ page }) => {
+  await page.goto('/#/settings?to=answers')
+  await expect(page.getByRole('heading', { name: 'Your answers' })).toBeVisible()
+  const saving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save as a file' }).click()
+  const saved = await saving
+  expect(saved.suggestedFilename()).toMatch(/^cratewise-answers-.*\.json$/)
+  await page.getByLabel('A file with answers').setInputFiles(await saved.path())
+  await expect(page.getByText(/^Taken in/)).toBeVisible({ timeout: 30_000 })
+  await page.getByLabel('A file with answers').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await expect(page.getByText('This is not a file with Cratewise answers.')).toBeVisible({ timeout: 30_000 })
+})

@@ -99,6 +99,7 @@ export const PAGES = {
   jobs: { hash: 'jobs' },
   settings: { hash: 'settings' },
   protect: { hash: 'settings?to=protect' },
+  answers: { hash: 'settings?to=answers' },
   switchfolder: { hash: 'settings', ready: (page) => page.getByRole('button', { name: 'Switch…' }).first().click() },
   advanced: { hash: 'settings?to=advanced-part' },
   display: { hash: 'settings?to=display' },

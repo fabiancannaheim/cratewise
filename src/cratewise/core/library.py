@@ -177,7 +177,8 @@ def drop_unused_roots(conn: sqlite3.Connection, root_ids: Sequence[int]) -> None
 
 
 def remove_root(conn: sqlite3.Connection, root_id: int) -> int:
-    """Forget a root and everything Cratewise knows about its tracks.
+    """Forget a root and what Cratewise found out about its tracks. What the user said about
+    them is kept for the day the songs are back (core/answers.py).
 
     Only database rows are removed; no file is touched. Returns the number of tracks
     forgotten.
@@ -185,7 +186,10 @@ def remove_root(conn: sqlite3.Connection, root_id: int) -> int:
     root = get_root(conn, root_id)
     if root is None:
         raise RootError(f"No library folder with number {root_id}.")
+    from cratewise.core import answers
+
     with transaction(conn):
+        answers.put_aside(conn, root_id)
         conn.execute("DELETE FROM library_roots WHERE id = ?", (root_id,))
     return root.track_count
 

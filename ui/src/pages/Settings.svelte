@@ -16,6 +16,7 @@
   import { inDesktopApp } from '../lib/desktop'
   import { lookForUpdate, updates } from '../lib/updates.svelte'
   import { api, errorText, type Root, type Settings } from '../lib/api'
+  import YourAnswers from '../components/YourAnswers.svelte'
   import { loadProtection, protection, setProtection } from '../lib/protection.svelte'
   import { ask } from '../lib/ask.svelte'
   import { date } from '../lib/format'
@@ -40,6 +41,7 @@
     { name: 'Your music', parts: [
       { id: 'folders', label: 'Music folders' },
       { id: 'protect', label: 'Protect my files' },
+      { id: 'answers', label: 'Your answers' },
       { id: 'copies', label: 'Which copy to keep' },
       { id: 'sound', label: 'Sound models' },
       { id: 'labels', label: 'Moods and roles' },
@@ -137,7 +139,7 @@
       title: 'Forget this folder?',
       text:
         `${r.path}: Cratewise forgets its ${r.track_count.toLocaleString()} songs and their analysis. ` +
-        'Nothing on disk is touched. You can add the folder again later, it is then analyzed anew.',
+        'Nothing on disk is touched. You can add the folder again later: it is then analyzed anew, and your genres, labels, details and comparisons come back.',
       action: 'Forget folder',
       danger: true,
     })
@@ -335,6 +337,8 @@
       {@render row('Add a folder', 'A folder on this computer, a cloud folder or a network drive.', addFolder)}
       {@render row('Club check', 'Looks for dropouts, long silences and bass that disappears in mono. It reads songs once more that were analyzed before this check existed, so it can take as long as the first analysis.', club)}
     </section>{/if}
+
+    {#if here === 'answers'}<section><YourAnswers /></section>{/if}
 
     {#if here === 'protect'}<section>
       <h1>Protect my files</h1>

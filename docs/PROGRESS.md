@@ -477,3 +477,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-29: "Your ear" for every guessed attribute and for questions of the user's own (D-111, branch `feat/ear-any`). USER_TESTS 61.
 - 2026-12-29: "Your ear" for any attribute merged (PR #57). First real result: "Aggressive", 180 answers, learned 73 %, guess 69 %, not clearly better. **Next: `docs/PLAN_GENRE_MAGIC.md`** (steps G0 to G13), waiting for the user's answers to its section 2; G0 comes first.
 - 2026-12-29: the user said yes to all six decisions of `PLAN_GENRE_MAGIC.md`. Learning by ear from the sound first (D-112); protection of files and separate development data (D-113). Next in G0: lasting answers, export and import. The working copy is in `cratewise-dev` in the user's home folder, no longer in Temp (Windows clears that).
+- 2026-12-29: lasting answers with export and import (D-114, migration 0035). G0 is complete; next G1, the yardstick page.
