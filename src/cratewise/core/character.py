@@ -208,9 +208,11 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
     out["tension"] = float((chroma * np.roll(chroma, 1, axis=1)).sum(axis=1).mean())
     # Bass notes, in the second half of each beat, where the kick is over.
     lowest = (f > 36) & (f < 180)
-    rows = np.unique(((beats[:-1] + 0.6 * np.diff(beats)) * RATE / 4 / (n // 2) - 1).astype(int))
-    rows = rows[(rows >= 0) & (rows < len(tone))]
-    lows = tone[rows][:, lowest]
+    places_at = np.unique(
+        ((beats[:-1] + 0.6 * np.diff(beats)) * RATE / 4 / (n // 2) - 1).astype(int)
+    )
+    places_at = places_at[(places_at >= 0) & (places_at < len(tone))]
+    lows = tone[places_at][:, lowest]
     strength = lows.sum(axis=1)
     lows = lows[np.asarray(strength > 0.05 * np.quantile(strength, 0.9), dtype=bool)]
     loudest = np.asarray(f)[lowest][lows.argmax(axis=1)]
