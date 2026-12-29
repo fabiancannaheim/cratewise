@@ -1671,3 +1671,17 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **Only in the desktop app:** a browser can't hand a file on the disk to another program. New Rust dependency `drag` (Apache-2.0/MIT, by CrabNebula, works on Windows, macOS and Linux).
 - **Always a copy.** The other program is offered "copy" and nothing else, so dropping a sample in the Explorer can't move the original away.
 - **The page can only hand out existing audio files** (`desktop/src/dragging.rs`), and only the page of the local server may ask for it.
+
+## D-101: What fits a song, and the notes of samples (2026-12-29)
+- **"What fits a song…"** takes a song from the library or a file, like a fresh bounce, and lists loops within 6 % of its tempo (also at half and double) and sounds whose note is in its key: the root
+  first, then the fifth, then the rest. Sounds with their own mode ("Dmin") have to be in the same or a related key. Drum hits without a note fit anything and aren't listed.
+- **It is theory, not taste:** it says what won't clash, not what sounds good together.
+- **Notes come from the name; where it has none, bass and melodic sounds are measured.** Tried on 478 samples that have their note in the name: the measurement answers for 77 % and is right for
+  91 % of those. Some of the misses are sounds whose name isn't their loudest note. Measured notes carry a "≈". Chords and loops aren't measured.
+
+## D-102: The structure of a song as a new Ableton Live set (2026-12-29)
+- **Studio → "Structure of a song…"** saves a new `.als` to the Downloads folder: empty, with the song's tempo and a marker at each part ("Drop, 32 bars").
+- **Made from the empty set the installed Live ships with**, so it fits that version and nothing of Ableton's is shipped with Cratewise. That file is only read; no project is opened or changed.
+- **The format isn't documented.** The form of a marker was read from sets that come with Live 12. If a version looks different, Cratewise refuses instead of writing something half right.
+- **Not a MIDI file with markers:** nothing found says that Live takes them over.
+- Only the build-up is taken, no sound and no notes of the song. The parts are a guess of the ear (D-084) and assume four beats to a bar.

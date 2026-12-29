@@ -467,4 +467,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   to a flat map on computers that are too slow for it.
 - 2026-12-29: 29 measured attributes of groove, bass, tones and course (D-098). Merged (PR #51).
 - 2026-12-29: samples by sound (D-099, branch `feat/samples`): folders read only, kinds by name and sound, a map to hear with the pointer, more like this, equal sounds, a kick like in
-  a song, dragging into Ableton (D-100). Next for samples: what fits my track; then an arrangement as markers for Ableton, tuning, tempo drift, loudness range, phase.
+  a song, dragging into Ableton (D-100). What fits a song and measured notes (D-101), and the structure of a song as a new Ableton Live set (D-102), are on `feat/sample-fits`; not yet opened in a running Live. Next: then an arrangement as markers for Ableton, tuning, tempo drift, loudness range, phase.

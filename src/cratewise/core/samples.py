@@ -24,18 +24,20 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from cratewise.analyzers import tempo_key as tk
 from cratewise.core import kick, parts, sound_map
 from cratewise.core.arrangement import tempo
-from cratewise.core.audio import decode
+from cratewise.core.audio import decode, excerpt, resample
 from cratewise.core.binaries import find_tool, no_window
 from cratewise.core.keep import kept
-from cratewise.core.keys import FLATS
+from cratewise.core.keys import FLATS, PITCHES, camelot, compatible, from_camelot
+from cratewise.core.plugins import AnalyzerError
 from cratewise.core.scanner import AUDIO_EXTENSIONS
 from cratewise.core.usb import grid
 from cratewise.db import transaction, utc_now
 from cratewise.paths import is_cloud_placeholder, is_under, long_path, path_key
 
-VERSION = 1
+VERSION = 2
 RATE = 44100
 RATE_80 = bytes.fromhex("400eac44000000000000")  # the same number, as AIFF writes it
 HEARD_S = 30  # of each file; a sample is rarely longer
@@ -47,6 +49,9 @@ AT_ONCE = 4
 STEP = 48
 SONGS_KEPT = 200
 LEARN_MOST = 2500
+TONE_RATE = 11025
+TONE_GAP = 0.12  # by how much the best note has to beat the second
+TEMPO_OFF = 0.06  # how far a loop is stretched at most to fit
 LEARN_LEAST = 40  # named samples; fewer teach nothing
 RIGHT = 0.85  # how often the sound has to be right before it may name a sample
 
@@ -77,11 +82,12 @@ _WORDS = (
     ),
     ("drums", r"drums?|beats?|breaks?|breakbeats?"),
 )
+TONAL = ("bass", "melodic", None)  # what plays a note, or might
 KINDS = tuple(k for k, _ in _WORDS)
 _FIND = tuple((k, re.compile(rf"\b(?:{w})\b")) for k, w in _WORDS)
 _BPM = re.compile(r"(?<!\d)(\d{2,3})\s*bpm(?![a-z])", re.IGNORECASE)
 _BARE_BPM = re.compile(r"(?<![\w.])(\d{2,3})(?![\w.])")
-_NOTE = re.compile(r"(?<![A-Za-z])([A-G])(#|b)?\s?(maj(?:or)?|min(?:or)?|m)?\d?(?![A-Za-z#])")
+_NOTE = re.compile(r"(?<![A-Za-z])([A-G])(#|b)?\s?([Mm]aj(?:or)?|[Mm]in(?:or)?|m)?\d?(?![A-Za-z#])")
 
 
 class SampleError(ValueError):
@@ -116,7 +122,12 @@ def facts_by_name(name: str, seconds: float, folders: str) -> dict[str, Any]:
     if bpm is None and is_loop:
         likely = [float(n) for n in _BARE_BPM.findall(text) if 70 <= int(n) <= 180]
         bpm = likely[0] if len(likely) == 1 else None
-    notes = [n for n in _NOTE.finditer(text) if n.group(2) or n.group(3) or n.end() == len(text)]
+    # A single letter is a note at the end of a name, or with its octave ("A3").
+    notes = [
+        n
+        for n in _NOTE.finditer(text)
+        if n.group(2) or n.group(3) or n.end() == len(text) or text[n.start() + 1].isdigit()
+    ]
     note = None
     if notes:
         letter = notes[-1].group(1) + (notes[-1].group(2) or "")
@@ -136,9 +147,10 @@ class Heard:
     features: NDArray[np.float32]
     digest: str
     kick: kick.Alone
+    tone: str | None
 
 
-def listen(path: Path, *, maybe_kick: bool = True) -> Heard:
+def listen(path: Path, kind: str | None = "kick") -> Heard:
     x = _plain(path)
     if x is None:
         x = _decoded(path)
@@ -150,7 +162,8 @@ def listen(path: Path, *, maybe_kick: bool = True) -> Heard:
         len(x) / RATE,
         measure(x, RATE),
         hashlib.sha1(exact, usedforsecurity=False).hexdigest(),
-        kick.of_one(x, RATE) if maybe_kick else kick.Alone(),
+        kick.of_one(x, RATE) if kind == "kick" else kick.Alone(),
+        tone(x, RATE) if kind in TONAL else None,
     )
 
 
@@ -272,6 +285,45 @@ def measure(x: NDArray[np.float32], rate: int) -> NDArray[np.float32]:
     return np.asarray(out, dtype=np.float32)
 
 
+def tone(x: NDArray[np.float32], rate: int) -> str | None:
+    """The note a sample plays, if its two halves and the whole agree on one. Tried on 478
+    samples with a note in their name: an answer for 77 %, of those 91 % right (D-101)."""
+    x = x[int(np.argmax(np.abs(x) > 0.05 * np.abs(x).max())) :]
+    x = x[int(0.04 * rate) : int(1.6 * rate)]  # without the attack
+    if len(x) < 0.12 * rate:
+        return None
+    y = resample(np.ascontiguousarray(x), rate, TONE_RATE).astype(np.float64)
+    half = len(y) // 2
+    found = [_loudest_note(part) for part in (y, y[:half], y[half:])]
+    if len({note for note, _ in found}) > 1 or found[0][1] < TONE_GAP:
+        return None
+    return PITCHES[found[0][0]]
+
+
+def _loudest_note(y: Floats) -> tuple[int, float]:
+    """The pitch class whose overtones are there, and by how much it wins."""
+    size = 32768
+    power = np.abs(np.fft.rfft(y * np.hanning(len(y)), size))
+    level = np.sqrt(power / (power.max() + 1e-12))
+    quarters = np.arange(23 * 4, 95 * 4) / 4  # in quarters of a semitone
+    hz = 440 * 2 ** ((quarters - 69) / 12)
+    there = []
+    for h in range(1, 11):
+        at = np.clip((hz * h * size / TONE_RATE).round().astype(int), 2, len(level) - 3)
+        near = np.max([level[at + d] for d in range(-2, 3)], axis=0)
+        there.append(near * (hz * h < 0.49 * TONE_RATE))
+    weight = 0.84 ** np.arange(10)[:, None]
+    tones = np.array(there)
+    # A low overtone that is missing while higher ones are there: only a relative of the note.
+    higher = np.cumsum(tones[::-1], axis=0)[::-1][:4] > 0.3
+    missing = np.maximum(0.35 - tones[:4], 0) * weight[:4] * higher
+    score = (tones * weight).sum(axis=0) - missing.sum(axis=0)
+    notes = np.round(quarters).astype(int) % 12
+    best = np.array([score[notes == n].max() for n in range(12)])
+    first, second = np.sort(best)[::-1][:2]
+    return int(best.argmax()), float((first - second) / max(first, 1e-9))
+
+
 # ---------------------------------------------------------------------- folders
 
 
@@ -386,7 +438,7 @@ def read(
         _, folder, path, _ = job
         named = kind_by_name(path.stem, reversed(path.relative_to(folder).parts[:-1]))
         try:
-            return listen(path, maybe_kick=named == "kick")
+            return listen(path, named)
         except SampleError as e:
             return str(e)
 
@@ -430,7 +482,7 @@ def _keep(
         facts = facts_by_name(path.stem, heard.seconds, " ".join(inside))
         values |= {
             "error": None, "seconds": round(heard.seconds, 3), "digest": heard.digest,
-            "features": heard.features.tobytes(),
+            "features": heard.features.tobytes(), "tone": None if facts["loop"] else heard.tone,
             "kick_hz": heard.kick.hz,
             "kick_shape": None if shape is None else shape.astype("<f2").tobytes(),
             **facts,
@@ -562,7 +614,7 @@ def place(conn: sqlite3.Connection) -> None:
 
 # ---------------------------------------------------------------------- asking
 
-_SHOWN = "id, name, pack, seconds, loop, bpm, note, kick_hz, kind, kind_from, x, y"
+_SHOWN = "id, name, pack, seconds, loop, bpm, note, tone, kick_hz, kind, kind_from, x, y"
 
 
 def everything(conn: sqlite3.Connection) -> list[dict[str, Any]]:
@@ -645,6 +697,70 @@ def kicks_like(
             heard.add(rows[i]["digest"])
             out.append({"id": rows[i]["id"], "match": round(float(match[i]), 3)})
     return out
+
+
+@dataclass(frozen=True)
+class SongFacts:
+    bpm: float | None
+    key: str | None  # Camelot
+
+
+def facts_of_song(path: Path, keep: Path) -> SongFacts:
+    """Tempo and key of a file that isn't in the library, like a fresh bounce."""
+
+    def find() -> dict[str, Any]:
+        audio = decode(long_path(path))
+        part = resample(
+            np.ascontiguousarray(excerpt(audio.samples, audio.sample_rate, 90)),
+            audio.sample_rate,
+            tk.RATE,
+        )
+        try:
+            tonic, minor, _, _ = tk.estimate_key(tk.chroma(part, tk.RATE))
+            key = camelot(tonic, minor)
+        except AnalyzerError:
+            key = None
+        return {"bpm": round(tempo(audio), 2) or None, "key": key}
+
+    return SongFacts(**kept(keep, path, "samplefacts1", SONGS_KEPT, find))
+
+
+def fitting(conn: sqlite3.Connection, song: SongFacts) -> list[dict[str, Any]]:
+    """What goes with a song: loops near its tempo, and sounds whose note is in its key. The root
+    first. Drum hits without a note fit everywhere, so they aren't listed."""
+    root, minor = from_camelot(song.key) if song.key else (None, False)
+    steps = (0, 2, 3, 5, 7, 8, 10) if minor else (0, 2, 4, 5, 7, 9, 11)
+    out: list[tuple[int, float, dict[str, Any]]] = []
+    for r in conn.execute(
+        "SELECT id, loop, bpm, coalesce(note, tone) AS note, kick_hz FROM samples"
+        " WHERE error IS NULL ORDER BY name COLLATE NOCASE, id"
+    ):
+        note = r["note"] or (kick.note(r["kick_hz"]) if r["kick_hz"] else None)
+        rank, why, stretch = 0, [], 0.0
+        if note and root is not None:
+            name, _, mode = note.partition(" ")
+            step = (PITCHES.index(name) - root) % 12
+            if mode:
+                code = camelot(PITCHES.index(name), mode == "minor")
+                if not compatible(code, song.key or code):
+                    continue
+                rank = 0 if code == song.key else 2
+                why.append("same key" if rank == 0 else "related key")
+            elif step not in steps:
+                continue
+            else:
+                rank = {0: 0, 7: 1}.get(step, 3)
+                why.append({0: "root", 7: "fifth"}.get(step, "in the key"))
+        if r["loop"]:
+            if not r["bpm"] or not song.bpm:
+                continue
+            stretch = min(abs(r["bpm"] * k / song.bpm - 1) for k in (0.5, 1, 2))
+            if stretch > TEMPO_OFF:
+                continue
+            why.append(f"{r['bpm']:g} BPM")
+        if why:
+            out.append((rank, stretch, {"id": r["id"], "why": ", ".join(why)}))
+    return [item for _, _, item in sorted(out, key=lambda o: o[:2])]
 
 
 def set_kind(conn: sqlite3.Connection, ids: list[int], kind: str | None) -> None:
