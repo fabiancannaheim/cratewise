@@ -125,9 +125,9 @@
   {#each round.songs as s, i (s.id)}
     {@const at = placed(s, i)}
     <button
-      class={['disc', { held: drag?.id === s.id && drag.moved, out: odd && picked.includes(s.id), sounding: here(s) && player.playing }]}
+      class={['record', { held: drag?.id === s.id && drag.moved, out: odd && picked.includes(s.id), sounding: here(s) && player.playing }]}
       style:transform="translate({at.x - COVER / 2}px, {at.y - COVER / 2}px)"
-      aria-label={odd ? `${titleOf(s)}: ${picked.includes(s.id) ? 'doesn’t belong' : 'belongs'}. Listen` : `Listen to ${titleOf(s)}`}
+      aria-label={odd ? `${i + 1}, ${titleOf(s)}: ${picked.includes(s.id) ? 'doesn’t belong' : 'belongs'}. Listen` : `Listen to ${titleOf(s)}`}
       title="{s.artist ?? 'Unknown artist'} – {titleOf(s)}"
       onpointerdown={(e) => down(e, s, i)} onpointermove={move} onpointerup={() => up(s)} onpointercancel={() => (drag = null)}
       onclick={(e) => { if (e.detail === 0) hear(s) }}
@@ -195,7 +195,7 @@
   .name.on,
   .chosen {
     background: var(--accent);
-    color: var(--on-accent);
+    color: var(--accent-text);
   }
   .genre {
     position: absolute;
@@ -204,7 +204,7 @@
     font-size: var(--t-4);
     font-weight: 600;
   }
-  .disc {
+  .record {
     position: absolute;
     top: 0;
     left: 0;
@@ -218,16 +218,16 @@
     touch-action: none;
     transition: transform var(--slow) var(--ease);
   }
-  .disc.held {
+  .record.held {
     cursor: grabbing;
     transition: none;
     z-index: 1;
   }
-  .disc.sounding {
+  .record.sounding {
     outline: 3px solid var(--accent);
     outline-offset: 3px;
   }
-  .disc :global(img) {
+  .record :global(img) {
     pointer-events: none;
   }
   .num {

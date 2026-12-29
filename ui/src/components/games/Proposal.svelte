@@ -165,9 +165,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .off .who,
-  .off .seg {
-    opacity: 0.7;
+  .off b {
+    color: var(--muted);
+    font-weight: 500;
   }
   .to {
     display: flex;
@@ -191,7 +191,7 @@
   .chosen {
     border-color: var(--accent);
     background: var(--accent);
-    color: var(--on-accent);
+    color: var(--accent-text);
   }
   .decide {
     position: sticky;

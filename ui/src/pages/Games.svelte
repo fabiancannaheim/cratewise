@@ -299,7 +299,7 @@
   }
   .chosen {
     background: var(--accent);
-    color: var(--on-accent);
+    color: var(--accent-text);
   }
   .done {
     display: grid;

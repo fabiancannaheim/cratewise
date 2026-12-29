@@ -2072,7 +2072,7 @@ test('genre games: drag a song to where it lives', async ({ page }) => {
   await page.goto('/#/games?look=field')
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Where does it live?' }) }).getByRole('button').first().click()
   const name = page.locator('.home .name').first()
-  const song = page.locator('.disc').first()
+  const song = page.locator('.record')
   await expect(name).toHaveAttribute('aria-pressed', 'false')
   const to = (await name.boundingBox())!
   const from = (await song.boundingBox())!
@@ -2082,4 +2082,14 @@ test('genre games: drag a song to where it lives', async ({ page }) => {
   await page.mouse.up()
   await expect(name).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: /^Next/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^Only just/ })).toHaveAttribute('aria-pressed', 'false')
+  // Near the rim: only just.
+  const rim = (await page.locator('circle.halo').first().boundingBox())!
+  const now = (await song.boundingBox())!
+  await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(rim.x + rim.width / 2, rim.y + 12, { steps: 8 })
+  await page.mouse.up()
+  await expect(name).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^Only just/ })).toHaveAttribute('aria-pressed', 'true')
 })
