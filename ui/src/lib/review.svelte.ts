@@ -212,13 +212,15 @@ class Review {
     }
     this.history = this.history.slice(0, -1)
     this.#putBack(d)
-    const number = await d.number
-    if (number !== null) await this.#undoNumber(number)
+    await this.#undoNumber(d.number)
   }
 
-  async #undoNumber(number: number) {
+  /** Takes its place in the line at once: an answer given right after it must not overtake it. */
+  async #undoNumber(answer: number | Promise<number | null>) {
     await this.#send(async () => {
       try {
+        const number = await answer
+        if (number === null) return // nothing was changed
         const r = await api.post<{ skipped: number }>('/api/review/undo', { answer: number })
         announceEdit()
         this.#toast = toast(

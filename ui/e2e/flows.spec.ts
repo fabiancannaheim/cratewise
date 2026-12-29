@@ -626,12 +626,17 @@ test('review: the file and Discogs name different genres', async ({ page }) => {
   }
   await open()
   await expect(page.getByText('For 2 songs your files say Afro House, Discogs says Deep House.')).toBeVisible()
+  // The first answer is slow to save: undone and answered anew meanwhile, the last word counts.
+  await page.route('**/api/review/answer', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue() }, { times: 1 })
+  const sent: string[] = []
+  page.on('request', (r) => { const m = /\/api\/review\/(answer|undo)$/.exec(r.url()); if (m) sent.push(m[1]) })
   await page.getByRole('button', { name: /^Deep House instead for 2/ }).click()
   await expect(page.getByText('Deep House instead of Afro House for 2 songs.')).toBeVisible()
   await page.keyboard.press('z')
   await expect(page.getByRole('heading', { name: 'Afro House or Deep House?' })).toBeVisible()
   await page.keyboard.press('n') // only what the file says: asked no more
   await expect(page.getByText('Not Deep House: 2 songs.')).toBeVisible()
+  await expect.poll(() => sent.join(' ')).toBe('answer undo answer')
   await page.goto('/#/library')
   await page.goto('/#/review')
   await page.getByRole('button', { name: 'See all as a list' }).click()
