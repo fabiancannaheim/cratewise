@@ -22,6 +22,7 @@ from numpy.typing import NDArray
 from cratewise.core import reference
 from cratewise.core.audio import SAMPLE_RATE
 from cratewise.core.keep import kept
+from cratewise.core.lazy import load
 from cratewise.core.scanner import AUDIO_EXTENSIONS
 from cratewise.db import transaction
 from cratewise.paths import long_path
@@ -130,6 +131,7 @@ def find(folder: Path) -> dict[str, Any]:
 
 def trace(mono: NDArray[np.float32], rate: int = SAMPLE_RATE) -> NDArray[np.uint8]:
     """Bass, mids and highs `FPS` times a second, in half decibels from -100 dB."""
+    load("scipy.fft")
     from scipy import fft as sfft
 
     n = len(mono) * FPS // rate

@@ -30,6 +30,7 @@ from cratewise.core.audio import (
     resample,
 )
 from cratewise.core.binaries import is_quiet, quietly
+from cratewise.core.lazy import load
 from cratewise.db import transaction, utc_now
 from cratewise.paths import long_path
 
@@ -153,6 +154,7 @@ SAME_PLACE_S = 0.003  # both pieces have to lie equally far apart
 
 def _place(piece: Signal, whole: Signal) -> tuple[int, float]:
     """Where `piece` sits in `whole` (in samples) and how alike they are there."""
+    load("scipy.signal")
     from scipy.signal import correlate
 
     n = len(piece)

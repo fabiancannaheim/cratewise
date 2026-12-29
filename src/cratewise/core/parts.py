@@ -18,6 +18,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from cratewise.core.audio import Signal
+from cratewise.core.lazy import load
 
 Floats = NDArray[np.float64]
 
@@ -56,6 +57,7 @@ class Part:
 
 def beat_levels(x: Signal, rate: int, starts_s: Sequence[float]) -> tuple[Floats, list[float]]:
     """How loud each band is on every beat (beats x bands, as power), and where the bands start."""
+    load("scipy.fft")
     from scipy import fft as sfft  # slow to load
 
     fft = 2048 if rate > 32000 else 1024

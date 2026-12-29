@@ -1715,3 +1715,8 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **No lines between two attributes a sound model guessed** (D-103 and before): that would say more about the model than about the music. In the panel, guessed attributes are named as such.
 - **The panel beside it says the same in words** and is the way for the keyboard and screen readers: what stands out, what goes together, hear the songs at either end, open them in the Library.
 - It shows what is common, not why, and the page says so.
+
+## D-107: Slow libraries are loaded by one thread at a time (2026-12-29)
+- **What happened:** SciPy is loaded when it is first needed, so that the app starts fast. Two threads that needed different parts of it at the same moment got in each other's way: one failed with
+  an ImportError. Seen on a Mac on GitHub, where a waveform was drawn while the first songs were analyzed; easy to repeat on Windows.
+- **Now** `core/lazy.py` does the loading behind a lock. A test repeats the clash, another one finds any place that loads SciPy without it.

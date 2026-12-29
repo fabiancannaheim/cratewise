@@ -468,3 +468,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-29: 29 measured attributes of groove, bass, tones and course (D-098). Merged (PR #51).
 - 2026-12-29: samples by sound (D-099, branch `feat/samples`): folders read only, kinds by name and sound, a map to hear with the pointer, more like this, equal sounds, a kick like in
   a song, dragging into Ableton (D-100). What fits a song and measured notes (D-101), and the structure of a song as a new Ableton Live set (D-102), are on `feat/sample-fits`; not yet opened in a running Live. Ten more attributes (D-103) are on `feat/attributes-2`. One song as a landscape (D-104) and a set as a flight (D-105) are on `feat/song-landscape`; the anatomy of the library (D-106) is on `feat/anatomy`. All promised pictures are built.
+- 2026-12-29: two threads that loaded SciPy at the same moment broke it until the next restart (songs without tempo, waveforms missing). Fixed (D-107).

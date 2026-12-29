@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from cratewise.core.audio import MAX_DECODE_SECONDS, resample
 from cratewise.core.binaries import find_tool, no_window
+from cratewise.core.lazy import load
 
 VERSION = 2
 RATE = 22050
@@ -121,6 +122,7 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
     slow_db = _db(slow[slow > slow.mean() / 100])
     out["loudness_range"] = float(np.quantile(slow_db, 0.95) - np.quantile(slow_db, 0.1))
     # -------------------------------------------------------------- tones against drums
+    load("scipy.ndimage")
     from scipy.ndimage import median_filter
 
     some = np.sqrt(power[::10, (hz > 150) & (hz < 6000)])

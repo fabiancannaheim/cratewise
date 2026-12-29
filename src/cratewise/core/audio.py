@@ -23,6 +23,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from cratewise.core.binaries import find_tool, no_window
+from cratewise.core.lazy import load
 
 SAMPLE_RATE = 44100
 MAX_DECODE_SECONDS = 600
@@ -157,6 +158,7 @@ def resample(x: Signal, from_rate: int, to_rate: int) -> Signal:
     if from_rate == to_rate:
         return x
     g = math.gcd(from_rate, to_rate)
+    load("scipy.signal")
     from scipy.signal import resample_poly  # slow to load, only needed for analysis
 
     out = resample_poly(x, to_rate // g, from_rate // g)
