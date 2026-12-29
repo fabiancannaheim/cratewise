@@ -1788,3 +1788,12 @@ Context: step G1. Every way of recognising genres has to be compared on what the
 - **The page shows no genre Cratewise believes in.** Artist and title are shown: knowing the scene is part of what a genre means to the user.
 - **Any word is right,** also one that isn't in the tree. Borderline, a second genre and "can't tell" are answers.
 - The songs are kept by their sound (D-114), so the answers survive a move and go along in the file. A yardstick begun in the other library stays; two draws are not mixed.
+
+## D-116: Every change to the genres can be taken back (2026-12-29)
+Context: step G3. The games will change the tree often; nobody plays with something that can break. Until now a merge or a deletion was final.
+- **A step is what the user did,** stored as the rows before and after (`core/genre_steps.py`, table `genre_steps`): tree, other names, meanings of outside names and the user's own answers. A step made of several, such as a game's proposal, is one step.
+- **Undoing is a step too,** so an undo can be undone. "Back to here" reverses everything since, one by one.
+- **The tree is strict, answers are not.** A step that a later one builds on is refused, with the reason. An answer about a song given since then stays.
+- Tested with random edits, merges and undos: every earlier state comes back exactly.
+- A merge now takes the yardstick's answers along; before, they lost their genre and kept only the word.
+- Not in the history: taking in a file of answers (the database is copied before that) and answers about single songs (Review has its own undo).

@@ -591,6 +591,30 @@ test('genres: change the tree from the menu of a row', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Jazz & Co' })).toBeVisible()
 })
 
+test('genres: undo a merge, bring it back, and return to an earlier moment', async ({ page }) => {
+  await page.goto('/#/genres?tab=tree')
+  const genre = (name: string) => page.getByRole('link', { name, exact: true })
+  await page.getByRole('searchbox').first().fill('Trip')
+  await page.getByRole('button', { name: 'Change Trip-Hop' }).click()
+  await page.getByRole('menuitem', { name: /^Merge/ }).click()
+  await page.getByRole('combobox', { name: 'Merge into' }).fill('Downtempo')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Merged Trip-Hop into Downtempo.')).toBeVisible()
+  await expect(genre('Trip-Hop')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(genre('Trip-Hop')).toBeVisible()
+  // The list of changes: an undo can be undone too.
+  await page.getByRole('tab', { name: 'Changes' }).click()
+  const merge = '“Trip-Hop” became part of “Downtempo”'
+  await page.getByRole('button', { name: `Bring back: Undone: ${merge}` }).click()
+  await expect(page.getByRole('listitem').first()).toContainText(`Again: ${merge}`)
+  await page.getByRole('listitem').filter({ hasText: `Undone: ${merge}` }).getByRole('button', { name: 'Back to here' }).click()
+  await expect(page.getByText('Your genres are as they were then.')).toBeVisible()
+  await page.getByRole('tab', { name: 'Edit' }).click()
+  await page.getByRole('searchbox').first().fill('Trip')
+  await expect(genre('Trip-Hop')).toBeVisible()
+})
+
 test('activity: look for new music', async ({ page }) => {
   await page.goto('/#/jobs')
   await page.getByRole('button', { name: 'Look for new music' }).click()

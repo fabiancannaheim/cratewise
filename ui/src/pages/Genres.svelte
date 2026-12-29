@@ -13,6 +13,7 @@
   import GenrePicker from '../components/GenrePicker.svelte'
   import GenreOutline from '../components/GenreOutline.svelte'
   import GenreUnmapped from '../components/GenreUnmapped.svelte'
+  import GenreHistory from '../components/GenreHistory.svelte'
   import GenrePage from '../components/GenrePage.svelte'
   import { api, errorText } from '../lib/api'
   import { whenJobFinishes } from '../lib/jobs.svelte'
@@ -24,6 +25,7 @@
     { id: 'map', label: 'Map' },
     { id: 'tree', label: 'Edit' },
     { id: 'unmapped', label: 'Unknown names' },
+    { id: 'history', label: 'Changes' },
   ] as const
 
   let unmappedCount = $state<number | null>(null)
@@ -290,6 +292,8 @@
       </ChartCard>
     {:else if tab === 'tree'}
       <section class="edit"><GenreOutline {tree} /></section>
+    {:else if tab === 'history'}
+      <GenreHistory />
     {:else}
       <GenreUnmapped onchanged={counts} />
     {/if}

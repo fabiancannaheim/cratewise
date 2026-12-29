@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import genres
+from cratewise.core import genre_history, genres
 
 router = APIRouter(prefix="/api", tags=["genres"])
 
@@ -81,6 +81,15 @@ def _run(fn: Callable[[], Any]) -> Any:
         return fn()
 
 
+def _change(conn: sqlite3.Connection, fn: Callable[[], Any]) -> tuple[Any, int]:
+    """Runs a change of the tree. Also its number in the history, to undo it with; 0 if
+    nothing changed."""
+    before = genre_history.latest(conn)
+    out = _run(fn)
+    now = genre_history.latest(conn)
+    return out, now if now > before else 0
+
+
 @router.get("/genres")
 def genre_tree(conn: Conn) -> dict[str, Any]:
     return genres.tree_payload(conn)
@@ -88,8 +97,8 @@ def genre_tree(conn: Conn) -> dict[str, Any]:
 
 @router.post("/genres")
 def genre_create(body: Annotated[NewGenre, Body()], conn: Conn) -> dict[str, int]:
-    gid = _run(lambda: genres.create(conn, body.name, body.parents, body.aliases))
-    return {"id": gid}
+    gid, step = _change(conn, lambda: genres.create(conn, body.name, body.parents, body.aliases))
+    return {"id": gid, "step": step}
 
 
 @router.get("/genres/unmapped")
@@ -112,6 +121,22 @@ def genre_suggestion_groups(conn: Conn) -> list[dict[str, Any]]:
     return genres.suggestion_groups(conn)
 
 
+@router.get("/genres/history")
+def genre_steps(conn: Conn) -> list[dict[str, Any]]:
+    return genre_history.history(conn)
+
+
+@router.post("/genres/history/{number}/undo")
+def genre_undo(number: int, conn: Conn) -> dict[str, Any]:
+    return _run(lambda: genre_history.undo(conn, number))  # type: ignore[no-any-return]
+
+
+@router.post("/genres/history/{number}/return")
+def genre_return(number: int, conn: Conn) -> dict[str, Any]:
+    """The tree as it was right after this step; 0: before the first one."""
+    return _run(lambda: genre_history.back_to(conn, number))  # type: ignore[no-any-return]
+
+
 @router.get("/genres/{gid}/stats")
 def genre_stats(gid: int, conn: Conn, only: bool = False) -> dict[str, Any]:
     return _run(lambda: genres.genre_stats(conn, gid, only))  # type: ignore[no-any-return]
@@ -123,60 +148,56 @@ def genre_get(gid: int, conn: Conn) -> dict[str, Any]:
 
 
 @router.patch("/genres/{gid}")
-def genre_patch(gid: int, body: Annotated[GenreChange, Body()], conn: Conn) -> dict[str, bool]:
+def genre_patch(gid: int, body: Annotated[GenreChange, Body()], conn: Conn) -> dict[str, int]:
     hint: tuple[float, float] | bool | None = (
         None if body.clear_bpm_hint else body.bpm_hint if body.bpm_hint else False
     )
-    _run(
+    _, step = _change(
+        conn,
         lambda: genres.update(
             conn, gid, name=body.name, description=body.description, bpm_hint=hint
-        )
+        ),
     )
-    return {"ok": True}
+    return {"step": step}
 
 
 @router.delete("/genres/{gid}")
 def genre_delete(
     gid: int, conn: Conn, tracks: Annotated[Literal["up", "drop"], Query()] = "up"
-) -> dict[str, bool]:
-    _run(lambda: genres.delete(conn, gid, tracks))
-    return {"ok": True}
+) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genres.delete(conn, gid, tracks))[1]}
 
 
 @router.post("/genres/{gid}/merge")
-def genre_merge(gid: int, body: Annotated[Merge, Body()], conn: Conn) -> dict[str, bool]:
-    _run(lambda: genres.merge(conn, gid, body.into))
-    return {"ok": True}
+def genre_merge(gid: int, body: Annotated[Merge, Body()], conn: Conn) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genres.merge(conn, gid, body.into))[1]}
 
 
 @router.post("/genres/{gid}/parents/{parent}")
-def genre_add_parent(gid: int, parent: int, conn: Conn) -> dict[str, bool]:
-    _run(lambda: genres.add_parent(conn, gid, parent))
-    return {"ok": True}
+def genre_add_parent(gid: int, parent: int, conn: Conn) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genres.add_parent(conn, gid, parent))[1]}
 
 
 @router.delete("/genres/{gid}/parents/{parent}")
-def genre_remove_parent(gid: int, parent: int, conn: Conn) -> dict[str, bool]:
-    _run(lambda: genres.remove_parent(conn, gid, parent))
-    return {"ok": True}
+def genre_remove_parent(gid: int, parent: int, conn: Conn) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genres.remove_parent(conn, gid, parent))[1]}
 
 
 @router.post("/genres/{gid}/move")
-def genre_move(gid: int, body: Annotated[Move, Body()], conn: Conn) -> dict[str, bool]:
-    _run(lambda: genres.move(conn, gid, body.old_parent, body.new_parent))
-    return {"ok": True}
+def genre_move(gid: int, body: Annotated[Move, Body()], conn: Conn) -> dict[str, int]:
+    return {
+        "step": _change(conn, lambda: genres.move(conn, gid, body.old_parent, body.new_parent))[1]
+    }
 
 
 @router.post("/genres/{gid}/aliases")
-def genre_add_alias(gid: int, body: Annotated[Alias, Body()], conn: Conn) -> dict[str, bool]:
-    _run(lambda: genres.add_alias(conn, gid, body.alias))
-    return {"ok": True}
+def genre_add_alias(gid: int, body: Annotated[Alias, Body()], conn: Conn) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genres.add_alias(conn, gid, body.alias))[1]}
 
 
 @router.delete("/genres/{gid}/aliases")
-def genre_remove_alias(gid: int, conn: Conn, alias: str) -> dict[str, bool]:
-    _run(lambda: genres.remove_alias(conn, gid, alias))
-    return {"ok": True}
+def genre_remove_alias(gid: int, conn: Conn, alias: str) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genres.remove_alias(conn, gid, alias))[1]}
 
 
 @router.get("/genre-map")
@@ -186,8 +207,10 @@ def genre_map(conn: Conn) -> list[dict[str, Any]]:
 
 @router.post("/genre-map")
 def genre_map_set(body: Annotated[Mapping, Body()], conn: Conn) -> dict[str, int]:
-    n = _run(lambda: genres.set_mapping(conn, body.source, body.raw, body.targets, body.kind))
-    return {"changed": n}
+    n, step = _change(
+        conn, lambda: genres.set_mapping(conn, body.source, body.raw, body.targets, body.kind)
+    )
+    return {"changed": n, "step": step}
 
 
 @router.post("/genre-map/preview")
@@ -198,7 +221,8 @@ def genre_map_preview(body: Annotated[Mapping, Body()], conn: Conn) -> dict[str,
 
 @router.delete("/genre-map")
 def genre_map_delete(conn: Conn, raw: str, source: str = "tag") -> dict[str, int]:
-    return {"changed": _run(lambda: genres.remove_mapping(conn, source, raw))}
+    n, step = _change(conn, lambda: genres.remove_mapping(conn, source, raw))
+    return {"changed": n, "step": step}
 
 
 @router.get("/tracks/{track_id}/genres")

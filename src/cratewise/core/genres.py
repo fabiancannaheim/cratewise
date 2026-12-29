@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cratewise.core.genre_seed import TAG_MAP, TREE
+from cratewise.core.genre_steps import step
 from cratewise.db import transaction, utc_now
 
 USER = "user"
@@ -259,6 +260,11 @@ def _genre(conn: sqlite3.Connection, gid: int) -> sqlite3.Row:
     return r  # type: ignore[no-any-return]
 
 
+def _called(conn: sqlite3.Connection, *ids: int) -> list[str]:
+    """Names in quotes, for the history of the tree."""
+    return [f"“{_genre(conn, i)['name']}”" for i in ids]
+
+
 def _name_taken(conn: sqlite3.Connection, norm: str, except_id: int | None = None) -> str | None:
     r = conn.execute("SELECT id, name FROM genres WHERE name_norm = ?", (norm,)).fetchone()
     if r and r[0] != except_id:
@@ -286,7 +292,7 @@ def create(
     bpm_hint: tuple[float, float] | None = None,
 ) -> int:
     text = _clean_name(name)
-    with transaction(conn):
+    with step(conn, f"New genre “{text}”"):
         if problem := _name_taken(conn, normalize(text)):
             raise GenreError(problem)
         for p in parent_ids:
@@ -317,7 +323,10 @@ def update(
 ) -> None:
     """Rename (the old name becomes an alias, so old tags keep mapping), describe, set
     the tempo hint."""
-    with transaction(conn):
+    old = _called(conn, gid)[0]
+    renamed = name is not None and _clean_name(name) != _genre(conn, gid)["name"]
+    what = f"{old} is now called “{_clean_name(name or '')}”" if renamed else f"Details of {old}"
+    with step(conn, what):
         g = _genre(conn, gid)
         if name is not None:
             text = _clean_name(name)
@@ -350,7 +359,8 @@ def update(
 
 def add_parent(conn: sqlite3.Connection, child: int, parent: int) -> None:
     """Make `parent` a parent of `child`. Refused if it would make a loop (G2)."""
-    with transaction(conn):
+    a, b = _called(conn, child, parent)
+    with step(conn, f"{a} is also a kind of {b}"):
         _add_parent(conn, child, parent)
         _after_tree_change(conn)
 
@@ -374,7 +384,8 @@ def _add_parent(conn: sqlite3.Connection, child: int, parent: int) -> None:
 
 def remove_parent(conn: sqlite3.Connection, child: int, parent: int) -> None:
     """Allowed; without parents left the genre becomes a top-level genre."""
-    with transaction(conn):
+    a, b = _called(conn, child, parent)
+    with step(conn, f"{a} is no longer a kind of {b}"):
         conn.execute(
             "DELETE FROM genre_parents WHERE child_id = ? AND parent_id = ?", (child, parent)
         )
@@ -385,7 +396,9 @@ def move(
     conn: sqlite3.Connection, child: int, old_parent: int | None, new_parent: int | None
 ) -> None:
     """Remove one parent and add another as one step (drag and drop)."""
-    with transaction(conn):
+    a = _called(conn, child)[0]
+    to = _called(conn, new_parent)[0] if new_parent is not None else "the top"
+    with step(conn, f"{a} moved to {to}"):
         if old_parent is not None:
             conn.execute(
                 "DELETE FROM genre_parents WHERE child_id = ? AND parent_id = ?",
@@ -413,14 +426,16 @@ def _add_alias(conn: sqlite3.Connection, gid: int, alias: str) -> None:
 
 
 def add_alias(conn: sqlite3.Connection, gid: int, alias: str) -> None:
-    with transaction(conn):
+    a = _called(conn, gid)[0]
+    with step(conn, f"“{alias.strip()}” is another name for {a}"):
         _genre(conn, gid)
         _add_alias(conn, gid, alias)
         recompute(conn)
 
 
 def remove_alias(conn: sqlite3.Connection, gid: int, alias: str) -> None:
-    with transaction(conn):
+    a = _called(conn, gid)[0]
+    with step(conn, f"“{alias.strip()}” is no other name for {a} any more"):
         conn.execute(
             "DELETE FROM genre_aliases WHERE genre_id = ? AND alias_norm = ?",
             (gid, normalize(alias)),
@@ -454,7 +469,8 @@ def merge(conn: sqlite3.Connection, source: int, into: int) -> None:
     """A's tracks, aliases, mappings and children move to B; A's name becomes an alias."""
     if source == into:
         raise GenreError("A genre can't be merged into itself.")
-    with transaction(conn):
+    names = _called(conn, source, into)
+    with step(conn, f"{names[0]} became part of {names[1]}"):
         a, _b = _genre(conn, source), _genre(conn, into)
         t = load_tree(conn)
         _move_user_rows(conn, source, into)
@@ -482,6 +498,8 @@ def merge(conn: sqlite3.Connection, source: int, into: int) -> None:
                     "INSERT OR IGNORE INTO genre_parents (child_id, parent_id) VALUES (?, ?)",
                     (into, p),
                 )
+        for column in ("genre_id", "second_id"):  # what the yardstick's answers mean now
+            conn.execute(f"UPDATE yardstick SET {column} = ? WHERE {column} = ?", (into, source))
         conn.execute("DELETE FROM genres WHERE id = ?", (source,))
         _after_tree_change(conn)
 
@@ -492,7 +510,8 @@ def delete(conn: sqlite3.Connection, gid: int, tracks: str = "up") -> None:
     it go, so those names show up as unmapped again."""
     if tracks not in ("up", "drop"):
         raise GenreError("tracks must be 'up' or 'drop'")
-    with transaction(conn):
+    a = _called(conn, gid)[0]
+    with step(conn, f"Deleted {a}"):
         _genre(conn, gid)
         t = load_tree(conn)
         parents = t.parents.get(gid, set())
@@ -587,7 +606,12 @@ def set_mapping(
     if kind == "genre" and not targets:
         raise GenreError("Pick at least one genre.")
     now = utc_now()
-    with transaction(conn):
+    to = (
+        ", ".join(_called(conn, *targets))
+        if kind == "genre"
+        else {"ignore": "nothing"}.get(kind, "a label")
+    )
+    with step(conn, f"“{raw.strip()}” ({source}) means {to}"):
         for g in targets:
             _genre(conn, g)
         conn.execute("DELETE FROM genre_map WHERE source = ? AND raw_norm = ?", (source, norm))
@@ -607,7 +631,7 @@ def set_mapping(
 
 
 def remove_mapping(conn: sqlite3.Connection, source: str, raw: str) -> int:
-    with transaction(conn):
+    with step(conn, f"“{raw.strip()}” ({source}) has no meaning of its own any more"):
         conn.execute(
             "DELETE FROM genre_map WHERE source = ? AND raw_norm = ?", (source, normalize(raw))
         )

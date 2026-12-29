@@ -371,3 +371,6 @@ deletes it).
 
 ## The yardstick (0036, D-115)
 `yardstick`: one row per question (song in `kept_songs`, place in the order, `why`: random, rare or again) with the answer in the user's words. Read only by `core/yardstick.py` and the answers file; never by anything that learns.
+
+## Changes to the genres (0037, D-116)
+`genre_steps`: one row per change of the tree or of what names mean, with the rows before and after (`changes`) and the steps it marked as undone (`flags`). Written by `core/genre_steps.step`, read by `core/genre_history.py`.

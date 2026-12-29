@@ -57,6 +57,7 @@ export const PAGES = {
   genretree: { hash: 'genres?tab=tree' },
   genre: { hash: 'genres?g=2' },
   unmapped: { hash: 'genres?tab=unmapped' },
+  genrechanges: { hash: 'genres?tab=history' },
   duplicates: { hash: 'duplicates' },
   issues: { hash: 'issues' },
   review: { hash: 'review' },
