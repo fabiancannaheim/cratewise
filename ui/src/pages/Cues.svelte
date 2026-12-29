@@ -47,6 +47,8 @@
 
   // ------------------------------------------------------------------ loading
 
+  /** Left: a song that arrives now must not go into the player any more, it plays for the next page. */
+  let left = false
   async function open(id: number) {
     error = null
     song = null
@@ -56,13 +58,13 @@
     past = []
     try {
       const [t, c] = await Promise.all([api.get<TrackDetail>(`/api/tracks/${id}`), api.get<{ cues: Cue[] }>(`/api/tracks/${id}/cues`)])
-      if (id !== of) return
+      if (left || id !== of) return
       song = t
       cues = c.cues
       server = { cues: c.cues, failed: 0 }
       loadSong(t as unknown as Playing)
       const d = await loadBeats(id)
-      if (id !== of) return
+      if (left || id !== of) return
       data = d
       snap = d.sure
     } catch (e) {
@@ -78,7 +80,10 @@
     ui.deck = of
     return () => (ui.deck = null)
   })
-  onMount(() => () => pause())
+  onMount(() => () => {
+    left = true
+    pause()
+  })
 
   // ------------------------------------------------------------------ saving and undo
 

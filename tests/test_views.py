@@ -8,10 +8,11 @@ from typing import Any
 
 import numpy as np
 import pytest
+from fastapi.testclient import TestClient
 
 from cratewise.core import genres, sound_map, views
 from cratewise.db import transaction
-from tests.test_genres import add, conn, gid, music  # noqa: F401 (fixtures)
+from tests.test_genres import add, client, conn, gid, music  # noqa: F401 (fixtures)
 
 OLD, NEW = "2026-01-10T12:00:00+00:00", "2026-06-10T12:00:00+00:00"
 
@@ -105,3 +106,14 @@ def test_a_later_answer_is_not_undone(conn: sqlite3.Connection, songs: list[int]
     with pytest.raises(views.ViewError, match="stays"):
         views.undo(conn, number)
     assert answer(conn, a, "Techno") == "accepted"
+
+
+def test_api(client: tuple[TestClient, int]) -> None:  # noqa: F811
+    api, _ = client
+    assert api.get("/api/views").json() == {"questions": []}
+    said = {"genre_id": 1, "yes": 1, "no": 2, "said": "both"}
+    head = {"X-Cratewise": "1"}
+    r = api.post("/api/views", json=said, headers=head)
+    assert r.status_code == 409 and "no longer" in r.json()["detail"]
+    assert api.post("/api/views", json={**said, "said": "x"}, headers=head).status_code == 422
+    assert api.delete("/api/views/7", headers=head).status_code == 409
