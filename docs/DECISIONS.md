@@ -1831,3 +1831,4 @@ Context: step G4. The user should judge the feel of the games before the others 
 - **Two looks to choose from:** *Cards* (side by side) and *Field* (overlapping circles: inside means yes, near the rim borderline, in the overlap both). One of them goes once the user has chosen.
 - The sound comes from today's model. If G2 finds a better one, only `embeddings` changes.
 - Not yet: the answers of games in the answers file, looking for hidden groups, "Something's off" buttons.
+- The yardstick (D-115) now takes a third of the songs at most (but at least 30). In a small library it took every song, and nothing was left to learn from or to play with.

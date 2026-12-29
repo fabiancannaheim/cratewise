@@ -37,11 +37,16 @@ def test_every_song_once_and_a_few_again_later(conn: sqlite3.Connection) -> None
     rows = draw(conn)
     first = {r["song_id"]: r["place"] for r in rows if r["why"] != "again"}
     again = [r for r in rows if r["why"] == "again"]
-    assert len(first) == 60 and len(again) == 6
-    assert sum(r["why"] == "random" for r in rows) == 42
-    assert all(r["place"] - first[r["song_id"]] >= 20 for r in again)
+    assert len(first) == 30 and len(again) == 3  # half of 60 songs: 30 is the least that measures
+    assert sum(r["why"] == "random" for r in rows) == 21
+    assert all(r["place"] - first[r["song_id"]] >= 10 for r in again)
     with pytest.raises(yardstick.YardstickError, match="already"):
         yardstick.begin(conn)
+
+
+def test_a_small_library_keeps_most_songs_out_of_it() -> None:
+    got = yardstick._draw([(i, (1,)) for i in range(150)], random.Random(3))
+    assert len({t for t, _ in got}) == 50
 
 
 def test_large_library_draws_200_and_brings_up_rare_genres() -> None:
@@ -87,8 +92,8 @@ def test_answers_undo_and_result(conn: sqlite3.Connection) -> None:
     while (q := yardstick.ask(conn))["song"]:
         odd = q["song"]["id"] % 2
         yardstick.answer(conn, q["song"]["entry"], "clear" if odd else "borderline", "Foggy stuff")
-    assert q["result"]["again"] == {"same": 6, "near": 0, "of": 6}
-    assert q["result"]["genres"] == [{"name": "Foggy stuff", "songs": 60}]
+    assert q["result"]["again"] == {"same": 3, "near": 0, "of": 3}
+    assert q["result"]["genres"] == [{"name": "Foggy stuff", "songs": 30}]
     # Not one of them became a genre of the song.
     assert not conn.execute("SELECT 1 FROM track_genres WHERE source = 'user'").fetchone()
 

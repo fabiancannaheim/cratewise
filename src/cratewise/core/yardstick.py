@@ -21,6 +21,7 @@ from cratewise.core.matching import fold
 from cratewise.db import transaction, utc_now
 
 SIZE = 200
+SHARE = 3  # never more than one song in so many: the rest is there to learn from and play with
 BLIND = 0.7  # share drawn blindly
 AGAIN = 0.1  # so many come back
 GAP = 60  # songs in between, at least
@@ -64,7 +65,7 @@ def _candidates(conn: sqlite3.Connection) -> list[tuple[int, tuple[int, ...]]]:
 
 
 def _draw(songs: list[tuple[int, tuple[int, ...]]], rng: random.Random) -> list[tuple[int, str]]:
-    size = min(SIZE, len(songs))
+    size = min(SIZE, max(FEWEST, len(songs) // SHARE), len(songs))
     songs = rng.sample(songs, len(songs))
     blind, rest = songs[: round(size * BLIND)], songs[round(size * BLIND) :]
     chosen = [(t, "random") for t, _ in blind]
