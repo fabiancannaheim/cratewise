@@ -62,7 +62,7 @@ def anatomy(conn: sqlite3.Connection, query: TrackQuery) -> dict[str, Any]:
     """`dims`: the attributes that are known, each with where the middle one of the matching songs
     stands in the whole library (`at`, 0.5 = like the library) and where its lowest and highest
     tenth begin. `ties`: [attribute, attribute, how strongly they go together]."""
-    every = list(dimensions.ALL.values())
+    every = dimensions.every(conn)
     where, args = build_where(query)
     cur = conn.cursor()
     cur.row_factory = None

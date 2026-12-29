@@ -84,10 +84,22 @@ DIMENSION_SQL: dict[str, str] = {
             "warmth", "presence", "air", "noise", "punch", "width", "change",
             "filter", "drop_jump", "without_bass", "peak_at",
             "syncope", "loop", "gate", "kick_weight", "height", "pitched", "riser",
-            "break_level", "loudness_range", "peak_time",
+            "break_level", "loudness_range",
         )
     },
 }  # fmt: skip
+_EAR_RE = re.compile(r"^(?:peak_time|ear_([a-z]+[0-9]*))\Z")
+
+
+def dimension_sql(key: str) -> str | None:
+    """Also for what was learned from the user's ear (core/ear.py): "ear_dark", "peak_time"."""
+    if own := _EAR_RE.match(key):  # nothing but letters and digits gets into the SQL
+        return (
+            "(SELECT e.place FROM track_ears e"
+            f" WHERE e.scale = '{own[1] or 'peak'}' AND e.track_id = t.id)"
+        )
+    return DIMENSION_SQL.get(key)
+
 
 ALL_KEYS = tuple(f"{n}{letter}" for n in range(1, 13) for letter in "AB")
 _CAMELOT_RE = re.compile(r"^(1[0-2]|[1-9])[AB]$")
@@ -262,7 +274,7 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
         x0, y0, x1, y1 = query.sound_box
         args += [x0, x1, y0, y1]
     for key, lo, hi in query.dims:
-        sql = DIMENSION_SQL[key]
+        sql = _measure(key, inside=True)
         # Half a thousandth of tolerance: 0.1 * 3 isn't quite 0.3.
         ends = [(f"{sql} >= ?", lo), (f"{sql} < ?", hi)]
         tests = [f"{sql} IS NOT NULL", *(test for test, v in ends if v is not None)]
@@ -279,9 +291,10 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     return (" WHERE " + " AND ".join(where)) if where else "", args
 
 
-def _measure(name: str) -> str:
-    sql = DIMENSION_SQL.get(name)
-    if sql is None or name.startswith("sound_"):
+def _measure(name: str, inside: bool = False) -> str:
+    """`inside`: for a filter, where the sound map's two directions make sense too."""
+    sql = dimension_sql(name)
+    if sql is None or (name.startswith("sound_") and not inside):
         raise QueryError(f"There is no '{name}' to measure songs by.")
     return sql
 

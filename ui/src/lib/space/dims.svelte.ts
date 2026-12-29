@@ -9,7 +9,7 @@ export type Dim = {
   name: string
   low: string
   high: string
-  group: 'facts' | 'feel' | 'sound' | 'groove' | 'bass' | 'course'
+  group: 'ear' | 'facts' | 'feel' | 'sound' | 'groove' | 'bass' | 'course'
   unit: string
   /** A place in the own library (0-1), not a number of its own. */
   place: boolean
@@ -36,7 +36,7 @@ export function loadDims(fresh = false): Promise<void> {
   return asked
 }
 /** The groups in the order they are shown, with their names. */
-export const GROUPS: Record<Dim['group'], string> = { facts: 'Facts', feel: 'How it feels', sound: 'How it sounds', groove: 'Groove', bass: 'Bass', course: 'Course of the song' }
+export const GROUPS: Record<Dim['group'], string> = { ear: 'Your ear', facts: 'Facts', feel: 'How it feels', sound: 'How it sounds', groove: 'Groove', bass: 'Bass', course: 'Course of the song' }
 
 const MAP: Dim = { key: 'sound_x', name: 'Sound', low: '', high: '', group: 'sound', unit: '', place: true, models: true, step: 0.05, known: 0 }
 export const dim = (key: string): Dim => dims.all.find((d) => d.key === key) ?? { ...MAP, key }

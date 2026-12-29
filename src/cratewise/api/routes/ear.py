@@ -1,4 +1,4 @@
-"""Which of two songs is more ...? The user's answers, and what they teach (D-108)."""
+"""Which of two songs is more ...? The user's answers, and what they teach (D-108, D-111)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
 from cratewise.core import ear
@@ -37,6 +37,32 @@ class Answer(BaseModel):
 class Use(BaseModel):
     model_config = ConfigDict(extra="forbid")
     on: bool
+
+
+class Own(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(max_length=200)
+    low: str = Field(default="", max_length=200)
+    high: str = Field(default="", max_length=200)
+
+
+@router.get("")
+def overview(conn: Conn) -> list[dict[str, Any]]:
+    """Everything the ear can teach, and how far each is."""
+    return ear.overview(conn)
+
+
+@router.post("", status_code=201)
+def add(body: Annotated[Own, Body()], conn: Conn) -> dict[str, str]:
+    with _errors():
+        return {"key": ear.add(conn, body.name, body.low, body.high)}
+
+
+@router.delete("/{scale}")
+def remove(scale: str, conn: Conn) -> dict[str, str]:
+    with _errors():
+        ear.remove(conn, scale)
+    return {"key": scale}
 
 
 @router.get("/{scale}")

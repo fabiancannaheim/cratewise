@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from cratewise.core import traits
-from cratewise.core.tracks import DIMENSION_SQL, QueryError, TrackQuery, build_where
+from cratewise.core.tracks import QueryError, TrackQuery, build_where, dimension_sql
 
 OUTLIERS = 0.01  # so many songs may lie beyond each end of an axis
 MOST_STEPS = 90
@@ -35,7 +35,9 @@ class Dimension:
 
     @property
     def sql(self) -> str:
-        return DIMENSION_SQL[self.key]
+        sql = dimension_sql(self.key)
+        assert sql is not None, self.key
+        return sql
 
 
 ALL: dict[str, Dimension] = {
@@ -54,7 +56,7 @@ ALL: dict[str, Dimension] = {
         *(
             Dimension(t.key, t.name, t.low, t.high, group, 0.05, models=t.models)
             for group, some in (
-                ("feel", (*traits.OWN, *traits.FEEL)),
+                ("feel", traits.FEEL),
                 ("sound", (*traits.SOUND, *traits.TONES)),
                 ("groove", traits.GROOVE),
                 ("bass", traits.BASS),
@@ -81,9 +83,23 @@ _OWN: dict[str, dict[str, Any]] = {
 
 def get(key: str) -> Dimension:
     found = ALL.get(key) or _MAP.get(key)
+    if found is None and dimension_sql(key):  # learned from the user's ear
+        return Dimension(key, "Your ear", "", "", "ear", 0.05)
     if found is None:
         raise QueryError(f"There is no '{key}' to measure songs by.")
     return found
+
+
+def every(conn: sqlite3.Connection) -> list[Dimension]:
+    """All there are, with those the user taught Cratewise (first: they are about their own ear)."""
+    from cratewise.core import ear
+
+    taught = [
+        Dimension(s.dim, s.shown, s.low, s.high, "ear", 0.05)
+        for s in ear.scales(conn)
+        if ear.in_use(conn, s.key)
+    ]
+    return [*taught, *ALL.values()]
 
 
 def without(query: TrackQuery, *keys: str) -> TrackQuery:
@@ -135,7 +151,7 @@ def axis(conn: sqlite3.Connection, d: Dimension) -> Axis:
 
 def known(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """What there is to choose from, and in how many songs it is known."""
-    dims = list(ALL.values())
+    dims = every(conn)
     row = conn.execute(
         f"SELECT count(*), {', '.join(f'count({d.sql})' for d in dims)} FROM tracks t"
         " LEFT JOIN track_traits x ON x.track_id = t.id WHERE t.status = 'present'"
@@ -163,17 +179,21 @@ def land(conn: sqlite3.Connection, query: TrackQuery, x: str, y: str) -> dict[st
     ax, ay = axis(conn, dx), axis(conn, dy)
     where, args = build_where(without(query, x, y))
 
-    def step(d: Dimension, a: Axis) -> str:
+    def step(value: str, a: Axis) -> str:
         # A value on the border belongs to the upper step, as in the filter (0.3 / 0.1 = 2.999).
-        return f"min({a.steps - 1}, max(0, CAST(({d.sql} - {a.lo}) / {a.step} + 1e-6 AS INTEGER)))"
+        return f"min({a.steps - 1}, max(0, CAST(({value} - {a.lo}) / {a.step} + 1e-6 AS INTEGER)))"
 
+    source, start = f"tracks t{_join(dx, dy)}{where}", ""
+    vx, vy, names = dx.sql, dy.sql, "t.genre_names"
+    if "ear" in (dx.group, dy.group):  # looked up in a table of their own: once, not three times
+        start = f"WITH v AS MATERIALIZED (SELECT {vx} AS x, {vy} AS y, {names} AS g FROM {source}) "
+        source, vx, vy, names = "v", "x", "y", "g"
     cur = conn.cursor()
     cur.row_factory = None
     rows = cur.execute(
-        f"SELECT CASE WHEN {dx.sql} IS NULL OR {dy.sql} IS NULL THEN -1 ELSE {step(dx, ax)} END,"
-        f" CASE WHEN {dy.sql} IS NULL THEN -1 ELSE {step(dy, ay)} END,"
-        " t.genre_names, count(*)"
-        f" FROM tracks t{_join(dx, dy)}{where} GROUP BY 1, 2, 3",
+        f"{start}SELECT CASE WHEN {vx} IS NULL OR {vy} IS NULL THEN -1 ELSE {step(vx, ax)} END,"
+        f" CASE WHEN {vy} IS NULL THEN -1 ELSE {step(vy, ay)} END, {names}, count(*)"
+        f" FROM {source} GROUP BY 1, 2, 3",
         args,
     ).fetchall()
     genres: dict[str, int] = {"": 0}

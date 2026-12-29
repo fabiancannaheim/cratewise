@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Your ear (D-108): two songs, one question. What the answers say about Cratewise's guesses, and a
+  // Your ear (D-108, D-111): first what to teach, then two songs, one question. What the answers say about Cratewise's guesses, and a
   // scale learned from them. No tempo or energy is shown with the songs: they would answer for the user.
   import { ArrowLeft, Equal, Undo2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
@@ -12,6 +12,7 @@
   import { toast } from '../lib/toast.svelte'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
   import Artwork from '../components/Artwork.svelte'
+  import EarStart from '../components/EarStart.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import Loading from '../components/Loading.svelte'
   import PlayCover from '../components/PlayCover.svelte'
@@ -20,7 +21,8 @@
 
   type Song = Playing & { title: string; start_s: number }
   type Side = 'left' | 'right'
-  type Asked = { answers: number; enough: number; pair: Song[] | null }
+  type About = { key: string; name: string; question: string; low: string; high: string; dim: string; shown: string; own: boolean }
+  type Asked = { about: About; answers: number; enough: number; pair: Song[] | null }
   type Share = { right: number; of: number } | null
   type Result = {
     answers: number; same: number; clear: number; enough: number; used: boolean; ready: boolean
@@ -29,7 +31,9 @@
     because: { key: string; r: number }[]
     high: Song[]; low: Song[]
   }
-  const URL = '/api/ear/peak'
+  let { scale }: { /** Empty: choose one first. */ scale: string } = $props()
+  const URL = $derived(`/api/ear/${scale}`)
+  const FIRST = 30
   const STEADY = 100 // from so many answers the numbers hardly move
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   void loadDims()
@@ -57,11 +61,12 @@
     }
   }
   onMount(() => {
-    void load()
+    if (scale) void load()
     return () => (ui.deck = null)
   })
 
   const pair = $derived(asked?.pair ?? null)
+  const about = $derived(asked?.about ?? null)
   const here = (s: Song) => player.track?.id === s.id
   // The waveforms on this page are the player: no second one below.
   $effect(() => {
@@ -106,7 +111,7 @@
       await api.put(`${URL}/use`, { on })
       if (result) result = { ...result, used: on }
       void loadDims(true)
-      toast(on ? '“Your peak time” is now an attribute of every song.' : '“Your peak time” is gone again. Your answers are kept.')
+      toast(on ? `“${about?.shown}” is now an attribute of every song.` : `“${about?.shown}” is gone again. Your answers are kept.`)
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     } finally {
@@ -153,36 +158,39 @@
   )
   const verdict = $derived.by(() => {
     if (!result?.ready) return ''
+    if (hears && !result.today) return 'It’s getting to know your ear'
     if (!hears) return 'It doesn’t hear what you hear yet'
     if (result.better === 'yes') return 'It knows your ear better than the guess today'
     if (result.better === 'no') return 'The guess today still knows your ear better'
     return result.better === 'maybe' ? 'Not clearly better than the guess today' : 'It’s getting to know your ear'
   })
-  const top = $derived(limitChange(new URLSearchParams(), 'peak_time', [0.9, Infinity]))
+  const top = $derived(limitChange(new URLSearchParams(), about?.dim ?? '', [0.9, Infinity]))
 </script>
 
 <svelte:window onkeydowncapture={keydown} />
 
 <div class="ear">
   <header>
-    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => window.history.back()}><ArrowLeft size={18} /></button>
-    {#if pair}<span class="name">Your ear</span>{:else}<h1 class="name">Your ear</h1>{/if}
+    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (scale ? navigate('ear') : window.history.back())}><ArrowLeft size={18} /></button>
+    {#if pair || !scale}<span class="name">Your ear{#if about}: {about.name}{/if}</span>{:else}<h1 class="name">Your ear{#if about}: {about.name}{/if}</h1>{/if}
     {#if asked?.pair}
       <div class="bar" role="progressbar" aria-label="Answers" aria-valuemin={0} aria-valuemax={Math.max(goal, asked.answers)} aria-valuenow={asked.answers}><i style:width="{Math.min(100, (100 * asked.answers) / goal)}%"></i></div>
       <span class="num muted">{left <= 0 ? `${asked.answers} answers` : goal === STEADY ? `${left} more until it’s steady` : `${left} more until the first result`}</span>
     {/if}
   </header>
 
-  {#if error}
+  {#if !scale}
+    <EarStart first={FIRST} steady={STEADY} />
+  {:else if error}
     <Loading {error} onretry={load} />
-  {:else if !asked}
+  {:else if !asked || !about}
     <Loading />
   {:else if !pair}
     <EmptyState title="Not enough songs yet" text="This needs at least 20 analyzed songs in your library.">
       <a class="button" href="#/jobs">Go to Activity</a>
     </EmptyState>
   {:else}
-    <h1 class="ask">Which one is more peak time?</h1>
+    <h1 class="ask">{about.question}</h1>
     <div class="pair">
       {#each pair as s, i (s.id)}
         {@const side = (['left', 'right'] as const)[i]}
@@ -219,26 +227,26 @@
             {/each}
           </ul>
           {#if result.clear < STEADY}<p class="muted">With {result.clear} clear answers this can still move a lot. From about {STEADY} it is steadier.</p>
-          {:else if !hears}<p class="muted">What peak time means to you can’t be told from what Cratewise knows about your songs.</p>{/if}
+          {:else if !hears}<p class="muted">What “{about.name}” means to you can’t be told from what Cratewise knows about your songs.</p>{/if}
           <div class="use">
             {#if result.used}
-              <button class="primary" onclick={() => navigate('library', { dims: top.dims! })}>Your most peak-time songs in the Library</button>
+              <button class="primary" onclick={() => navigate('library', { dims: top.dims! })}>Show the top tenth in the Library</button>
               <button disabled={busy} onclick={() => use(false)}>Stop using it</button>
             {:else if hears}
               <button class="primary" disabled={busy} onclick={() => use(true)}>Use it for all my songs</button>
-              <span class="muted">Adds “Your peak time” to filters and pictures. The labels stay as they are.</span>
+              <span class="muted">Adds “{about.shown}” to filters, columns and pictures. Nothing else changes.</span>
             {/if}
           </div>
         </div>
         {#if hears}<div>
           {#if result.because.length}
-            <h2>Peak time, to you, means</h2>
+            <h2>“{about.name}”, to you, means</h2>
             <ul class="why">
               {#each result.because as w (w.key)}<li><b>{dim(w.key).name}:</b> {w.r > 0 ? dim(w.key).high : dim(w.key).low}<span class="muted">, {Math.abs(w.r) > 0.6 ? 'strongly' : Math.abs(w.r) > 0.4 ? 'clearly' : 'a little'}</span></li>{/each}
             </ul>
           {/if}
-          {#each [['Most peak time', result.high], ['Most warm-up', result.low]] as [name, songs] (name)}
-            <h3>{name}</h3>
+          {#each [[about.high, result.high], [about.low, result.low]] as [name, songs], i (i)}
+            <h3><span class="muted">{i ? 'Least' : 'Most'}:</span> {name}</h3>
             <div class="covers">
               {#each songs as Song[] as s (s.id)}<PlayCover trackId={s.id} seed={s.artist} size={56} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />{/each}
             </div>
@@ -247,8 +255,8 @@
       </section>
     {:else}
       <p class="how">
-        Go by feel: which one would you rather play when the floor is full? After {asked.enough} answers you see how often Cratewise’s guess agrees with you, and whether it can learn from you.
-        Now and then a pair comes back, to see how steady the answer itself is. <a href={href('review')}>Other questions</a>
+        Go by feel, not by what the song is called. After {asked.enough} answers you see whether Cratewise can learn it from you{#if !about.own}, and how often its guess today agrees with you{/if}.
+        Now and then a pair comes back, to see how steady the answer itself is. <a href={href('ear')}>Teach something else</a>
       </p>
     {/if}
   {/if}

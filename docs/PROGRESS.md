@@ -474,3 +474,4 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
   Then: what happens to the guessed set role, and which question comes next.
 - 2026-12-29: sharing the landscape (D-109, branch `feat/share-picture`): one page for any browser and images, from the Overview. Waits for USER_TESTS 59 and QUESTIONS 26 (a link instead of a file).
 - 2026-12-29: the comparison page merged (PR #55). Attributes as columns and to sort by (D-110, branch `feat/sort-attributes`). USER_TESTS 60.
+- 2026-12-29: "Your ear" for every guessed attribute and for questions of the user's own (D-111, branch `feat/ear-any`). USER_TESTS 61.

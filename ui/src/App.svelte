@@ -125,7 +125,7 @@
     {:else if route.page === 'cues'}
       <Cues />
     {:else if route.page === 'ear'}
-      <Ear />
+      {#key route.params.get('for')}<Ear scale={route.params.get('for') ?? ''} />{/key}
     {:else if route.page === 'anatomy'}
       <Anatomy />
     {:else if route.page === 'flight'}

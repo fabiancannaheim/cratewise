@@ -1,4 +1,4 @@
-"""Learn from the user's ear (D-108): which of two songs is more peak time?
+"""Learn from the user's ear (D-108, D-111): which of two songs is darker, more peak time, ...?
 
 Comparing two songs is easier and steadier than giving marks. From the answers comes a scale for
 the whole library: every song gets a number so that the chosen one of a pair lies higher
@@ -17,6 +17,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from cratewise.core import traits
+from cratewise.core.matching import fold
 from cratewise.db import transaction, utc_now
 
 if TYPE_CHECKING:  # NumPy takes long to load, and isn't needed to start the program
@@ -43,18 +45,111 @@ class EarError(ValueError):
 @dataclass(frozen=True)
 class Scale:
     key: str
-    trait: str  # its column in track_traits
-    low: str  # the built-in label at either end, to compare with today's guess
+    name: str
+    question: str
+    low: str  # the words at both ends
     high: str
+    trait: str | None = None  # the attribute that guesses the same today
+    rules: tuple[str, str] | None = None  # or the two labels, low and high
+    own: bool = False
+
+    @property
+    def dim(self) -> str:
+        """Its name among everything songs are measured by."""
+        return "peak_time" if self.key == "peak" else f"ear_{self.key}"
+
+    @property
+    def shown(self) -> str:
+        if self.own:
+            return self.name
+        return "Your peak time" if self.key == "peak" else f"{self.name}, by your ear"
 
 
-SCALES = {"peak": Scale("peak", "peak_time", "role:warm up", "role:peak")}
+_PEAK = Scale(
+    "peak", "Peak time", "Which one is more peak time?", "warm-up", "peak time",
+    rules=("role:warm up", "role:peak"),
+)  # fmt: skip
+# What the sound models only guess. Measured things (tempo, swing, the kick) need no ear.
+_ASK = {
+    "danceability": "is more danceable", "valence": "is more cheerful",
+    "arousal": "is more exciting",
+    "party": "fits a party better", "happy": "is happier", "sad": "is sadder",
+    "relaxed": "is more relaxed", "aggressive": "is more aggressive", "dark": "is darker",
+    "dreamy": "is dreamier", "emotional": "is more emotional", "groovy": "is groovier",
+}  # fmt: skip
+SCALES = {
+    _PEAK.key: _PEAK,
+    **{
+        t.key: Scale(t.key, t.name, f"Which one {_ASK[t.key]}?", t.low, t.high, trait=t.key)
+        for t in traits.FEEL
+    },
+}
+MOST_OWN = 30
+MOST_NAME, MOST_WORD = 40, 24
 
 
-def _scale(key: str) -> Scale:
-    if key not in SCALES:
+def _own(row: sqlite3.Row) -> Scale:
+    ask = f"Which one is more “{row['high']}”?"
+    return Scale(row["key"], row["name"], ask, row["low"], row["high"], own=True)
+
+
+def scales(conn: sqlite3.Connection) -> list[Scale]:
+    """Everything that can be asked: the user's own first."""
+    own = conn.execute("SELECT * FROM ear_scales ORDER BY created_at, key")
+    return [*map(_own, own), *SCALES.values()]
+
+
+def _scale(conn: sqlite3.Connection, key: str) -> Scale:
+    if key in SCALES:
+        return SCALES[key]
+    row = conn.execute("SELECT * FROM ear_scales WHERE key = ?", (key,)).fetchone()
+    if row is None:
         raise LookupError("There is no such question.")
-    return SCALES[key]
+    return _own(row)
+
+
+def overview(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    counts = dict(conn.execute("SELECT scale, COUNT(*) FROM comparisons GROUP BY scale").fetchall())
+    return [
+        {
+            "key": s.key, "name": s.name, "low": s.low, "high": s.high, "own": s.own,
+            "answers": counts.get(s.key, 0), "used": in_use(conn, s.key),
+        }
+        for s in scales(conn)
+    ]  # fmt: skip
+
+
+def _word(text: str, most: int, otherwise: str = "") -> str:
+    return " ".join(text.split())[:most].strip() or otherwise
+
+
+def add(conn: sqlite3.Connection, name: str, low: str = "", high: str = "") -> str:
+    """A question of the user's own. Without words for its ends, the name says it."""
+    name = _word(name, MOST_NAME)
+    if not name:
+        raise EarError("It needs a name.")
+    have = scales(conn)
+    if fold(name) in {fold(s.name) for s in have}:
+        raise EarError(f"There is already “{name}”.")
+    own = [int(s.key[3:]) for s in have if s.own]
+    if len(own) >= MOST_OWN:
+        raise EarError(f"More than {MOST_OWN} of your own aren't possible. Delete one first.")
+    key = f"own{max(own, default=0) + 1}"
+    ends = (_word(low, MOST_WORD, "not at all"), _word(high, MOST_WORD, _word(name, MOST_WORD)))
+    with transaction(conn):
+        conn.execute("INSERT INTO ear_scales VALUES (?, ?, ?, ?, ?)", (key, name, *ends, utc_now()))
+    return key
+
+
+def remove(conn: sqlite3.Connection, key: str) -> None:
+    """One of the user's own, with its answers."""
+    if not _scale(conn, key).own:
+        raise EarError("Only questions of your own can be deleted.")
+    with transaction(conn):
+        for table in ("comparisons", "track_ears"):
+            conn.execute(f"DELETE FROM {table} WHERE scale = ?", (key,))
+        conn.execute("DELETE FROM settings WHERE key = ?", (_setting(key),))
+        conn.execute("DELETE FROM ear_scales WHERE key = ?", (key,))
 
 
 # ------------------------------------------------------------------------ questions
@@ -100,13 +195,15 @@ def ask(conn: sqlite3.Connection, key: str, rng: random.Random | None = None) ->
     """How far the user is, and the next two songs."""
     from cratewise.core.sound_map import song_names
 
-    scale = _scale(key)
+    scale = _scale(conn, key)
     rng = rng or random.Random()
     rows = conn.execute(
         "SELECT left_id, right_id, answer, again FROM comparisons WHERE scale = ? ORDER BY id",
         (scale.key,),
     ).fetchall()
-    out: dict[str, Any] = {"answers": len(rows), "enough": ENOUGH, "pair": None}
+    about = {"key": key, "name": scale.name, "question": scale.question, "own": scale.own}
+    about |= {"low": scale.low, "high": scale.high, "dim": scale.dim, "shown": scale.shown}
+    out: dict[str, Any] = {"answers": len(rows), "enough": ENOUGH, "about": about, "pair": None}
     few = conn.execute(
         f"SELECT count(*) FROM (SELECT 1 FROM tracks WHERE {_FIT} LIMIT {FEWEST_SONGS})",
         (SHORT_S, LONG_S),
@@ -173,7 +270,7 @@ def _main_part(extra: str | None, duration: float | None) -> float:
 
 
 def answer(conn: sqlite3.Connection, key: str, left: int, right: int, said: str) -> int:
-    scale = _scale(key)
+    scale = _scale(conn, key)
     if left == right or said not in ("left", "right", "same"):
         raise EarError("That is no answer to this question.")
     with transaction(conn):
@@ -193,12 +290,12 @@ def answer(conn: sqlite3.Connection, key: str, left: int, right: int, said: str)
     done = int(cur.lastrowid or 0)
     count = conn.execute("SELECT COUNT(*) FROM comparisons WHERE scale = ?", (scale.key,))
     if in_use(conn, key) and count.fetchone()[0] % AGAIN_EVERY == 0:
-        update(conn)
+        update(conn, [scale])
     return done
 
 
 def take_back(conn: sqlite3.Connection, key: str, answer_id: int) -> None:
-    scale = _scale(key)
+    scale = _scale(conn, key)
     with transaction(conn):
         gone = conn.execute(
             "DELETE FROM comparisons WHERE id = ? AND scale = ?", (answer_id, scale.key)
@@ -210,22 +307,19 @@ def take_back(conn: sqlite3.Connection, key: str, answer_id: int) -> None:
 # ------------------------------------------------------------------------ learning
 
 
-def _features(
-    conn: sqlite3.Connection, scale: Scale
-) -> tuple[NDArray[np.int64], Floats, list[str], Floats, Floats]:
+def _features(conn: sqlite3.Connection) -> tuple[NDArray[np.int64], Floats, list[str], Floats]:
     """(song ids, what is known about each around 0, names of the first columns, those columns
-    as they are: 0-1, NaN if unknown, today's built-in guess)."""
+    as they are: 0-1, NaN if unknown)."""
     import numpy as np
 
-    from cratewise.core import traits
     from cratewise.core.anatomy import places
     from cratewise.core.sound_map import embeddings
 
-    keys = ["bpm", "energy", *traits.MEASURED]
+    keys = ["bpm", "energy", *traits.KEYS]
     cur = conn.cursor()
     cur.row_factory = None
     rows = cur.execute(
-        f"SELECT t.id, t.bpm, t.energy, {', '.join('x.' + k for k in traits.MEASURED)}"
+        f"SELECT t.id, t.bpm, t.energy, {', '.join('x.' + k for k in traits.KEYS)}"
         " FROM tracks t LEFT JOIN track_traits x ON x.track_id = t.id"
         " WHERE t.status IN ('present', 'cloud_only') ORDER BY t.id"
     ).fetchall()
@@ -234,10 +328,6 @@ def _features(
     known[:, :2] = places(known[:, :2])
     x = np.nan_to_num(known - 0.5)  # unknown: in the middle, speaks for nothing
     x[:, :2] *= HINT
-    guess = _guess(conn, scale, ids)
-    if np.isfinite(guess).any():
-        wide = 0.29 * HINT / max(1e-9, float(np.nanstd(guess)))
-        x = np.column_stack([x, np.nan_to_num(guess) * wide])
     heard, vectors = embeddings(conn)
     if len(heard) >= FEWEST_SONGS:
         some = vectors[:: max(1, len(vectors) // 4000)].astype(np.float64)
@@ -250,7 +340,17 @@ def _features(
         there = (where < len(ids)) & (ids[np.minimum(where, len(ids) - 1)] == heard)
         sounds[where[there]] = at[there]
         x = np.concatenate([x, sounds], axis=1)
-    return ids, x, keys, known, guess
+    return ids, x, keys, known
+
+
+def _hinted(x: Floats, guess: Floats) -> Floats:
+    """With today's built-in guess, which counts more from the start."""
+    import numpy as np
+
+    if not np.isfinite(guess).any():
+        return x
+    wide = 0.29 * HINT / max(1e-9, float(np.nanstd(guess)))
+    return np.column_stack([x, np.nan_to_num(guess - np.nanmean(guess)) * wide])
 
 
 def fit(better: Floats, worse: Floats, ridge: float = RIDGE) -> Floats:
@@ -302,17 +402,24 @@ def _answers(conn: sqlite3.Connection, scale: Scale, ids: NDArray[np.int64]) -> 
     return np.array(out, dtype=np.int64).reshape(-1, 2)
 
 
-def _guess(conn: sqlite3.Connection, scale: Scale, ids: NDArray[np.int64]) -> Floats:
-    """What the built-in labels say today; NaN where the sound models haven't listened."""
+def _guess(
+    conn: sqlite3.Connection, scale: Scale, ids: NDArray[np.int64], keys: list[str], known: Floats
+) -> Floats:
+    """What Cratewise says today, NaN where the sound models haven't listened. There is no guess
+    for the user's own questions."""
     import numpy as np
 
     from cratewise.core import labels
 
+    if scale.trait:
+        return known[:, keys.index(scale.trait)]
     out = np.full(len(ids), np.nan)
+    if scale.rules is None:
+        return out
     heard, values = labels.features(conn)
     if len(heard) >= labels.MIN_TRACKS:
         at = np.searchsorted(ids, heard)
-        high, low = (labels.scores(values, labels.rule(r)) for r in (scale.high, scale.low))
+        low, high = (labels.scores(values, labels.rule(r)) for r in scale.rules)
         out[at] = high - low
     return out
 
@@ -339,10 +446,9 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
     """What the answers say: about today's guess, about the user, and about the library."""
     import numpy as np
 
-    from cratewise.core import traits
     from cratewise.core.anatomy import places
 
-    scale = _scale(key)
+    scale = _scale(conn, key)
     counts = conn.execute(
         "SELECT COUNT(*), SUM(answer = 'same') FROM comparisons WHERE scale = ?", (scale.key,)
     ).fetchone()
@@ -350,7 +456,9 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
         "answers": counts[0], "same": counts[1] or 0, "enough": ENOUGH, "used": in_use(conn, key),
         "ready": False,
     }  # fmt: skip
-    ids, x, keys, known, guess = _features(conn, scale)
+    ids, x, keys, known = _features(conn)
+    guess = _guess(conn, scale, ids, keys, known)
+    x = _hinted(x, guess)
     pairs = _answers(conn, scale, ids)
     if len(pairs) < ENOUGH:
         return {**out, "clear": len(pairs)}
@@ -413,7 +521,7 @@ def _clearly(a: Floats, b: Floats) -> str:
 
 
 def _setting(key: str) -> str:
-    return f"ear_{_scale(key).key}_used"
+    return f"ear_{key}_used"
 
 
 def in_use(conn: sqlite3.Connection, key: str) -> bool:
@@ -423,34 +531,43 @@ def in_use(conn: sqlite3.Connection, key: str) -> bool:
 
 def use(conn: sqlite3.Connection, key: str, on: bool) -> None:
     """Give every song its place on the learned scale, or take the places away again."""
-    name = _setting(key)
-    if on:
-        scale = _scale(key)
-        if len(_answers(conn, scale, _features(conn, scale)[0])) < ENOUGH:
-            raise EarError(f"That needs at least {ENOUGH} clear answers.")
+    name, scale = _setting(key), _scale(conn, key)
+    if on and len(_answers(conn, scale, _features(conn)[0])) < ENOUGH:
+        raise EarError(f"That needs at least {ENOUGH} clear answers.")
     with transaction(conn):
         conn.execute("DELETE FROM settings WHERE key = ?", (name,))
         if on:
             conn.execute("INSERT INTO settings (key, value) VALUES (?, '1')", (name,))
-    update(conn)
+    update(conn, [scale])
 
 
-def update(conn: sqlite3.Connection) -> None:
-    """Place all songs again on the scales in use. After every analysis, and as answers come in."""
+def update(conn: sqlite3.Connection, some: Sequence[Scale] | None = None) -> None:
+    """Place all songs again on the scales in use (or on these). After every analysis, and as
+    answers come in."""
     import numpy as np
 
     from cratewise.core.anatomy import places
 
-    for scale in SCALES.values():
-        rows: list[tuple[float, int]] = []
-        if in_use(conn, scale.key):
-            ids, x, _, known, _ = _features(conn, scale)
-            pairs = _answers(conn, scale, ids)
-            heard = ~np.isnan(known[:, 0])  # without a tempo nothing was analyzed
+    wanted = scales(conn) if some is None else some
+    used = [s for s in wanted if in_use(conn, s.key)]
+    placed: dict[str, list[tuple[str, int, float]]] = {s.key: [] for s in wanted}
+    if used:
+        ids, x, keys, known = _features(conn)
+        heard = ~np.isnan(known[:, 0])  # without a tempo nothing was analyzed
+        for s in used:
+            pairs = _answers(conn, s, ids)
             if len(pairs) >= ENOUGH and heard.any():
-                score = x[heard] @ fit(x[pairs[:, 0]], x[pairs[:, 1]])
+                mine = _hinted(x, _guess(conn, s, ids, keys, known))
+                score = mine[heard] @ fit(mine[pairs[:, 0]], mine[pairs[:, 1]])
                 at = places(score[:, None])[:, 0]
-                rows = [(round(float(p), 4), int(i)) for p, i in zip(at, ids[heard], strict=True)]
-        with transaction(conn):
-            conn.execute(f"UPDATE track_traits SET {scale.trait} = NULL")
-            conn.executemany(f"UPDATE track_traits SET {scale.trait} = ? WHERE track_id = ?", rows)
+                placed[s.key] = [
+                    (s.key, int(i), round(float(p), 4)) for i, p in zip(ids[heard], at, strict=True)
+                ]
+    with transaction(conn):
+        for key, rows in placed.items():
+            conn.execute("DELETE FROM track_ears WHERE scale = ?", (key,))
+            conn.executemany(
+                "INSERT INTO track_ears (scale, track_id, place)"
+                " SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM tracks WHERE id = ?2)",
+                rows,
+            )
