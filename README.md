@@ -146,7 +146,8 @@ keep the analysis.
 
 ### Command line (advanced)
 
-Everything above also works from a terminal in a development checkout:
+Everything above also works from a terminal in a development checkout, on data of its own
+(set `$env:CRATEWISE_HOME` first, see below):
 
 ```powershell
 uv run cratewise roots add "D:\Music"   # remember a music folder (nothing is read or changed)
@@ -180,9 +181,11 @@ uv run scripts/make_fixtures.py      # generates synthetic test audio (no real m
 cd ui; npm install; npm run build; cd ..
 ```
 
-Run the app (opens http://127.0.0.1:8765 in your browser):
+Run the app (opens http://127.0.0.1:8766 in your browser). A run from source has a data folder of
+its own and refuses to open the installed app's:
 
 ```powershell
+$env:CRATEWISE_HOME = "$HOME\cratewise-dev"
 uv run cratewise serve
 ```
 

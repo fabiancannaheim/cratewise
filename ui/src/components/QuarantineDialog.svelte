@@ -1,6 +1,8 @@
 <script lang="ts">
   // The one confirm dialog for moving files to quarantine (see lib/quarantine.svelte.ts).
   import { bytes, count } from '../lib/format'
+  import { protection } from '../lib/protection.svelte'
+  import ProtectedNote from './ProtectedNote.svelte'
   import { closeDialog, confirmPlan, finishIfDone, moveJob, quarantine } from '../lib/quarantine.svelte'
 
   let showFiles = $state(false)
@@ -75,9 +77,10 @@
             </div>
           {/if}
         {/if}
+        <ProtectedNote onleave={closeDialog} />
         <div class="buttons">
-          <button onclick={closeDialog}>Cancel</button>
-          {#if plan.count}
+          <button onclick={closeDialog}>{protection.on ? 'Close' : 'Cancel'}</button>
+          {#if plan.count && !protection.on}
             <button class="primary" bind:this={confirmBtn} onclick={confirmPlan}
               >Move {count(plan.count)} file{plan.count === 1 ? '' : 's'}</button
             >

@@ -475,3 +475,5 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-29: sharing the landscape (D-109, branch `feat/share-picture`): one page for any browser and images, from the Overview. Waits for USER_TESTS 59 and QUESTIONS 26 (a link instead of a file).
 - 2026-12-29: the comparison page merged (PR #55). Attributes as columns and to sort by (D-110, branch `feat/sort-attributes`). USER_TESTS 60.
 - 2026-12-29: "Your ear" for every guessed attribute and for questions of the user's own (D-111, branch `feat/ear-any`). USER_TESTS 61.
+- 2026-12-29: "Your ear" for any attribute merged (PR #57). First real result: "Aggressive", 180 answers, learned 73 %, guess 69 %, not clearly better. **Next: `docs/PLAN_GENRE_MAGIC.md`** (steps G0 to G13), waiting for the user's answers to its section 2; G0 comes first.
+- 2026-12-29: the user said yes to all six decisions of `PLAN_GENRE_MAGIC.md`. Learning by ear from the sound first (D-112); protection of files and separate development data (D-113). Next in G0: lasting answers, export and import. The working copy is in `cratewise-dev` in the user's home folder, no longer in Temp (Windows clears that).

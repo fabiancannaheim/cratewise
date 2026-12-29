@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths, ConfigError, LibraryConfig, load_config
-from cratewise.core import actions, duplicates, issues, tidy
+from cratewise.core import actions, duplicates, issues, protection, tidy
 from cratewise.core.desktop import open_folder
 from cratewise.core.jobs import JobRunner, get_job
 
@@ -311,6 +311,7 @@ def actions_undo(batch_id: str, body: UndoBody, conn: Conn, jobs: Runner) -> dic
         raise HTTPException(409, "This batch is still being worked on. Try again in a moment.")
     if not batch["applied"]:
         raise HTTPException(400, "There is nothing left to put back in this batch.")
+    protection.permit(conn)
     params: dict[str, Any] = {"batch_id": batch_id, "undo": True}
     if body.action_ids is not None:
         params["action_ids"] = body.action_ids

@@ -32,9 +32,10 @@ FEWEST_SONGS = 20
 AGAIN_EVERY = 10  # one in so many questions is an old one with its sides changed
 AGAIN_FROM = 20
 FOLDS = 10
-SOUNDS = 16  # directions of the sound models' numbers
-HINT = 3.0  # how much more tempo, energy and the built-in guess count from the start
-RIDGE = 3.0  # how much has to speak for a weight; from simulated ears (D-108)
+SOUNDS = 32  # directions of the sound models' numbers
+TRAITS = 0.3  # how much the single attributes count beside sound, tempo, energy and the guess
+RIDGE = 0.5  # how much has to speak for a weight; from real answers and simulated ears (D-112)
+TRIES = 5  # parts the answers are cut into to choose a way
 SHORT_S, LONG_S = 40, 20 * 60  # no jingles, no mixes
 
 
@@ -307,9 +308,17 @@ def take_back(conn: sqlite3.Connection, key: str, answer_id: int) -> None:
 # ------------------------------------------------------------------------ learning
 
 
-def _features(conn: sqlite3.Connection) -> tuple[NDArray[np.int64], Floats, list[str], Floats]:
-    """(song ids, what is known about each around 0, names of the first columns, those columns
-    as they are: 0-1, NaN if unknown)."""
+@dataclass(frozen=True)
+class _Known:
+    """What is known about the songs."""
+
+    ids: NDArray[np.int64]
+    keys: list[str]  # tempo, energy and the attributes
+    values: Floats  # ... 0-1, NaN if unknown
+    sounds: Floats  # where each lies in the sound models' numbers; no columns without them
+
+
+def _features(conn: sqlite3.Connection) -> _Known:
     import numpy as np
 
     from cratewise.core.anatomy import places
@@ -326,8 +335,7 @@ def _features(conn: sqlite3.Connection) -> tuple[NDArray[np.int64], Floats, list
     table = np.array(rows, dtype=np.float64).reshape(len(rows), len(keys) + 1)
     ids, known = table[:, 0].astype(np.int64), table[:, 1:]
     known[:, :2] = places(known[:, :2])
-    x = np.nan_to_num(known - 0.5)  # unknown: in the middle, speaks for nothing
-    x[:, :2] *= HINT
+    sounds = np.zeros((len(ids), 0))
     heard, vectors = embeddings(conn)
     if len(heard) >= FEWEST_SONGS:
         some = vectors[:: max(1, len(vectors) // 4000)].astype(np.float64)
@@ -339,18 +347,22 @@ def _features(conn: sqlite3.Connection) -> tuple[NDArray[np.int64], Floats, list
         where = np.searchsorted(ids, heard)
         there = (where < len(ids)) & (ids[np.minimum(where, len(ids) - 1)] == heard)
         sounds[where[there]] = at[there]
-        x = np.concatenate([x, sounds], axis=1)
-    return ids, x, keys, known
+    return _Known(ids, keys, known, sounds)
 
 
-def _hinted(x: Floats, guess: Floats) -> Floats:
-    """With today's built-in guess, which counts more from the start."""
+def _ways(songs: _Known, guess: Floats) -> list[Floats]:
+    """Two ways to look at the songs, for `_best` to choose from: everything that is known, and
+    the sound alone. Many attributes at once hide what the sound says, but somebody who goes by
+    tempo or energy can't be understood without them (D-112)."""
     import numpy as np
 
-    if not np.isfinite(guess).any():
-        return x
-    wide = 0.29 * HINT / max(1e-9, float(np.nanstd(guess)))
-    return np.column_stack([x, np.nan_to_num(guess - np.nanmean(guess)) * wide])
+    known = np.nan_to_num(songs.values - 0.5)  # unknown: in the middle, speaks for nothing
+    columns = [songs.sounds, known[:, :2], known[:, 2:] * TRAITS]
+    if np.isfinite(guess).any():
+        wide = 0.29 / max(1e-9, float(np.nanstd(guess)))
+        columns.append((np.nan_to_num(guess - np.nanmean(guess)) * wide)[:, None])
+    every = np.column_stack(columns)
+    return [every, songs.sounds] if songs.sounds.shape[1] else [every]
 
 
 def fit(better: Floats, worse: Floats, ridge: float = RIDGE) -> Floats:
@@ -370,17 +382,42 @@ def fit(better: Floats, worse: Floats, ridge: float = RIDGE) -> Floats:
     return np.asarray(w, dtype=np.float64)
 
 
-def _unseen(x: Floats, pairs: NDArray[np.int64]) -> Floats:
-    """For every answer (better, worse): how clearly the scale learned from the others agrees."""
+def _right(x: Floats, pairs: NDArray[np.int64], parts: int) -> Floats:
+    """For every answer (better, worse): how clearly the scale learned from the others agrees.
+    Answers about the same songs are never learned from."""
+    import numpy as np
+
+    out = np.zeros(len(pairs))
+    fold = np.arange(len(pairs)) % parts
+    for k in range(parts):
+        test = fold == k
+        rest = ~test & ~np.isin(pairs, pairs[test]).any(axis=1)
+        if test.any() and rest.any():
+            w = fit(x[pairs[rest, 0]], x[pairs[rest, 1]])
+            out[test] = (x[pairs[test, 0]] - x[pairs[test, 1]]) @ w
+    return out
+
+
+def _best(ways: Sequence[Floats], pairs: NDArray[np.int64]) -> Floats:
+    """The way that understands these answers best; the first one if they are equal."""
+    if len(ways) == 1:
+        return ways[0]
+    return max(ways, key=lambda x: int((_right(x, pairs, TRIES) > 0).sum()))
+
+
+def _unseen(ways: Sequence[Floats], pairs: NDArray[np.int64]) -> Floats:
+    """As `_right`, with the way chosen anew each time: the answers that are tested have no say
+    in that either, or the result would flatter itself."""
     import numpy as np
 
     out = np.zeros(len(pairs))
     fold = np.arange(len(pairs)) % FOLDS
     for k in range(FOLDS):
         test = fold == k
-        rest = ~test & ~np.isin(pairs, pairs[test]).any(axis=1)
-        if test.any() and rest.any():
-            w = fit(x[pairs[rest, 0]], x[pairs[rest, 1]])
+        rest = pairs[~test & ~np.isin(pairs, pairs[test]).any(axis=1)]
+        if test.any() and len(rest):
+            x = _best(ways, rest)
+            w = fit(x[rest[:, 0]], x[rest[:, 1]])
             out[test] = (x[pairs[test, 0]] - x[pairs[test, 1]]) @ w
     return out
 
@@ -456,9 +493,9 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
         "answers": counts[0], "same": counts[1] or 0, "enough": ENOUGH, "used": in_use(conn, key),
         "ready": False,
     }  # fmt: skip
-    ids, x, keys, known = _features(conn)
+    songs = _features(conn)
+    ids, keys, known = songs.ids, songs.keys, songs.values
     guess = _guess(conn, scale, ids, keys, known)
-    x = _hinted(x, guess)
     pairs = _answers(conn, scale, ids)
     if len(pairs) < ENOUGH:
         return {**out, "clear": len(pairs)}
@@ -468,11 +505,12 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
         n = int(there.sum())
         return {"right": int((d[there] > 0).sum()), "of": n} if n >= ENOUGH else None
 
-    learned = _unseen(x, pairs)
+    ways = _ways(songs, guess)
+    learned = _unseen(ways, pairs)
     today = guess[pairs[:, 0]] - guess[pairs[:, 1]]
     bpm, energy = (known[pairs[:, 0], k] - known[pairs[:, 1], k] for k in (0, 1))
-    w = fit(x[pairs[:, 0]], x[pairs[:, 1]])
-    score = x @ w
+    x = _best(ways, pairs)
+    score = x @ fit(x[pairs[:, 0]], x[pairs[:, 1]])
     at = places(np.column_stack([known, score]))
     weights: list[dict[str, Any]] = []
     names = {t.key: t for t in traits.TRAITS}
@@ -532,7 +570,7 @@ def in_use(conn: sqlite3.Connection, key: str) -> bool:
 def use(conn: sqlite3.Connection, key: str, on: bool) -> None:
     """Give every song its place on the learned scale, or take the places away again."""
     name, scale = _setting(key), _scale(conn, key)
-    if on and len(_answers(conn, scale, _features(conn)[0])) < ENOUGH:
+    if on and len(_answers(conn, scale, _features(conn).ids)) < ENOUGH:
         raise EarError(f"That needs at least {ENOUGH} clear answers.")
     with transaction(conn):
         conn.execute("DELETE FROM settings WHERE key = ?", (name,))
@@ -552,12 +590,13 @@ def update(conn: sqlite3.Connection, some: Sequence[Scale] | None = None) -> Non
     used = [s for s in wanted if in_use(conn, s.key)]
     placed: dict[str, list[tuple[str, int, float]]] = {s.key: [] for s in wanted}
     if used:
-        ids, x, keys, known = _features(conn)
+        songs = _features(conn)
+        ids, keys, known = songs.ids, songs.keys, songs.values
         heard = ~np.isnan(known[:, 0])  # without a tempo nothing was analyzed
         for s in used:
             pairs = _answers(conn, s, ids)
             if len(pairs) >= ENOUGH and heard.any():
-                mine = _hinted(x, _guess(conn, s, ids, keys, known))
+                mine = _best(_ways(songs, _guess(conn, s, ids, keys, known)), pairs)
                 score = mine[heard] @ fit(mine[pairs[:, 0]], mine[pairs[:, 1]])
                 at = places(score[:, None])[:, 0]
                 placed[s.key] = [

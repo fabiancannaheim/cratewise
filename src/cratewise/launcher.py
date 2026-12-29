@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from cratewise import __version__
-from cratewise.config import HOME_ENV, AppPaths, ConfigError, load_config
+from cratewise.config import HOME_ENV, AppPaths, ConfigError, library_id, load_config
 from cratewise.core.jobs import CONTINUE_KINDS
 
 HOST = "127.0.0.1"
@@ -77,15 +77,19 @@ def setup_logging(log_dir: Path, to_console: bool) -> Path:
 
 
 def running_cratewise(port: int, timeout: float = 5.0) -> bool:
-    """Does a Cratewise server already answer on this port? Patient: one that is busy with an
-    analysis can take a moment."""
+    """Does a Cratewise server with the same data already answer on this port? One with other
+    data, such as a run from source beside the installed app, is just another program. Patient:
+    one that is busy with an analysis can take a moment."""
     url = f"http://{HOST}:{port}/api/health"
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except (OSError, ValueError, urllib.error.URLError):
         return False
-    return isinstance(data, dict) and data.get("app") == APP_ID
+    if not isinstance(data, dict) or data.get("app") != APP_ID:
+        return False
+    # Older versions don't say which data they have.
+    return data.get("library") in (None, library_id(AppPaths.default()))
 
 
 def port_free(port: int) -> bool:
@@ -443,8 +447,12 @@ def main(argv: list[str] | None = None) -> int:
         return run()
     headless = "--no-window" in args
 
-    paths = AppPaths.default()
     has_console = headless or (sys.stdout is not None and not frozen())
+    try:
+        paths = AppPaths.default()
+    except ConfigError as e:
+        show_error(f"Cratewise can't start.\n\n{e}")
+        return 1
     log_file = setup_logging(paths.log_dir, to_console=has_console)
     log.info("Cratewise %s starting (frozen=%s)", __version__, frozen())
 

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths, ConfigError, config_from_dict, load_config, save_config
+from cratewise.core import protection
 from cratewise.core.binaries import find_tool, no_window
 from cratewise.core.desktop import list_folders
 from cratewise.core.jobs import JobRunner
@@ -87,6 +88,26 @@ def settings_put(paths: Paths, changes: Annotated[dict[str, Any], Body()]) -> di
     except ConfigError as e:
         raise HTTPException(400, str(e)) from e
     return settings_get(paths)
+
+
+# ------------------------------------------------------------------ protect my files
+
+
+class Protection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    on: bool
+
+
+@router.get("/protection")
+def protection_get(conn: Conn) -> dict[str, bool]:
+    """Whether music files may be moved at all."""
+    return {"on": protection.is_on(conn)}
+
+
+@router.put("/protection")
+def protection_put(body: Protection, conn: Conn) -> dict[str, bool]:
+    protection.switch(conn, body.on)
+    return {"on": protection.is_on(conn)}
 
 
 # ------------------------------------------------------------------ music folders

@@ -1,5 +1,7 @@
 # Cleanup: duplicates, issues, quarantine
 
+**Protection (D-113):** nothing on this page happens while "Protect my files" is on, which it is from the start in the installed app.
+
 ## Principles
 
 1. **Suggest, never decide.** Cratewise proposes; the user confirms in the UI.
