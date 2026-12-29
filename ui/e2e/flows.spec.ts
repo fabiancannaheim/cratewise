@@ -1935,8 +1935,12 @@ test('an attribute as a column: add it, the most first, and it stays', async ({ 
   await expect(head).toHaveAttribute('aria-sort', 'descending')
   const shown = async () => (await page.locator('.cell.dim_dark .place').allTextContents()).map(Number)
   await expect.poll(async () => (await shown()).length).toBeGreaterThan(5)
-  const values = await shown()
-  expect(values).toEqual([...values].sort((a, b) => b - a))
+  // The heading changes at once, the sorted songs arrive a moment later.
+  await expect(async () => {
+    const values = await shown()
+    expect(values.length).toBeGreaterThan(5)
+    expect(values).toEqual([...values].sort((a, b) => b - a))
+  }).toPass({ timeout: 15_000 })
   // Hidden again, it still stands there while the list is sorted by it.
   await head.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Hide this column' }).click()
