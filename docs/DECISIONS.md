@@ -1819,7 +1819,8 @@ Context: step G3. A feeling for music moves on, and answers from different years
 - **Three answers:** both are right; the newer one is how I hear it now; the newer one was a slip. The losing song follows, everything can be undone, and a pair is never asked about twice.
 - Cratewise never changes an answer by itself because of this.
 - 10 and 14 are first guesses: there are no answers yet that lie weeks apart.
-- So far the core only (`core/views.py`, migration 0039). The page comes with the first games.
+- **The page** (`#/views`, `/api/views`): one pair at a time, the older answer left. The buttons say what they do ("Both are Deep House", "Neither is", "Both answers are right"), not "newer" or "older". Skipping stores nothing. The genre games' start page shows it only when there is something to ask.
+- With 50,000 songs and 3,000 own answers the search takes 1.8 s, so the games' page doesn't wait for it.
 
 ## D-120: The first two genre games, in two looks (2026-12-29)
 Context: step G4. The user should judge the feel of the games before the others are built.
