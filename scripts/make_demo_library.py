@@ -483,9 +483,13 @@ def pretend_to_listen(db_file: Path) -> None:
     part_sounds: dict[str, Any] = {}
     with transaction(conn):
         rows = conn.execute(
-            "SELECT id, genre_tag, energy, duration_s, mtime_ns FROM tracks"
+            "SELECT id, genre_tag, energy, duration_s, mtime_ns, filename FROM tracks"
             " WHERE energy NOT NULL ORDER BY id"
         ).fetchall()
+        # Some songs aren't read for similar moments yet: always the same ones, whatever number
+        # they got, and not the one the browser tests open.
+        files = sorted(r["filename"] for r in rows if "Silent Harbour" not in r["filename"])
+        unread = set(files[4::9])
         for r in rows:
             name = r["genre_tag"] or "Tech House"
             kind = kinds.setdefault(name, rng.normal(size=SIZES[0]))
@@ -520,8 +524,8 @@ def pretend_to_listen(db_file: Path) -> None:
                 (r["id"], character.VERSION, r["mtime_ns"],
                  json.dumps({k: round(float(rng.normal()), 3) for k in measured})),
             )  # fmt: skip
-            if r["id"] % 9 == 0:
-                continue  # some songs aren't read for similar moments yet
+            if r["filename"] in unread:
+                continue
             pieces = []  # breaks sound like breaks, a little like their genre (S5)
             found = conn.execute(
                 "SELECT extra FROM analysis_runs WHERE track_id = ? AND analyzer = 'parts'",
