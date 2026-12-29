@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backend;
+mod dragging;
 mod links;
 mod updates;
 
@@ -308,7 +309,8 @@ fn main() {
             open_logs,
             pick_folder,
             updates::update_check,
-            updates::update_install
+            updates::update_install,
+            dragging::drag_file
         ])
         .setup(|app| {
             open_window(app.handle())?;

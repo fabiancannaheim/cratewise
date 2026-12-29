@@ -74,6 +74,7 @@ def conn(paths: AppPaths) -> sqlite3.Connection:
         ("RKU_COD_Percussion_One_Shot_Rainstick_Hard", [], "shaker"),
         ("SFFY_female_vocal_chord", [], "vocal"),
         ("7_SKIES_99_A_", ["Hihat", "Kicks"], "hat"),
+        ("Dark Garage 130 bpm", ["Full", "Drums", "Loops"], "drums"),
         ("what_is_this", ["packs"], None),
         ("that", [], None),
     ],
@@ -164,7 +165,22 @@ def test_nothing_to_learn_from(conn: sqlite3.Connection, tmp_path: Path) -> None
     assert samples.everything(conn)[0]["kind"] is None
 
 
-def test_over_the_api(paths: AppPaths, packs: Path) -> None:
+def test_well_known_places(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CRATEWISE_SAMPLES", raising=False)
+    monkeypatch.setenv("PROGRAMDATA", str(tmp_path / "ProgramData"))
+    splice = tmp_path / "Documents" / "Splice" / "Samples"
+    live = tmp_path / "ProgramData" / "Ableton"
+    for version in ("Live 11 Suite", "Live 12 Suite"):
+        (live / version / "Resources" / "Core Library" / "Samples").mkdir(parents=True)
+    splice.mkdir(parents=True)
+    found = [p for p in samples.suggestions(tmp_path) if p.is_relative_to(tmp_path)]
+    assert found == [splice, live / "Live 12 Suite" / "Resources" / "Core Library" / "Samples"]
+
+
+def test_over_the_api(
+    paths: AppPaths, packs: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CRATEWISE_SAMPLES", str(tmp_path / "none"))
     with TestClient(create_app(paths=paths), base_url="http://127.0.0.1") as web:
         web.headers["X-Cratewise"] = "1"
         assert web.post("/api/samples/folders", json={"path": str(packs)}).status_code == 200
@@ -176,6 +192,7 @@ def test_over_the_api(paths: AppPaths, packs: Path) -> None:
         assert len(got["items"]) == 76 and "kick" in got["kinds"]
         assert "path" not in got["items"][0]
         first = got["items"][0]["id"]
+        assert Path(web.get(f"/api/samples/{first}/file").json()["path"]).is_relative_to(packs)
         audio = web.get(f"/api/samples/{first}/audio")
         assert audio.headers["content-type"] == "audio/wav" and audio.content[:4] == b"RIFF"
         assert len(web.get(f"/api/samples/{first}/alike?limit=5").json()) == 5
@@ -184,8 +201,11 @@ def test_over_the_api(paths: AppPaths, packs: Path) -> None:
             == 400
         )
         assert web.post("/api/samples/kind", json={"ids": [first], "kind": "fx"}).status_code == 200
-        assert web.get("/api/samples/99999/audio").status_code == 404
-        folder = web.get("/api/samples/folders").json()["folders"][0]
+        for what in ("audio", "file", "alike"):
+            assert web.get(f"/api/samples/99999/{what}").status_code == 404
+        known = web.get("/api/samples/folders").json()
+        folder = known["folders"][0]
+        assert known["suggested"] == []
         assert (folder["samples"], folder["failed"]) == (77, 1)
         assert web.delete(f"/api/samples/folders/{folder['id']}").status_code == 200
         assert web.get("/api/samples").json()["items"] == []

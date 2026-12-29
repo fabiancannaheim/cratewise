@@ -1,32 +1,6 @@
 <script lang="ts">
   // Ctrl+K: jump to a page, find a track, or run an action (U7).
-  import {
-    AArrowUp, ArrowUpCircle,
-    Activity,
-    Network,
-    AudioLines,
-    AudioWaveform,
-    Copy,
-    FolderSearch,
-    History,
-    Keyboard,
-    LayoutDashboard,
-    Library,
-    ListChecks,
-    FolderTree,
-    ListMusic,
-    Moon,
-    Play,
-    ScanSearch,
-    Search,
-    Settings,
-    Share2,
-    ShoppingBag,
-    Sun,
-    TriangleAlert,
-    Usb,
-    Users,
-  } from '@lucide/svelte'
+  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, Copy, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Orbit, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, TriangleAlert, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
@@ -75,6 +49,7 @@
     { id: 'a-newlist', group: 'Actions', label: 'New playlist', icon: ListMusic, words: 'create make own', run: askNewPlaylist },
     { id: 'p-friends', group: 'Go to', label: 'Friends', icon: Users, words: 'libraries compare', run: go('friends') },
     { id: 'p-share', group: 'Go to', label: 'Share my library', icon: Share2, words: 'friends export send file', run: go('share') },
+    { id: 'p-samples', group: 'Go to', label: 'Samples', icon: Orbit, words: 'sounds splice ableton kick snare hat loop one shot producer galaxy map', run: go('samples') },
     { id: 'p-studio', group: 'Go to', label: 'Studio: my track against references', icon: AudioWaveform, words: 'compare producer mix master bounce loudness eq reference', run: go('studio') },
     { id: 'p-shopping', group: 'Go to', label: 'Shopping list', icon: ShoppingBag, words: 'buy get songs beatport bandcamp friends', run: go('shopping') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },

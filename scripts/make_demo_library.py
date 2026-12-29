@@ -35,6 +35,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
@@ -46,7 +47,7 @@ import numpy.typing as npt
 from make_fixtures import SR, ffmpeg, find_ffmpeg, long_path, tag_args, write_wav
 from PIL import Image, ImageDraw, ImageFilter
 
-from cratewise.core import compare, friends, share, wishlist
+from cratewise.core import compare, friends, samples, share, wishlist
 from cratewise.db import open_database
 
 VERSION = 7
@@ -574,6 +575,61 @@ def pretend_to_ask(conn: sqlite3.Connection) -> None:
             )  # fmt: skip
 
 
+def make_samples(folder: Path) -> None:
+    """A little sample library: six packs of drum hits and tones, a loop, one sound twice."""
+
+    def hit(kind: str, rng: np.random.Generator) -> Signal:
+        n = int(rng.uniform(0.15, 0.9) * SR)
+        t = np.arange(n) / SR
+        noise = rng.standard_normal(n + 1)
+        if kind == "Kick":
+            sweep = rng.uniform(43, 60) + rng.uniform(70, 160) * np.exp(-t * rng.uniform(22, 45))
+            return np.asarray(np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-t * 11))
+        if kind == "Closed Hat":
+            return np.asarray(np.diff(noise) * np.exp(-t * rng.uniform(45, 110)))
+        if kind == "Crash":
+            return np.asarray(np.diff(noise) * np.exp(-t * rng.uniform(3, 7)))
+        if kind == "Snare":
+            tone = np.sin(2 * np.pi * rng.uniform(170, 240) * t)
+            return np.asarray((tone + 0.7 * noise[:n]) * np.exp(-t * rng.uniform(16, 26)))
+        if kind == "Conga":
+            hz = rng.uniform(190, 420) * (1 + 0.25 * np.exp(-t * 60))
+            return np.asarray(np.sin(2 * np.pi * np.cumsum(hz) / SR) * np.exp(-t * 14))
+        hz = rng.uniform(40, 80) if kind == "Bass" else rng.uniform(250, 700)
+        tone = np.sin(2 * np.pi * hz * t)
+        for k in (2, 3, 4):
+            tone = tone + np.sin(2 * np.pi * hz * k * t) / k**1.5
+        return np.asarray(tone * np.exp(-t * rng.uniform(1, 5)))
+
+    def save(path: Path, x: Signal) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = (x / np.abs(x).max() * 0.8 * 32767).astype("<i2")
+        with wave.open(str(path), "wb") as f:
+            f.setnchannels(1)
+            f.setsampwidth(2)
+            f.setframerate(SR)
+            f.writeframes(data.tobytes())
+
+    packs = ("Harbour Drums", "Late Tram", "Nachtbus Öl", "Salt Room", "Tin Roof", "Velvet Yard")
+    for p, pack in enumerate(packs):
+        for k, kind in enumerate(
+            ("Kick", "Closed Hat", "Crash", "Snare", "Conga", "Bass", "Pluck")
+        ):
+            for i in range(5):
+                rng = np.random.default_rng(p * 1000 + k * 100 + i)
+                note = " " + ("C", "D", "F#", "G", "A")[i] if kind in ("Bass", "Pluck") else ""
+                save(folder / pack / f"{kind} {p + 1}{i + 1}{note}.wav", hit(kind, rng))
+    same = np.random.default_rng(0)
+    save(folder / "Velvet Yard" / "Kick from Harbour.wav", hit("Kick", same))
+    rng = np.random.default_rng(77)
+    loop = np.zeros(int(8 * 60 / 124 * SR))
+    for beat in range(8):
+        _put(loop, beat * 60 / 124, hit("Kick", np.random.default_rng(5)))
+        _put(loop, (beat + 0.5) * 60 / 124, hit("Closed Hat", rng) * 0.4)
+    save(folder / "Late Tram" / "Drum Loop 124 bpm.wav", loop)
+    save(folder / "Late Tram" / "zz 001.wav", hit("Closed Hat", rng))
+
+
 def friend_file(
     file: Path, name: str, songs: int, ident: str, mine: sqlite3.Connection | None = None
 ) -> None:
@@ -652,6 +708,11 @@ def main(argv: list[str] | None = None) -> int:
             s["id"] for have in ("theirs", "both") for s in friends.search(conn, fid, have=have)[0]
         ]
         wishlist.add_from_friend(conn, fid, [*some[:7], *some[-6:]])
+        conn.close()
+        make_samples(run / "samples")
+        conn = open_database(run / "home-view" / "data" / "cratewise.sqlite3")
+        samples.add_folder(conn, str(run / "samples"))
+        samples.read(conn)
         conn.close()
         (run / "first").mkdir()
         for stick in ("STICK", "STICK-view"):  # folders that play the USB stick (M18)

@@ -70,6 +70,7 @@ _WORDS = (
         r"fx|sfx|risers?|impacts?|sweeps?|whoosh(?:es)?|noises?|atmos(?:pheres?)?|ambien(?:t|ce)"
         r"|textures?|foley|nature|water|fire|ice|insects?|wind|rain|birds?",
     ),
+    ("drums", r"drums?|beats?|breaks?|breakbeats?"),
 )
 KINDS = tuple(k for k, _ in _WORDS)
 _FIND = tuple((k, re.compile(rf"\b(?:{w})\b")) for k, w in _WORDS)
@@ -271,6 +272,8 @@ def measure(x: NDArray[np.float32], rate: int) -> NDArray[np.float32]:
 
 def suggestions(home: Path | None = None) -> list[Path]:
     """Places where Splice and Ableton Live keep their sounds, if they exist."""
+    if "CRATEWISE_SAMPLES" in os.environ:  # for the tests: never this computer's own sounds
+        return [p for p in [Path(os.environ["CRATEWISE_SAMPLES"])] if p.is_dir()]
     home = home or Path.home()
     found = [home / "Documents" / "Splice" / "Samples", home / "Splice" / "sounds"]
     live = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Ableton"
@@ -492,8 +495,10 @@ def name_by_sound(conn: sqlite3.Connection) -> int:
         return 0
     table = _even(_features(rows))
     sure = np.array([r["kind_from"] in ("user", "name") for r in rows])
-    # "Percussion" is anything, so nothing can be learned from it.
-    taught = np.flatnonzero(sure & np.array([r["kind"] != "percussion" for r in rows]))
+    # These two are anything, so nothing can be learned from them.
+    taught = np.flatnonzero(
+        sure & np.array([r["kind"] not in ("percussion", "drums") for r in rows])
+    )
     asked = np.flatnonzero(~sure)
     if len(taught) > LEARN_MOST:
         taught = np.sort(np.random.default_rng(5).choice(taught, LEARN_MOST, replace=False))

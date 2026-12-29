@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
 from cratewise.core import samples
+from cratewise.core.desktop import reveal
 from cratewise.core.preview import PreviewError, clip
 from cratewise.paths import long_path, path_key
 
@@ -74,6 +75,28 @@ def samples_alike(
         return samples.alike(conn, sample_id, limit)
     except LookupError as e:
         raise HTTPException(404, str(e)) from e
+
+
+@router.post("/{sample_id}/reveal")
+def samples_reveal(sample_id: int, conn: Conn) -> dict[str, bool]:
+    """Open its folder, with the file selected."""
+    try:
+        reveal(samples.path_of(conn, sample_id))
+    except (LookupError, FileNotFoundError) as e:
+        raise HTTPException(404, str(e)) from e
+    return {"ok": True}
+
+
+@router.get("/{sample_id}/file")
+def samples_file(sample_id: int, conn: Conn) -> dict[str, str]:
+    """Where it is, for the desktop app to drag it into another program."""
+    try:
+        path = samples.path_of(conn, sample_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    if not long_path(path).is_file():
+        raise HTTPException(404, f"The file isn't there any more: {path}")
+    return {"path": str(path)}
 
 
 @router.get("/{sample_id}/audio")
