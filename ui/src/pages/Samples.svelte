@@ -509,6 +509,10 @@
   .row.sounding .name {
     color: var(--accent);
   }
+  .row.on .name {
+    color: var(--text); /* green on the green of the chosen row is too faint */
+    font-weight: 600;
+  }
   .row .name {
     flex: 1;
     min-width: 0;

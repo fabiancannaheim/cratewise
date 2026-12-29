@@ -74,6 +74,8 @@ export const PAGES = {
   moments: { hash: 'library', ready: async (page) => { await openCues(page); await page.getByRole('button', { name: 'Similar moments' }).click(); await page.getByRole('list', { name: 'Songs with a similar moment' }).waitFor() } },
   shopping: { hash: 'shopping', ready: (page) => page.getByRole('list', { name: 'To get' }).waitFor() },
   samples: { hash: 'samples', ready: (page) => page.getByRole('option').nth(5).click() },
+  // The chosen sample while it plays: held there, a sound is over too soon to look at.
+  samplesounding: { hash: 'samples?kind=kick', ready: async (page) => { await page.getByRole('option').first().click(); await page.getByRole('option').first().evaluate((row) => row.classList.add('sounding')) } },
   samplesalike: { hash: 'samples?kind=kick', ready: async (page) => { await page.getByRole('option').first().click(); await page.getByRole('button', { name: 'More like this' }).click(); await page.getByText('Sounds like').waitFor() } },
   samplefits: { hash: 'samples', ready: async (page) => { await page.getByRole('button', { name: 'What fits a song…' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'My library' }).click(); await page.getByRole('searchbox', { name: 'Search the library' }).fill('Hollow Bloom'); await page.getByRole('list', { name: 'Songs' }).getByRole('button', { name: /^Hollow Bloom|^Salt Rain|^Slow Mirror/ }).first().click(); await page.getByText(/^Fits/).waitFor() } },
   samplefolders: { hash: 'samples', ready: (page) => page.getByRole('button', { name: 'Folders' }).click() },
