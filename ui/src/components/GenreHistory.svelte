@@ -51,7 +51,7 @@
 {:else}
   <p class="muted intro">Try things out: everything here can be undone, and an undo too.</p>
   {#each days as d (d.day)}
-    <h3>{d.day}</h3>
+    <h2>{d.day}</h2>
     <ul>
       {#each d.steps as s (s.id)}
         <li class={{ gone: s.undone }}>
@@ -82,7 +82,7 @@
   .intro {
     margin: var(--s-5) 0;
   }
-  h3 {
+  h2 {
     margin: var(--s-6) 0 var(--s-3);
     font-size: var(--t-3);
   }
