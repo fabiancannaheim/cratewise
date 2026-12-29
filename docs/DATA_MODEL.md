@@ -380,3 +380,6 @@ deletes it).
 
 ## Did your view change? (0039, D-119)
 `view_checks`: pairs of songs with a yes and a no to the same genre that the user was asked about, with the answer (`both`, `newer`, `older`) and what it changed.
+
+## Genre games (0040, D-120)
+`games` (kind `odd` or `home`, genre, when settled, what was decided) and `game_rounds` (what was asked, what was said, as JSON).
