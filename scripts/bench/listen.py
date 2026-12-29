@@ -52,7 +52,7 @@ def clap2(size: str, revision: str) -> tuple[int, Listen]:
     def listen(x: np.ndarray) -> np.ndarray:
         items = [prepare((torch.from_numpy(w)[None], 32000)) for w in x]
         batch = {k: torch.stack([i[k] for i in items]) for k in items[0]}
-        return model.encode_audio(batch, normalize=True).mean(0)[None].numpy()
+        return np.asarray(model.encode_audio(batch, normalize=True).mean(0)[None])
 
     return 32000, listen
 
@@ -69,7 +69,7 @@ def maest(revision: str) -> tuple[int, Listen]:
         out = model(**inputs, output_hidden_states=True)
         # The paper: the middle layers say most. First two tokens: class and distillation.
         layers = [h[:, :2].mean(1).mean(0) for h in out.hidden_states]
-        return torch.stack(layers).numpy()
+        return np.asarray(torch.stack(layers))
 
     return 16000, listen
 
@@ -86,7 +86,7 @@ def mert(revision: str) -> tuple[int, Listen]:
         parts = x.reshape(-1, x.shape[1] // 6)
         inputs = prepare(list(parts), sampling_rate=24000, return_tensors="pt")
         out = model(**inputs, output_hidden_states=True)
-        return torch.stack([h.mean((0, 1)) for h in out.hidden_states]).numpy()
+        return np.asarray(torch.stack([h.mean((0, 1)) for h in out.hidden_states]))
 
     return 24000, listen
 
@@ -103,7 +103,7 @@ def muq(revision: str) -> tuple[int, Listen]:
 
     def listen(x: np.ndarray) -> np.ndarray:
         out = model(torch.from_numpy(x), output_hidden_states=True)
-        return torch.stack([h.mean((0, 1)) for h in out.hidden_states]).numpy()
+        return np.asarray(torch.stack([h.mean((0, 1)) for h in out.hidden_states]))
 
     return 24000, listen
 

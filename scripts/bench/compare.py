@@ -20,6 +20,7 @@ import argparse
 import sqlite3
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -27,7 +28,7 @@ from numpy.typing import NDArray
 from cratewise.core import ear, genres, sound_map, yardstick
 from cratewise.db import connect
 
-Floats = NDArray[np.float32]
+Floats = NDArray[np.floating[Any]]
 TODAY = "today"
 FOLDS = 5
 NEAREST = 15
@@ -64,9 +65,9 @@ def main_directions(x: Floats, count: int) -> Floats:
 # ------------------------------------------------------------------------ the ear
 
 
-def by_ear(conn: sqlite3.Connection, at: dict[int, int], x: Floats) -> dict[str, NDArray[np.bool_]]:
+def by_ear(conn: sqlite3.Connection, at: dict[int, int], x: Floats) -> dict[str, Floats]:
     """Question -> for every clear answer, whether it was foretold without having seen it."""
-    out = {}
+    out: dict[str, Floats] = {}
     scales = [r[0] for r in conn.execute("SELECT DISTINCT scale FROM comparisons")]
     for scale in scales:
         pairs = np.array(
@@ -98,22 +99,26 @@ def by_ear(conn: sqlite3.Connection, at: dict[int, int], x: Floats) -> dict[str,
 # ------------------------------------------------------------------------ genres
 
 
-def _balanced(x: Floats, labels: NDArray[np.int64], classes: int, test: Floats) -> NDArray:
+def _balanced(
+    x: Floats, labels: NDArray[np.int64], classes: int, test: Floats
+) -> NDArray[np.int64]:
     """Ridge regression, every genre weighing the same however many songs it has."""
     target = np.eye(classes, dtype=np.float32)[labels]
     count = target.sum(0)
     weight = (1 / np.sqrt(np.maximum(count, 1)))[labels][:, None]
     a, b = x * weight, (target - 1 / classes) * weight
     w = np.linalg.solve(a.T @ a + 0.3 * np.eye(x.shape[1], dtype=np.float32), a.T @ b)
-    return np.asarray(test @ w).argmax(1)
+    return np.asarray(np.asarray(test @ w).argmax(1), np.int64)
 
 
-def _neighbours(x: Floats, labels: NDArray[np.int64], classes: int, test: Floats) -> NDArray:
+def _neighbours(
+    x: Floats, labels: NDArray[np.int64], classes: int, test: Floats
+) -> NDArray[np.int64]:
     near = np.argpartition(-(test @ x.T), NEAREST, axis=1)[:, :NEAREST]
     votes = np.zeros((len(test), classes))
     np.add.at(votes, (np.arange(len(test))[:, None], labels[near]), 1)
     share = np.bincount(labels, minlength=classes)
-    return (votes / np.sqrt(share + 1)).argmax(1)
+    return np.asarray((votes / np.sqrt(share + 1)).argmax(1), np.int64)
 
 
 METHODS = {"rule": _balanced, "neighbours": _neighbours}
@@ -137,7 +142,7 @@ def shop_genres(conn: sqlite3.Connection) -> dict[int, int]:
     return out
 
 
-def report(rows: dict[str, NDArray], title: str) -> None:
+def report(rows: dict[str, Floats], title: str) -> None:
     base = rows[TODAY] if TODAY in rows else next(iter(rows.values()))
     n = len(base)
     print(f"\n{title}, {n} answers")
@@ -160,7 +165,7 @@ def main() -> None:
     at = {int(t): i for i, t in enumerate(ids)}
     print(f"{len(ids)} songs heard by all: {', '.join(spc)}")
 
-    heard: dict[str, dict[str, NDArray]] = defaultdict(dict)
+    heard: dict[str, dict[str, Floats]] = defaultdict(dict)
     for name, x in spc.items():
         for scale, right in by_ear(conn, at, x).items():
             heard[scale][name] = right
