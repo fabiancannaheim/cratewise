@@ -1,10 +1,10 @@
 <script lang="ts">
   // All samples by sound (D-099): a map to wander through by ear, and the same as a list.
-  import { AudioWaveform, Copy, FolderCog, FolderOpen, GripVertical, Orbit, Play, Square, X } from '@lucide/svelte'
+  import { AudioWaveform, Blend, Copy, FolderCog, FolderOpen, GripVertical, Orbit, Play, Square, X } from '@lucide/svelte'
   import { onMount, tick, untrack } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { dragFile, inDesktopApp } from '../lib/desktop'
-  import { count, plural } from '../lib/format'
+  import { count, num, plural } from '../lib/format'
   import { ACTIVE, eta, jobState, whenJobFinishes } from '../lib/jobs.svelte'
   import type { Song } from '../lib/reference.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
@@ -36,7 +36,7 @@
   const all = $derived(samples.now.items)
   const byId = $derived(new Map(all.map((s) => [s.id, s])))
   /** Instead of the whole list: the ones that sound like this one, the closest first. */
-  let like = $state.raw<{ title: string; name: string; ids: number[]; hint?: string } | null>(null)
+  let like = $state.raw<{ title: string; name: string; ids: number[]; hint?: string; why?: Map<number, string> } | null>(null)
   const job = $derived(jobState.jobs.find((j) => j.kind === 'samples' && ACTIVE.includes(j.status)))
 
   // ---- what is asked for (in the address, so that Back works)
@@ -56,7 +56,7 @@
       (length === '' || (length === 'loop') === !!s.loop) &&
       words.every((w) => `${s.name} ${s.pack} ${kindName(s.kind)} ${tuned(s)}`.toLowerCase().normalize('NFC').includes(w))
   })
-  const some = $derived(all.filter(fits))
+  const some = $derived((like?.why ? like.ids.map((id) => byId.get(id)).filter((s) => s !== undefined) : all).filter(fits))
   const counts = $derived.by(() => {
     const out = new Map<string, number>()
     for (const s of some) out.set(s.kind ?? 'unsure', (out.get(s.kind ?? 'unsure') ?? 0) + 1)
@@ -64,7 +64,7 @@
   })
   const twins = $derived(some.filter((s) => s.twin !== null).length)
   const list = $derived.by(() => {
-    if (like) return like.ids.map((id) => byId.get(id)).filter((s) => s !== undefined)
+    if (like) return like.ids.map((id) => byId.get(id)).filter((s) => s !== undefined && (!like!.why || (fits(s) && (!kind || (s.kind ?? 'unsure') === kind)))) as Sample[]
     if (kind === 'twins') return some.filter((s) => s.twin !== null).sort((a, b) => a.twin! - b.twin! || a.id - b.id)
     return kind ? some.filter((s) => (s.kind ?? 'unsure') === kind) : some
   })
@@ -101,10 +101,30 @@
   }
   // A kick like in a song: what all its beats have in common, against every kick.
   const CLOSE = 0.85
-  let picking = $state(false)
+  let picking = $state<'kick' | 'fits' | null>(null)
   let song = $state<string | null>(null) // the one that is being listened to
+  async function fitsTo(s: Song) {
+    picking = null
+    song = s.title
+    try {
+      const r = await api.post<{ bpm: number | null; key: string | null; items: { id: number; why: string }[] }>('/api/samples/fits', s.source)
+      if (!r.items.length) toast(`Nothing with a fitting tempo or note for ${s.title}.`, { tone: 'info' })
+      else {
+        want({ kind: '', length: '', q: '' })
+        await tick()
+        await instead({
+          title: 'Fits', name: s.title, ids: r.items.map((i) => i.id), why: new Map(r.items.map((i) => [i.id, i.why])),
+          hint: `${[r.bpm ? `${num(r.bpm, 1)} BPM` : '', r.key ?? ''].filter(Boolean).join(', ')}. Drum hits without a note fit any song, so they aren't here.`,
+        })
+        chosen = null
+      }
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+    song = null
+  }
   async function kickOf(s: Song) {
-    picking = false
+    picking = null
     song = s.title
     try {
       const r = await api.post<{ clear: boolean; items: { id: number; match: number }[] }>('/api/samples/kicks', s.source)
@@ -169,7 +189,7 @@
   $effect(() => {
     void [kind, length, find]
     untrack(() => {
-      like = null
+      if (!like?.why) like = null // what fits a song can be narrowed down
       scroller?.scrollTo({ top: 0 })
     })
   })
@@ -223,7 +243,8 @@
         {#each [['', 'All'], ['shot', 'Single hits'], ['loop', 'Loops']] as [v, t] (v)}<button aria-pressed={length === v} onclick={() => want({ length: v })}>{t}</button>{/each}
       </div>
       <label class="listen"><input type="checkbox" bind:checked={pointing} /> Play what I point at</label>
-      <button class="right" disabled={song !== null} onclick={() => (picking = true)}><AudioWaveform size={16} /> {song === null ? 'A kick like in a song…' : 'Listening to the song…'}</button>
+      <button class="right" disabled={song !== null} onclick={() => (picking = 'fits')}><Blend size={16} /> {song === null ? 'What fits a song…' : 'Listening to the song…'}</button>
+      <button disabled={song !== null} onclick={() => (picking = 'kick')}><AudioWaveform size={16} /> A kick like in a song…</button>
       <button onclick={() => (folders = true)}><FolderCog size={16} /> Folders</button>
     {/if}
   </header>
@@ -250,7 +271,7 @@
       {#if twins || kind === 'twins'}{@render chip('twins', 'Same sound twice', twins)}{/if}
     </div>
     <div class="both">
-      <Galaxy items={all} {shown} {chosen} near={like ? like.ids.slice(1) : []} onpoint={point} onchoose={choose} />
+      <Galaxy items={all} {shown} {chosen} near={like && !like.why ? like.ids.slice(1) : []} onpoint={point} onchoose={choose} />
       <div class="side">
         {#if one}
           <section class="one" aria-label="Chosen sample">
@@ -304,7 +325,7 @@
                   <i style:background={kindColor(s.kind)}></i>
                   <span class="name" title={s.name}>{s.name}</span>
                   {#if s.twin !== null}<Copy size={14} aria-label="Same sound twice" />{/if}
-                  <span class="muted num">{tuned(s) || kindName(s.kind)}</span>
+                  <span class="muted num">{like?.why?.get(s.id) ?? (tuned(s) || kindName(s.kind))}</span>
                   <span class="muted num len">{lengthText(s.seconds)}</span>
                 </div>
               {/each}
@@ -317,7 +338,7 @@
   {/if}
 </div>
 
-{#if picking}<SongPicker title="Which song's kick?" start="library" onpick={(s) => void kickOf(s)} onclose={() => (picking = false)} />{/if}
+{#if picking}<SongPicker title={picking === 'kick' ? "Which song's kick?" : 'What should the samples fit?'} start={picking === 'kick' ? 'library' : 'file'} onpick={(s) => void (picking === 'kick' ? kickOf(s) : fitsTo(s))} onclose={() => (picking = null)} />{/if}
 {#if folders}
   <Dialog title="Sample folders" width="40rem" onclose={() => (folders = false)}>
     <SampleFolders onread={() => (folders = false)} />
@@ -424,6 +445,7 @@
   }
   .over small {
     display: block;
+    white-space: normal;
     font-size: var(--t-2);
   }
   .head .what > * {
@@ -486,6 +508,10 @@
   }
   .row.sounding .name {
     color: var(--accent);
+  }
+  .row.on .name {
+    color: var(--text); /* green on the green of the chosen row is too faint */
+    font-weight: 600;
   }
   .row .name {
     flex: 1;

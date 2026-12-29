@@ -14,6 +14,7 @@ from cratewise.config import AppPaths
 from cratewise.core import samples
 from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
+from cratewise.core.keys import from_camelot, key_name
 from cratewise.core.preview import PreviewError, clip
 from cratewise.paths import long_path, path_key
 
@@ -85,6 +86,27 @@ def samples_kicks(body: Source, conn: Conn, paths: Paths) -> dict[str, Any]:
         "clear": found is not None,
         "items": samples.kicks_like(conn, found["shape"]) if found else [],
     }
+
+
+@router.post("/fits")
+def samples_fits(body: Source, conn: Conn, paths: Paths) -> dict[str, Any]:
+    """Loops near a song's tempo and sounds in its key, with the reason for each."""
+    path = song_file(body, conn)
+    row = (
+        body.track_id is not None
+        and conn.execute(
+            "SELECT bpm, key_camelot FROM tracks WHERE id = ?", (body.track_id,)
+        ).fetchone()
+    )
+    if row and row["bpm"] and row["key_camelot"]:
+        song = samples.SongFacts(row["bpm"], row["key_camelot"])
+    else:
+        try:
+            song = samples.facts_of_song(path, paths.data_dir / "arrangement-cache")
+        except DecodeError as e:
+            raise HTTPException(415, f"{path.name}: {e}") from e
+    key = key_name(*from_camelot(song.key)) if song.key else None
+    return {"bpm": song.bpm, "key": key, "items": samples.fitting(conn, song)}
 
 
 @router.get("/{sample_id}/alike")

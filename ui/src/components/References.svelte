@@ -1,10 +1,11 @@
 <script lang="ts">
   // An own track against references (S3): choose on the left, hear and read what differs on the right.
   import { onDestroy } from 'svelte'
-  import { AudioWaveform, Copy, Pause, Play, Plus, Square, X } from '@lucide/svelte'
+  import { AudioWaveform, Copy, ListTree, Pause, Play, Plus, Square, X } from '@lucide/svelte'
   import * as f from '../lib/format'
   import { addRef, asText, compare, dropRef, hear, hearFrom, keyOf, MOST, num, RANGE, sentences, setMine, studio, type Beside, type Song, type Whole } from '../lib/reference.svelte'
   import { ear, PIECE_S, stop } from '../lib/together.svelte'
+  import { errorText, saveFrom } from '../lib/api'
   import { toast } from '../lib/toast.svelte'
   import EmptyState from './EmptyState.svelte'
   import Loading from './Loading.svelte'
@@ -14,7 +15,8 @@
   import ChartCard from './charts/ChartCard.svelte'
   import CurveSpan from './charts/CurveSpan.svelte'
 
-  let picking = $state<'mine' | 'ref' | null>(null)
+  let picking = $state<'mine' | 'ref' | 'template' | null>(null)
+  let making = $state(false)
   onDestroy(stop)
 
   const r = $derived(studio.result)
@@ -45,8 +47,20 @@
     }
   }
 
+  async function template(s: Song) {
+    making = true
+    try {
+      await saveFrom('/api/reference/live-set', s.source)
+      toast(`Saved to your Downloads folder: an empty Live set with the structure of ${s.title}.`, { timeout: 12000 })
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+    making = false
+  }
+
   function pick(s: Song) {
-    if (picking === 'mine') setMine(s)
+    if (picking === 'template') void template(s)
+    else if (picking === 'mine') setMine(s)
     else addRef(s)
     picking = null
   }
@@ -84,6 +98,11 @@
       <h2>References</h2>
       {#each studio.refs as s (keyOf(s))}{@render entry(s, () => dropRef(s))}{/each}
       {#if studio.refs.length < MOST}<button class={{ primary: studio.mine && !studio.refs.length }} onclick={() => (picking = 'ref')}><Plus size={16} /> Add a reference…</button>{/if}
+    </section>
+    <section aria-label="Start a new track">
+      <h2>Start a new track</h2>
+      <p class="muted small">Build it like a song you love: an empty Ableton Live set with that song's tempo and a marker at each part.</p>
+      <button disabled={making} onclick={() => (picking = 'template')}><ListTree size={16} /> {making ? 'Listening to the song…' : 'Structure of a song…'}</button>
     </section>
     <p class="muted small">Your files are only read. Cratewise says what differs, not what is right: that's for your ears.</p>
   </div>
@@ -171,7 +190,7 @@
     {/if}
   </div>
 </div>
-{#if picking}<SongPicker title={picking === 'mine' ? 'Choose my track' : 'Add a reference'} start={picking === 'mine' ? 'file' : 'library'} onpick={pick} onclose={() => (picking = null)} />{/if}
+{#if picking}<SongPicker title={picking === 'template' ? 'Whose structure?' : picking === 'mine' ? 'Choose my track' : 'Add a reference'} start={picking === 'mine' ? 'file' : 'library'} onpick={pick} onclose={() => (picking = null)} />{/if}
 
 <style>
   .studio {

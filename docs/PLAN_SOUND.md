@@ -17,7 +17,7 @@ Risk: songs without clear parts. Measure it on songs the user has marked before 
 
 ## S2 Arrangement map (producer)
 
-Built as part of "Studio" (D-084), except markers for Ableton Live.
+Built as part of "Studio" (D-084), with markers for Ableton Live (D-102).
 
 One song as a grid of bars: which band is active when, how long each part lasts. Two or more songs on top of each other,
 in bars instead of minutes: "how do my ten favourites build up?" Copy as text, or as markers for Ableton Live.

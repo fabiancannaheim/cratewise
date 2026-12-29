@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made up: only the places of an Ableton Live set that Cratewise changes, and a few beside them. -->
+<Ableton MajorVersion="5" Creator="Made up">
+	<LiveSet>
+		<NextPointeeId Value="40" />
+		<MainTrack Id="1">
+			<AutomationEnvelopes>
+				<Envelopes>
+					<AutomationEnvelope Id="0">
+						<EnvelopeTarget>
+							<PointeeId Value="10" />
+						</EnvelopeTarget>
+						<Automation>
+							<Events>
+								<EnumEvent Id="0" Time="-63072000" Value="201" />
+							</Events>
+						</Automation>
+					</AutomationEnvelope>
+					<AutomationEnvelope Id="1">
+						<EnvelopeTarget>
+							<PointeeId Value="8" />
+						</EnvelopeTarget>
+						<Automation>
+							<Events>
+								<FloatEvent Id="0" Time="-63072000" Value="120" />
+							</Events>
+						</Automation>
+					</AutomationEnvelope>
+				</Envelopes>
+			</AutomationEnvelopes>
+			<Mixer>
+				<Volume>
+					<Manual Value="1" />
+					<AutomationTarget Id="7" />
+				</Volume>
+				<Tempo>
+					<LomId Value="0" />
+					<Manual Value="120" />
+					<MidiControllerRange>
+						<Min Value="60" />
+						<Max Value="200" />
+					</MidiControllerRange>
+					<AutomationTarget Id="8">
+						<LockEnvelope Value="0" />
+					</AutomationTarget>
+				</Tempo>
+			</Mixer>
+		</MainTrack>
+		<Locators>
+			<Locators />
+		</Locators>
+	</LiveSet>
+</Ableton>

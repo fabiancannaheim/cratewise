@@ -11,8 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cratewise.api.deps import app_paths, db
+from cratewise.api.routes.playlists import attachment
 from cratewise.config import AppPaths
-from cratewise.core import arrangement, reference
+from cratewise.core import arrangement, live_set, reference
 from cratewise.core.audio import DecodeError
 from cratewise.core.preview import PreviewError, clip
 from cratewise.core.scanner import AUDIO_EXTENSIONS
@@ -94,6 +95,22 @@ def reference_arrangement(body: Source, conn: Conn, paths: Paths) -> dict[str, A
         return arrangement.of_file(path, bpm, paths.data_dir / "arrangement-cache")
     except DecodeError as e:
         raise HTTPException(415, f"{path.name}: {e}") from e
+
+
+@router.post("/live-set")
+def reference_live_set(body: Source, conn: Conn, paths: Paths) -> Response:
+    """A new, empty Ableton Live set with the song's tempo and a marker at each part."""
+    built, title = reference_arrangement(body, conn, paths), Path(body.path or "").stem
+    if body.track_id is not None:
+        row = conn.execute(
+            "SELECT title, filename FROM tracks WHERE id = ?", (body.track_id,)
+        ).fetchone()
+        title = row["title"] or Path(row["filename"]).stem
+    try:
+        name, data = live_set.of_song(built, title)
+    except live_set.LiveSetError as e:
+        raise HTTPException(409, str(e)) from e
+    return attachment(data, name, "application/octet-stream")
 
 
 @router.get("/clip")

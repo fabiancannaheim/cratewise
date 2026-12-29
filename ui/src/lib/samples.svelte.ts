@@ -12,6 +12,8 @@ export type Sample = {
   loop: number
   bpm: number | null
   note: string | null
+  /** Heard, not from the name. */
+  tone: string | null
   kick_hz: number | null
   kind: string | null
   kind_from: 'user' | 'name' | 'sound' | null
@@ -54,8 +56,8 @@ const ONE: Record<string, string> = { hat: 'Hi-hat', fx: 'Effect' }
 export const kindName = (kind: string | null) => (kind ? (ONE[kind] ?? kind[0].toUpperCase() + kind.slice(1)) : 'Not sure')
 
 export const lengthText = (s: number) => (s < 10 ? `${s.toFixed(s < 1 ? 2 : 1)} s` : `${count(Math.round(s))} s`)
-/** Tempo and note, as far as they are known. */
-export const tuned = (s: Sample) => [s.bpm ? `${s.bpm} BPM` : '', s.note ?? (s.kick_hz ? note(s.kick_hz) : '')].filter(Boolean).join(' · ')
+/** Tempo and note, as far as they are known. ≈: measured, not from the name. */
+export const tuned = (s: Sample) => [s.bpm ? `${s.bpm} BPM` : '', s.note ?? (s.kick_hz ? `≈ ${note(s.kick_hz)}` : s.tone ? `≈ ${s.tone}` : '')].filter(Boolean).join(' · ')
 
 // ---- hearing
 

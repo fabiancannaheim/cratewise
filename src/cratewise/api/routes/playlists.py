@@ -290,11 +290,11 @@ def playlist_get(playlist_id: int, conn: Conn) -> dict[str, Any]:
     return p
 
 
-def _download(text: str, filename: str, media_type: str, **headers: str) -> Response:
+def attachment(data: str | bytes, filename: str, media_type: str, **headers: str) -> Response:
     ascii_name = filename.encode("ascii", "replace").decode().replace("?", "_").replace('"', "")
     quoted = urllib.parse.quote(filename, safe="")
     return Response(
-        text.encode("utf-8"),
+        data if isinstance(data, bytes) else data.encode("utf-8"),
         media_type=media_type,
         headers={
             "Content-Disposition": (
@@ -312,7 +312,7 @@ def playlist_export_m3u8(playlist_id: int, conn: Conn, uncertain: bool = False) 
         out = playlist_export.m3u8(conn, playlist_id, include_uncertain=uncertain)
     except playlist_export.ExportError as e:
         raise HTTPException(404, str(e)) from e
-    return _download(
+    return attachment(
         out.text, out.filename, "audio/x-mpegurl; charset=utf-8",
         **{"X-Cratewise-Tracks": str(out.tracks), "X-Cratewise-Skipped": str(len(out.skipped))},
     )  # fmt: skip
@@ -336,7 +336,7 @@ def playlist_missing_csv(playlist_id: int, conn: Conn, uncertain: bool = False) 
     except playlist_export.ExportError as e:
         raise HTTPException(404, str(e)) from e
     filename = playlist_export.safe_filename(f"{name} - missing", "csv")
-    return _download(playlist_export.missing_csv(rows), filename, "text/csv; charset=utf-8")
+    return attachment(playlist_export.missing_csv(rows), filename, "text/csv; charset=utf-8")
 
 
 class Decision(BaseModel):

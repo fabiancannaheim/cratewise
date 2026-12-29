@@ -160,6 +160,10 @@ def test_over_the_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         built = web.post("/api/reference/arrangement", json={"path": str(mine)})
         assert built.status_code == 200 and built.json()["bars"] == []  # noise has no beat
 
+        monkeypatch.setenv("CRATEWISE_LIVE_SET", "nowhere")
+        no_live = web.post("/api/reference/live-set", json={"track_id": track})
+        assert no_live.status_code == 409 and "Ableton" in no_live.json()["detail"]
+
         clip = web.get(
             "/api/reference/clip", params={"path": str(mine), "start_s": 2, "seconds": 3}
         )

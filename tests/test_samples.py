@@ -14,6 +14,7 @@ from cratewise.api.app import create_app
 from cratewise.config import AppPaths
 from cratewise.core import samples
 from cratewise.core.binaries import find_tool
+from cratewise.core.keys import PITCHES
 from cratewise.db import open_database
 from tests.test_cues import write
 
@@ -90,6 +91,9 @@ def test_the_name_says_what_it_is(name: str, folders: list[str], kind: str | Non
         ("Top 126bpm", 3.8, "", 126, None),
         ("GIO_duduk_note_shur_F", 2, "one_shots", None, "F"),
         ("Snare 120", 0.3, "", None, None),
+        ("GrandPiano A3 p", 2, "", None, "A"),
+        ("Smooth Synth - F#3 - 2", 2, "", None, "F#"),
+        ("Banjo Arpeggio E Minor 100 bpm", 5, "", 100, "E minor"),
         ("A big Bass", 1, "", None, None),
     ],
 )
@@ -219,9 +223,65 @@ def test_over_the_api(
         write(song, (0.1 * np.sin(np.arange(20 * RATE) / 9)).astype(np.float32))
         none = web.post("/api/samples/kicks", json={"path": str(song)}).json()
         assert none == {"clear": False, "items": []}
+        assert web.post("/api/samples/fits", json={"path": str(song)}).json()["items"] is not None
         known = web.get("/api/samples/folders").json()
         folder = known["folders"][0]
         assert known["suggested"] == []
         assert (folder["samples"], folder["failed"]) == (77, 1)
         assert web.delete(f"/api/samples/folders/{folder['id']}").status_code == 200
         assert web.get("/api/samples").json()["items"] == []
+
+
+def tonal(hz: float, overtones: tuple[float, ...], seed: int = 0) -> np.ndarray:
+    t = np.arange(int(0.9 * RATE)) / RATE
+    x = sum(a * np.sin(2 * np.pi * hz * (k + 1) * t + k) for k, a in enumerate(overtones))
+    x = x + np.random.default_rng(seed).normal(0, 0.02, len(t))
+    return np.asarray(x * np.exp(-t * 2) * 0.3, dtype=np.float32)
+
+
+@pytest.mark.parametrize("overtones", [(1.0,), (1, 0.6, 0.4, 0.3, 0.2), (0.4, 1, 0.7, 0.5)])
+def test_the_note_of_a_sound(overtones: tuple[float, ...]) -> None:
+    for n in range(36, 72, 5):
+        x = tonal(440 * 2 ** ((n - 69) / 12), overtones, n)
+        assert samples.tone(x, RATE) == PITCHES[n % 12]
+
+
+def test_no_clear_note() -> None:
+    noise = np.random.default_rng(3).normal(0, 0.2, RATE).astype(np.float32)
+    both = np.concatenate([tonal(220, (1, 0.5)), tonal(311, (1, 0.5))])
+    for x in (noise, both, tonal(220, (1,))[:500]):
+        assert samples.tone(x, RATE) is None
+
+
+def test_what_fits_a_song(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    """124 BPM in A minor."""
+    folder = tmp_path / "Pack"
+    folder.mkdir()
+    long = np.tile(sound("hat", 3), 8)
+    for name in ("Hat Loop 125 bpm", "Hat Loop 62 bpm", "Hat Loop 140 bpm"):
+        write(folder / f"{name}.wav", long)
+    write(folder / "Synth Loop 124 bpm Emin.wav", long)
+    write(folder / "Synth Loop 124 bpm Ebmin.wav", long)
+    for name in ("Pluck A", "Pluck E", "Pluck C", "Pluck G#", "Closed Hat 1"):
+        write(folder / f"{name}.wav", sound("hat", 5))
+    write(folder / "Bass unnamed.wav", tonal(110, (1, 0.5, 0.3)))
+    samples.add_folder(conn, str(folder))
+    samples.read(conn)
+    names = {i["id"]: i["name"] for i in samples.everything(conn)}
+    found = [
+        (names[i["id"]], i["why"]) for i in samples.fitting(conn, samples.SongFacts(124, "8A"))
+    ]
+    assert found == [
+        ("Bass unnamed", "root"),
+        ("Hat Loop 62 bpm", "62 BPM"),
+        ("Pluck A", "root"),
+        ("Hat Loop 125 bpm", "125 BPM"),
+        ("Pluck E", "fifth"),
+        ("Synth Loop 124 bpm Emin", "related key, 124 BPM"),
+        ("Pluck C", "in the key"),
+    ]
+    only_tempo = samples.fitting(conn, samples.SongFacts(124, None))
+    assert {names[i["id"]] for i in only_tempo} == {
+        "Hat Loop 62 bpm", "Hat Loop 125 bpm", "Synth Loop 124 bpm Emin",
+        "Synth Loop 124 bpm Ebmin",
+    }  # fmt: skip

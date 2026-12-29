@@ -873,6 +873,17 @@ test('a shared folder: start, find a friend, stop', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'See what your friends play' })).toBeVisible()
 })
 
+test('studio: the structure of a song as a new Live set', async ({ page }) => {
+  await page.goto('/#/studio')
+  await page.getByRole('button', { name: 'Structure of a song…' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('searchbox').fill('Hollow Bloom')
+  const saved = page.waitForEvent('download')
+  await dialog.getByRole('list', { name: 'Songs' }).getByRole('button', { name: /^Hollow Bloom/ }).first().click()
+  expect((await saved).suggestedFilename()).toBe('Hollow Bloom - structure.als')
+  await expect(page.getByText(/^Saved to your Downloads folder: an empty Live set/)).toBeVisible()
+})
+
 test('studio: my track from a file against two references, switched by ear', async ({ page }) => {
   const dialog = page.getByRole('dialog')
   // A file from a folder: go to the folder of a song by its path.
@@ -1641,6 +1652,16 @@ test('samples: add a folder, find by ear and by likeness, correct a kind', async
   await page.getByRole('list', { name: 'Songs' }).getByRole('button', { name: /^Hollow Bloom/ }).first().click()
   await expect(page.getByText(/^Kicks like in/)).toBeVisible({ timeout: 45000 })
   await expect(list.getByRole('option').first()).toContainText('Kick')
+  await page.getByRole('button', { name: 'Back to all' }).click()
+
+  await page.getByRole('button', { name: 'What fits a song…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'My library' }).click()
+  await page.getByRole('searchbox', { name: 'Search the library' }).fill('Hollow Bloom')
+  await page.getByRole('list', { name: 'Songs' }).getByRole('button', { name: /^Hollow Bloom/ }).first().click()
+  await expect(page.getByText(/^Fits/)).toBeVisible()
+  await chips.getByRole('button', { name: /^Bass/ }).click() // of that, only the bass
+  await expect(list.getByRole('option').first()).toContainText(/Bass.*(root|fifth|in the key)/)
+  await expect(page.getByText(/^Fits/)).toBeVisible()
   await page.getByRole('button', { name: 'Back to all' }).click()
 
   await chips.getByRole('button', { name: /^Same sound twice/ }).click()
