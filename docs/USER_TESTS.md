@@ -160,3 +160,4 @@ is built and tested. Tick them off or just tell Claude what happened.
 54. **Tuning and the other new attributes.** After "Find the parts": Overview → the picture "Tuning". Is a song you know to be at 432 Hz at -32? "Risers and breaks": are the songs at the far end the ones with the biggest build-ups?
 55. **A song as a landscape.** Library → click a song → "Landscape". Click into a break and then into the drop: do the valleys and hills say what you hear? Then "8 bars" while it plays: is it smooth?
 56. **A playlist as a flight.** A playlist → the three dots → "See it as a flight" → "Fly through". Do you see where the set changes its mood, and do the red steps really clash?
+57. **Anatomy.** After "Find the parts": Overview → "Anatomy", then choose a genre you know well. Is what stands out true? Click an attribute → hear both ends: do you hear the difference?

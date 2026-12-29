@@ -25,7 +25,7 @@
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
-    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, MapPin, Mountain, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
+    Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, MapPin, ChartNetwork, Mountain, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
     PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
   } from '@lucide/svelte'
 
@@ -334,6 +334,7 @@
         'separator',
         { label: `Add to playlist…${many}`, icon: ListPlus, hint: 'P', onclick: () => (listIds = [...selected]) },
         { label: `Set cues${many}`, icon: MapPin, hint: 'C', onclick: () => openCues(t.id, [...selected]) },
+        { label: 'Its anatomy: every attribute', icon: ChartNetwork, disabled: n !== 1, onclick: () => navigate('anatomy', { song: String(t.id) }) },
         { label: 'See it as a landscape', icon: Mountain, disabled: n !== 1, onclick: () => navigate('sound', { id: String(t.id) }) },
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
         { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },

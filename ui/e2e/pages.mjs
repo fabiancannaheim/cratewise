@@ -66,6 +66,7 @@ export const PAGES = {
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
+  anatomy: { hash: 'anatomy?song=3', ready: (page) => page.getByRole('heading', { name: 'What stands out' }).waitFor() },
   landscape: { hash: 'library', ready: (page) => openSound(page) },
   flight: { hash: 'playlists', ready: (page) => openFlight(page) },
   parts: { hash: 'library', ready: (page) => openParts(page) },

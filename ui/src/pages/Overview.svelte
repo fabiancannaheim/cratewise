@@ -1,7 +1,7 @@
 <script lang="ts">
   // The library at a glance: how healthy it is, what to do next, and its shape. The charts
   // are the Library's own; clicking one opens the Library with that filter.
-  import { ArrowRight, ChartColumn, Copy, Gauge, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
+  import { ArrowRight, ChartColumn, ChartNetwork, Copy, Gauge, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion, Tween } from 'svelte/motion'
@@ -240,7 +240,10 @@
           <span><b>{pct(s.totals.lossless, total)}</b> lossless</span>
         </p>
       </div>
-      <button aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={16} /> Show charts{:else}<Table2 size={16} /> Show numbers{/if}</button>
+      <div class="acts">
+        <a class="button" href={href('anatomy', family === null ? {} : { genre: family })}><ChartNetwork size={16} /> Anatomy</a>
+        <button aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={16} /> Show charts{:else}<Table2 size={16} /> Show numbers{/if}</button>
+      </div>
     </header>
     {#if land}
       <Space
@@ -449,7 +452,11 @@
     padding: var(--s-7) var(--s-8) 0;
     pointer-events: none;
   }
-  .hero .top button {
+  .acts {
+    display: flex;
+    gap: var(--s-4);
+  }
+  .hero .top :is(button, a) {
     pointer-events: auto;
   }
   .picks {

@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths
-from cratewise.core import albums, dimensions, moments, proof, sound_models, traits
+from cratewise.core import albums, anatomy, dimensions, moments, proof, sound_models, traits
 from cratewise.core.artwork import thumbnail, thumbnail_of_file
 from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
@@ -241,6 +241,15 @@ def tracks_facets(conn: Conn, query: Filters) -> dict[str, Any]:
 def tracks_dimensions(conn: Conn) -> list[dict[str, Any]]:
     """What songs can be measured by: the axes of the pictures, and filters."""
     return dimensions.known(conn)
+
+
+@router.get("/tracks/anatomy")
+def tracks_anatomy(conn: Conn, query: Filters) -> dict[str, Any]:
+    """Which attributes go together, and where the matching songs stand in each."""
+    try:
+        return anatomy.anatomy(conn, query)
+    except QueryError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.get("/tracks/land")

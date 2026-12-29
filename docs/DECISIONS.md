@@ -1708,3 +1708,10 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **"Fly through"** plays ten seconds of every song from its middle; files that can't be played are skipped.
 - **The strip of covers below has the same songs** for the keyboard and screen readers. At most 300 songs.
 - **One base for these pictures** (`charts/Ground.svelte`, `lib/space/pace.ts`): turning, slow computers and the flat picture without 3D work the same as in the picture of the Overview.
+
+## D-106: The anatomy of the library (2026-12-29)
+- **All known attributes in one ring.** Bars show where a song, a genre or any filtered songs stand in the whole library (the middle one of them; outwards more than usual, inwards less). Lines
+  inside join attributes that go together in the user's own music: rank correlation of at least 0.3 over at least 30 songs, the 70 strongest.
+- **No lines between two attributes a sound model guessed** (D-103 and before): that would say more about the model than about the music. In the panel, guessed attributes are named as such.
+- **The panel beside it says the same in words** and is the way for the keyboard and screen readers: what stands out, what goes together, hear the songs at either end, open them in the Library.
+- It shows what is common, not why, and the page says so.

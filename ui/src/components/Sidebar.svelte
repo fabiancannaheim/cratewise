@@ -66,7 +66,7 @@
 
 {#snippet link(item: Item)}
   {@const open = inside(item)}
-  {@const at = ['album', 'cues', 'sound'].includes(route.page) ? 'library' : ['friend', 'share', 'shopping'].includes(route.page) ? 'friends' : ['set', 'flight'].includes(route.page) ? 'playlists' : route.page}
+  {@const at = route.page === 'anatomy' ? 'overview' : ['album', 'cues', 'sound'].includes(route.page) ? 'library' : ['friend', 'share', 'shopping'].includes(route.page) ? 'friends' : ['set', 'flight'].includes(route.page) ? 'playlists' : route.page}
   {@const here = !item.parts && at === item.page}
   <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
     {#if item === ACTIVITY && job}

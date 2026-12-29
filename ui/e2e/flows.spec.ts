@@ -1569,6 +1569,26 @@ test('a playlist as a flight: every song a stop, a taste of each', async ({ page
   await expect(view).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('the anatomy: what stands out in a song, what goes together, and to the Library', async ({ page }) => {
+  await page.goto('/#/overview')
+  await page.getByRole('link', { name: 'Anatomy' }).click()
+  await expect(page.getByRole('heading', { name: 'What goes together in your music' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What stands out' })).toHaveCount(0)
+  await page.goto('/#/anatomy?song=3')
+  const words = page.getByRole('complementary', { name: 'In words' })
+  await expect(words.getByRole('heading', { name: 'What stands out' })).toBeVisible()
+  const first = words.getByRole('listitem').first().getByRole('button')
+  const name = (await first.locator('b').textContent())!
+  await first.click()
+  await expect(words.getByRole('heading', { name })).toBeVisible()
+  await words.getByRole('button', { name: /^Hear the/ }).first().click()
+  await expect(page.getByRole('button', { name: 'Pause' }).first()).toBeVisible()
+  await words.getByRole('button', { name: /^Show the top tenth/ }).click()
+  await expect(page).toHaveURL(/library\?dims=/)
+  await expect.poll(() => total(page)).toBeGreaterThan(0)
+  expect(await total(page)).toBeLessThan(30)
+})
+
 test('without 3D graphics the picture is a flat map', async ({ page }) => {
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext
