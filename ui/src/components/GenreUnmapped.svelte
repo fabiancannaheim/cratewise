@@ -3,12 +3,10 @@
   // a few answers cover most of the library. The best guess is one click; picking something
   // else shows how many songs would change. Every answer can be undone.
   import { Check, Sparkles, X } from '@lucide/svelte'
-  import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { genreChange, genreState, type GenreNode, type Unmapped } from '../lib/genres.svelte'
   import { href } from '../lib/router.svelte'
   import { play, player, type Playing } from '../lib/player.svelte'
-  import { toast } from '../lib/toast.svelte'
   import EmptyState from './EmptyState.svelte'
   import GenrePicker from './GenrePicker.svelte'
   import Loading from './Loading.svelte'
@@ -35,7 +33,6 @@
       loaded = true
     }
   }
-  onMount(load)
 
   async function stage(r: Unmapped, ids: number[]) {
     draft[r.norm] = { ids, preview: null }
@@ -56,25 +53,20 @@
   async function save(r: Unmapped, ids: number[], kind: 'genre' | 'ignore' = 'genre') {
     const names = ids.map((i) => genreState.byId.get(i)?.name).join(' + ')
     const res = await genreChange(
-      () => api.post<{ changed: number }>('/api/genre-map', { raw: r.raw, targets: ids, kind }),
+      () => api.post<{ changed: number; step: number }>('/api/genre-map', { raw: r.raw, targets: ids, kind }),
+      (res) => (kind === 'ignore' ? `“${r.raw}” is not a genre.` : `“${r.raw}” is ${names} now: ${songs(res.changed)} changed.`),
     )
     if (res) {
-      toast(kind === 'ignore' ? `“${r.raw}” is not a genre.` : `“${r.raw}” is ${names} now: ${songs(res.changed)} changed.`, {
-        action: { label: 'Undo', run: () => undo(r) },
-      })
       delete draft[r.norm]
-      await load()
       onchanged?.()
     }
   }
 
-  async function undo(r: Unmapped) {
-    const q = new URLSearchParams({ raw: r.raw })
-    if (await genreChange(() => api.del(`/api/genre-map?${q}`), `“${r.raw}” is open again.`)) {
-      await load()
-      onchanged?.()
-    }
-  }
+  // Also after every change of the tree or the names: an Undo can make one unknown again.
+  $effect(() => {
+    void genreState.version
+    void load()
+  })
 
   const songs = (n: number) => `${n.toLocaleString()} song${n === 1 ? '' : 's'}`
 

@@ -1788,3 +1788,35 @@ Context: step G1. Every way of recognising genres has to be compared on what the
 - **The page shows no genre Cratewise believes in.** Artist and title are shown: knowing the scene is part of what a genre means to the user.
 - **Any word is right,** also one that isn't in the tree. Borderline, a second genre and "can't tell" are answers.
 - The songs are kept by their sound (D-114), so the answers survive a move and go along in the file. A yardstick begun in the other library stays; two draws are not mixed.
+
+## D-116: Every change to the genres can be taken back (2026-12-29)
+Context: step G3. The games will change the tree often; nobody plays with something that can break. Until now a merge or a deletion was final.
+- **A step is what the user did,** stored as the rows before and after (`core/genre_steps.py`, table `genre_steps`): tree, other names, meanings of outside names and the user's own answers. A step made of several, such as a game's proposal, is one step.
+- **Undoing is a step too,** so an undo can be undone. "Back to here" reverses everything since, one by one.
+- **The tree is strict, answers are not.** A step that a later one builds on is refused, with the reason. An answer about a song given since then stays.
+- Tested with random edits, merges and undos: every earlier state comes back exactly.
+- A merge now takes the yardstick's answers along; before, they lost their genre and kept only the word.
+- Not in the history: taking in a file of answers (the database is copied before that) and answers about single songs (Review has its own undo).
+
+## D-117: How well a song fits, and notes between genres (2026-12-29)
+Context: step G3. "Is it Deep House?" often has a better answer than yes or no.
+- **One more word on the user's own answer** (`track_genres.fit`): a typical example, borderline, or close but not it. The typical ones are the anchors and the close ones the near misses that games and suggestions will learn from first.
+- **It changes no genre by itself:** borderline still counts as yes, close as no. The newest answer counts.
+- **"Is a kind of" alone builds the tree.** "Often confused with" and "comes from" are notes (`genre_links`): they never give a song a genre. The first is the same both ways.
+- Both go along in a merge, in the file of answers and in Undo.
+
+## D-118: Two sources, two branches: one question (2026-12-29)
+Context: step G3. When the file said "Melodic House & Techno" and Discogs "Deep House", the second opinion was silently dropped.
+- **It becomes one question on Review:** both, the new one instead, or only what is there. "Instead" is a yes to the one and a no to the other, so neither comes back.
+- **Only for a real disagreement:** the file names a real genre, Discogs has at most three styles, and none of them is the same as, above or below it. If they agree on something, or the user has already said a genre, nobody asks.
+- **One question per song:** while this one is open, weaker suggestions for the song wait.
+- **Nothing changes until the answer.** Songs with the same pair of genres share one question.
+- In the copy of the user's library that is about 90 songs.
+
+## D-119: "Did your view change?" (2026-12-29)
+Context: step G3. A feeling for music moves on, and answers from different years end up contradicting each other.
+- **Asked only about** two songs that sound alike (one among the other's 10 nearest) with a yes and a no to the same genre, given at least 14 days apart. Borderline and "close, but not it" are no contradiction. A song comes up once at most.
+- **Three answers:** both are right; the newer one is how I hear it now; the newer one was a slip. The losing song follows, everything can be undone, and a pair is never asked about twice.
+- Cratewise never changes an answer by itself because of this.
+- 10 and 14 are first guesses: there are no answers yet that lie weeks apart.
+- So far the core only (`core/views.py`, migration 0039). The page comes with the first games.

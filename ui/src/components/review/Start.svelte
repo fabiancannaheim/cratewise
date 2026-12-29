@@ -93,7 +93,7 @@
             <span class="clip">{asks(q, q.ids.length === 1)}</span>
             <span class="clip muted">{q.ids.length > 1 && q.kind !== 'recording' ? `${title(q)}, ${songs(q.ids.length)}` : s ? `${songName(s)}, ${s.artist ?? 'unknown artist'}` : ''}</span>
           </button>
-          {#if q.kind !== 'recording' && q.how !== 'check'}
+          {#if q.kind !== 'recording' && q.how !== 'check' && !q.other}
             <button aria-label="Yes: {asks(q, false)}" onclick={() => onyes(q, true)}><Check size={16} /> Yes</button>
             <button class="ghost" aria-label="No: {asks(q, false)}" onclick={() => onyes(q, false)}><X size={16} /> No</button>
           {/if}

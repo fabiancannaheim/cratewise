@@ -591,6 +591,83 @@ test('genres: change the tree from the menu of a row', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Jazz & Co' })).toBeVisible()
 })
 
+test('genres: undo a merge, bring it back, and return to an earlier moment', async ({ page }) => {
+  await page.goto('/#/genres?tab=tree')
+  const genre = (name: string) => page.getByRole('link', { name, exact: true })
+  await page.getByLabel('Filter genres').fill('Trip')
+  await page.getByRole('button', { name: 'Change Trip-Hop' }).click()
+  await page.getByRole('menuitem', { name: /^Merge/ }).click()
+  await page.getByRole('combobox', { name: 'Merge into' }).fill('Downtempo')
+  await page.getByRole('option', { name: /^Downtempo/ }).first().waitFor()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Merged Trip-Hop into Downtempo.')).toBeVisible()
+  await expect(genre('Trip-Hop')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(genre('Trip-Hop')).toBeVisible()
+  // The list of changes: an undo can be undone too.
+  await page.getByRole('tab', { name: 'Changes' }).click()
+  const merge = '“Trip-Hop” became part of “Downtempo”'
+  await page.getByRole('button', { name: `Bring back: Undone: ${merge}` }).click()
+  await expect(page.getByRole('listitem').first()).toContainText(`Again: ${merge}`)
+  await page.getByRole('listitem').filter({ hasText: `Undone: ${merge}` }).getByRole('button', { name: 'Back to here' }).click()
+  await expect(page.getByText('Your genres are as they were then.')).toBeVisible()
+  await page.getByRole('tab', { name: 'Edit' }).click()
+  await page.getByLabel('Filter genres').fill('Trip')
+  await expect(genre('Trip-Hop')).toBeVisible()
+})
+
+test('review: the file and Discogs name different genres', async ({ page }) => {
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'See all as a list' }).click()
+  const row = page.getByRole('button', { name: /^Afro House or Deep House\?/ })
+  const open = async () => {
+    await row.click()
+    await expect(page.getByRole('heading', { name: 'Afro House or Deep House?' })).toBeVisible()
+  }
+  await open()
+  await expect(page.getByText('For 2 songs your files say Afro House, Discogs says Deep House.')).toBeVisible()
+  await page.getByRole('button', { name: /^Deep House instead for 2/ }).click()
+  await expect(page.getByText('Deep House instead of Afro House for 2 songs.')).toBeVisible()
+  await page.keyboard.press('z')
+  await expect(page.getByRole('heading', { name: 'Afro House or Deep House?' })).toBeVisible()
+  await page.keyboard.press('n') // only what the file says: asked no more
+  await expect(page.getByText('Not Deep House: 2 songs.')).toBeVisible()
+  await page.goto('/#/library')
+  await page.goto('/#/review')
+  await page.getByRole('button', { name: 'See all as a list' }).click()
+  await expect(page.getByRole('list').first()).toBeVisible()
+  await expect(row).toHaveCount(0)
+})
+
+test('genres: say how well a song fits, and note what is easy to mix up', async ({ page }) => {
+  await openLibrary(page)
+  await rows(page).getByRole('row').nth(1).click()
+  await page.locator('.genres').getByRole('button', { name: 'Genre', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Add a genre' }).fill('Ambient')
+  await page.getByRole('option', { name: /^Ambient/ }).first().waitFor()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'How well it fits Ambient' }).click()
+  await page.getByRole('menuitem', { name: 'Borderline' }).click()
+  await expect(page.getByText('Borderline Ambient')).toBeVisible()
+  await expect(page.getByText('borderline', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'How well it fits Ambient' }).click()
+  await page.getByRole('menuitem', { name: 'Close, but not it' }).click()
+  await expect(page.getByText('Ambient (close)')).toBeVisible()
+  await page.getByRole('button', { name: 'Take back “not Ambient”' }).click()
+  await expect(page.getByText('Ambient (close)')).toHaveCount(0)
+
+  await page.goto('/#/genres')
+  await page.getByRole('combobox', { name: 'Open a genre' }).fill('Deep House')
+  await page.keyboard.press('Enter')
+  const notes = page.getByRole('region', { name: 'Notes about other genres' })
+  await notes.getByRole('combobox', { name: 'Often confused with' }).fill('Tech House')
+  await page.getByRole('option', { name: /^Tech House/ }).first().waitFor()
+  await page.keyboard.press('Enter')
+  await expect(notes.getByRole('link', { name: 'Tech House' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(notes.getByRole('link', { name: 'Tech House' })).toHaveCount(0)
+})
+
 test('activity: look for new music', async ({ page }) => {
   await page.goto('/#/jobs')
   await page.getByRole('button', { name: 'Look for new music' }).click()
@@ -1858,8 +1935,12 @@ test('an attribute as a column: add it, the most first, and it stays', async ({ 
   await expect(head).toHaveAttribute('aria-sort', 'descending')
   const shown = async () => (await page.locator('.cell.dim_dark .place').allTextContents()).map(Number)
   await expect.poll(async () => (await shown()).length).toBeGreaterThan(5)
-  const values = await shown()
-  expect(values).toEqual([...values].sort((a, b) => b - a))
+  // The heading changes at once, the sorted songs arrive a moment later.
+  await expect(async () => {
+    const values = await shown()
+    expect(values.length).toBeGreaterThan(5)
+    expect(values).toEqual([...values].sort((a, b) => b - a))
+  }).toPass({ timeout: 15_000 })
   // Hidden again, it still stands there while the list is sorted by it.
   await head.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Hide this column' }).click()

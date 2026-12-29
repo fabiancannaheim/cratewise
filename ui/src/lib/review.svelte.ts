@@ -17,6 +17,8 @@ export type Question = {
   // genre
   name?: string
   genre_id?: number
+  /** Another source says something else: what the songs are called now. */
+  other?: string | null
   why?: { source: string; raw_name: string | null; n: number }[]
   // detail
   source?: string
@@ -280,6 +282,7 @@ function what(q: Question): string {
 
 /** A short name for lists and messages. */
 export function title(q: Question): string {
+  if (q.other) return `${q.other} or ${q.name}`
   if (q.kind === 'genre') return q.name!
   if (q.kind === 'recording') return 'Recording'
   const w = what(q)
@@ -287,6 +290,7 @@ export function title(q: Question): string {
 }
 
 export function asks(q: Question, one: boolean): string {
+  if (q.other) return `${q.other} or ${q.name}?`
   if (q.kind === 'genre') return one ? `Is this ${q.name}?` : `Are these ${songs(q.ids.length)} ${q.name}?`
   if (q.kind === 'recording') return 'Which recording is this?'
   if (q.how === 'check') return `Is this ${what(q)} right?`
@@ -315,6 +319,7 @@ const reason = (source: string, raw: string | null | undefined) => (source === '
 
 /** The plain reason, for the whole question or for one song. */
 export function because(q: Question, one: Song | null): string {
+  if (q.other) return `${one || q.ids.length === 1 ? 'Your file says' : `For ${songs(q.ids.length)} your files say`} ${q.other}, Discogs says ${q.name}`
   if (q.kind === 'genre') {
     if (one) return SINGLE[reason(one.source ?? '', one.raw_name)]?.(q.name!) ?? `It could be ${q.name}`
     const why = q.why ?? []

@@ -108,8 +108,12 @@
     if (route.params.size) navigate('review')
   }
 
-  function group(x: Question, yes: number[], no: number[]) {
-    const what = title(x)
+  function group(x: Question, yes: number[], no: number[], instead = false) {
+    if (instead) {
+      const text = `${x.name} instead of ${x.other} for ${songs(yes.length)}${no.length ? `, ${no.length.toLocaleString()} stay as they are` : ''}.`
+      return review.answer(x, [...yes, ...no], yes, { kind: 'genre', genre_id: x.genre_id, instead: yes, no }, text)
+    }
+    const what = x.kind === 'genre' ? x.name! : title(x)
     const text = !yes.length ? `Not ${what}: ${songs(no.length)}.` : `${what} for ${songs(yes.length)}${no.length ? `, not for ${no.length.toLocaleString()}` : ''}.`
     const body = x.kind === 'genre' ? { kind: 'genre', genre_id: x.genre_id, yes, no } : { kind: 'detail', key: x.key, field, yes, no }
     review.answer(x, [...yes, ...no], yes, body, text)
@@ -123,7 +127,7 @@
     follow(open[0] && review.song(open[0], open[0].ids[same ? Math.min(at, open[0].ids.length - 1) : 0]))
   }
 
-  function say(v: 'yes' | 'no' | 'later') {
+  function say(v: 'yes' | 'swap' | 'no' | 'later') {
     if (!q) return
     const x = q
     if (v === 'later') review.answer(x, one && x.kind !== 'recording' ? [id] : ids, [], null, 'Left for later.')
@@ -138,8 +142,8 @@
       const all = (song.values ?? []).map((d) => d.id)
       const accept = v === 'yes' ? [...picks] : []
       review.answer(x, [id], accept.length ? [id] : [], { kind: 'values', accept, reject: all.filter((n) => !accept.includes(n)) }, accept.length ? `${title(x)} saved.` : `${title(x)} left as it was.`)
-    } else if (one) group(x, v === 'yes' ? [id] : [], v === 'yes' ? [] : [id])
-    else group(x, v === 'yes' ? ids.filter((n) => !out.has(n)) : [], v === 'yes' ? ids.filter((n) => out.has(n)) : ids)
+    } else if (one) group(x, v === 'no' ? [] : [id], v === 'no' ? [id] : [], v === 'swap')
+    else group(x, v === 'no' ? [] : ids.filter((n) => !out.has(n)), v === 'no' ? ids : ids.filter((n) => out.has(n)), v === 'swap')
     moveOn(x)
   }
   function choose(mbid: string) {
@@ -198,6 +202,7 @@
     else if (k === 'escape') toStart()
     else if (k === 'y' || k === 'enter') say('yes')
     else if (k === 'n') say('no')
+    else if (k === 'i' && q.other) say('swap')
     else if (k === 's') say('later')
     else if (k === 'o' && ids.length > 1 && q.kind !== 'recording') single = one ? null : q.key
     else if (k === 't' && !one) toWall()

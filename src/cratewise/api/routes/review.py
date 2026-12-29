@@ -37,6 +37,7 @@ class Answer(BaseModel):
     genre_id: int | None = None
     yes: Ids = []
     no: Ids = []
+    instead: Ids = []
     accept: Ids = []
     reject: Ids = []
     recording_mbid: str | None = None
@@ -65,7 +66,8 @@ def answer(body: Annotated[Answer, Body()], conn: Conn, paths: Paths) -> dict[st
         if body.genre_id is None:
             raise HTTPException(400, "Which genre?")
         try:
-            return {"answer": review.answer_genre(conn, body.genre_id, body.yes, body.no)}
+            number = review.answer_genre(conn, body.genre_id, body.yes, body.no, body.instead)
+            return {"answer": number}
         except (genres.GenreError, LookupError) as e:
             raise HTTPException(400, str(e)) from e
     if body.kind == "detail":

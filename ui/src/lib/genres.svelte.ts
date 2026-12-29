@@ -19,11 +19,16 @@ export type GenreNode = {
 
 export type GenreTree = { nodes: GenreNode[]; total: number; no_genre: number };
 
+/** How well a song fits: a typical example, just about, or close but not it. */
+export type GenreFit = "core" | "borderline" | "near";
+
 export type TrackGenreInfo = {
   genres: {
     id: number;
     name: string;
     path: string[];
+    /** Only for the user's own answer. */
+    fit?: GenreFit | null;
     sources: {
       source: string;
       raw_name: string | null;
@@ -37,7 +42,7 @@ export type TrackGenreInfo = {
     source: string;
     confidence: number;
   }[];
-  rejected: { id: number; name: string }[];
+  rejected: { id: number; name: string; fit: GenreFit | null }[];
   tag: string | null;
 };
 
@@ -65,6 +70,14 @@ export type GenreDetail = {
   aliases: string[];
   sources: Record<string, number>;
   mapped_from: { source: string; raw_example: string }[];
+  links: {
+    id: number;
+    name: string;
+    kind: "influenced" | "confused";
+    way: "both" | "from" | "to";
+    note: string | null;
+  }[];
+  fits: Partial<Record<GenreFit, number>>;
 };
 
 export const genreState = $state<{
@@ -93,16 +106,46 @@ export function loadGenres(force = false): Promise<GenreTree> {
   return pending;
 }
 
-/** Run a change, refresh the tree, tell other views (library lists) about it. */
+/** One change of the tree, newest first in its history. */
+export type GenreStep = {
+  id: number;
+  what: string;
+  at: string;
+  songs: number;
+  undone: boolean;
+  is_undo: boolean;
+};
+
+/** Take a change of the tree back. Taking back is a change too: its Undo brings it again. */
+export function undoGenreStep(id: number): Promise<unknown> {
+  return genreChange(
+    () =>
+      api.post<{ step: number; what: string }>(
+        `/api/genres/history/${id}/undo`,
+        {},
+      ),
+    "Undone.",
+  );
+}
+
+/** Run a change, refresh the tree, tell other views (library lists) about it. With `done`,
+ * say so and offer to undo it. */
 export async function genreChange<T>(
   fn: () => Promise<T>,
-  done?: string,
+  done?: string | ((r: T) => string),
 ): Promise<T | undefined> {
   try {
     const r = await fn();
     await loadGenres(true);
     window.dispatchEvent(new CustomEvent("cratewise:values-edited"));
-    if (done) toast(done);
+    if (done) {
+      const step = (r as { step?: number } | null)?.step;
+      toast(typeof done === "string" ? done : done(r), {
+        action: step
+          ? { label: "Undo", run: () => void undoGenreStep(step) }
+          : undefined,
+      });
+    }
     return r;
   } catch (e) {
     toast(errorText(e), { tone: "error" });

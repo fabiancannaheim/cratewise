@@ -100,7 +100,7 @@
   async function addAlias(n: GenreNode) {
     const alias = aliasDraft.trim()
     aliasDraft = ''
-    if (alias) await genreChange(() => api.post(`/api/genres/${n.id}/aliases`, { alias }))
+    if (alias) await genreChange(() => api.post(`/api/genres/${n.id}/aliases`, { alias }), `“${alias}” means ${n.name} now.`)
   }
 
   async function dropTo(target: GenreNode, e: DragEvent) {
@@ -242,14 +242,14 @@
           <div class="line">
             <strong class="small">Other names</strong>
             {#each n.aliases as a (a)}
-              <span class="chip">{a} <button class="icon" aria-label={`Remove the name ${a}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/aliases?alias=${encodeURIComponent(a)}`))}><X size={14} /></button></span>
+              <span class="chip">{a} <button class="icon" aria-label={`Remove the name ${a}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/aliases?alias=${encodeURIComponent(a)}`), `“${a}” is no name for ${n.name} any more.`)}><X size={14} /></button></span>
             {/each}
             <input bind:value={aliasDraft} placeholder="Add another name…" aria-label={`Add another name for ${n.name}`} onkeydown={(e) => e.key === 'Enter' && addAlias(n)} />
           </div>
           <div class="line">
             <strong class="small">Sits under</strong>
             {#each n.parents as p (p)}
-              <span class="chip">{byId.get(p)?.name} <button class="icon" aria-label={`Remove parent ${byId.get(p)?.name}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/parents/${p}`))}><X size={14} /></button></span>
+              <span class="chip">{byId.get(p)?.name} <button class="icon" aria-label={`Remove parent ${byId.get(p)?.name}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/parents/${p}`), `${n.name} is no longer under ${byId.get(p)?.name}.`)}><X size={14} /></button></span>
             {:else}<span class="faint small">nothing (top level)</span>{/each}
             <div class="pick"><GenrePicker label={`Add a parent to ${n.name}`} placeholder="Also put it under…" exclude={[n.id, ...n.parents]} onpick={(g) => genreChange(() => api.post(`/api/genres/${n.id}/parents/${g.id}`), `${n.name} is now also under ${g.name}.`)} /></div>
           </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   // One question fills the page: the cover, the sound, what would change, and why.
-  import { Check, ExternalLink, X } from '@lucide/svelte'
+  import { Check, ExternalLink, Replace, X } from '@lucide/svelte'
   import { fly } from 'svelte/transition'
   import { duration } from '../../lib/format'
   import { currentTime, player, seek } from '../../lib/player.svelte'
@@ -29,7 +29,7 @@
     back: boolean
     heading?: HTMLElement
     onpick: (d: Detail) => void
-    onsay: (v: 'yes' | 'no' | 'later') => void
+    onsay: (v: 'yes' | 'swap' | 'no' | 'later') => void
     onchoose: (mbid: string) => void
     onwall: () => void
     onsingle: () => void
@@ -107,14 +107,19 @@
               </div>
             {/each}
           </div>
-        {:else}
+        {:else if !q.other}
           <Change {q} {song} picks={one || !group ? picks : null} {onpick} />
         {/if}
       {:else}<div class="wait" aria-label="Loading"></div>{/if}
 
       <div class="acts">
-        {#if q.kind !== 'recording'}<button class="primary big" onclick={() => onsay('yes')}><Check size={20} /> {yes} <kbd>Y</kbd></button>{/if}
-        <button class="big" onclick={() => onsay('no')}><X size={20} /> {q.kind === 'recording' ? 'None of these' : one || !group ? 'No' : 'No, none'} <kbd>N</kbd></button>
+        {#if q.other}
+          {@const some = group && !one ? ` for ${kept}` : ''}
+          <button class="big" onclick={() => onsay('no')}>Only {q.other} <kbd>N</kbd></button>
+          <button class="big" onclick={() => onsay('swap')}><Replace size={20} /> {q.name} instead{some} <kbd>I</kbd></button>
+          <button class="big" onclick={() => onsay('yes')}><Check size={20} /> Both{some} <kbd>Y</kbd></button>
+        {:else if q.kind !== 'recording'}<button class="primary big" onclick={() => onsay('yes')}><Check size={20} /> {yes} <kbd>Y</kbd></button>{/if}
+        {#if !q.other}<button class="big" onclick={() => onsay('no')}><X size={20} /> {q.kind === 'recording' ? 'None of these' : one || !group ? 'No' : 'No, none'} <kbd>N</kbd></button>{/if}
         {#if group && !one}<button class="big" onclick={onwall}>Take some out <kbd>T</kbd></button>{/if}
         <button class="big ghost" onclick={() => onsay('later')}>Later <kbd>S</kbd></button>
       </div>
