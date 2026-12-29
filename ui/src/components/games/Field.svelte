@@ -13,7 +13,7 @@
   const H = 480
   const COVER = 104
   const RIM = 0.72 // nearer to the rim than this: only just
-  let width = $state(1000)
+  let width = $state(0)
   const odd = $derived(game.kind === 'odd')
   const here = (s: Song) => player.track?.id === s.id
   const colours = $derived(genreState.tree ? familySlots(genreState.tree, genreState.byId) : new Map<number, number>())
@@ -99,6 +99,7 @@
 </script>
 
 <div class="field" bind:clientWidth={width} style:height="{H}px">
+  {#if width}
   <svg viewBox="0 0 {width} {H}" aria-hidden="true">
     {#each rings as g (g.id)}
       {@const on = !odd && picked.includes(g.id)}
@@ -132,6 +133,7 @@
       onclick={(e) => { if (e.detail === 0) hear(s) }}
     ><Artwork trackId={s.id} size="fill" seed={s.artist} radius="var(--r-full)" />{#if odd}<span class="num">{i + 1}</span>{/if}</button>
   {/each}
+  {/if}
 </div>
 {#if odd}
   <div class="pull">

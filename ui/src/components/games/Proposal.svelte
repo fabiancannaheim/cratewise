@@ -6,6 +6,7 @@
   import { genreChange, genreState } from '../../lib/genres.svelte'
   import { player } from '../../lib/player.svelte'
   import { titleOf, type Do, type Game, type Item, type Song } from '../../lib/games'
+  import GenrePicker from '../GenrePicker.svelte'
   import Loading from '../Loading.svelte'
   import PlayCover from '../PlayCover.svelte'
 
@@ -45,6 +46,12 @@
   const ticked = $derived((rows ?? []).filter((r) => r.on))
   const named = (id: number) => genreState.byId.get(id)?.name ?? ''
   const WAYS: [Do, string][] = [['out', 'Not this genre'], ['borderline', 'Only just'], ['stay', 'Belongs here']]
+  let asking = $state<number | null>(null) // the song whose own genre is being typed
+  function other(r: Row, g: { id: number; name: string }) {
+    if (!r.genres.some((x) => x.id === g.id)) r.genres = [...r.genres, { id: g.id, name: g.name }]
+    if (!r.to.includes(g.id)) toggleTo(r, g.id)
+    asking = null
+  }
   function toggleTo(r: Row, id: number) {
     r.to = r.to.includes(id) ? r.to.filter((x) => x !== id) : [...r.to, id].slice(-2)
     r.on = true
@@ -98,6 +105,8 @@
             <div class="to" role="group" aria-label="{titleOf(r.song)}: genres">
               {#if !odd || r.do !== 'stay'}
                 {#each r.genres as x (x.id)}<button class={{ chosen: r.to.includes(x.id) }} aria-pressed={r.to.includes(x.id)} onclick={() => toggleTo(r, x.id)}>{x.name}</button>{/each}
+                {#if asking === r.song.id}<div class="own"><GenrePicker label="Another genre for {titleOf(r.song)}" placeholder="Another genre…" autofocus onpick={(g) => other(r, g)} /></div>
+                {:else}<button class="ghost" onclick={() => (asking = r.song.id)}>Other…</button>{/if}
               {/if}
               {#if !odd && r.do === 'borderline'}<span class="muted">only just</span>{/if}
             </div>
@@ -166,6 +175,9 @@
     gap: var(--s-3);
     width: 40%;
   }
+  .own {
+    width: 200px;
+  }
   .tick {
     display: grid;
     place-items: center;
@@ -183,11 +195,13 @@
   }
   .decide {
     position: sticky;
-    bottom: 0;
+    bottom: calc(-1 * var(--s-8)); /* over the page's own space below */
     display: flex;
     align-items: center;
     gap: var(--s-4);
+    margin-bottom: calc(-1 * var(--s-8));
     padding: var(--s-5) 0;
+    border-top: 1px solid var(--border);
     background: var(--bg);
   }
 </style>

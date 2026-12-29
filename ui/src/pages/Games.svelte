@@ -146,7 +146,7 @@
 <div class="games">
   <header>
     <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id ? navigate('games', keep()) : window.history.back())}><ArrowLeft size={18} /></button>
-    <span class="name">{game ? `${odd ? 'Odd one out' : 'Where does it live?'}: ${game.name}` : 'Genre games'}</span>
+    <span class="name">{game ? (odd ? `Odd one out: ${game.name}` : game.name) : 'Genre games'}</span>
     {#if game && round}
       <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
@@ -285,6 +285,7 @@
   }
   .place {
     display: grid;
+    justify-content: start;
     justify-items: start;
     gap: var(--s-2);
     height: auto;
