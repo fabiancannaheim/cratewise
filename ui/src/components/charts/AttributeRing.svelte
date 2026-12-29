@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { Dim } from '../../lib/space/dims.svelte'
   /** Colours of the groups; the names stand beside them, so colour never says it alone. */
-  export const GROUP_COLOR: Record<Dim['group'], string> = { facts: 'var(--series-1)', feel: 'var(--series-5)', sound: 'var(--series-3)', groove: 'var(--series-4)', bass: 'var(--series-7)', course: 'var(--series-2)' }
+  export const GROUP_COLOR: Record<Dim['group'], string> = { ear: 'var(--text)', facts: 'var(--series-1)', feel: 'var(--series-5)', sound: 'var(--series-3)', groove: 'var(--series-4)', bass: 'var(--series-7)', course: 'var(--series-2)' }
   export type Mark = { key: string; at: number | null; low: number; high: number }
   export type Tie = [string, string, number]
 </script>

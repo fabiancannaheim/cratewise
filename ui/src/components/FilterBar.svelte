@@ -141,7 +141,7 @@
   const characterText = $derived((void dims.all, joinShort(dimTexts(params))))
   // One group open at a time, first the one with a filter in it. What is measured comes before
   // what the sound models guess.
-  const CHARACTER = (['groove', 'bass', 'sound', 'course', 'feel'] as const).map((group) => ({ name: GROUPS[group], group }))
+  const CHARACTER = (['ear', 'groove', 'bass', 'sound', 'course', 'feel'] as const).map((group) => ({ name: GROUPS[group], group }))
   const inGroup = (group: string) => usable().filter((d) => d.group === group)
   const limited = (group: string) => inGroup(group).filter((d) => limits(params, d.key))
   const firstGroup = $derived(CHARACTER.find((c) => limited(c.group).length)?.group)

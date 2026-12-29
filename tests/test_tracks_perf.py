@@ -101,6 +101,10 @@ def big_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
         " shown, created_at) VALUES (?, ?, 'rule', 0.7, 'auto', 1, 'now')",
         [(t, rnd.choice(ids)) for t in range(1, N_TRACKS + 1) for _ in range(4)],
     )
+    conn.executemany(  # two attributes taught by ear
+        "INSERT INTO track_ears (scale, track_id, place) VALUES (?, ?, ?)",
+        [(s, t, rnd.random()) for s in ("dark", "own1") for t in range(1, N_TRACKS + 1)],
+    )
     conn.commit()
     conn.execute("ANALYZE")
     conn.close()
@@ -111,6 +115,10 @@ QUERIES = {
     "first page": TrackQuery(),
     "sort by bpm desc": TrackQuery(sort="bpm", desc=True),
     "sort by title, deep page": TrackQuery(sort="title", offset=40_000),
+    "sort by an attribute, shown": TrackQuery(sort="dim_dark", desc=True, show=["dark", "swing"]),
+    "sort by an attribute, deep page": TrackQuery(sort="dim_swing", offset=40_000),
+    "sort by ear, shown": TrackQuery(sort="dim_ear_dark", desc=True, show=["ear_own1"]),
+    "two filters by ear": TrackQuery(dims=[("ear_dark", 0.8, None), ("ear_own1", None, 0.5)]),
     "search": TrackQuery(q="deep hou"),
     "search + sort": TrackQuery(q="night", sort="bpm"),
     "bpm range + compatible key": TrackQuery(bpm_min=122, bpm_max=126, compatible_with=["8A"]),
@@ -201,6 +209,11 @@ def test_landscape_speed_50k(big_db: Path) -> None:
         land, elapsed = timed(partial(dimensions.land, conn, q, "bpm", "energy"))
         assert land["cells"], name
         assert elapsed < LIMIT_S * CI_FACTOR, f"{name}: {elapsed * 1000:.0f} ms"
+    # What was learned by ear stands in a table of its own; two of them at once are rare.
+    for other, limit in {"bpm": LIMIT_S, "ear_own1": 0.5}.items():
+        land, elapsed = timed(partial(dimensions.land, conn, TrackQuery(), "ear_dark", other))
+        assert land["missing"] == 0
+        assert elapsed < limit * CI_FACTOR, f"by ear, {other}: {elapsed * 1000:.0f} ms"
     conn.close()
 
 

@@ -166,3 +166,7 @@ is built and tested. Tick them off or just tell Claude what happened.
     If it is good: "Use it for all my songs", then look at "Your peak time" in the Library's filters and in the pictures.
 59. **Share your landscape.** Overview → "Share". Give it a title and save the "Interactive page": it is in your downloads. Double-click it: does it turn with the mouse and go closer with the wheel? Send it to a
     friend: does it open there, and on a phone? Also save the tall image and look at it in a chat. Is there anything in it that you wouldn't show?
+60. **Sort by an attribute.** Library → the columns button at the top right → "Add an attribute…" → for example Swing. Click its name: the most swing comes first. Listen to the first five and the last five
+    (click the name again). Does it fit? Which attributes are useful this way, and which are wrong?
+61. **Teach any attribute.** Review → "Compare songs": choose one that matters to you, or make your own (for example
+    "Sunrise"). After 30 answers: how often does Cratewise agree with you? Which attributes can it learn, and which not?

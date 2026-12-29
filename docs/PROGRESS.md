@@ -466,10 +466,12 @@ open from earlier: M9's check on a real playlist (≥ 90 % agreement).
 - 2026-12-28: tone and length of the kick (S5, D-097), read together with the parts. Of S5 only the vocals are open (USER_TESTS 37). The 3D picture falls back
   to a flat map on computers that are too slow for it.
 - 2026-12-29: 29 measured attributes of groove, bass, tones and course (D-098). Merged (PR #51).
-- 2026-12-29: samples by sound (D-099, branch `feat/samples`): folders read only, kinds by name and sound, a map to hear with the pointer, more like this, equal sounds, a kick like in
-  a song, dragging into Ableton (D-100). What fits a song and measured notes (D-101), and the structure of a song as a new Ableton Live set (D-102), are on `feat/sample-fits`; not yet opened in a running Live. Ten more attributes (D-103) are on `feat/attributes-2`. One song as a landscape (D-104) and a set as a flight (D-105) are on `feat/song-landscape`; the anatomy of the library (D-106) is on `feat/anatomy`. All promised pictures are built.
+- 2026-12-29: samples by sound (D-099, merged in PR #52): folders read only, kinds by name and sound, a map to hear with the pointer, more like this, equal sounds, a kick like in
+  a song, dragging into Ableton (D-100). What fits a song and measured notes (D-101), and the structure of a song as a new Ableton Live set (D-102), are merged (PR #53); not yet opened in a running Live. Ten more attributes (D-103) are on `feat/attributes-2`. One song as a landscape (D-104) and a set as a flight (D-105) are on `feat/song-landscape`; the anatomy of the library (D-106) is on `feat/anatomy`. All promised pictures are built.
 - 2026-12-29: two threads that loaded SciPy at the same moment broke it until the next restart (songs without tempo, waveforms missing). Fixed (D-107).
 - 2026-12-29: landscape, flight and anatomy (D-103 to D-106) merged (PR #54).
 - 2026-12-29: "Your ear" (D-108): comparing two songs for peak time, how good the guess is, and a scale learned from the answers. Waits for the user's 100 answers (USER_TESTS 58).
   Then: what happens to the guessed set role, and which question comes next.
 - 2026-12-29: sharing the landscape (D-109, branch `feat/share-picture`): one page for any browser and images, from the Overview. Waits for USER_TESTS 59 and QUESTIONS 26 (a link instead of a file).
+- 2026-12-29: the comparison page merged (PR #55). Attributes as columns and to sort by (D-110, branch `feat/sort-attributes`). USER_TESTS 60.
+- 2026-12-29: "Your ear" for every guessed attribute and for questions of the user's own (D-111, branch `feat/ear-any`). USER_TESTS 61.

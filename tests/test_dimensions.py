@@ -18,7 +18,7 @@ from cratewise.config import AppPaths
 from cratewise.core import dimensions, sound, traits
 from cratewise.core.explore import song_map
 from cratewise.core.labels import THEMES
-from cratewise.core.tracks import DIMENSION_SQL, QueryError, TrackQuery, search_tracks
+from cratewise.core.tracks import DIMENSION_SQL, QueryError, TrackQuery, search_tracks, track_ids
 from cratewise.db import open_database
 
 
@@ -213,3 +213,44 @@ def test_over_the_api(conn: sqlite3.Connection) -> None:
     for url in ("tracks?dims=nose:0:1", "tracks/land?x=bpm&y=bpm", "tracks/land?x=nose",
                 "tracks/map?z=nose", "tracks/map?x=energy"):  # fmt: skip
         assert client.get(f"/api/{url}").status_code == 400, url
+
+
+# ---------------------------------------------------------------- sorting, and columns
+
+
+def _measured(conn: sqlite3.Connection) -> None:
+    for dark, hz in ((0.2, 50.0), (None, None), (0.9, 40.0), (0.5, 60.0)):
+        n = add(conn, kick_hz=hz)
+        conn.execute("INSERT INTO track_traits (track_id, dark) VALUES (?, ?)", (n, dark))
+    add(conn)  # nothing measured at all
+
+
+def test_sorted_by_what_songs_are_measured_by(conn: sqlite3.Connection) -> None:
+    _measured(conn)
+
+    def order(sort: str, desc: bool) -> list[int]:
+        rows, total = search_tracks(conn, TrackQuery(sort=sort, desc=desc))
+        assert total == 5
+        assert track_ids(conn, TrackQuery(sort=sort, desc=desc)) == [r["id"] for r in rows]
+        return [r["id"] for r in rows]
+
+    # Songs without a value come last, whichever way.
+    assert order("dim_dark", True)[:3] == [3, 4, 1]
+    assert order("dim_dark", False)[:3] == [1, 4, 3]
+    assert order("dim_kick", True)[:3] == [4, 1, 3]
+    assert "dims" not in search_tracks(conn, TrackQuery())[0][0]
+
+
+def test_rows_bring_the_values_that_are_shown(conn: sqlite3.Connection) -> None:
+    _measured(conn)
+    rows, _ = search_tracks(conn, TrackQuery(sort="dim_dark", desc=True, show=["kick", "dark"]))
+    assert rows[0]["dims"] == {"kick": 40.0, "dark": 0.9}
+    assert rows[-1]["dims"] == {"kick": None, "dark": None}
+
+
+@pytest.mark.parametrize("bad", ["nothing", "sound_x", "dark; DROP TABLE tracks"])
+def test_unknown_measures_are_refused(conn: sqlite3.Connection, bad: str) -> None:
+    add(conn)
+    for query in (TrackQuery(sort=f"dim_{bad}"), TrackQuery(show=[bad])):
+        with pytest.raises(QueryError):
+            search_tracks(conn, query)

@@ -3,6 +3,7 @@
 import type { Track } from './api'
 import { counts } from './cues.svelte'
 import * as f from './format'
+import type { Dim } from './space/dims.svelte'
 import { showKey } from './keys'
 
 /** The column shows two genre names, then "+n" (Q-G6). */
@@ -23,7 +24,33 @@ export type Column = {
   value: (t: Track) => string
   title?: (t: Track) => string
   /** Drawn as a picture / chip / meter instead of plain text (TrackTable). */
-  kind?: 'art' | 'song' | 'wave' | 'key' | 'energy' | 'quality' | 'format'
+  kind?: 'art' | 'song' | 'wave' | 'key' | 'energy' | 'quality' | 'format' | 'place'
+  /** What it shows of the measured values (`dims` of a row). */
+  dim?: string
+}
+
+/** These have a column of their own. */
+const HAVE = new Set(['bpm', 'energy', 'year', 'length', 'breaks', 'intro', 'outro'])
+export const hasOwnColumn = (key: string) => HAVE.has(key)
+/** A column for anything songs are measured by, e.g. "dim_dark". */
+export function dimColumn(d: Dim): Column {
+  const id = `dim_${d.key}`
+  const n = (t: Track) => t.dims?.[d.key] ?? null
+  const text = (t: Track) => {
+    const v = n(t)
+    return v === null ? '' : String(Math.round(d.place ? v * 100 : v))
+  }
+  return {
+    id,
+    label: d.name,
+    width: Math.max(d.place ? 88 : 64, d.name.length * 7 + 26),
+    sort: id,
+    align: d.place ? undefined : 'right',
+    kind: d.place ? 'place' : undefined,
+    dim: d.key,
+    value: text,
+    title: (t) => (n(t) === null ? '' : d.place ? `${d.name}: more than ${text(t)} % of your library (${d.low} to ${d.high})` : `${d.name}: ${text(t)} ${d.unit}`),
+  }
 }
 
 export const COLUMNS: Column[] = [

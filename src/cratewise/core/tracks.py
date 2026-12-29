@@ -84,10 +84,22 @@ DIMENSION_SQL: dict[str, str] = {
             "warmth", "presence", "air", "noise", "punch", "width", "change",
             "filter", "drop_jump", "without_bass", "peak_at",
             "syncope", "loop", "gate", "kick_weight", "height", "pitched", "riser",
-            "break_level", "loudness_range", "peak_time",
+            "break_level", "loudness_range",
         )
     },
 }  # fmt: skip
+_EAR_RE = re.compile(r"^(?:peak_time|ear_([a-z]+[0-9]*))\Z")
+
+
+def dimension_sql(key: str) -> str | None:
+    """Also for what was learned from the user's ear (core/ear.py): "ear_dark", "peak_time"."""
+    if own := _EAR_RE.match(key):  # nothing but letters and digits gets into the SQL
+        return (
+            "(SELECT e.place FROM track_ears e"
+            f" WHERE e.scale = '{own[1] or 'peak'}' AND e.track_id = t.id)"
+        )
+    return DIMENSION_SQL.get(key)
+
 
 ALL_KEYS = tuple(f"{n}{letter}" for n in range(1, 13) for letter in "AB")
 _CAMELOT_RE = re.compile(r"^(1[0-2]|[1-9])[AB]$")
@@ -138,7 +150,8 @@ class TrackQuery:
     # Dimensions: from, and up to but not including (core/dimensions.py).
     dims: list[tuple[str, float | None, float | None]] = field(default_factory=list)
     statuses: list[str] = field(default_factory=lambda: ["present"])
-    sort: str = "artist"
+    sort: str = "artist"  # a name from SORTS, or "dim_dark" for what songs are measured by
+    show: list[str] = field(default_factory=list)  # measured values to send along with the rows
     desc: bool = False
     limit: int = 100
     offset: int = 0
@@ -261,7 +274,7 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
         x0, y0, x1, y1 = query.sound_box
         args += [x0, x1, y0, y1]
     for key, lo, hi in query.dims:
-        sql = DIMENSION_SQL[key]
+        sql = _measure(key, inside=True)
         # Half a thousandth of tolerance: 0.1 * 3 isn't quite 0.3.
         ends = [(f"{sql} >= ?", lo), (f"{sql} < ?", hi)]
         tests = [f"{sql} IS NOT NULL", *(test for test, v in ends if v is not None)]
@@ -278,14 +291,30 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     return (" WHERE " + " AND ".join(where)) if where else "", args
 
 
+def _measure(name: str, inside: bool = False) -> str:
+    """`inside`: for a filter, where the sound map's two directions make sense too."""
+    sql = dimension_sql(name)
+    if sql is None or (name.startswith("sound_") and not inside):
+        raise QueryError(f"There is no '{name}' to measure songs by.")
+    return sql
+
+
+def _from(query: TrackQuery) -> str:
+    """The table, with the measured values if the list is sorted by one."""
+    if query.sort.startswith("dim_") and _measure(query.sort[4:]).startswith("x."):
+        return "tracks AS t LEFT JOIN track_traits x ON x.track_id = t.id"
+    return "tracks AS t"
+
+
 def _order(query: TrackQuery) -> str:
-    if query.sort not in SORTS and query.sort != "like":
+    dim = query.sort.startswith("dim_")
+    if query.sort not in SORTS and query.sort != "like" and not dim:
         raise QueryError(f"Can't sort by '{query.sort}' (known: {', '.join(SORTS)}).")
     if query.sort == "like":  # the order of `like`
         ranks = " ".join(f"WHEN {int(i)} THEN {n}" for n, i in enumerate(query.like or []))
         expr = f"CASE t.id {ranks} END" if ranks else "t.id"
     else:
-        expr = SORTS[query.sort]
+        expr = _measure(query.sort[4:]) if dim else SORTS[query.sort]
     direction = "DESC" if query.desc else "ASC"
     # Empty values always go last, whichever direction; id keeps the order stable.
     return f"({expr}) IS NULL, {expr} {direction}, t.id {direction}"
@@ -311,10 +340,8 @@ def parts_known(conn: sqlite3.Connection) -> dict[str, int]:
 def track_ids(conn: sqlite3.Connection, query: TrackQuery) -> list[int]:
     """All matching tracks in list order, whatever `limit` says."""
     where, args = build_where(query)
-    return [
-        int(r[0])
-        for r in conn.execute(f"SELECT t.id FROM tracks AS t{where} ORDER BY {_order(query)}", args)
-    ]
+    sql = f"SELECT t.id FROM {_from(query)}{where} ORDER BY {_order(query)}"
+    return [int(r[0]) for r in conn.execute(sql, args)]
 
 
 def search_tracks(conn: sqlite3.Connection, query: TrackQuery) -> tuple[list[dict[str, Any]], int]:
@@ -327,7 +354,7 @@ def search_tracks(conn: sqlite3.Connection, query: TrackQuery) -> tuple[list[dic
     ids = [
         r[0]
         for r in conn.execute(
-            f"SELECT t.id FROM tracks AS t{where} ORDER BY {order} LIMIT ? OFFSET ?",
+            f"SELECT t.id FROM {_from(query)}{where} ORDER BY {order} LIMIT ? OFFSET ?",
             [*args, query.limit, query.offset],
         )
     ]
@@ -338,6 +365,14 @@ def search_tracks(conn: sqlite3.Connection, query: TrackQuery) -> tuple[list[dic
         f"SELECT {cols} FROM tracks WHERE id IN ({', '.join('?' * len(ids))})", ids
     ).fetchall()
     by_id = {r["id"]: dict(r) for r in rows}
+    if query.show:
+        shown = ", ".join(_measure(k) for k in query.show)
+        for r in conn.execute(
+            f"SELECT t.id, {shown} FROM tracks t LEFT JOIN track_traits x ON x.track_id = t.id"
+            f" WHERE t.id IN ({', '.join('?' * len(ids))})",
+            ids,
+        ):
+            by_id[r[0]]["dims"] = dict(zip(query.show, tuple(r)[1:], strict=True))
     return [by_id[i] for i in ids if i in by_id], int(total)
 
 

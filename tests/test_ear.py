@@ -10,10 +10,11 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from cratewise import db
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
-from cratewise.core import ear, traits
-from cratewise.core.tracks import TrackQuery, search_tracks
+from cratewise.core import anatomy, dimensions, ear, traits
+from cratewise.core.tracks import TrackQuery, dimension_sql, search_tracks
 from tests.test_labels import conn as conn  # the same library
 from tests.test_labels import library
 
@@ -26,16 +27,18 @@ def songs(conn: sqlite3.Connection, n: int = 80) -> list[int]:
     return ids
 
 
-def listen(conn: sqlite3.Connection, n: int, sure: float, sign: int = 1, seed: int = 1) -> None:
+def listen(
+    conn: sqlite3.Connection, n: int, sure: float, sign: int = 1, seed: int = 1, of: str = "peak"
+) -> None:
     """An ear that finds faster songs (or slower ones) more peak time, right `sure` of the time."""
     rng = random.Random(seed)
     bpm = dict(conn.execute("SELECT id, bpm FROM tracks").fetchall())
     for _ in range(n):
-        a, b = (s["id"] for s in ear.ask(conn, "peak", rng)["pair"])
+        a, b = (s["id"] for s in ear.ask(conn, of, rng)["pair"])
         left = (bpm[a] - bpm[b]) * sign > 0
         if rng.random() > sure:
             left = not left
-        ear.answer(conn, "peak", a, b, "left" if left else "right")
+        ear.answer(conn, of, a, b, "left" if left else "right")
 
 
 def test_too_few_songs_no_question(conn: sqlite3.Connection) -> None:
@@ -133,18 +136,18 @@ def test_in_use_it_is_an_attribute_that_survives_an_analysis(conn: sqlite3.Conne
     songs(conn)
     listen(conn, 60, 1)
     labels_before = conn.execute("SELECT COUNT(*) FROM track_labels").fetchone()[0]
-    column = "SELECT peak_time FROM track_traits ORDER BY track_id"
-    assert {r[0] for r in conn.execute(column)} == {None}
+    column = "SELECT place FROM track_ears WHERE scale = 'peak' ORDER BY track_id"
+    assert conn.execute(column).fetchall() == []
     ear.use(conn, "peak", True)
     places = [r[0] for r in conn.execute(column)]
-    assert None not in places and np.mean(places[-20:]) > 0.7 > 0.3 > np.mean(places[:20])
+    assert len(places) == 80 and np.mean(places[-20:]) > 0.7 > 0.3 > np.mean(places[:20])
     traits.update(conn)
     assert [r[0] for r in conn.execute(column)] == places
     _, total = search_tracks(conn, TrackQuery(dims=[("peak_time", 0.9, None)]))
     assert 6 <= total <= 10
     assert conn.execute("SELECT COUNT(*) FROM track_labels").fetchone()[0] == labels_before
     ear.use(conn, "peak", False)
-    assert {r[0] for r in conn.execute(column)} == {None}
+    assert conn.execute(column).fetchall() == []
     assert conn.execute("SELECT COUNT(*) FROM comparisons").fetchone()[0] == 60
 
 
@@ -161,7 +164,9 @@ def test_works_without_sound_models(conn: sqlite3.Connection) -> None:
 def test_api(tmp_path: Path) -> None:
     app = create_app(paths=AppPaths(tmp_path / "config", tmp_path / "data", tmp_path / "logs"))
     with TestClient(app, base_url="http://127.0.0.1:8765", headers={"X-Cratewise": "1"}) as client:
-        assert client.get("/api/ear/peak").json() == {"answers": 0, "enough": 30, "pair": None}
+        got = client.get("/api/ear/peak").json()
+        assert (got["answers"], got["enough"], got["pair"]) == (0, 30, None)
+        assert got["about"]["question"] == "Which one is more peak time?"
         assert client.get("/api/ear/other").status_code == 404
         assert client.get("/api/ear/peak/result").json()["ready"] is False
         body = {"left": 1, "right": 2, "answer": "left"}
@@ -170,3 +175,90 @@ def test_api(tmp_path: Path) -> None:
         assert client.delete("/api/ear/peak/1").status_code == 404
         assert client.put("/api/ear/peak/use", json={"on": True}).status_code == 400
         assert client.put("/api/ear/peak/use", json={"on": False}).json() == {"used": False}
+        assert client.post("/api/ear", json={"name": "Sunrise"}).json() == {"key": "own1"}
+        assert client.post("/api/ear", json={"name": " sunrise"}).status_code == 400
+        assert client.get("/api/ear").json()[0]["name"] == "Sunrise"
+        assert client.delete("/api/ear/dark").status_code == 400
+        assert client.delete("/api/ear/own1").json() == {"key": "own1"}
+        assert client.delete("/api/ear/own1").status_code == 404
+
+
+# ---------------------------------------------------------------- any attribute (D-111)
+
+
+def test_every_guessed_attribute_can_be_taught(conn: sqlite3.Connection) -> None:
+    songs(conn)
+    assert set(ear.SCALES) == {"peak", *(t.key for t in traits.FEEL)}
+    listen(conn, 60, 1, of="dark")
+    r = ear.result(conn, "dark")
+    assert r["learned"]["right"] / r["learned"]["of"] > 0.8
+    assert r["today"]["of"] == r["learned"]["of"]  # compared with the guess of the sound models
+    assert ear.result(conn, "peak")["ready"] is False  # each has answers of its own
+    guess = "SELECT dark FROM track_traits ORDER BY track_id"
+    before = conn.execute(guess).fetchall()
+    ear.use(conn, "dark", True)
+    assert conn.execute(guess).fetchall() == before  # the guess stays beside it
+    rows, _ = search_tracks(
+        conn, TrackQuery(sort="dim_ear_dark", desc=True, show=["ear_dark", "dark"])
+    )
+    own = [r["dims"]["ear_dark"] for r in rows]
+    assert own == sorted(own, reverse=True) and own[0] > 0.9
+
+
+def test_a_question_of_the_users_own(conn: sqlite3.Connection) -> None:
+    songs(conn)
+    key = ear.add(conn, "  Sunrise ", "not at all", "")
+    about = ear.ask(conn, key)["about"]
+    assert about["question"] == "Which one is more “Sunrise”?" and about["low"] == "not at all"
+    listen(conn, 60, 1, sign=-1, of=key)
+    r = ear.result(conn, key)
+    assert r["today"] is None and r["better"] == "unknown"  # nobody guessed it before
+    ear.use(conn, key, True)
+    known = {d["key"]: d for d in dimensions.known(conn)}
+    assert known[f"ear_{key}"]["name"] == "Sunrise" and known[f"ear_{key}"]["known"] == 80
+    land = dimensions.land(conn, TrackQuery(), "bpm", f"ear_{key}")
+    assert land["missing"] == 0
+    assert anatomy.anatomy(conn, TrackQuery())["dims"][0]["key"] == f"ear_{key}"
+
+    listen(conn, 5, 1)  # another question, which must stay
+    ear.remove(conn, key)
+    assert conn.execute("SELECT COUNT(*) FROM track_ears").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM comparisons").fetchone()[0] == 5
+    assert f"ear_{key}" not in {d["key"] for d in dimensions.known(conn)}
+    # A saved view may still ask for it: no song, and no error.
+    assert search_tracks(conn, TrackQuery(dims=[(f"ear_{key}", 0.5, None)]))[1] == 0
+
+
+def test_own_questions_need_a_new_name(conn: sqlite3.Connection) -> None:
+    songs(conn)
+    for bad in ("", "  \n", "Dark", "PEAK TIME"):
+        with pytest.raises(ear.EarError):
+            ear.add(conn, bad)
+    for n in range(ear.MOST_OWN):
+        ear.add(conn, f"Mine {n}")
+    with pytest.raises(ear.EarError):
+        ear.add(conn, "One more")
+    with pytest.raises(ear.EarError):
+        ear.remove(conn, "peak")
+
+
+@pytest.mark.parametrize("bad", ["ear_", "ear_x' OR 1=1 --", "ear_a b", "ear_ä", "ear_dark\n"])
+def test_no_sql_in_the_name_of_an_attribute(bad: str) -> None:
+    assert dimension_sql(bad) is None
+
+
+def test_the_places_move_into_the_new_table(tmp_path: Path) -> None:
+    """Who already uses their peak time keeps it with the update."""
+    c = sqlite3.connect(tmp_path / "old.sqlite3")
+    c.executescript(
+        "CREATE TABLE tracks (id INTEGER PRIMARY KEY);"
+        "CREATE TABLE track_traits (track_id INTEGER PRIMARY KEY, dark REAL, peak_time REAL);"
+        "INSERT INTO tracks VALUES (1), (2);"
+        "INSERT INTO track_traits VALUES (1, 0.1, 0.7), (2, 0.2, NULL);"
+    )
+    c.executescript(
+        (Path(db.__file__).parent / "migrations" / "0034_any_ear.sql").read_text("utf-8")
+    )
+    assert c.execute("SELECT * FROM track_ears").fetchall() == [("peak", 1, 0.7)]
+    assert c.execute("SELECT * FROM track_traits").fetchall() == [(1, 0.1), (2, 0.2)]
+    c.close()

@@ -46,7 +46,7 @@
 
 {#snippet hints()}
   <button class="ghost big" onclick={suggest} disabled={suggesting} title="Compare songs without a real genre with the rest of your library"><Network size={18} /> {suggesting ? 'Comparing…' : 'Suggest genres'}</button>
-  <a class="button ghost big" href={href('ear')} title="Which of two songs is more peak time? Cratewise learns from it"><Ear size={18} /> Compare songs</a>
+  <a class="button ghost big" href={href('ear')} title="Which of two songs is darker, groovier, more peak time? Cratewise learns from it"><Ear size={18} /> Compare songs</a>
 {/snippet}
 
 <div class="start">
