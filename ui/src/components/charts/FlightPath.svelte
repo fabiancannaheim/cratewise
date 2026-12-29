@@ -9,14 +9,13 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { currentTime } from '../../lib/player.svelte'
   import { place, project, type Camera } from '../../lib/space/camera'
-  import { dim, marks, type Axis } from '../../lib/space/dims.svelte'
-  import { NX, NY, shape, type Rgb } from '../../lib/space/gl'
+  import { dim } from '../../lib/space/dims.svelte'
+  import { NX, NY, shape } from '../../lib/space/gl'
+  import { axes, write, type Side } from '../../lib/space/label'
   import { ink, paint } from '../../lib/space/paint'
   import ChartTip from './ChartTip.svelte'
   import Ground, { type Look } from './Ground.svelte'
 
-  /** `part`: not the whole direction, only the piece where the songs are. */
-  type Side = Axis & { part?: boolean }
   export type Land = { x: Side; y: Side; cells: [number, number, number, number][] }
   let {
     land,
@@ -119,7 +118,7 @@
     return project(c, place(u, v, ground.heightAt(u, v) + UP))
   }
   function mark(g: CanvasRenderingContext2D, c: Camera, look: Look) {
-    axes(g, c, look)
+    axes(g, c, look, land.x, land.y)
     const bad = paint('var(--bad)')
     const shown = draws * legs.length
     legs.forEach((leg, k) => {
@@ -176,27 +175,6 @@
     if (leg) return leg.line[Math.round(((x - leg.from) / (leg.to - leg.from)) * 24)]
     const s = spots.get(Math.round(x))
     return s ? [...s, ground.heightAt(...s) + UP] : null
-  }
-  function write(g: CanvasRenderingContext2D, look: Look, text: string, x: number, y: number, color: Rgb) {
-    g.strokeStyle = ink(look.bg, 0.85)
-    g.lineWidth = 4
-    g.strokeText(text, x, y)
-    g.fillStyle = ink(color)
-    g.fillText(text, x, y)
-  }
-  function axes(g: CanvasRenderingContext2D, c: Camera, look: Look) {
-    g.textAlign = 'center'
-    for (const [a, across] of [[land.x, true], [land.y, false]] as [Side, boolean][]) {
-      if (a.key.startsWith('sound_')) continue
-      const p = (t: number, side: number, off: number) => project(c, across ? place(t, side + (side ? off : -off)) : place(side + (side ? off : -off), t))
-      const side = p(0.5, 0, 0)[2] <= p(0.5, 1, 0)[2] + 1e-6 ? 0 : 1
-      const long = Math.hypot(p(1, side, 0)[0] - p(0, side, 0)[0], p(1, side, 0)[1] - p(0, side, 0)[1])
-      if (long < 90) continue
-      for (const k of marks(a, long)) {
-        const q = p(k.at, side, across ? 0.13 : 0.09)
-        write(g, look, a.part && dim(a.key).place ? `towards ${k.text}` : k.text, Math.max(40, Math.min(c.w - 40, q[0])), q[1] + 8, look.muted)
-      }
-    }
   }
 
   let shot: Camera | null = null

@@ -20,6 +20,7 @@ from cratewise.api.routes import (
     friends,
     jobs,
     online,
+    picture,
     playlists,
     reference,
     review,
@@ -182,6 +183,7 @@ def create_app(
     app.include_router(genre_routes.router)
     app.include_router(label_routes.router)
     app.include_router(ear.router)
+    app.include_router(picture.router)
     app.include_router(online.router)
     app.include_router(usb.router)
     app.include_router(cues.router)
@@ -196,6 +198,7 @@ def create_app(
     app.include_router(friends.wish_router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
+    app.state.static_dir = ui_dir
     if (ui_dir / "index.html").is_file():
         app.mount("/", UiFiles(directory=ui_dir, html=True), name="ui")
     else:

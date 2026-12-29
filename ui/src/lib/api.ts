@@ -87,7 +87,12 @@ async function save(resp: Response): Promise<Headers> {
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)
   const plain = /filename="([^"]+)"/i.exec(cd)
   const name = star ? decodeURIComponent(star[1]) : (plain?.[1] ?? 'download')
-  const url = URL.createObjectURL(await resp.blob())
+  saveBlob(await resp.blob(), name)
+  return resp.headers
+}
+/** Puts it into the downloads folder. */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -95,7 +100,6 @@ async function save(resp: Response): Promise<Headers> {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return resp.headers
 }
 
 export function errorText(e: unknown): string {

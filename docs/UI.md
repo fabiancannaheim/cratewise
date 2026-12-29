@@ -302,6 +302,7 @@ dialog brings it back to where it was looked for.
 - **One song as a landscape** (`#/sound?id=…`, D-104; from a song's panel, its menu and Ctrl K): click plays from there, arrows 5 seconds, with Shift 30, Page up/down a minute;
   right mouse button or buttons turn it, "From above"; whole song, 32 or 8 bars.
 - **Your ear** (`#/ear`, D-108; from Review, a song's mood labels and Ctrl K): two songs, one question. 1 and 2 listen, ← → answer, ↓ can't say, Z takes back; the next pair plays on by itself. No tempo or energy is shown: it would answer for the user. From 30 answers the result stands below.
+- **Share your landscape** (`#/overview?share=1`, D-109; from the Overview and Ctrl K): a dialog with exactly what others get (`SharedLand.svelte`), what is in it, and three files: a page for any browser, a wide and a tall image. In the page every drag turns the land; the wheel and two fingers go closer.
 - **Anatomy** (`#/anatomy`, with `?song=…` or any Library filter; D-106): every attribute in a ring, from the Overview, a song's menu and Ctrl K.
 - **Flight** (`#/flight?playlist=…`, without it the draft of "Build a set"; D-105): a set as a way over the land of the library, with "Fly through"; from a playlist's menu and "Build a set".
 - **Studio** (`#/studio`, D-083): own track and references on the left; on the right first listening (keys 1 to 6 switch while it plays), then

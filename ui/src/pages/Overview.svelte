@@ -1,7 +1,7 @@
 <script lang="ts">
   // The library at a glance: how healthy it is, what to do next, and its shape. The charts
   // are the Library's own; clicking one opens the Library with that filter.
-  import { ArrowRight, ChartColumn, ChartNetwork, Copy, Gauge, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
+  import { ArrowRight, ChartColumn, ChartNetwork, Copy, Gauge, Share2, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion, Tween } from 'svelte/motion'
@@ -18,6 +18,7 @@
   import Artwork from '../components/Artwork.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
   import KeyWheel from '../components/KeyWheel.svelte'
+  import SharePicture from '../components/SharePicture.svelte'
   import Skeleton from '../components/Skeleton.svelte'
   import { api, errorText, type Insights, type Stats, type Track, type TrackPage } from '../lib/api'
   import { FORMAT_ORDER, formatColor, pct, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
@@ -29,7 +30,7 @@
   import { showKey } from '../lib/keys'
   import { labelState, loadLabels } from '../lib/labels.svelte'
   import { fromList, play, player } from '../lib/player.svelte'
-  import { href, navigate } from '../lib/router.svelte'
+  import { href, navigate, replaceParams, route } from '../lib/router.svelte'
 
   let s = $state<Stats | null>(null)
   let ins = $state<Insights | null>(null)
@@ -201,6 +202,9 @@
   let family = $state<number | null>(null) // the genre family that shapes the landscape
   let reload = $state(0)
   let screen = $state(900)
+  // Also from the command palette: #/overview?share=1
+  const sharing = $derived(route.page === 'overview' && route.params.has('share'))
+  const share = (on: boolean) => replaceParams(new URLSearchParams(on ? { share: '1' } : {}))
   let wheelSeen = $state(prefersReducedMotion.current)
   function wheel(node: HTMLElement) {
     const eye = new IntersectionObserver(([e]) => (wheelSeen ||= e.isIntersecting))
@@ -218,6 +222,10 @@
 </script>
 
 <svelte:window bind:innerHeight={screen} />
+
+{#if sharing && s && ins}
+  <SharePicture families={families.map((x) => ({ id: x.id, name: x.name, color: slots.get(x.id) ?? 8 }))} onclose={() => share(false)} />
+{/if}
 
 <div class="page">
   {#if error}
@@ -242,6 +250,7 @@
       </div>
       <div class="acts">
         <a class="button" href={href('anatomy', family === null ? {} : { genre: family })}><ChartNetwork size={16} /> Anatomy</a>
+        <button onclick={() => share(true)}><Share2 size={16} /> Share</button>
         <button aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={16} /> Show charts{:else}<Table2 size={16} /> Show numbers{/if}</button>
       </div>
     </header>

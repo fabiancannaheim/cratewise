@@ -164,3 +164,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 58. **Your ear.** Review → "Compare songs". Press 1 and 2 to listen, ← or → for the song that is more peak time, ↓ if you can't say. After 30 answers a result appears, from about
     100 it is steady; you can stop and go on at any time. How often does the guess today agree with you, how often what was learned? Do "Most peak time" and "Most warm-up" sound right?
     If it is good: "Use it for all my songs", then look at "Your peak time" in the Library's filters and in the pictures.
+59. **Share your landscape.** Overview → "Share". Give it a title and save the "Interactive page": it is in your downloads. Double-click it: does it turn with the mouse and go closer with the wheel? Send it to a
+    friend: does it open there, and on a phone? Also save the tall image and look at it in a chat. Is there anything in it that you wouldn't show?

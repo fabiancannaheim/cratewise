@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.share.config.ts",
     "preview": "vite preview",
     "demo": "uv run --directory .. scripts/make_demo_library.py --reset && npm run demo:big",
     "demo:big": "uv run --directory .. scripts/make_big_library.py",

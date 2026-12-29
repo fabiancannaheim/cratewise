@@ -1,7 +1,8 @@
 // The things a DJ does all the time, on the demo library. These change Cratewise's data
 // and move demo files, so they run one after another on their own copy.
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { openAlbum, openCues, openFilter, openFlight, openPart, openSound } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
@@ -1797,4 +1798,48 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
   await page.goto('/#/ear')
   await result.getByRole('button', { name: 'Stop using it' }).click()
   await expect(result.getByRole('button', { name: 'Use it for all my songs' })).toBeVisible()
+})
+
+test('share the landscape: a page that works without Cratewise and without the internet, and an image', async ({ page, browser }, info) => {
+  await page.goto('/#/overview')
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share your landscape' })
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('Nächte & <b>Tage</b>')
+  await expect(dialog.getByRole('heading', { name: 'Nächte & <b>Tage</b>' })).toBeVisible()
+  await dialog.getByRole('checkbox', { name: 'Through the years' }).uncheck()
+  await expect(dialog.getByRole('button', { name: 'Through the years' })).toHaveCount(0)
+
+  const [image] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Tall image' }).click()])
+  const png = readFileSync(await image.path())
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350])
+  await image.saveAs(info.outputPath('tall.png'))
+
+  const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Interactive page' }).click()])
+  expect(file.suggestedFilename()).toBe('cratewise-nachte-b-tage-b.html')
+  const saved = info.outputPath('shared.html')
+  await file.saveAs(saved)
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, offline: true })
+  const other = await context.newPage()
+  const wrong: string[] = []
+  other.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+  other.on('pageerror', (e) => wrong.push(String(e)))
+  other.on('request', (r) => /^(file|data):/.test(r.url()) || wrong.push(r.url()))
+  await other.goto(pathToFileURL(saved).href)
+  await expect(other.getByRole('heading', { name: 'Nächte & <b>Tage</b>' })).toBeVisible()
+  await other.getByRole('group', { name: 'Which music' }).getByRole('button').nth(1).click()
+  const land = other.getByRole('img', { name: /^Landscape/ })
+  const said = await land.getAttribute('aria-label')
+  await other.getByRole('group', { name: 'View' }).getByRole('button').nth(1).click()
+  await expect(land).not.toHaveAttribute('aria-label', said!)
+  await land.tap()
+  await expect(other.locator('.tip')).toBeVisible()
+  // Nothing sticks out on a phone.
+  expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await other.screenshot({ path: info.outputPath('phone.png') })
+  await other.setViewportSize({ width: 1440, height: 900 })
+  await other.getByRole('button', { name: 'All music' }).click()
+  await other.waitForTimeout(1200)
+  await other.screenshot({ path: info.outputPath('wide.png') })
+  expect(wrong).toEqual([])
+  await context.close()
 })
