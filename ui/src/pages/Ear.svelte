@@ -226,6 +226,7 @@
               <li class={kind}><span>{name}</span><span class="track"><i style:width="{pct(s)}%"></i></span><b class="num">{pct(s)} %</b><span class="muted num">{s!.right} of {s!.of}</span></li>
             {/each}
           </ul>
+          {#if result.better === 'maybe' && result.clear >= 150}<p class="muted">More answers will hardly change this: a lead this small takes about a thousand to prove. You can stop here, and use whichever sounds right to you.</p>{/if}
           {#if result.clear < STEADY}<p class="muted">With {result.clear} clear answers this can still move a lot. From about {STEADY} it is steadier.</p>
           {:else if !hears}<p class="muted">What “{about.name}” means to you can’t be told from what Cratewise knows about your songs.</p>{/if}
           <div class="use">

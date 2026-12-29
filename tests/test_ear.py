@@ -105,6 +105,26 @@ def test_an_ear_against_the_guess_and_one_that_tosses_coins(conn: sqlite3.Connec
     assert 0.3 < r["learned"]["right"] / r["learned"]["of"] < 0.7
 
 
+def test_the_way_that_understands_the_answers_is_chosen() -> None:
+    rng = np.random.default_rng(6)
+    sound, facts = rng.normal(size=(300, 8)), rng.normal(size=(300, 60))
+    every = np.column_stack([facts, sound])
+    pairs = rng.integers(0, 300, (120, 2))
+    pairs = pairs[pairs[:, 0] != pairs[:, 1]]
+
+    def heard(scale: np.ndarray) -> np.ndarray:
+        up = scale[pairs[:, 0]] > scale[pairs[:, 1]]
+        return np.asarray(np.where(up[:, None], pairs, pairs[:, ::-1]))
+
+    by_sound, by_facts = heard(sound @ rng.normal(size=8)), heard(facts[:, 0])
+    assert ear._best([every, sound], by_sound) is sound
+    assert ear._best([every, sound], by_facts) is every
+    assert (ear._unseen([every, sound], by_sound) > 0).mean() > 0.8
+    # Chosen between many ways that know nothing, the result still doesn't flatter itself.
+    nothing = [rng.normal(size=(300, 8)) for _ in range(8)]
+    assert (ear._unseen(nothing, by_facts) > 0).mean() < 0.65
+
+
 def test_an_answer_is_never_tested_on_what_it_taught() -> None:
     rng = np.random.default_rng(2)
     x = rng.normal(size=(40, 30))
@@ -113,7 +133,7 @@ def test_an_answer_is_never_tested_on_what_it_taught() -> None:
     pairs = pairs[pairs[:, 0] != pairs[:, 1]]
     w = ear.fit(x[pairs[:, 0]], x[pairs[:, 1]], 0.1)
     assert (((x[pairs[:, 0]] - x[pairs[:, 1]]) @ w) > 0).mean() > 0.6
-    assert (ear._unseen(x, pairs) > 0).mean() < 0.62
+    assert (ear._unseen([x], pairs) > 0).mean() < 0.62
 
 
 def test_too_few_answers_and_taking_back(conn: sqlite3.Connection) -> None:
