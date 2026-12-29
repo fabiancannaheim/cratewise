@@ -116,7 +116,7 @@
           {:else if r.suggestions.length}
             <div class="line">
               {#each r.suggestions as s, i (s.ids.join())}
-                <button class={{ primary: i === 0 }} title={s.kind === 'split' ? 'Both genres' : 'A similar name'} onclick={() => save(r, s.ids)}>{#if i === 0}<Check size={15} /> {/if}{s.names.join(' + ')}</button>
+                <button class={{ primary: i === 0 }} title={s.kind === 'split' ? 'Both genres' : s.kind === 'wider' ? `Wikidata calls “${r.raw}” a kind of ${s.names[0]}` : 'A similar name'} onclick={() => save(r, s.ids)}>{#if i === 0}<Check size={15} /> {/if}{s.kind === 'wider' ? 'A kind of ' : ''}{s.names.join(' + ')}</button>
               {/each}
             </div>
           {/if}

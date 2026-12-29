@@ -1834,3 +1834,10 @@ Context: step G4. The user should judge the feel of the games before the others 
 - Not yet: the answers of games in the answers file, looking for hidden groups, "Something's off" buttons.
 - The yardstick (D-115) now takes a third of the songs at most (but at least 30). In a small library it took every song, and nothing was left to learn from or to play with.
 - Filtering by genre looks up the songs of the genre once instead of the genres of every song. With 50,000 songs, counting House takes 36 ms instead of 242; one page of the list takes 36 ms instead of 4, which nobody notices. The landscape test had been just over its limit (304-307 ms of 300).
+
+## D-121: Knowledge about genres in the background (2026-12-30)
+Context: step G3, "hidden reference layer". Cratewise knew only the user's own tree. A name like "Schranz" in a file looked like nothing in it.
+- **Wikidata, as a file inside the app** (6,430 genres, 0.6 MB, public domain CC0; `resources/genre_reference.json`, made by `scripts/make_genre_reference.py`). The app itself never asks Wikidata anything, so nothing about the library leaves the computer.
+- **Two uses for now.** An unknown name that resembles none of the user's genres gets the closest one it is a kind of ("Schranz" is a kind of Hard Techno). A genre's page says when, where and from what it grew.
+- **It decides nothing:** no song gets a genre from it, the tree stays the user's. It knows 52 of the 68 starting genres well enough for a sentence; collective names from shops ("Peak Time / Driving Techno") it doesn't know.
+- MusicBrainz has similar relations between genres, but whether they are CC0 isn't confirmed yet, so nothing of it is used. How often styles appear together on Discogs (CC0) would need one pass through the 11 GB monthly file: later, together with the pass the user runs anyway.
