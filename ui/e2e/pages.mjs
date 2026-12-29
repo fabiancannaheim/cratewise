@@ -400,7 +400,8 @@ async function openStudio(page) {
   await page.getByText('Finding the beats…').first().waitFor({ state: 'detached', timeout: 90_000 })
 }
 
-/** A genre game: "Where does it live?" ('home') or "Odd one out" with a genre. */
+/** A genre game: "Where does it live?" (home) or "Odd one out" with a genre.
+ * @param {Page} page @param {string} which */
 export async function openGame(page, which) {
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: which === 'home' ? 'Where does it live?' : 'Odd one out' }) })
   const place = which === 'home' ? section.getByRole('button').first() : section.getByRole('button', { name: new RegExp(`^${which} `) })
@@ -408,7 +409,8 @@ export async function openGame(page, which) {
   await page.getByRole('progressbar', { name: 'Rounds' }).waitFor()
 }
 
-/** Played to the end: always the first song. */
+/** Played to the end: always the first song.
+ * @param {Page} page */
 export async function playGame(page) {
   await openGame(page, 'House')
   const at = page.getByRole('progressbar', { name: 'Rounds' })

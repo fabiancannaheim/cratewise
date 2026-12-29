@@ -2042,3 +2042,44 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
   await page.reload()
   await expect.poll(at).toBe(from + 2)
 })
+
+for (const look of ['cards', 'field'])
+  test(`genre games, ${look}: play, undo an answer, decide, and take it all back`, async ({ page }) => {
+    await page.goto(`/#/games${look === 'field' ? '?look=field' : ''}`)
+    await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Odd one out' }) }).getByRole('button', { name: /^House / }).click()
+    const at = page.getByRole('progressbar', { name: 'Rounds' })
+    await expect(at).toHaveAttribute('aria-valuenow', '0')
+    await expect(page.getByRole('button', { name: /^Next/ })).toBeDisabled()
+    // By keys: they all belong, and back again.
+    await page.keyboard.press('ArrowUp')
+    await expect(at).toHaveAttribute('aria-valuenow', '1')
+    await page.keyboard.press('z')
+    await expect(at).toHaveAttribute('aria-valuenow', '0')
+    // By mouse: one doesn't belong.
+    await page.getByRole('button', { name: /doesn’t belong ⇧2|^Doesn’t belong ⇧2/ }).click()
+    await page.getByRole('button', { name: /^Next/ }).click()
+    await expect(at).toHaveAttribute('aria-valuenow', '1')
+    await page.getByRole('button', { name: 'That’s enough' }).click()
+    await expect(page.getByRole('heading', { name: 'What your answers come to' })).toBeVisible()
+    await page.getByRole('button', { name: 'Change 1 song', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+    await expect(page.getByText('−1', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Undo it all' }).click()
+    await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+  })
+
+test('genre games: drag a song to where it lives', async ({ page }) => {
+  await page.goto('/#/games?look=field')
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Where does it live?' }) }).getByRole('button').first().click()
+  const name = page.locator('.home .name').first()
+  const song = page.locator('.disc').first()
+  await expect(name).toHaveAttribute('aria-pressed', 'false')
+  const to = (await name.boundingBox())!
+  const from = (await song.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y - 20, { steps: 8 })
+  await page.mouse.up()
+  await expect(name).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^Next/ })).toBeEnabled()
+})
