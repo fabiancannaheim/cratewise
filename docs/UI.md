@@ -310,3 +310,6 @@ dialog brings it back to where it was looked for.
 
 ## Yardstick (`#/yardstick`, D-115)
 One song at a time: cover, waveform and "30 seconds on"; below, all genres as buttons by family, and a field that narrows them down as you type. The first choice is the main genre, the next one a second genre. Never shows what Cratewise believes. Reached from Review and the command palette.
+
+## Genre games (D-120)
+`#/games`, reached from the Genres page and the command palette. Choose a genre, a few rounds by ear, a proposal, a decision, what it changed. Two looks for now, `?look=field`: *Cards* and *Field*. Keys: digits listen, Shift and digit chooses, 0 the song itself, Enter goes on, ↑ they all belong / none of these, ↓ can't tell, B only just, Z back.
