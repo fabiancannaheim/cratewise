@@ -443,6 +443,9 @@ def own_music(run: Path, home: Path) -> None:
             )
 
 
+TEMPLATE = 2  # one more whenever the template gets something new, so an old one is made again
+
+
 def make_template(out: Path) -> None:
     template = out / "template"
     wipe(template)
@@ -701,9 +704,9 @@ def main(argv: list[str] | None = None) -> int:
         state = {"version": VERSION}
         marker.write_text(json.dumps(state), encoding="utf-8")
     if args.reset or args.rescan:
-        if args.rescan or not state.get("template"):
+        if args.rescan or state.get("template") != TEMPLATE:
             make_template(out)
-            state["template"] = True
+            state["template"] = TEMPLATE
             marker.write_text(json.dumps(state), encoding="utf-8")
         fresh_music(out)
         run = out / "run"
