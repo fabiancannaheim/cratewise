@@ -171,5 +171,8 @@ is built and tested. Tick them off or just tell Claude what happened.
 61. **Teach any attribute.** Review → "Compare songs": choose one that matters to you, or make your own (for example
     "Sunrise"). After 30 answers: how often does Cratewise agree with you? Which attributes can it learn, and which not?
 62. **"Aggressive", second try.** Review → "Compare songs" → Aggressive: without a new answer, the result should now say it is better than the guess. Switch it on, sort the Library by "Aggressive, by your ear", listen to the first ten and the last ten. Is it your order?
-63. **The yardstick.** Review → "Yardstick": say the genre of 200 songs by ear, in short sittings (about 1.5 hours in all). Everything about genres is measured with it. Keys: type, Enter, Enter; → 30 seconds on; ↑ borderline; ↓ can't tell; Ctrl+Z back.
+63. ✅ (2026-12-29) **The yardstick.** Review → "Yardstick": say the genre of 200 songs by ear, in short sittings (about 1.5 hours in all). Everything about genres is measured with it. Keys: type, Enter, Enter; → 30 seconds on; ↑ borderline; ↓ can't tell; Ctrl+Z back.
 64. **Your answers as a file.** Settings → "Your answers" → "Save as a file". Keep the file somewhere safe: with it, tree, answers and yardstick go to the real library later.
+65. **The first two genre games: which look?** Genres → "Play with your genres". Play "Where does it live?" with "Electronic" once as *Cards* and once as *Field* (switch at the top right), then "Odd one out" with Deep
+    House. Which look do you want to keep, for each game? Were the genres offered the right ones? Were the songs that "sound much the same" right? Was it fun, and was it over too soon or too late?
+    Everything can be taken back: "Undo it all", or Genres → Changes.

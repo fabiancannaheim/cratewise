@@ -19,6 +19,7 @@ from cratewise.api.routes import (
     cues,
     ear,
     friends,
+    games,
     jobs,
     online,
     picture,
@@ -197,6 +198,7 @@ def create_app(
     app.include_router(label_routes.router)
     app.include_router(ear.router)
     app.include_router(yardstick.router)
+    app.include_router(games.router)
     app.include_router(picture.router)
     app.include_router(online.router)
     app.include_router(usb.router)

@@ -626,12 +626,17 @@ test('review: the file and Discogs name different genres', async ({ page }) => {
   }
   await open()
   await expect(page.getByText('For 2 songs your files say Afro House, Discogs says Deep House.')).toBeVisible()
+  // The first answer is slow to save: undone and answered anew meanwhile, the last word counts.
+  await page.route('**/api/review/answer', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue() }, { times: 1 })
+  const sent: string[] = []
+  page.on('request', (r) => { const m = /\/api\/review\/(answer|undo)$/.exec(r.url()); if (m) sent.push(m[1]) })
   await page.getByRole('button', { name: /^Deep House instead for 2/ }).click()
   await expect(page.getByText('Deep House instead of Afro House for 2 songs.')).toBeVisible()
   await page.keyboard.press('z')
   await expect(page.getByRole('heading', { name: 'Afro House or Deep House?' })).toBeVisible()
   await page.keyboard.press('n') // only what the file says: asked no more
   await expect(page.getByText('Not Deep House: 2 songs.')).toBeVisible()
+  await expect.poll(() => sent.join(' ')).toBe('answer undo answer')
   await page.goto('/#/library')
   await page.goto('/#/review')
   await page.getByRole('button', { name: 'See all as a list' }).click()
@@ -2041,4 +2046,56 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
   await expect.poll(at).toBe(from + 2)
   await page.reload()
   await expect.poll(at).toBe(from + 2)
+})
+
+for (const look of ['cards', 'field'])
+  test(`genre games, ${look}: play, undo an answer, decide, and take it all back`, async ({ page }) => {
+    await page.goto(`/#/games${look === 'field' ? '?look=field' : ''}`)
+    await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Odd one out' }) }).getByRole('button', { name: /^House / }).click()
+    const at = page.getByRole('progressbar', { name: 'Rounds' })
+    await expect(at).toHaveAttribute('aria-valuenow', '0')
+    await expect(page.getByRole('button', { name: /^Next/ })).toBeDisabled()
+    // By keys: they all belong, and back again.
+    await page.keyboard.press('ArrowUp')
+    await expect(at).toHaveAttribute('aria-valuenow', '1')
+    await page.keyboard.press('z')
+    await expect(at).toHaveAttribute('aria-valuenow', '0')
+    // By mouse: one doesn't belong.
+    await page.getByRole('button', { name: /^(Doesn’t belong|Take out) ⇧2$/ }).click()
+    await page.getByRole('button', { name: /^Next/ }).click()
+    await expect(at).toHaveAttribute('aria-valuenow', '1')
+    await page.getByRole('button', { name: 'That’s enough' }).click()
+    await expect(page.getByRole('heading', { name: 'What your answers come to' })).toBeVisible()
+    await page.getByRole('button', { name: 'Change 1 song', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+    await expect(page.getByText(/^\d+ → \d+ songs$/)).toBeVisible()
+    await expect(page.getByText('No longer here')).toBeVisible()
+    await page.getByRole('button', { name: 'Undo it all' }).click()
+    await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+  })
+
+test('genre games: drag a song to where it lives', async ({ page }) => {
+  await page.goto('/#/games?look=field')
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Where does it live?' }) }).getByRole('button').first().click()
+  const name = page.locator('.home .name').first()
+  const song = page.locator('.record')
+  await expect(name).toHaveAttribute('aria-pressed', 'false')
+  const to = (await name.boundingBox())!
+  const from = (await song.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y - 20, { steps: 8 })
+  await page.mouse.up()
+  await expect(name).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^Next/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^Only just/ })).toHaveAttribute('aria-pressed', 'false')
+  // Near the rim: only just.
+  const rim = (await page.locator('circle.halo').first().boundingBox())!
+  const now = (await song.boundingBox())!
+  await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(rim.x + rim.width / 2, rim.y + 12, { steps: 8 })
+  await page.mouse.up()
+  await expect(name).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^Only just/ })).toHaveAttribute('aria-pressed', 'true')
 })

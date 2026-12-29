@@ -28,6 +28,7 @@
   import Sound from './pages/Sound.svelte'
   import Cues from './pages/Cues.svelte'
   import Review from './pages/Review.svelte'
+  import Games from './pages/Games.svelte'
   import Genres from './pages/Genres.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
   import Tidy from './pages/Tidy.svelte'
@@ -125,6 +126,8 @@
       <History />
     {:else if route.page === 'cues'}
       <Cues />
+    {:else if route.page === 'games'}
+      <Games />
     {:else if route.page === 'yardstick'}
       <Yardstick />
     {:else if route.page === 'ear'}

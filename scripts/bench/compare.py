@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -216,6 +216,32 @@ def main() -> None:
                 [float(names[g] in (r[1], r[2])) for g, r in zip(got, said, strict=True)]
             )
     report(rows, "YARDSTICK")
+
+    # What the user's own answers would teach. Only measured, always on answers left out of the
+    # learning; nothing learned here goes into the app (the yardstick stays a yardstick).
+    often = {g for g, n in Counter(r[1] for r in said).items() if n >= 10}
+    mine = [r for r in said if r[1] in often]
+    if len(mine) < 50:
+        return
+    own = sorted(often)
+    here = np.array([at[r[0]] for r in mine])
+    main_genre = np.array([own.index(r[1]) for r in mine])
+    good = np.array([[g in (r[1], r[2]) for g in own] for r in mine])
+    rows = {}
+    for name, x in spc.items():
+        got = METHODS["neighbours"](x[songs[learn]], y[learn], len(names), x[here])
+        rows[f"{name} shops"] = np.array(
+            [float(names[g] in (r[1], r[2])) for g, r in zip(got, mine, strict=True)]
+        )
+        right = np.zeros(len(mine))
+        for seed in range(5):
+            part = np.random.default_rng(seed).permutation(len(mine)) % FOLDS
+            for p in range(FOLDS):
+                out = part == p
+                got = _balanced(x[here[~out]], main_genre[~out], len(own), x[here[out]])
+                right[out] += good[out, got] / 5
+        rows[name] = right
+    report(rows, f"OWN ANSWERS as teacher, {len(own)} genres")
 
 
 if __name__ == "__main__":

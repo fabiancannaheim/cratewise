@@ -1,0 +1,353 @@
+<script lang="ts">
+  // The genre games (D-120): pick a place, a few rounds by ear, a proposal, a decision, and what it changed. Two looks to
+  // compare for now (?look=field). Titles are shown, what Cratewise believes is not.
+  import { ArrowLeft, CircleHelp, Undo2 } from '@lucide/svelte'
+  import { onMount } from 'svelte'
+  import { api, errorText } from '../lib/api'
+  import { loadGenres, undoGenreStep } from '../lib/genres.svelte'
+  import { play, player, toggle } from '../lib/player.svelte'
+  import { href, navigate, replaceParams, route } from '../lib/router.svelte'
+  import { toast } from '../lib/toast.svelte'
+  import { overlayOpen, typing, ui } from '../lib/ui.svelte'
+  import type { Game, Moved, Place, Song } from '../lib/games'
+  import Artwork from '../components/Artwork.svelte'
+  import Cards from '../components/games/Cards.svelte'
+  import EmptyState from '../components/EmptyState.svelte'
+  import Field from '../components/games/Field.svelte'
+  import Loading from '../components/Loading.svelte'
+  import PlayCover from '../components/PlayCover.svelte'
+  import Proposal from '../components/games/Proposal.svelte'
+
+  let places = $state.raw<Place[] | null>(null)
+  let game = $state.raw<Game | null>(null)
+  let error = $state<string | null>(null)
+  let busy = $state(false)
+  let picked = $state<number[]>([])
+  let borderline = $state(false)
+  let early = $state(false)
+  let done = $state.raw<{ step: number; moved: Moved[] } | null>(null)
+
+  const id = $derived(route.params.get('id'))
+  const look = $derived(route.params.get('look') === 'field' ? 'field' : 'cards')
+  function setLook(v: string) {
+    const p = new URLSearchParams(route.params)
+    if (v === 'field') p.set('look', v)
+    else p.delete('look')
+    replaceParams(p)
+  }
+  const keep = (): Record<string, string> => (look === 'field' ? { look } : {})
+
+  async function load() {
+    error = null
+    try {
+      await loadGenres()
+      if (id) game = await api.get<Game>(`/api/games/${id}`)
+      else {
+        game = null
+        places = (await api.get<{ places: Place[] }>('/api/games')).places
+      }
+    } catch (e) {
+      error = errorText(e)
+    }
+  }
+  $effect(() => {
+    void id
+    if (id !== String(game?.id ?? '')) {
+      done = null
+      early = false
+      void load()
+    }
+  })
+  onMount(() => () => (ui.deck = null))
+
+  const round = $derived(early ? null : (game?.round ?? null))
+  const all = $derived(round ? [...round.songs, ...round.homes.map((h) => h.song)] : [])
+  // The waveforms on this page are the player: no second one below.
+  $effect(() => {
+    ui.deck = all.some((s) => s.id === player.track?.id) ? (player.track?.id ?? null) : null
+  })
+  const hear = (s: Song) => (player.track?.id === s.id ? toggle() : play(s, { startAt: s.start_s, list: () => undefined }))
+
+  async function start(p: Place) {
+    if (busy) return
+    busy = true
+    try {
+      const g = await api.post<Game>('/api/games', { kind: p.kind, genre_id: p.genre_id })
+      game = g
+      done = null
+      early = false
+      picked = []
+      navigate('games', { id: String(g.id), ...keep() })
+      if (g.round) play(g.round.songs[0], { startAt: g.round.songs[0].start_s, list: () => undefined })
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      busy = false
+    }
+  }
+  async function go(request: () => Promise<Game>) {
+    if (busy) return
+    busy = true
+    try {
+      const sounded = player.playing || player.loading
+      game = await request()
+      early = false
+      picked = []
+      borderline = false
+      const first = game.round?.songs[0]
+      if (first && sounded) play(first, { startAt: first.start_s, list: () => undefined })
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      busy = false
+    }
+  }
+  const say = (body: object) => game && round && go(() => api.put<Game>(`/api/games/${game!.id}/rounds/${round.place}`, body))
+  const odd = $derived(game?.kind === 'odd')
+  const next = () =>
+    picked.length && say(odd ? { what: 'odd', song: picked[0] } : { what: 'home', genres: picked, fit: borderline ? 'borderline' : null })
+  const undo = () => game?.done && !game.settled && go(() => api.del<Game>(`/api/games/${game!.id}/rounds/last`))
+  function pick(ids: number[], edge: boolean) {
+    picked = ids
+    borderline = edge && ids.length > 0
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (overlayOpen() || typing(e) || e.altKey || !round) return
+    const k = e.key.toLowerCase()
+    const on = e.target as HTMLElement
+    if ((e.ctrlKey || e.metaKey) && k !== 'z') return
+    if ((k === ' ' || k === 'enter') && on.closest('button, a, [role="slider"]')) return
+    if (k.startsWith('arrow') && on.closest('[role="slider"]')) return
+    const digit = /^Digit([1-4])$/.exec(e.code)
+    if (digit) {
+      const n = Number(digit[1]) - 1
+      const target = odd ? round.songs[n] : round.homes[n]
+      if (!target) return
+      if (!e.shiftKey) hear('song' in target ? target.song : target)
+      else if (picked.includes(target.id)) pick(picked.filter((p) => p !== target.id), borderline)
+      else pick(odd ? [target.id] : [...picked, target.id].slice(-2), borderline)
+    } else if (k === 'z') void undo()
+    else if (k === 'enter') void next()
+    else if (k === 'b' && !odd && picked.length) borderline = !borderline
+    else if (k === 'arrowup') void say({ what: odd ? 'all' : 'none' })
+    else if (k === 'arrowdown') void say({ what: 'unsure' })
+    else if (k === ' ') hear(all.find((s) => s.id === player.track?.id) ?? round.songs[0])
+    else if (k === '0' && !odd) hear(round.songs[0])
+    else return
+    e.preventDefault()
+    e.stopPropagation() // the player bar listens for the same keys
+  }
+  const panels = $derived(
+    [
+      { kind: 'home', title: 'Where does it live?', text: 'A song without a real genre, and a few genres it sounds close to. You decide where it belongs.' },
+      { kind: 'odd', title: 'Odd one out', text: 'Three songs of one genre. Which one doesn’t belong, or do they all?' },
+    ].map((p) => ({ ...p, places: (places ?? []).filter((x) => x.kind === p.kind) })).filter((p) => p.places.length),
+  )
+</script>
+
+<svelte:window onkeydowncapture={keydown} />
+
+<div class="games">
+  <header>
+    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id ? navigate('games', keep()) : window.history.back())}><ArrowLeft size={18} /></button>
+    <span class="name">{game ? (odd ? `Odd one out: ${game.name}` : game.name) : 'Genre games'}</span>
+    {#if game && round}
+      <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
+      <span class="num muted">{game.done + 1} of {game.total}</span>
+      <button disabled={!game.done} onclick={() => (early = true)}>That’s enough</button>
+    {/if}
+    <div class="seg" role="group" aria-label="Look">
+      <button aria-pressed={look === 'cards'} onclick={() => setLook('cards')}>Cards</button>
+      <button aria-pressed={look === 'field'} onclick={() => setLook('field')}>Field</button>
+    </div>
+  </header>
+
+  {#if error}
+    <Loading {error} onretry={load} />
+  {:else if !id}
+    {#if !places}
+      <Loading />
+    {:else if !places.length}
+      <EmptyState title="Not enough songs yet" text="The games need a few analyzed songs that have a genre.">
+        <a class="button" href="#/jobs">Go to Activity</a>
+      </EmptyState>
+    {:else}
+      <h1>Sort by ear</h1>
+      <div class="panels">
+        {#each panels as p (p.kind)}
+          <section>
+            <div class="covers" aria-hidden="true">{#if p.places[0].covers.length === 4}{#each p.places[0].covers as c (c)}<Artwork trackId={c} size="fill" radius="0" />{/each}{/if}</div>
+            <h2>{p.title}</h2>
+            <p class="muted">{p.text} About four minutes.</p>
+            <div class="places">
+              {#each p.places as x (x.genre_id)}<button class="place" disabled={busy} onclick={() => start(x)}><b>{x.name}</b> <span class="muted num">{x.songs.toLocaleString()} songs</span></button>{/each}
+            </div>
+          </section>
+        {/each}
+      </div>
+    {/if}
+  {:else if !game}
+    <Loading />
+  {:else if done || game.settled}
+    <section class="done">
+      <h1>{done?.step ? 'Changed' : 'Done'}</h1>
+      {#if done?.step}
+        <ul>
+          {#each done.moved as m (m.id)}
+            <li>
+              <h2><a href={href('genres', { g: String(m.id) })}>{m.name}</a> <span class="num muted">{m.now === m.was ? `${m.now} songs` : `${m.was} → ${m.now} songs`}</span></h2>
+              {#each [[m.gone, 'No longer here'], [m.came, m.now > m.was ? 'New here' : 'Said to belong here']] as [Song[], string][] as [songs, what] (what)}
+                {#if songs.length}
+                  <div class="row"><span class="muted">{what}</span>{#each songs as s (s.id)}<PlayCover trackId={s.id} seed={s.artist} size={64} name={s.title} on={player.track?.id === s.id && player.playing} onclick={() => hear(s)} />{/each}</div>
+                {/if}
+              {/each}
+            </li>
+          {/each}
+        </ul>
+      {:else}<p class="muted">Your answers are kept.</p>{/if}
+      <div class="acts">
+        <button class="primary big" onclick={() => navigate('games', keep())}>Another game</button>
+        <a class="button big" href={href('genres')}>See the map</a>
+        {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
+      </div>
+    </section>
+  {:else if round}
+    <h1 class="ask">{odd ? `Which one isn’t ${game.name}?` : 'Where does it live?'}</h1>
+    {#key round.place}
+      {#if look === 'field'}<Field {game} {round} {picked} {borderline} onpick={pick} {hear} />{:else}<Cards {game} {round} {picked} {borderline} onpick={pick} {hear} />{/if}
+    {/key}
+    {#if player.error}<p class="error">{player.error}</p>{/if}
+    <div class="acts">
+      <button class="big" disabled={busy} onclick={() => say({ what: odd ? 'all' : 'none' })}>{odd ? 'They all belong' : 'None of these'} <kbd>↑</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
+      {#if !odd && look === 'field'}<button class={['big', { chosen: borderline }]} aria-pressed={borderline} disabled={busy || !picked.length} onclick={() => (borderline = !borderline)}>Only just <kbd>B</kbd></button>{/if}
+      <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
+      <button class="primary big" disabled={busy || !picked.length} onclick={next}>Next <kbd>↵</kbd></button>
+    </div>
+  {:else}
+    {#key game.id}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/key}
+  {/if}
+</div>
+
+<style>
+  .games {
+    height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-6);
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--s-6) var(--s-7) var(--s-8);
+  }
+  .games > :global(*) {
+    flex-shrink: 0;
+  }
+  header,
+  .acts {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+  }
+  .name {
+    font-weight: 600;
+  }
+  .seg {
+    margin-left: auto;
+  }
+  .bar {
+    flex: 1;
+    height: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    transition: width var(--slow) var(--ease);
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--t-6);
+  }
+  .ask {
+    text-align: center;
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--t-4);
+  }
+  section p {
+    margin: var(--s-3) 0 var(--s-5);
+  }
+  .panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    align-items: start;
+    gap: var(--s-6);
+  }
+  .panels section {
+    overflow: hidden;
+    padding: 0 var(--s-6) var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .covers {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0 calc(-1 * var(--s-6)) var(--s-6);
+  }
+  .places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
+  }
+  .place .muted {
+    font-weight: 400;
+  }
+  .acts {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .chosen {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .done {
+    display: grid;
+    gap: var(--s-6);
+  }
+  .done .acts {
+    justify-content: flex-start;
+  }
+  ul {
+    display: grid;
+    gap: var(--s-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    gap: var(--s-4);
+    padding: var(--s-5) 0;
+    border-top: 1px solid var(--border);
+  }
+  li h2 .muted {
+    margin-left: var(--s-4);
+    font-size: var(--t-3);
+    font-weight: 400;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3);
+  }
+  .row .muted {
+    width: 160px;
+  }
+</style>

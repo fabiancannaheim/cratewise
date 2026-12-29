@@ -1820,3 +1820,16 @@ Context: step G3. A feeling for music moves on, and answers from different years
 - Cratewise never changes an answer by itself because of this.
 - 10 and 14 are first guesses: there are no answers yet that lie weeks apart.
 - So far the core only (`core/views.py`, migration 0039). The page comes with the first games.
+
+## D-120: The first two genre games, in two looks (2026-12-29)
+Context: step G4. The user should judge the feel of the games before the others are built.
+- **One core for both** (`core/games.py`, migration 0040): a few rounds, every answer kept, then a proposal with songs to hear, then the decision as one step of the genre history with Undo.
+- **"Odd one out"** (7 rounds): three songs of one genre, usually one of them doubtful by its neighbours in sound. Every fourth round has no doubtful one, so "they all belong" is a real answer. The page is never told which one is meant.
+- **"Where does it live?"** (up to 8 rounds): for songs that are only "Electronic" or have no genre. It asks about the songs that stand for the most others, and offers up to four genres, each with a song that stands for it. Both and "only just" are answers.
+- **Songs not played** are only proposed, never ticked. For "Where does it live?" two signs have to agree: it sounds like the song in the game, and its neighbours have that genre.
+- A genre once rejected for a song is never offered for it again. The yardstick's songs never appear, and nothing learns from them.
+- **Two looks to choose from:** *Cards* (side by side) and *Field* (overlapping circles: inside means yes, near the rim borderline, in the overlap both). One of them goes once the user has chosen.
+- The sound comes from today's model. If G2 finds a better one, only `embeddings` changes.
+- Not yet: the answers of games in the answers file, looking for hidden groups, "Something's off" buttons.
+- The yardstick (D-115) now takes a third of the songs at most (but at least 30). In a small library it took every song, and nothing was left to learn from or to play with.
+- Filtering by genre looks up the songs of the genre once instead of the genres of every song. With 50,000 songs, counting House takes 36 ms instead of 242; one page of the list takes 36 ms instead of 4, which nobody notices. The landscape test had been just over its limit (304-307 ms of 300).

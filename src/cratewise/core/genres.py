@@ -1215,12 +1215,18 @@ def filter_sql(
     """WHERE parts for the track list (t = tracks). PLAN_GENRES.md 6."""
     where: list[str] = []
     args: list[Any] = []
+    # The songs of a genre are looked up once, not the genres of every song: several times
+    # faster to count, and a page of a sorted list stays far below the limit.
+    below = (
+        "SELECT tg.track_id FROM track_genres tg WHERE tg.shown = 1 AND tg.genre_id IN"
+        " (SELECT descendant_id FROM genre_closure WHERE ancestor_id IN ({}))"
+    )
+
+    def marks(ids: Sequence[int]) -> str:
+        return ",".join("?" * len(ids))
+
     if include:
-        where.append(
-            "EXISTS (SELECT 1 FROM track_genres tg JOIN genre_closure c ON c.descendant_id ="
-            f" tg.genre_id WHERE tg.track_id = t.id AND tg.shown = 1 AND c.ancestor_id IN"
-            f" ({','.join('?' * len(include))}))"
-        )
+        where.append(f"t.id IN ({below.format(marks(include))})")
         args += list(include)
     if only:
         where.append(
@@ -1229,11 +1235,7 @@ def filter_sql(
         )
         args += list(only)
     if exclude:
-        where.append(
-            "NOT EXISTS (SELECT 1 FROM track_genres tg JOIN genre_closure c ON"
-            " c.descendant_id = tg.genre_id WHERE tg.track_id = t.id AND tg.shown = 1 AND"
-            f" c.ancestor_id IN ({','.join('?' * len(exclude))}))"
-        )
+        where.append(f"t.id NOT IN ({below.format(marks(exclude))})")
         args += list(exclude)
     if none:
         where.append(

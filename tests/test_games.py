@@ -1,0 +1,197 @@
+"""The genre games (D-120). Only generated data."""
+
+from __future__ import annotations
+
+import random
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from cratewise.core import ear, games, genre_history, genres, yardstick
+from cratewise.db import transaction
+from tests.test_genres import add, client, conn, gid, music  # noqa: F401 (fixtures)
+
+Songs = dict[str, list[int]]
+
+
+@pytest.fixture
+def lib(conn: sqlite3.Connection, music: Path, monkeypatch: pytest.MonkeyPatch) -> Songs:  # noqa: F811
+    """20 Deep House, 20 Techno, 4 "Deep House" that sound like Techno, 12 only "Electronic" of
+    which 6 sound like each."""
+    kinds = [("deep", "Deep House", 0, 20), ("techno", "Techno", 1, 20),
+             ("wrong", "Deep House", 1, 4), ("bare_deep", "Electronic", 0, 6),
+             ("bare_techno", "Electronic", 1, 6)]  # fmt: skip
+    out: Songs = {}
+    where: list[int] = []
+    for key, tag, side, n in kinds:
+        out[key] = [add(conn, music, tag) for _ in range(n)]
+        where += [side] * n
+    ids = [i for songs in out.values() for i in songs]
+    with transaction(conn):
+        conn.execute("UPDATE tracks SET duration_s = 300, match_key = 'song ' || id")
+    rng = np.random.default_rng(2)
+    v = np.eye(2, 16)[where] + 0.5 + rng.normal(0, 0.05, (len(ids), 16))
+    v = (v / np.linalg.norm(v, axis=1, keepdims=True)).astype(np.float32)
+    monkeypatch.setattr(games, "embeddings", lambda _c: (np.array(ids), v))
+    monkeypatch.setattr(ear, "_songs", lambda _c: list(ids))
+    return out
+
+
+def play(c: sqlite3.Connection, game: int, say: Any) -> list[dict[str, Any]]:
+    asked = []
+    while r := games.state(c, game)["round"]:
+        asked.append(r)
+        games.answer(c, game, r["place"], say(r))
+    return asked
+
+
+def shown(c: sqlite3.Connection, song: int) -> set[str]:
+    return {
+        r[0]
+        for r in c.execute(
+            "SELECT g.name FROM track_genres x JOIN genres g ON g.id = x.genre_id"
+            " WHERE x.track_id = ? AND x.shown = 1",
+            (song,),
+        )
+    }
+
+
+def test_odd_one_out_finds_the_wrong_ones(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    game = games.begin(conn, "odd", gid(conn, "Deep House"), random.Random(1))
+    wrong = set(lib["wrong"])
+
+    def say(r: dict[str, Any]) -> dict[str, Any]:
+        assert "doubt" not in r  # the page must not know
+        odd = [s["id"] for s in r["songs"] if s["id"] in wrong]
+        return {"what": "odd", "song": odd[0]} if odd else {"what": "all"}
+
+    asked = play(conn, game, say)
+    assert 0 < len(asked) <= games.ROUNDS["odd"]
+    heard = [s["id"] for r in asked for s in r["songs"]]
+    assert len(heard) == len(set(heard))
+    assert wrong <= set(heard)
+    items = games.proposal(conn, game)["items"]
+    out = [i for i in items if i["do"] == "out" and i["heard"]]
+    assert {i["song"]["id"] for i in out} == wrong
+    assert all(i["genres"][0]["name"] == "Techno" for i in out)
+
+    before = {i: shown(conn, i) for songs in lib.values() for i in songs}
+    step = games.settle(
+        conn,
+        game,
+        [{"song": i["song"]["id"], "do": "out", "genres": [i["genres"][0]["id"]]} for i in out],
+    )
+    assert step and all(shown(conn, i) == {"Techno"} for i in wrong)
+    genre_history.undo(conn, step)
+    assert {i: shown(conn, i) for songs in lib.values() for i in songs} == before
+
+
+def test_a_genre_without_strangers_says_so(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    game = games.begin(conn, "odd", gid(conn, "Techno"), random.Random(1))
+    play(conn, game, lambda _r: {"what": "all"})
+    assert {i["do"] for i in games.proposal(conn, game)["items"]} == {"stay"}
+
+
+def test_where_does_it_live(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    electronic = gid(conn, "Electronic")
+    # One answer is enough to be offered the others that sound the same, ticked by nobody.
+    game = games.begin(conn, "home", electronic, random.Random(1))
+    first = games.state(conn, game)["round"]
+    song = first["songs"][0]["id"]
+    kind = "Deep House" if song in lib["bare_deep"] else "Techno"
+    names = {h["name"]: h for h in first["homes"]}
+    assert {"Deep House", "Techno"} <= set(names)
+    assert all(h["song"]["id"] != song for h in first["homes"])
+    games.answer(conn, game, first["place"], {"what": "home", "genres": [names[kind]["id"]]})
+    items = games.proposal(conn, game)["items"]
+    assert [i["song"]["id"] for i in items if i["heard"]] == [song]
+    rest = {i["song"]["id"] for i in items if not i["heard"]}
+    twins = lib["bare_deep"] if song in lib["bare_deep"] else lib["bare_techno"]
+    assert rest and rest <= set(twins) - {song}
+    assert shown(conn, song) == {"Electronic"}  # nothing changes before the decision
+    games.settle(conn, game, [{"song": song, "do": "live", "genres": [names[kind]["id"]]}])
+    assert shown(conn, song) == {kind}
+    with pytest.raises(games.GameError, match="already decided"):
+        games.answer(conn, game, first["place"], {"what": "none"})
+
+
+def test_both_and_borderline(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    game = games.begin(conn, "home", gid(conn, "Electronic"), random.Random(1))
+    r = games.state(conn, game)["round"]
+    two = [gid(conn, "Deep House"), gid(conn, "Techno")]
+    games.answer(conn, game, r["place"], {"what": "home", "genres": two, "fit": "borderline"})
+    [item] = games.proposal(conn, game)["items"]  # unsure: nothing is concluded for other songs
+    assert item["do"] == "borderline" and len(item["genres"]) == 2
+    song = item["song"]["id"]
+    games.settle(conn, game, [{"song": song, "do": "borderline", "genres": two}])
+    assert shown(conn, song) == {"Deep House", "Techno"}
+    fits = {
+        f[0]
+        for f in conn.execute(
+            "SELECT fit FROM track_genres WHERE track_id = ? AND source = 'user'", (song,)
+        )
+    }
+    assert fits == {"borderline"}
+
+
+def test_a_no_is_never_offered_again(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    for i in lib["bare_techno"]:
+        genres.set_track_genre(conn, [i], gid(conn, "Techno"), "rejected")
+    s = games._sounds(conn)
+    votes = s.homes(lib["bare_techno"])
+    assert votes[:, s.real.index(gid(conn, "Techno"))].max() == 0
+
+
+def test_the_yardstick_stays_out(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    measured = lib["wrong"][0]
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO yardstick (song_id, place, why) VALUES (?, 0, 'random')",
+            (yardstick._keep(conn, measured),),
+        )
+    for seed in range(5):
+        game = games.begin(conn, "odd", gid(conn, "Deep House"), random.Random(seed))
+        asked = play(conn, game, lambda r: {"what": "odd", "song": r["songs"][0]["id"]})
+        assert measured not in {s["id"] for r in asked for s in r["songs"]}
+        items = games.proposal(conn, game)["items"]
+        assert measured not in {i["song"]["id"] for i in items}
+
+
+def test_leaving_early_and_taking_back(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    game = games.begin(conn, "odd", gid(conn, "Deep House"), random.Random(1))
+    with pytest.raises(games.GameError):
+        games.take_back(conn, game)
+    first = games.state(conn, game)["round"]
+    games.answer(conn, game, first["place"], {"what": "unsure"})
+    assert games.proposal(conn, game) == {"items": [], "answers": 1}
+    games.take_back(conn, game)
+    assert games.state(conn, game)["round"] == first
+    for bad in ({"what": "odd", "song": lib["techno"][0]}, {"what": "none"}):
+        with pytest.raises(games.GameError):
+            games.answer(conn, game, first["place"], bad)
+    assert games.settle(conn, game, []) == 0
+
+
+def test_places_and_too_little(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    places = {p["name"]: p for p in games.places(conn)}
+    assert places["Electronic"] == {
+        "kind": "home", "genre_id": gid(conn, "Electronic"), "name": "Electronic", "songs": 12,
+        "covers": [],
+    }  # fmt: skip
+    assert places["Deep House"]["kind"] == "odd" and places["Deep House"]["songs"] == 24
+    for kind, name in (("odd", "Electronic"), ("odd", "Ambient"), ("home", "Ambient")):
+        with pytest.raises(games.GameError):
+            games.begin(conn, kind, gid(conn, name))  # type: ignore[arg-type]
+
+
+def test_api(client: tuple[TestClient, int]) -> None:  # noqa: F811
+    api, _ = client
+    r = api.get("/api/games")
+    assert r.status_code == 200 and "places" in r.json()
+    r = api.post("/api/games", json={"kind": "home"}, headers={"X-Cratewise": "1"})
+    assert r.status_code == 400 and "analyzed" in r.json()["detail"]
+    assert api.get("/api/games/99").status_code == 404

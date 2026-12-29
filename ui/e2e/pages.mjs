@@ -74,6 +74,13 @@ export const PAGES = {
   cues: { hash: 'library', ready: (page) => openCues(page) },
   earstart: { hash: 'ear' },
   yardstart: { hash: 'yardstick' },
+  games: { hash: 'games', ready: (page) => page.getByRole('heading', { name: 'Odd one out' }).waitFor() },
+  gameodd: { hash: 'games', ready: (page) => openGame(page, 'House') },
+  gamehome: { hash: 'games', ready: (page) => openGame(page, 'home') },
+  gameoddfield: { hash: 'games?look=field', ready: async (page) => { await openGame(page, 'House'); await page.keyboard.press('Shift+Digit2') } },
+  gamehomefield: { hash: 'games?look=field', ready: async (page) => { await openGame(page, 'home'); await page.keyboard.press('Shift+Digit1'); await page.keyboard.press('Shift+Digit2') } },
+  gameproposal: { hash: 'games', ready: (page) => playGame(page) },
+  gamedone: { hash: 'games', ready: async (page) => { await playGame(page); await page.getByRole('button', { name: /^Change \d+ songs?$/ }).click(); await page.getByRole('link', { name: 'See the map' }).waitFor(); await undoGame(page) } },
   yardstick: { hash: 'yardstick', ready: async (page) => { const start = page.getByRole('button', { name: 'Start listening' }); await start.or(page.getByLabel('Genre', { exact: true })).first().waitFor(); if (await start.isVisible()) await start.click(); await page.getByLabel('Genre', { exact: true }).waitFor() } },
   ear: { hash: 'ear?for=peak' },
   attributes: { hash: 'library?sort=dim_dark&desc=true', view: 'list', ready: (page) => page.locator('.cell.dim_dark .place').first().waitFor() },
@@ -391,4 +398,36 @@ async function openStudio(page) {
   }
   await page.getByRole('heading', { name: 'What differs' }).waitFor({ timeout: 90_000 })
   await page.getByText('Finding the beats…').first().waitFor({ state: 'detached', timeout: 90_000 })
+}
+
+/** A genre game: "Where does it live?" (home) or "Odd one out" with a genre.
+ * @param {Page} page @param {string} which */
+export async function openGame(page, which) {
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: which === 'home' ? 'Where does it live?' : 'Odd one out' }) })
+  const place = which === 'home' ? section.getByRole('button').first() : section.getByRole('button', { name: new RegExp(`^${which} `) })
+  await place.click()
+  await page.getByRole('progressbar', { name: 'Rounds' }).waitFor()
+}
+
+/** Played to the end: always the first song.
+ * @param {Page} page */
+export async function playGame(page) {
+  await openGame(page, 'House')
+  const at = page.getByRole('progressbar', { name: 'Rounds' })
+  for (let n = 0; n < 20 && (await at.isVisible()); n++) {
+    await page.keyboard.press('Shift+Digit1')
+    await page.getByRole('button', { name: /^Next/ }).click()
+    await page.waitForFunction((was) => document.querySelector('[role=progressbar][aria-label=Rounds]')?.getAttribute('aria-valuenow') !== was, String(n))
+  }
+  await page.getByRole('heading', { name: 'What your answers come to' }).waitFor()
+}
+
+/** Take the game back behind the page's back: the picture stays, and the next page finds the same library.
+ * @param {Page} page */
+async function undoGame(page) {
+  await page.evaluate(async () => {
+    const steps = await (await fetch('/api/genres/history')).json()
+    const r = await fetch(`/api/genres/history/${steps[0].id}/undo`, { method: 'POST', headers: { 'X-Cratewise': '1', 'Content-Type': 'application/json' }, body: '{}' })
+    if (!r.ok) throw new Error(`undo: ${r.status}`)
+  })
 }
