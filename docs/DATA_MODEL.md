@@ -365,3 +365,9 @@ deletes it).
 **0034_any_ear (D-111):** `ear_scales`: the user's own questions (key `own1` ..., name, the words at both ends); the built-in ones are in `core/ear.py`. `track_ears`: the place (0-1) of every song on each scale in use; replaces `track_traits.peak_time`, whose values move over.
 
 **0032_more_character (D-103):** `tracks.tuning` (cents from 440 Hz, empty if unclear) and nine columns in `track_traits`.
+
+## Answers without their song (0035, D-114)
+`kept_songs` (what identifies a song: names, ISRC, length, file hash, fingerprint; `track_id` is empty until it is found), `kept_answers` (one row per genre, label or field) and `kept_comparisons`. Filled before a folder is forgotten and by a file of answers; emptied as songs come back.
+
+## The yardstick (0036, D-115)
+`yardstick`: one row per question (song in `kept_songs`, place in the order, `why`: random, rare or again) with the answer in the user's words. Read only by `core/yardstick.py` and the answers file; never by anything that learns.

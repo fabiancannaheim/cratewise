@@ -53,6 +53,7 @@
     { id: 'p-studio', group: 'Go to', label: 'Studio: my track against references', icon: AudioWaveform, words: 'compare producer mix master bounce loudness eq reference', run: go('studio') },
     { id: 'p-shopping', group: 'Go to', label: 'Shopping list', icon: ShoppingBag, words: 'buy get songs beatport bandcamp friends', run: go('shopping') },
     { id: 'p-share', group: 'Go to', label: 'Share your landscape', icon: Share2, words: 'picture image export friends post interactive page 3d', run: go('overview', { share: '1' }) },
+    { id: 'p-yardstick', group: 'Go to', label: 'Yardstick: say the genre by ear', icon: Ear, words: 'measure genre label test accuracy benchmark', run: go('yardstick') },
     { id: 'p-ear', group: 'Go to', label: 'Your ear: teach Cratewise', icon: Ear, words: 'train learn teach label guess peak warm-up machine learning experiment', run: go('ear') },
     { id: 'p-anatomy', group: 'Go to', label: 'Anatomy of your library', icon: ChartNetwork, words: 'attributes ring fingerprint profile correlation together picture', run: go('anatomy') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },

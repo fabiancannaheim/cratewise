@@ -1912,3 +1912,52 @@ test('protect my files: nothing can be moved, and the pages say why', async ({ p
     await page.request.put('/api/protection', { headers: { 'X-Cratewise': '1' }, data: { on: false } })
   }
 })
+
+test('your answers: save them as a file and take the file in again', async ({ page }) => {
+  await page.goto('/#/settings?to=answers')
+  await expect(page.getByRole('heading', { name: 'Your answers' })).toBeVisible()
+  const saving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save as a file' }).click()
+  const saved = await saving
+  expect(saved.suggestedFilename()).toMatch(/^cratewise-answers-.*\.json$/)
+  await page.getByLabel('A file with answers').setInputFiles(await saved.path())
+  await expect(page.getByText(/^Taken in/)).toBeVisible({ timeout: 30_000 })
+  await page.getByLabel('A file with answers').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await expect(page.getByText('This is not a file with Cratewise answers.')).toBeVisible({ timeout: 30_000 })
+})
+
+test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, and go on later', async ({ page }) => {
+  await page.goto('/#/yardstick')
+  const start = page.getByRole('button', { name: 'Start listening' })
+  const genre = page.getByLabel('Genre', { exact: true })
+  await start.or(genre).first().waitFor()
+  if (await start.isVisible()) await start.click()
+  const at = async () => Number(await page.getByRole('progressbar', { name: 'Songs' }).getAttribute('aria-valuenow'))
+  await genre.waitFor()
+  const from = await at()
+  const title = page.locator('section[aria-label="Song"] h1')
+  const first = await title.textContent()
+  // Typing, Enter for the first match, Enter for the next song.
+  await page.keyboard.type('techn')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.chosen')).toContainText('Techn')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('.chosen')).toContainText('borderline')
+  await page.keyboard.press('Enter')
+  await expect.poll(at).toBe(from + 1)
+  // Back to the same song.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(at).toBe(from)
+  await expect(title).toHaveText(first!)
+  // By mouse, with a second genre and a word of my own.
+  await page.getByRole('button', { name: 'House', exact: true }).click()
+  await genre.fill('Kitchen Fog')
+  await page.getByRole('button', { name: 'My own word: “Kitchen Fog”' }).click()
+  await expect(page.locator('.chosen')).toHaveText('House, also Kitchen Fog')
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await expect.poll(at).toBe(from + 1)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(at).toBe(from + 2)
+  await page.reload()
+  await expect.poll(at).toBe(from + 2)
+})

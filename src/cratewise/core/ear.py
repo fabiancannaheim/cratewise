@@ -147,7 +147,7 @@ def remove(conn: sqlite3.Connection, key: str) -> None:
     if not _scale(conn, key).own:
         raise EarError("Only questions of your own can be deleted.")
     with transaction(conn):
-        for table in ("comparisons", "track_ears"):
+        for table in ("comparisons", "track_ears", "kept_comparisons"):
             conn.execute(f"DELETE FROM {table} WHERE scale = ?", (key,))
         conn.execute("DELETE FROM settings WHERE key = ?", (_setting(key),))
         conn.execute("DELETE FROM ear_scales WHERE key = ?", (key,))

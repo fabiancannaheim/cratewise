@@ -1770,3 +1770,21 @@ Context: step G0 of `PLAN_GENRE_MAGIC.md`; the user will soon use Cratewise on t
 - **The lock is in the core.** Moving a file needs a `Permit`, asked for anew for each file, so switching it on also stops a move under way. A test lists every place in the code that can remove or rename a file and fails when a new one appears.
 - **A run from source refuses the installed app's data folder** unless `CRATEWISE_REAL_DATA=1`; it needs `CRATEWISE_HOME`. It has its own port (8766) and its own name in the password store (`cratewise-dev`).
 - **Two Cratewise side by side** recognise each other by their data folder: the same one opens the running app, another one is just another program.
+
+## D-114: Answers outlive their songs, and move to another library (2026-12-29)
+Context: step G0. Genres, labels, own details and comparisons went away with a song's row when its folder was forgotten; and the real library starts empty.
+- **Put aside before a folder is forgotten** (`core/answers.py`, tables `kept_*`), together with the file's hash and the sound's fingerprint. After a scan unchanged files get them back, after an analysis every song that sounds the same, under any name.
+- **Strict matching:** same file or same sound. Names count only for a song whose sound was never read. A wrong match would put an answer on another song. All copies of a song get the answers about it; a newer answer given here always wins.
+- **The file is the same thing as readable JSON,** plus tree, foreign names, labels and own questions. Artist, title and sound, never a path. It is checked completely before anything changes, the database is copied first, and it goes in all or nothing.
+- **The tree in the file replaces one nobody has worked with yet**; otherwise only missing genres are added.
+- Tried with a copy of the user's data: 345 songs and 181 comparisons, other file hashes, all found by sound in 1.3 s.
+- **Found on the way:** songs that start with silence or one long tone (209 of 2162 in the test copy) were invisible to the duplicate finder. It now also looks at a stretch one minute in.
+- Not included: cue points, playlists and settings. Answers of a song that only went missing (its folder is still there) stay with its old entry.
+
+## D-115: The yardstick: genres said by ear, only to measure with (2026-12-29)
+Context: step G1. Every way of recognising genres has to be compared on what the *user* hears; shop tags say something else.
+- **200 songs, drawn once:** 140 blindly, so a result holds for the whole library, 60 so that rare genres come up. `why` keeps them apart when counting. 20 come back at least 60 songs later: how steady the user is, is the most any method can reach.
+- **Nothing may learn from them.** `core/yardstick.hidden` names the songs, their copies and everything on the same releases; the genre suggestions leave them out as teachers, and every later method must too (a test guards it). The answers don't become genres of the songs.
+- **The page shows no genre Cratewise believes in.** Artist and title are shown: knowing the scene is part of what a genre means to the user.
+- **Any word is right,** also one that isn't in the tree. Borderline, a second genre and "can't tell" are answers.
+- The songs are kept by their sound (D-114), so the answers survive a move and go along in the file. A yardstick begun in the other library stays; two draws are not mixed.

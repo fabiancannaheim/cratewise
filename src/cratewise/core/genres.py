@@ -443,6 +443,11 @@ def _move_user_rows(conn: sqlite3.Connection, source: int, into: int) -> None:
         " status, created_at, inherited_from FROM track_genres WHERE genre_id = ? AND source = ?",
         (into, source, USER),
     )
+    conn.execute(  # answers waiting for their song
+        "INSERT OR IGNORE INTO kept_answers (song_id, genre_id, value, created_at)"
+        " SELECT song_id, ?, value, created_at FROM kept_answers WHERE genre_id = ?",
+        (into, source),
+    )
 
 
 def merge(conn: sqlite3.Connection, source: int, into: int) -> None:

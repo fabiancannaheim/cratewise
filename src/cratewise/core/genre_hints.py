@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from cratewise.core import genres, sound_map
+from cratewise.core import genres, sound_map, yardstick
 from cratewise.core.genres import LIBRARY, normalize
 from cratewise.core.values import is_junk
 from cratewise.db import transaction, utc_now
@@ -130,13 +130,14 @@ def suggest(conn: sqlite3.Connection, checkpoint: Callable[[], None] | None = No
         "SELECT track_id, genre_id FROM track_genres WHERE source = 'user' AND status = 'rejected'"
     ):
         rejected[tid].add(g)
+    unseen = yardstick.hidden(conn)  # what measures the suggestions must not teach them
     known: dict[int, _Track] = {}
     ask: list[_Track] = []
     for t in tracks.values():
         if genres.too_general(tree, t.shown):
             if t.id not in answered:
                 ask.append(t)
-        else:
+        elif t.id not in unseen:
             known[t.id] = t
 
     def fits(t: _Track, g: int) -> bool:

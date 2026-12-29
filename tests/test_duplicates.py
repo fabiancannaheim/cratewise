@@ -331,3 +331,17 @@ def test_review_helpers(conn: sqlite3.Connection) -> None:
         d.set_group_status(conn, items[0]["id"], "resolved")
     with pytest.raises(d.ReviewError):
         d.list_groups(conn, status="nope")
+
+
+def test_a_song_that_starts_with_silence_is_found() -> None:
+    fp = make_fp(12)
+    fp[:200] = fp[0]  # 25 seconds of the same
+    other = make_fp(13)
+    other[:200] = fp[0]
+    tracks = [
+        cand(1, fingerprint=fp),
+        cand(2, fingerprint=noisy(fp, 0.02)),
+        cand(3, fingerprint=other),
+    ]
+    assert [(p.a, p.b) for p in d.audio_pairs(tracks)] == [(1, 2)]
+    assert [(p.a, p.b) for p in d.audio_pairs(tracks, wanted={2})] == [(1, 2)]

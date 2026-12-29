@@ -88,6 +88,7 @@ def test_repair_after_a_crash_waits(conn: sqlite3.Connection, music: Path) -> No
 # Everything in Cratewise that can move, rename or remove a file, and what it is for. Only
 # core/actions.py touches music. A new place has to be looked at and written down here.
 OWN_FILES = {
+    "api/routes/answers.py": "a file with answers on its way in",
     "api/routes/friends.py": "a friend's file on its way in",
     "config.py": "the settings file",
     "core/actions.py": "music, only with a Permit",
@@ -95,7 +96,7 @@ OWN_FILES = {
     "core/backup.py": "old copies of the database",
     "core/cues.py": "cache",
     "core/identify.py": "a downloaded cover",
-    "core/jobs.py": "a friend's file after it was read",
+    "core/jobs.py": "a friend's file, or one with answers, after it was read",
     "core/keep.py": "cache",
     "core/loops.py": "a new WAV that didn't work out",
     "core/preview.py": "cache",

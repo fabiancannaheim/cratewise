@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from cratewise.config import Config, ConfigError
+from cratewise.core import answers
 from cratewise.core.instance import InstanceLock
 from cratewise.db import connect, transaction, utc_now
 
@@ -211,6 +212,7 @@ def _scan_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str,
     out = asdict(res)
     out["problems"] = len(res.problems)
     out["seconds"] = round(res.seconds, 2)
+    out["answers_back"] = answers.bring_back(ctx.conn, sound=False)["songs"]
     ctx.phase("Checking for issues")
     out["issues"] = _issues(ctx.conn)
     return out
@@ -252,6 +254,9 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         ],
     )
     out = res.to_dict()
+    if answers.waiting(ctx.conn):
+        ctx.phase("Finding songs you answered questions about")
+        out["answers_back"] = answers.bring_back(ctx.conn)["songs"]
     if any(a.name == "tempo_key" for a in analyzers):
         ctx.phase("Rating energy across the library")
         out["energy_updated"] = update_energy(ctx.conn)
@@ -490,6 +495,23 @@ def _friend_file_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> di
             Path(params["file"]).unlink(missing_ok=True)
 
 
+def _answers_file_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """Take in the user's own answers from another library (D-114). All or nothing."""
+    from cratewise.core import backup
+
+    file = Path(params["file"])
+    ctx.phase("Reading your answers")
+    try:
+        answers.parse(raw := file.read_bytes())
+        backup.before(Path(ctx.conn.execute("PRAGMA database_list").fetchone()[2]), "answers")
+        return answers.load(ctx.conn, raw, ctx.phase)
+    except (answers.AnswersError, OSError) as e:
+        ctx.error(str(e))
+        return {"why": str(e)}
+    finally:
+        file.unlink(missing_ok=True)  # our own copy
+
+
 def _friend_compare_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
     from cratewise.core import compare
 
@@ -528,6 +550,7 @@ JOB_KINDS: dict[str, JobFn] = {
     "discogs": _discogs_job,
     "genre_hints": _genre_hints_job,
     "ai_facts": _ai_facts_job,
+    "answers_file": _answers_file_job,
     "friend_file": _friend_file_job,
     "friend_compare": _friend_compare_job,
 }

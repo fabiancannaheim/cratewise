@@ -307,3 +307,6 @@ dialog brings it back to where it was looked for.
 - **Flight** (`#/flight?playlist=…`, without it the draft of "Build a set"; D-105): a set as a way over the land of the library, with "Fly through"; from a playlist's menu and "Build a set".
 - **Studio** (`#/studio`, D-083): own track and references on the left; on the right first listening (keys 1 to 6 switch while it plays), then
   what differs in words, the balance as a curve against the span of the references, loudness and width as tables.
+
+## Yardstick (`#/yardstick`, D-115)
+One song at a time: cover, waveform and "30 seconds on"; below, all genres as buttons by family, and a field that narrows them down as you type. The first choice is the main genre, the next one a second genre. Never shows what Cratewise believes. Reached from Review and the command palette.

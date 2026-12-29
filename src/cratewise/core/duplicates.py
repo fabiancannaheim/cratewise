@@ -49,7 +49,8 @@ FP_DIFFERENT_MIX_THRESHOLD = 0.97
 # its fingerprint values (low bits dropped: they flip most between encodings) together
 # with a coarse duration bucket. Candidates must share several such values.
 _FP_SKIP = 10  # first frames: often silence/fade-in shared by unrelated tracks
-_FP_INDEX_FRAMES = 120  # ~15 s of fingerprint
+_FP_MIDDLE = 480  # one minute in
+_FP_INDEX_FRAMES = 120  # ~15 s of fingerprint, at each of the two places
 _FP_DROP_BITS = 4
 _FP_MIN_SHARED = 4
 _FP_SMALL_SHIFT = 3  # frames (~0.4 s): encoder delay/padding differences
@@ -192,26 +193,37 @@ def exact_pairs(tracks: Sequence[Candidate]) -> list[Pair]:
     return pairs
 
 
-def _index_keys(fp: NDArray[np.uint32]) -> NDArray[np.uint32]:
-    return fp[_FP_SKIP : _FP_SKIP + _FP_INDEX_FRAMES] >> np.uint32(_FP_DROP_BITS)
+def _index_keys(fp: NDArray[np.uint32]) -> list[tuple[int, int]]:
+    """(position, value) at the start and in the middle: a start of silence or one long tone
+    says nothing."""
+    keys = fp >> np.uint32(_FP_DROP_BITS)
+    return [
+        (at + i, key)
+        for at in (_FP_SKIP, _FP_MIDDLE)
+        for i, key in enumerate(keys[at : at + _FP_INDEX_FRAMES].tolist())
+    ]
 
 
 def audio_pairs(
     tracks: Sequence[Candidate],
     skip: set[tuple[int, int]] | None = None,
     progress: Callable[[int, int], None] | None = None,
+    wanted: set[int] | None = None,
 ) -> list[Pair]:
-    """Fingerprint matches between tracks of similar length."""
+    """Fingerprint matches between tracks of similar length; with `wanted`, only between one of
+    those and any other track."""
     fps = [t for t in tracks if t.fingerprint is not None and t.duration_s is not None]
     by_id = {t.id: t for t in fps}
     skip = skip or set()
     # value + duration bucket -> [(track id, position)]
     index: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
     for t in fps:
+        if wanted is not None and t.id not in wanted:
+            continue
         assert t.fingerprint is not None and t.duration_s is not None
         bucket = int(t.duration_s // _DURATION_BUCKET_S)
         seen: set[int] = set()
-        for pos, key in enumerate(_index_keys(t.fingerprint).tolist()):
+        for pos, key in _index_keys(t.fingerprint):
             if key not in seen:
                 seen.add(key)
                 index[(key, bucket)].append((t.id, pos))
@@ -220,6 +232,8 @@ def audio_pairs(
     for n, t in enumerate(fps):
         if progress and n % 500 == 0:
             progress(n, len(fps))
+        if wanted is not None and t.id in wanted:
+            continue
         assert t.fingerprint is not None and t.duration_s is not None
         tol = max(DURATION_TOLERANCE_S, DURATION_TOLERANCE_REL * t.duration_s * 1.03)
         lo = int((t.duration_s - tol) // _DURATION_BUCKET_S)
@@ -227,7 +241,7 @@ def audio_pairs(
         shared: Counter[int] = Counter()
         offsets: dict[int, Counter[int]] = defaultdict(Counter)
         seen = set()
-        for pos, key in enumerate(_index_keys(t.fingerprint).tolist()):
+        for pos, key in _index_keys(t.fingerprint):
             if key in seen:
                 continue
             seen.add(key)
@@ -236,7 +250,7 @@ def audio_pairs(
                 if not hits or len(hits) > _FP_MAX_BUCKET:
                     continue
                 for other, other_pos in hits:
-                    if other > t.id:  # each pair once
+                    if wanted is not None or other > t.id:  # each pair once
                         shared[other] += 1
                         offsets[other][other_pos - pos] += 1
         for other, count in shared.items():
