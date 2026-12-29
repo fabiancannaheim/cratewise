@@ -593,8 +593,8 @@ def make_samples(folder: Path) -> None:
             tone = np.sin(2 * np.pi * rng.uniform(170, 240) * t)
             return np.asarray((tone + 0.7 * noise[:n]) * np.exp(-t * rng.uniform(16, 26)))
         if kind == "Conga":
-            hz = rng.uniform(190, 420) * (1 + 0.25 * np.exp(-t * 60))
-            return np.asarray(np.sin(2 * np.pi * np.cumsum(hz) / SR) * np.exp(-t * 14))
+            fall = rng.uniform(190, 420) * (1 + 0.25 * np.exp(-t * 60))
+            return np.asarray(np.sin(2 * np.pi * np.cumsum(fall) / SR) * np.exp(-t * 14))
         hz = rng.uniform(40, 80) if kind == "Bass" else rng.uniform(250, 700)
         tone = np.sin(2 * np.pi * hz * t)
         for k in (2, 3, 4):
