@@ -1,6 +1,6 @@
 <script lang="ts">
   // What is waiting: by kind, how much, and one button to begin. Or all of it as a list.
-  import { Check, Ear, List, Network, Play, Undo2, X } from '@lucide/svelte'
+  import { Check, Ear, List, Network, Play, Ruler, Undo2, X } from '@lucide/svelte'
   import { api, errorText } from '../../lib/api'
   import { date } from '../../lib/format'
   import { jobState } from '../../lib/jobs.svelte'
@@ -47,6 +47,7 @@
 {#snippet hints()}
   <button class="ghost big" onclick={suggest} disabled={suggesting} title="Compare songs without a real genre with the rest of your library"><Network size={18} /> {suggesting ? 'Comparing…' : 'Suggest genres'}</button>
   <a class="button ghost big" href={href('ear')} title="Which of two songs is darker, groovier, more peak time? Cratewise learns from it"><Ear size={18} /> Compare songs</a>
+  <a class="button ghost big" href={href('yardstick')} title="Say the genre of 200 songs by ear, so that Cratewise can measure how well it recognises genres"><Ruler size={18} /> Yardstick</a>
 {/snippet}
 
 <div class="start">

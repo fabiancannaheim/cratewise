@@ -212,6 +212,7 @@ def bring_back(conn: sqlite3.Connection, sound: bool = True) -> dict[str, int]:
             " AND id NOT IN (SELECT song_id FROM kept_answers)"
             " AND id NOT IN (SELECT left_song FROM kept_comparisons)"
             " AND id NOT IN (SELECT right_song FROM kept_comparisons)"
+            " AND id NOT IN (SELECT song_id FROM yardstick)"
         )
         if touched:
             values.refresh_shown(conn, touched)
@@ -260,9 +261,17 @@ def _export(conn: sqlite3.Connection) -> dict[str, Any]:
         else:
             a |= {"field": r["field"], "value": r["value"]}
         said[r["song_id"]].append(a)
+    measured = conn.execute(
+        "SELECT * FROM yardstick WHERE said_at IS NOT NULL ORDER BY place"
+    ).fetchall()
+    used = {r["song_id"] for r in measured} | set(said)
+    for r in conn.execute("SELECT left_song, right_song FROM kept_comparisons"):
+        used |= set(r)
     songs: list[dict[str, Any]] = []
     number: dict[int, int] = {}
     for r in conn.execute("SELECT * FROM kept_songs ORDER BY id"):
+        if r["id"] not in used:
+            continue
         number[r["id"]] = len(songs)
         songs.append(
             {
@@ -306,6 +315,13 @@ def _export(conn: sqlite3.Connection) -> dict[str, Any]:
                 "again": bool(r["again"]), "at": r["created_at"],
             }
             for r in conn.execute("SELECT * FROM kept_comparisons ORDER BY created_at, id")
+        ],
+        "yardstick": [
+            {
+                "song": number[r["song_id"]], "why": r["why"], "sure": r["sure"],
+                "genre": r["genre"], "second": r["second"], "at": r["said_at"],
+            }
+            for r in measured
         ],
     }  # fmt: skip
 
@@ -367,6 +383,15 @@ class _Compared(BaseModel):
     at: Name
 
 
+class _Measured(BaseModel):
+    song: int = Field(ge=0)
+    why: Literal["random", "rare", "again"]
+    sure: Literal["clear", "borderline", "unknown"]
+    genre: Name | None = None
+    second: Name | None = None
+    at: Name
+
+
 class _File(BaseModel):
     genres: list[_Genre]
     names: list[_Meaning] = []
@@ -374,6 +399,7 @@ class _File(BaseModel):
     questions: list[_Question] = []
     songs: list[_Song]
     comparisons: list[_Compared] = []
+    yardstick: list[_Measured] = []
 
 
 def parse(raw: bytes) -> _File:
@@ -402,8 +428,9 @@ def parse(raw: bytes) -> _File:
         above = {g: ps - free for g, ps in above.items() if g not in free}
     if above:
         raise AnswersError("The genre tree in the file goes in a circle. Nothing was changed.")
-    if any(max(c.left, c.right) >= len(file.songs) for c in file.comparisons):
-        raise AnswersError("A comparison in the file is about no song. Nothing was changed.")
+    about = [i for c in file.comparisons for i in (c.left, c.right)]
+    if any(i >= len(file.songs) for i in [*about, *(m.song for m in file.yardstick)]):
+        raise AnswersError("An answer in the file is about no song. Nothing was changed.")
     return file
 
 
@@ -542,7 +569,11 @@ def load(
                 " WHERE track_id IS NULL AND content_hash IS NOT NULL"
             )
         }
+        # A yardstick begun here stays; two of them would not be one draw any more.
+        here = conn.execute("SELECT 1 FROM yardstick LIMIT 1").fetchone()
+        measured = [] if here else file.yardstick
         asked = {i for c in file.comparisons for i in (c.left, c.right)}
+        asked |= {m.song for m in measured}
         ids: dict[int, int] = {}
         for i, s in enumerate(file.songs):
             if not s.answers and i not in asked:
@@ -564,6 +595,14 @@ def load(
                     " again, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                     (question[c.question], ids[c.left], ids[c.right], c.answer, c.again, c.at),
                 )
+        for place, m in enumerate(measured):
+            conn.execute(
+                "INSERT INTO yardstick (song_id, place, why, said_at, sure, genre_id, genre,"
+                " second_id, second) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (ids[m.song], place, m.why, m.at, m.sure,
+                 genre.get(genres.normalize(m.genre or "")), m.genre,
+                 genre.get(genres.normalize(m.second or "")), m.second),
+            )  # fmt: skip
         genres.recompute(conn)
         if phase:
             phase("Finding the songs by their sound")

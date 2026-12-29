@@ -1780,3 +1780,11 @@ Context: step G0. Genres, labels, own details and comparisons went away with a s
 - Tried with a copy of the user's data: 345 songs and 181 comparisons, other file hashes, all found by sound in 1.3 s.
 - **Found on the way:** songs that start with silence or one long tone (209 of 2162 in the test copy) were invisible to the duplicate finder. It now also looks at a stretch one minute in.
 - Not included: cue points, playlists and settings. Answers of a song that only went missing (its folder is still there) stay with its old entry.
+
+## D-115: The yardstick: genres said by ear, only to measure with (2026-12-29)
+Context: step G1. Every way of recognising genres has to be compared on what the *user* hears; shop tags say something else.
+- **200 songs, drawn once:** 140 blindly, so a result holds for the whole library, 60 so that rare genres come up. `why` keeps them apart when counting. 20 come back at least 60 songs later: how steady the user is, is the most any method can reach.
+- **Nothing may learn from them.** `core/yardstick.hidden` names the songs, their copies and everything on the same releases; the genre suggestions leave them out as teachers, and every later method must too (a test guards it). The answers don't become genres of the songs.
+- **The page shows no genre Cratewise believes in.** Artist and title are shown: knowing the scene is part of what a genre means to the user.
+- **Any word is right,** also one that isn't in the tree. Borderline, a second genre and "can't tell" are answers.
+- The songs are kept by their sound (D-114), so the answers survive a move and go along in the file. A yardstick begun in the other library stays; two draws are not mixed.

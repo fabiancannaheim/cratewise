@@ -368,3 +368,6 @@ deletes it).
 
 ## Answers without their song (0035, D-114)
 `kept_songs` (what identifies a song: names, ISRC, length, file hash, fingerprint; `track_id` is empty until it is found), `kept_answers` (one row per genre, label or field) and `kept_comparisons`. Filled before a folder is forgotten and by a file of answers; emptied as songs come back.
+
+## The yardstick (0036, D-115)
+`yardstick`: one row per question (song in `kept_songs`, place in the order, `why`: random, rare or again) with the answer in the user's words. Read only by `core/yardstick.py` and the answers file; never by anything that learns.
