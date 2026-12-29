@@ -2,7 +2,7 @@
   // Build a DJ set (M36): settings on the left, the draft on the right. Every change of a setting
   // makes a new draft; what the user chose by hand stays.
   import { onDestroy } from 'svelte'
-  import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, Headphones, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, Headphones, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2, Plane } from '@lucide/svelte'
   import { api, errorText, type Playlist } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
@@ -10,7 +10,7 @@
   import { getReady } from '../lib/mix.svelte'
   import { fromList, play, player, toggle } from '../lib/player.svelte'
   import { createPlaylist } from '../lib/playlists'
-  import { route } from '../lib/router.svelte'
+  import { navigate, route } from '../lib/router.svelte'
   import { another, build, draft, from, ids, move, never, putIn, ready, settingsChanged, take, toggleKeep, undo, wish, type Fit, type SetSong, type Shape, type Source, type Why } from '../lib/setdraft.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import EnergyMeter from '../components/EnergyMeter.svelte'
@@ -78,6 +78,8 @@
   let leftOpen = $state(false) // up to 300 rows: only drawn when looked at
   const left = $derived(Object.entries(draft.built?.left_out ?? {}) as [Why, number][])
 
+  /** For buttons: the original and a remix can both be in a set. */
+  const called = (t: { title: string; mix: string | null }) => (t.mix ? `${t.title}, ${t.mix}` : t.title)
   const playing = (id: number) => player.track?.id === id && player.playing
   function listen(t: SetSong['track'], list: SetSong['track'][]) {
     if (player.track?.id === t.id) toggle()
@@ -218,6 +220,7 @@
           {:else}<h2>No set yet</h2>{/if}
         </div>
         <button class="icon" title="Undo" aria-label="Undo" disabled={!draft.past.length} onclick={() => ((open = null), undo())}><Undo2 size={18} /></button>
+        <button disabled={songs.length < 2} onclick={() => navigate('flight')}><Plane size={16} /> Flight</button>
         <button disabled={songs.length < 2} onclick={() => (hearing = 0)}><Headphones size={16} /> Hear the transitions</button>
         <button disabled={draft.busy || !songs.length} title="Songs you kept stay" onclick={() => ((open = null), another())}><Shuffle size={16} /> Another draft</button>
         <button class="primary" disabled={draft.busy || !songs.length} onclick={use}>Use this…</button>
@@ -236,14 +239,14 @@
               {/if}
               <div class={['song', { kept }]}>
                 <span class="num at">{f.duration(start_s)}</span>
-                <PlayCover name={t.title} trackId={t.id} seed={t.artist} size={40} on={playing(t.id)} onclick={() => listen(t, all)} />
+                <PlayCover name={called(t)} trackId={t.id} seed={t.artist} size={40} on={playing(t.id)} onclick={() => listen(t, all)} />
                 {@render name(t)}
                 <span class="muted small change">{why.length ? '' : i ? step(i) : ''}</span>
-                {#if i && !why.length}<button class="small" title="Hear both songs play together" onclick={() => (hearing = i - 1)}><Headphones size={15} /> Hear it<span class="sr-only">: into {t.title}</span></button>{/if}
+                {#if i && !why.length}<button class="small" title="Hear both songs play together" onclick={() => (hearing = i - 1)}><Headphones size={15} /> Hear it<span class="sr-only">: into {called(t)}</span></button>{/if}
                 {@render facts(t)}
-                <button class={['icon ghost', { on: kept }]} aria-pressed={kept} title={kept ? 'Stays in the set. Click to let go' : 'Keep it here'} aria-label="Keep {t.title}" onclick={() => toggleKeep(t.id)}><Pin size={17} /></button>
-                <button class="icon ghost" title="Another song here" aria-label="Another song instead of {t.title}" aria-expanded={open?.id === t.id && !open.bridge} onclick={() => look(i, false)}><Replace size={17} /></button>
-                <button class="icon ghost" aria-haspopup="menu" title="More" aria-label="More for {t.title}" onclick={(e) => more(e, i)}><Ellipsis size={17} /></button>
+                <button class={['icon ghost', { on: kept }]} aria-pressed={kept} title={kept ? 'Stays in the set. Click to let go' : 'Keep it here'} aria-label="Keep {called(t)}" onclick={() => toggleKeep(t.id)}><Pin size={17} /></button>
+                <button class="icon ghost" title="Another song here" aria-label="Another song instead of {called(t)}" aria-expanded={open?.id === t.id && !open.bridge} onclick={() => look(i, false)}><Replace size={17} /></button>
+                <button class="icon ghost" aria-haspopup="menu" title="More" aria-label="More for {called(t)}" onclick={(e) => more(e, i)}><Ellipsis size={17} /></button>
               </div>
               {#if open?.id === t.id && !open.bridge}{@render others(i)}{/if}
             </li>
@@ -257,11 +260,11 @@
           <ul class="left" aria-label="Songs left out">
             {#each leftOpen ? draft.built.left_out_songs : [] as t (t.id)}
               <li>
-                <PlayCover name={t.title} trackId={t.id} seed={t.artist} size={32} on={playing(t.id)} onclick={() => listen(t, [t])} />
+                <PlayCover name={called(t)} trackId={t.id} seed={t.artist} size={32} on={playing(t.id)} onclick={() => listen(t, [t])} />
                 {@render name(t)}
                 <span class="muted small">{WHY[t.why]}</span>
                 {@render facts(t)}
-                <button class="small" onclick={() => putIn(t.id)}><ListPlus size={15} /> Put in<span class="sr-only"> {t.title}</span></button>
+                <button class="small" onclick={() => putIn(t.id)}><ListPlus size={15} /> Put in<span class="sr-only"> {called(t)}</span></button>
               </li>
             {/each}
           </ul>
@@ -281,11 +284,11 @@
       <ul aria-label={open?.bridge ? 'Songs in between' : 'Other songs for this place'}>
         {#each found as t (t.id)}
           <li>
-            <PlayCover name={t.title} trackId={t.id} seed={t.artist} size={32} on={playing(t.id)} onclick={() => listen(t, [t])} />
+            <PlayCover name={called(t)} trackId={t.id} seed={t.artist} size={32} on={playing(t.id)} onclick={() => listen(t, [t])} />
             {@render name(t)}
             <span class="small tone-warn">{t.hard_before.length ? 'hard into it' : ''}{t.hard_before.length && t.hard_after.length ? ', ' : ''}{t.hard_after.length ? 'hard out of it' : ''}</span>
             {@render facts(t)}
-            <button class="small primary" onclick={() => choose(i, t)}>{#if open?.bridge}<ListPlus size={15} /> Put in{:else}<RefreshCw size={15} /> Take{/if}<span class="sr-only"> {t.title}</span></button>
+            <button class="small primary" onclick={() => choose(i, t)}>{#if open?.bridge}<ListPlus size={15} /> Put in{:else}<RefreshCw size={15} /> Take{/if}<span class="sr-only"> {called(t)}</span></button>
           </li>
         {/each}
       </ul>

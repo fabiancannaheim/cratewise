@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from cratewise.core import dimensions, genres, labels
+from cratewise.core import anatomy, dimensions, genres, labels
 from cratewise.core.explore import facets, song_map
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
@@ -201,4 +201,13 @@ def test_landscape_speed_50k(big_db: Path) -> None:
         land, elapsed = timed(partial(dimensions.land, conn, q, "bpm", "energy"))
         assert land["cells"], name
         assert elapsed < LIMIT_S * CI_FACTOR, f"{name}: {elapsed * 1000:.0f} ms"
+    conn.close()
+
+
+def test_anatomy_speed_50k(big_db: Path) -> None:
+    """Every attribute of every song at once."""
+    conn = open_database(big_db)
+    got, elapsed = timed(partial(anatomy.anatomy, conn, TrackQuery()))
+    assert got["dims"]
+    assert elapsed < 1.5 * CI_FACTOR, f"{elapsed * 1000:.0f} ms"
     conn.close()

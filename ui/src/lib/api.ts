@@ -142,6 +142,8 @@ export type Track = {
   intro_bars: number | null
   kick_hz: number | null
   kick_ms: number | null
+  /** Cents from 440 Hz. */
+  tuning: number | null
   bass_in_bars: number | null
   breaks: number | null
   outro_bars: number | null

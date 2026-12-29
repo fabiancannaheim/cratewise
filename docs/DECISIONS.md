@@ -1685,3 +1685,38 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **The format isn't documented.** The form of a marker was read from sets that come with Live 12. If a version looks different, Cratewise refuses instead of writing something half right.
 - **Not a MIDI file with markers:** nothing found says that Live takes them over.
 - Only the build-up is taken, no sound and no notes of the song. The parts are a guess of the ear (D-084) and assume four beats to a bar.
+
+## D-103: Ten more measured attributes (2026-12-29)
+- **Tuning** in cents from 440 Hz (a song at 432 Hz is at -32), from the tones that stand out of what is around them; without enough tones that agree there is none. **Syncopation, same every bar,
+  chopped tones; kick up front; low or high tones, clear pitches; risers, full breaks, quiet to loud.** Also the length of the outro, which was known but couldn't be chosen.
+- **The same two checks as D-098.** Made-up songs: the tuning is right within 2 cents, quiet to loud within half a dB. 24 real songs, cut, made quieter and turned into a poor MP3: rank correlation 0.95 to 1.00.
+- **Left out:** tempo drift (up to 30 ms in tracks made by machines: it heard the bass line), how loosely the kicks land (the same), a half-time snare (0.52), wobbling bass and echoing
+  room (wrong on made-up songs), rolling bass and dotted echoes (worked, but the test copy has almost no song with a rolling bass, and the echoes came out much like swing). Mono compatibility says the same as width.
+- **"Find the parts" has to run once more** for songs read with the first version.
+
+## D-104: One song as a landscape (2026-12-29)
+- **Time from left to right, bass in front, highs at the back, loudness upwards**, on the 3D stage of D-096. The parts (D-084) and the time stand along the front edge, a light runs over the hills
+  with the song, and a click plays from there. Whole song, 32 bars or 8 bars; closer up the picture goes along with the song and lifts with the beat.
+- **Real sound, not decoration:** 60 bands from 30 Hz to 16 kHz every 46 ms, 60 dB from flat ground to the top, highs raised by 3 dB per octave because music gets quieter there.
+- **Read when it is opened** (about 3 seconds for a song of 8 minutes on the user's PC), then kept in `relief-cache` for the last 100 songs. The file is only read.
+- **For the keyboard and screen readers it is a slider** through the song that names the time and the part. Without 3D graphics it is the same picture flat, from above.
+- **When checking, keep the peaks:** songs stored in 16 bits after resampling were clipped, and "moving filter" fell from 0.96 to 0.81.
+
+## D-105: A playlist or set as a flight over the library (2026-12-29)
+- **The land is the user's own music, every stop a song in its order**, a bow from each to the next; red where keys clash or the tempo jumps (the rule of "Build a set"). Views: sounds alike (at first,
+  where a sound model has listened), tempo and energy, mood, groove, breaks and drops. Except in "Sounds alike" only the land around the songs is shown: a set often stays within a few BPM.
+- **"Fly through"** plays ten seconds of every song from its middle; files that can't be played are skipped.
+- **The strip of covers below has the same songs** for the keyboard and screen readers. At most 300 songs.
+- **One base for these pictures** (`charts/Ground.svelte`, `lib/space/pace.ts`): turning, slow computers and the flat picture without 3D work the same as in the picture of the Overview.
+
+## D-106: The anatomy of the library (2026-12-29)
+- **All known attributes in one ring.** Bars show where a song, a genre or any filtered songs stand in the whole library (the middle one of them; outwards more than usual, inwards less). Lines
+  inside join attributes that go together in the user's own music: rank correlation of at least 0.3 over at least 30 songs, the 70 strongest.
+- **No lines between two attributes a sound model guessed** (D-103 and before): that would say more about the model than about the music. In the panel, guessed attributes are named as such.
+- **The panel beside it says the same in words** and is the way for the keyboard and screen readers: what stands out, what goes together, hear the songs at either end, open them in the Library.
+- It shows what is common, not why, and the page says so.
+
+## D-107: Slow libraries are loaded by one thread at a time (2026-12-29)
+- **What happened:** SciPy is loaded when it is first needed, so that the app starts fast. Two threads that needed different parts of it at the same moment got in each other's way: one failed with
+  an ImportError. Seen on a Mac on GitHub, where a waveform was drawn while the first songs were analyzed; easy to repeat on Windows.
+- **Now** `core/lazy.py` does the loading behind a lock. A test repeats the clash, another one finds any place that loads SciPy without it.

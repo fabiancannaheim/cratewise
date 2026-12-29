@@ -21,6 +21,7 @@ from numpy.typing import NDArray
 from cratewise.core.audio import DECODE_TIMEOUT_S, MAX_DECODE_SECONDS, SAMPLE_RATE, DecodeError
 from cratewise.core.binaries import find_tool, no_window
 from cratewise.core.keep import kept
+from cratewise.core.lazy import load
 from cratewise.paths import long_path
 
 Floats = NDArray[np.floating[Any]]
@@ -110,6 +111,7 @@ def read(path: Path, max_seconds: float = MAX_DECODE_SECONDS) -> Sound:
 def spectra(x: NDArray[np.float32], rate: int = SAMPLE_RATE) -> tuple[Floats, Floats, Floats]:
     """Frequencies, and the mean power of the middle (L+R) and the sides (L-R) over all
     frames that aren't a pause."""
+    load("scipy.fft")
     from scipy import fft as sfft
 
     window = np.hanning(FFT).astype(np.float32)

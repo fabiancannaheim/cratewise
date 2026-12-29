@@ -408,7 +408,6 @@ export function sample(land: Float32Array, u: number, v: number): [number, numbe
 
 /** The land from counted songs: every step is a soft hill, the highest place is 1. */
 export function shape(cells: [number, number, number, number][], sx: number, sy: number): Float32Array {
-  const out = new Float32Array(NX * NY * 3)
   const wu = Math.max(0.013, Math.min(0.042, 1.3 / sx))
   const wv = Math.max(0.03, Math.min(0.075, 0.85 / sy))
   const across = new Float32Array(sy * NX)
@@ -431,6 +430,11 @@ export function shape(cells: [number, number, number, number][], sx: number, sy:
   for (const x of h) top = Math.max(top, x)
   // Not in proportion: a few hundred songs at 125 BPM must not flatten everything else.
   for (let i = 0; i < h.length; i++) h[i] = top ? (h[i] / top) ** 0.62 : 0
+  return withSlopes(h, new Float32Array(NX * NY * 3))
+}
+
+/** What the stage needs of a land: height and both slopes of every point. */
+export function withSlopes(h: Float32Array, out: Float32Array): Float32Array {
   const [du, dv] = [(1 + 2 * PAD) / (NX - 1), (1 + 2 * PAD) / (NY - 1)]
   for (let r = 0; r < NY; r++)
     for (let k = 0; k < NX; k++) {

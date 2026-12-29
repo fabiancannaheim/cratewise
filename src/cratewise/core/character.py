@@ -18,14 +18,16 @@ from numpy.typing import NDArray
 
 from cratewise.core.audio import MAX_DECODE_SECONDS, resample
 from cratewise.core.binaries import find_tool, no_window
+from cratewise.core.lazy import load
 
-VERSION = 1
+VERSION = 2
 RATE = 22050
 FFT = 1024
 HOP = 128  # 5.8 ms: swing is a matter of 10 to 40 ms
 SLOTS = 48  # places within a beat: a sixteenth is 12, a triplet 16
 FEWEST_BEATS = 64
 EARLY_S = 0.017  # a sound enters the window before its middle
+TUNED_LEAST = 0.12  # how much the tones have to agree on one tuning
 QUIET_DB = 25.0  # bars this far below the loud ones say nothing about the groove
 EPS = 1e-10
 
@@ -53,6 +55,38 @@ def _by_slot(line: Floats, beats: Floats) -> Floats:
     at = beats[:-1, None] + np.diff(beats)[:, None] * (np.arange(SLOTS) + 0.5) / SLOTS
     where = (at * RATE - FFT / 2) / HOP
     return np.interp(where.ravel(), np.arange(len(line)), line).reshape(at.shape)
+
+
+def _tuning(low: Signal) -> tuple[float, float]:
+    """How far (cents) the tones lie from 440 Hz, and how much they agree on that (0 to 1).
+    A song at 432 Hz is at -32."""
+    rate, n = RATE // 2, 16384
+    fine = resample(low, RATE, rate)
+    if len(fine) < n:
+        return 0.0, 0.0
+    steps = np.lib.stride_tricks.sliding_window_view(fine, n)[:: n // 2]
+    size = np.abs(np.fft.rfft(steps * np.hanning(n).astype(np.float32), axis=1))
+    first, last = np.searchsorted(np.fft.rfftfreq(n, 1 / rate), (180, 2200))
+    size = size[:, first:last]
+    # Tones stand out of what is around them; drums don't.
+    groups = np.array_split(np.arange(size.shape[1]), 12)
+    around = np.concatenate(
+        [np.repeat(np.median(size[:, g], axis=1)[:, None], len(g), axis=1) for g in groups], axis=1
+    )
+    here = size[:, 1:-1]
+    when, k = np.nonzero(
+        (here > size[:, :-2]) & (here > size[:, 2:]) & (here > 8 * around[:, 1:-1])
+    )
+    if not len(k):
+        return 0.0, 0.0
+    k = k + 1
+    log = np.log(size + 1e-9)
+    left, middle, right = log[when, k - 1], log[when, k], log[when, k + 1]
+    hz = (k + first + 0.5 * (left - right) / (left - 2 * middle + right)) * rate / n
+    weight = np.sqrt(size[when, k])
+    turn = np.exp(2j * np.pi * 12 * np.log2(hz / 440))  # one turn is one semitone
+    mean = (weight * turn).sum() / weight.sum()
+    return float(np.angle(mean) / (2 * np.pi) * 100), float(np.abs(mean))
 
 
 def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
@@ -83,7 +117,12 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
     )
     noisy = power[loud][::10, (hz > 1000) & (hz < 8000)].astype(np.float64) + EPS
     out["noise"] = float(np.mean(np.log10(noisy).mean(axis=1) - np.log10(noisy.mean(axis=1))) * 10)
+    # From the quiet to the loud parts, over 3 seconds each.
+    slow = np.convolve(total, np.ones(516) / 516, "valid")[::86]
+    slow_db = _db(slow[slow > slow.mean() / 100])
+    out["loudness_range"] = float(np.quantile(slow_db, 0.95) - np.quantile(slow_db, 0.1))
     # -------------------------------------------------------------- tones against drums
+    load("scipy.ndimage")
     from scipy.ndimage import median_filter
 
     some = np.sqrt(power[::10, (hz > 150) & (hz < 6000)])
@@ -91,6 +130,12 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
     hits = median_filter(some, size=(1, 17), mode="nearest")
     tones = float((some**2 * (held**2 / (held**2 + hits**2 + EPS))).sum())
     out["melodic"] = tones / (float((some**2).sum()) + EPS)
+    octave = np.log2(hz[(hz > 150) & (hz < 6000)])
+    out["height"] = float((held**2 @ octave).sum() / (float((held**2).sum()) + EPS))
+    cents, agree = _tuning(low)
+    out["pitched"] = agree
+    if agree > TUNED_LEAST:
+        out["tuning"] = cents
     beats = np.asarray(beats_s, dtype=np.float64)
     beats = beats[(beats >= 0) & (beats * RATE + FFT < len(low))]
     if len(beats) < FEWEST_BEATS:
@@ -145,11 +190,35 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
     every = attacks(200, 11025)[strong]
     peak = every > 0.35 * np.quantile(every.max(axis=1), 0.75)
     out["density"] = float((peak & ~np.roll(peak, 1, axis=1)).sum(axis=1).mean())
+    # How much falls on the weak sixteenths, of what isn't a hi-hat.
+    struck = attacks(150, 2500)[strong]
+    four = np.array(
+        [struck[:, np.arange(c - 3, c + 4) % SLOTS].max(axis=1).mean() for c in (0, 12, 24, 36)]
+    )
+    four = np.maximum(four - np.median(struck.mean(axis=0)), 0)
+    out["syncope"] = float((four[1] + four[3]) / (four.sum() + EPS))
+    # Tones chopped into sixteenths: their level goes up and down four times a beat.
+    tones_db = _by_slot(_db(band(400, 2500)), beats)[strong]
+    waves = np.abs(np.fft.rfft(tones_db - tones_db.mean(axis=1, keepdims=True), axis=1))
+    out["gate"] = float(np.median(waves[:, 4]) * 2 / SLOTS)
+    # The same drums and stabs in every bar.
+    hit = np.concatenate([attacks(30, 150), attacks(150, 2500), attacks(2500, 11025)], axis=1)
+    many = len(hit) // 4
+    pattern = hit[: many * 4].reshape(many, -1)
+    pattern = pattern - pattern.mean(axis=1, keepdims=True)
+    pattern /= np.linalg.norm(pattern, axis=1, keepdims=True) + EPS
+    full_bar = strong[: many * 4].reshape(many, 4).all(axis=1)
+    alike = (pattern[1:] * pattern[:-1]).sum(axis=1)[full_bar[1:] & full_bar[:-1]]
+    if len(alike):
+        out["loop"] = float(np.median(alike))
     # -------------------------------------------------------------- the bass between the kicks
     under = _by_slot(_db(band(30, 130)), beats)
     if with_kick.sum() >= FEWEST_BEATS // 2:
         u = under[with_kick]
         out["bass_fill"] = float(np.median(np.median(u[:, 20:44], axis=1) - u.max(axis=1)))
+        rest = _by_slot(_db(total - low_power), beats)[with_kick].mean(axis=1)
+        kick_db = _by_slot(_db(low_power), beats)[with_kick][:, 2:10].max(axis=1)
+        out["kick_weight"] = float(np.median(kick_db - rest))
     # -------------------------------------------------------------- ducking under the kick
     if with_kick.sum() >= FEWEST_BEATS // 2:
         rows = power[:, (hz > 250) & (hz < 4000)]
@@ -189,6 +258,17 @@ def measure(x: Signal, rate: int, beats_s: Sequence[float]) -> dict[str, float]:
     has_bass = low_bar > np.quantile(low_bar, 0.9) - 9
     smooth = np.convolve(has_bass, np.ones(3), "same") >= 2
     out["without_bass"] = float(np.mean(~smooth[keep]))
+    # The strongest rise of the highs over 8 bars, and how full it is while the bass is away.
+    highs = _db(seen[:, hz > 3000].sum(axis=1).astype(np.float64))
+    line = np.arange(8) - 3.5
+    climbs = [float(line @ highs[i : i + 8]) / 42 * 7 for i in range(4, len(highs) - 11)]
+    out["riser"] = max(climbs, default=0.0)
+    away = ~has_bass
+    ends = min(8, len(away) // 8)  # intro and outro aren't breaks
+    away[:ends] = away[-ends:] = False
+    if away.sum() >= 4:
+        above = _db(seen[:, hz > 200].sum(axis=1).astype(np.float64))
+        out["break_level"] = float(np.median(above[away]) - np.median(above[has_bass]))
     ahead = np.convolve(volume, np.ones(8) / 8, "valid")
     out["peak_at"] = float(ahead.argmax() / max(1, len(ahead) - 1))
     # -------------------------------------------------------------- notes

@@ -20,7 +20,7 @@ LIST_COLUMNS = (
     "sample_rate", "bit_depth", "duration_s", "artist", "title", "mix", "album",
     "label", "year", "genre_tag", "genre_names", "tag_bpm", "tag_key", "has_artwork", "bpm",
     "key_camelot", "energy", "lufs", "quality_verdict", "cutoff_hz",
-    "intro_bars", "bass_in_bars", "breaks", "outro_bars", "kick_hz", "kick_ms",
+    "intro_bars", "bass_in_bars", "breaks", "outro_bars", "kick_hz", "kick_ms", "tuning",
 )  # fmt: skip
 
 # User-facing sort name -> SQL expression. Text sorts ignore case.
@@ -68,6 +68,8 @@ DIMENSION_SQL: dict[str, str] = {
     "intro": "t.intro_bars",
     "kick": "t.kick_hz",
     "kick_length": "t.kick_ms",
+    "tuning": "t.tuning",
+    "outro": "t.outro_bars",
     "sound_x": "t.sound_x",
     "sound_y": "t.sound_y",
     **{
@@ -80,7 +82,9 @@ DIMENSION_SQL: dict[str, str] = {
             "density", "pumping", "sub", "bass_fill", "bass_notes", "off_beat_bass",
             "melodic", "fast_notes", "acid", "harmony", "major", "tension",
             "warmth", "presence", "air", "noise", "punch", "width", "change",
-            "filter", "drop_jump", "without_bass",             "peak_at",
+            "filter", "drop_jump", "without_bass", "peak_at",
+            "syncope", "loop", "gate", "kick_weight", "height", "pitched", "riser",
+            "break_level", "loudness_range",
         )
     },
 }  # fmt: skip

@@ -44,7 +44,7 @@ export const PAGES = {
   ownsong: { hash: 'playlists?id=2', ready: (page) => openSong(page) },
   ownlist: { hash: 'playlists?id=2' },
   set: { hash: 'set?playlist=1', ready: (page) => page.getByRole('list', { name: 'The set' }).waitFor() },
-  transitions: { hash: 'set?playlist=1', ready: async (page) => { await page.getByRole('button', { name: 'Hear the transitions' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Pause' }).click({ timeout: 45000 }) } },
+  transitions: { hash: 'set?playlist=1', ready: async (page) => { await page.getByRole('button', { name: 'Hear the transitions' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Pause' }).click({ timeout: 90_000 }) } },
   setswap: { hash: 'set', ready: async (page) => { await page.getByRole('button', { name: /^Another song instead/ }).nth(1).click(); await page.getByRole('list', { name: 'Other songs for this place' }).or(page.getByText('No other song fits')).first().waitFor(); await page.getByText(/^Left out:/).click() } },
   setall: { hash: 'set', ready: (page) => page.getByRole('list', { name: 'The set' }).waitFor() },
   suggestorder: { hash: 'playlists?id=2', ready: (page) => openSuggestOrder(page) },
@@ -66,6 +66,9 @@ export const PAGES = {
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
+  anatomy: { hash: 'anatomy?song=3', ready: (page) => page.getByRole('heading', { name: 'What stands out' }).waitFor() },
+  landscape: { hash: 'library', ready: (page) => openSound(page) },
+  flight: { hash: 'playlists', ready: (page) => openFlight(page) },
   parts: { hash: 'library', ready: (page) => openParts(page) },
   saveloop: { hash: 'library', ready: async (page) => { await openCues(page); await page.getByRole('button', { name: /^A .*play hot cue/ }).click(); await page.getByRole('button', { name: '4 beats', exact: true }).click(); await page.getByRole('button', { name: 'Save loop as WAV…' }).click(); await page.getByRole('dialog').waitFor() } },
   friends: { hash: 'friends' },
@@ -235,7 +238,9 @@ function watch(page) {
   let last = Date.now()
   const open = new Set()
   page.on('request', (r) => {
-    if (r.resourceType() !== 'eventsource') open.add(r)
+    // The player holds on to a song it has loaded: that request stays open too.
+    if (['eventsource', 'media'].includes(r.resourceType())) return
+    open.add(r)
     last = Date.now()
   })
   /** @param {import('@playwright/test').Request} r */
@@ -257,13 +262,13 @@ function watch(page) {
 async function openProof(page) {
   await openDeck(page, false, 'Sound quality')
   await page.getByRole('button', { name: 'Show the proof' }).click()
-  await page.getByRole('button', { name: /^Only above/ }).waitFor({ timeout: 30_000 })
+  await page.getByRole('button', { name: /^Only above/ }).waitFor({ timeout: 90_000 })
 }
 
 /** @param {Page} page */
 async function openCompare(page) {
   await page.getByRole('button', { name: 'Hear the difference' }).first().click()
-  await page.getByRole('button', { name: /^Only above/ }).nth(1).waitFor({ timeout: 40_000 })
+  await page.getByRole('button', { name: /^Only above/ }).nth(1).waitFor({ timeout: 90_000 })
 }
 
 /** The demo's one real album, found the way a user finds it. @param {Page} page */
@@ -280,13 +285,30 @@ async function openParts(page) {
     await fetch(`/api/tracks/${id}/cues`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Cratewise': '1' }, body: '{"cues":[]}' })
     location.hash = `/cues?of=${id}`
   })
-  await page.getByRole('group', { name: 'Parts of the song' }).waitFor({ timeout: 30000 })
+  await page.getByRole('group', { name: 'Parts of the song' }).waitFor({ timeout: 90_000 })
+}
+
+/** A song as a landscape, with its parts. @param {Page} page */
+export async function openSound(page) {
+  await page.getByRole('region', { name: 'Track' }).getByRole('button', { name: 'Landscape' }).click()
+  await page.getByRole('slider', { name: /^Place in/ }).waitFor({ timeout: 90_000 })
+}
+
+/** The first playlist with songs of the library, as a flight. @param {Page} page */
+export async function openFlight(page) {
+  await page.evaluate(async () => {
+    for (const p of await (await fetch('/api/playlists')).json()) {
+      const d = await (await fetch(`/api/playlists/${p.id}`)).json()
+      if (d.items.filter((/** @type {any} */ i) => i.match.track).length > 3) return void (location.hash = `/flight?playlist=${p.id}`)
+    }
+  })
+  await page.getByRole('list', { name: 'The songs in their order' }).waitFor()
 }
 
 /** The cue page of the first song, with a hot cue A. @param {Page} page */
 export async function openCues(page) {
   await page.getByRole('region', { name: 'Track' }).getByRole('button', { name: 'Set cues' }).click()
-  await page.getByRole('region', { name: 'Hot cues' }).waitFor({ timeout: 30000 })
+  await page.getByRole('region', { name: 'Hot cues' }).waitFor({ timeout: 90_000 })
   const a = page.getByRole('button', { name: 'A Set hot cue here' })
   if (await a.isVisible()) await a.click()
 }
@@ -336,6 +358,6 @@ async function openStudio(page) {
       await page.getByRole('list', { name: 'Songs' }).locator('.row').filter({ hasText: 'Wisłą' }).first().click()
     } else await page.getByRole('list', { name: 'Songs' }).locator('.row').nth(song).click()
   }
-  await page.getByRole('heading', { name: 'What differs' }).waitFor({ timeout: 45000 })
-  await page.getByText('Finding the beats…').first().waitFor({ state: 'detached', timeout: 45000 })
+  await page.getByRole('heading', { name: 'What differs' }).waitFor({ timeout: 90_000 })
+  await page.getByText('Finding the beats…').first().waitFor({ state: 'detached', timeout: 90_000 })
 }

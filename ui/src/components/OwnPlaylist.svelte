@@ -2,7 +2,7 @@
   // One playlist the user made (M22): play it, put it in order, take tracks out.
   // Ordering uses pointer events: the desktop window keeps the browser's own drag and drop
   // for files. With the keyboard: focus the grip, then arrow up / down.
-  import { MapPin, Download, Ellipsis, Headphones, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X } from '@lucide/svelte'
+  import { MapPin, Download, Ellipsis, Headphones, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X, Plane } from '@lucide/svelte'
   import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
   import { api, download, errorText, type MatchedItem, type PlaylistDetail } from '../lib/api'
@@ -203,6 +203,7 @@
   let menu = $state<{ x: number; y: number } | null>(null)
   const more = $derived<MenuItem[]>([
     { label: 'Hear the transitions…', icon: Headphones, onclick: () => (hearing = true), disabled: here.length < 2 },
+    { label: 'See it as a flight', icon: Plane, onclick: () => navigate('flight', { playlist: String(detail.id) }), disabled: here.length < 2 },
     { label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(detail.id) }), disabled: here.length < 3 },
     { label: 'Export for Rekordbox', icon: Download, onclick: exportM3u8, disabled: !here.length },
     { label: 'Set cues in these songs', icon: MapPin, onclick: () => openCues(here[0].match.track!.id, here.map((it) => it.match.track!.id)), disabled: !here.length },

@@ -3,7 +3,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openPart } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openFlight, openPart, openSound } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -1041,23 +1041,23 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   const first = await names()
 
   // What is kept stays in every other draft.
-  await page.getByRole('button', { name: `Keep ${first[2]}`, exact: true }).click()
+  await set.locator('.song').nth(2).getByRole('button', { name: /^Keep/ }).click()
   await page.getByRole('button', { name: 'Another draft' }).click()
   await expect.poll(names).not.toEqual(first)
   expect((await names())[2]).toBe(first[2])
 
   const before = await names()
-  await page.getByRole('button', { name: `Another song instead of ${before[4]}`, exact: true }).click()
+  await set.locator('.song').nth(4).getByRole('button', { name: /^Another song/ }).click()
   const others = page.getByRole('list', { name: 'Other songs for this place' })
   await expect(others.locator('b').first()).toBeVisible()
-  // One whose title isn't in the set yet: a remix can share it, and buttons are found by title here.
+  // One whose title isn't in the set yet, to see that it changed: a remix can share it.
   const titles = await others.locator('b').allTextContents()
   const pick = titles.findIndex((t) => !before.includes(t))
   expect(pick).toBeGreaterThanOrEqual(0)
   const other = titles[pick]
   await others.getByRole('button', { name: /^Take/ }).nth(pick).click()
   await expect.poll(async () => (await names())[4]).toBe(other)
-  await expect(set.getByRole('listitem').nth(4).getByRole('button', { name: `Keep ${other}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(set.getByRole('listitem').nth(4).getByRole('button', { name: /^Keep/ })).toHaveAttribute('aria-pressed', 'true')
 
   const swapped = await names()
   const whole = () => set.locator('.song .what').allTextContents()
@@ -1531,6 +1531,62 @@ test('the picture in 3D: turn it, see it from above, hold it still', async ({ pa
   await page.getByRole('button', { name: 'Move the picture' }).click() // remembered, and taken back
   await expect(still).toBeVisible()
   expect(errors.filter((e) => !/GPU stall|fallback/i.test(e))).toEqual([])
+})
+
+test('one song as a landscape: a click plays from there, the arrows go through it', async ({ page }) => {
+  test.slow()
+  await page.goto('/#/library')
+  await openSound(page)
+  const land = page.getByRole('slider', { name: /^Place in/ })
+  const at = async () => Number(await land.getAttribute('aria-valuenow'))
+  const most = Number(await land.getAttribute('aria-valuemax'))
+  await land.click()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Pause' }).first()).toBeVisible()
+  await expect.poll(at).toBeGreaterThan(most * 0.2)
+  await land.press('Home')
+  await expect.poll(at).toBeLessThan(4)
+  await page.getByRole('button', { name: '8 bars' }).click()
+  await land.press('ArrowRight')
+  await expect.poll(at).toBeGreaterThanOrEqual(5)
+  await page.goto('/#/sound?id=999999')
+  await expect(page.getByText("This song isn't here")).toBeVisible()
+})
+
+test('a playlist as a flight: every song a stop, a taste of each', async ({ page }) => {
+  test.slow()
+  await page.goto('/#/playlists')
+  await openFlight(page)
+  const songs = page.getByRole('list', { name: 'The songs in their order' }).getByRole('listitem')
+  await songs.nth(1).getByRole('button', { name: /^Listen to/ }).click()
+  await expect(songs.nth(1).getByRole('button', { name: /^Pause/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Fly through' }).click()
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(songs.nth(1).getByRole('button', { name: /^Listen to/ })).toBeVisible()
+  const view = page.getByRole('group', { name: 'Views' }).getByRole('button').nth(1)
+  await view.click()
+  await expect(view).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(view).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the anatomy: what stands out in a song, what goes together, and to the Library', async ({ page }) => {
+  await page.goto('/#/overview')
+  await page.getByRole('link', { name: 'Anatomy' }).click()
+  await expect(page.getByRole('heading', { name: 'What goes together in your music' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What stands out' })).toHaveCount(0)
+  await page.goto('/#/anatomy?song=3')
+  const words = page.getByRole('complementary', { name: 'In words' })
+  await expect(words.getByRole('heading', { name: 'What stands out' })).toBeVisible()
+  const first = words.getByRole('listitem').first().getByRole('button')
+  const name = (await first.locator('b').textContent())!
+  await first.click()
+  await expect(words.getByRole('heading', { name })).toBeVisible()
+  await words.getByRole('button', { name: /^Hear the/ }).first().click()
+  await expect(page.getByRole('button', { name: 'Pause' }).first()).toBeVisible()
+  await words.getByRole('button', { name: /^Show the top tenth/ }).click()
+  await expect(page).toHaveURL(/library\?dims=/)
+  await expect.poll(() => total(page)).toBeGreaterThan(0)
+  expect(await total(page)).toBeLessThan(30)
 })
 
 test('without 3D graphics the picture is a flat map', async ({ page }) => {

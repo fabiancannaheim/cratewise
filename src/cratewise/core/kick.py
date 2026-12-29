@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 
 from cratewise.core.audio import resample
 from cratewise.core.keys import PITCHES
+from cratewise.core.lazy import load
 
 VERSION = 1
 RATE = 2205
@@ -112,6 +113,7 @@ def alike(mine: Floats, others: Floats) -> Floats:
 
 
 def _pieces(x: NDArray[np.float32], rate: int, beats_s: Sequence[float]) -> Floats:
+    load("scipy.signal")
     from scipy.signal import butter, sosfiltfilt
 
     width = LENGTH + BEFORE + 2 * SHIFT
@@ -152,6 +154,7 @@ def _typical(pieces: Floats) -> tuple[Floats, Floats] | None:
 
 
 def _fit(pieces: Floats) -> _Fit | None:
+    load("scipy.signal")
     from scipy.signal import hilbert
 
     typical = _typical(pieces) if len(pieces) >= FEWEST else None

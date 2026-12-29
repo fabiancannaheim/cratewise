@@ -16,7 +16,7 @@ class CharacterAnalyzer(Analyzer):
     on_request = True
     depends_on = ("tempo_key",)
     rerun_with_deps = True
-    columns = ()
+    columns = ("tuning",)
 
     def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
         audio, found = ctx.audio(), beat_grid(ctx)
@@ -26,7 +26,10 @@ class CharacterAnalyzer(Analyzer):
         width = character.width(ctx.path)
         if width is not None:
             numbers["width"] = width
-        return AnalyzerResult(extra={k: round(v, 4) for k, v in numbers.items()})
+        return AnalyzerResult(
+            fields={"tuning": numbers.pop("tuning", None)},
+            extra={k: round(v, 4) for k, v in numbers.items()},
+        )
 
 
 registry.register(CharacterAnalyzer())

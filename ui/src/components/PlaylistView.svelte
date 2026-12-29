@@ -2,7 +2,7 @@
   // One playlist. Your own: OwnPlaylist. Imported: matched against the library (M9, docs/PLAN_V2.md).
   // One row per song. What your file is gets said only where it differs or something is to do.
   import Loading from './Loading.svelte'
-  import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, Usb, WandSparkles } from '@lucide/svelte'
+  import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, Usb, WandSparkles, Plane } from '@lucide/svelte'
   import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
   import { onMount, tick } from 'svelte'
@@ -170,7 +170,7 @@
   const more = $derived.by<MenuItem[]>(() => {
     if (!detail) return []
     const { missing, uncertain } = detail.counts
-    const list: MenuItem[] = [{ label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(id) }), disabled: mine < 3 }, { label: `Export for Rekordbox (${mine})`, icon: Download, onclick: () => exportM3u8(), disabled: exporting || !mine }]
+    const list: MenuItem[] = [{ label: 'See it as a flight', icon: Plane, onclick: () => navigate('flight', { playlist: String(id) }), disabled: playable.length < 2 }, { label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(id) }), disabled: mine < 3 }, { label: `Export for Rekordbox (${mine})`, icon: Download, onclick: () => exportM3u8(), disabled: exporting || !mine }]
     if (uncertain) list.push({ label: `…with the ${uncertain} to check (${mine + uncertain})`, onclick: () => exportM3u8(true), disabled: exporting })
     list.push({ label: 'Set cues in these songs', icon: MapPin, onclick: () => openCues(playable[0].id, playable.map((t) => t.id)), disabled: !playable.length })
     list.push('separator', { label: 'Copy the shopping list', icon: ClipboardList, onclick: () => copyShopping(), disabled: !missing })

@@ -56,6 +56,15 @@ def ranks(conn: sqlite3.Connection, key: str) -> list[float | None]:
 # ---------------------------------------------------------------- places in the library
 
 
+def test_the_tuning_goes_below_zero(conn: sqlite3.Connection) -> None:
+    for cents in (-31.8, -30, 0, 1, 4):
+        add(conn, tuning=cents)
+    axis = dimensions.axis(conn, dimensions.get("tuning"))
+    assert axis.lo == -32.5 and axis.lo + axis.steps * axis.step >= 5
+    low = search_tracks(conn, TrackQuery(dims=dimensions.parse(["tuning:-32.5:-27.5"])))
+    assert low[1] == 2
+
+
 def test_every_trait_is_a_column_and_a_dimension(conn: sqlite3.Connection) -> None:
     columns = [r[1] for r in conn.execute("PRAGMA table_info(track_traits)")]
     assert set(columns) == {"track_id", *traits.KEYS}

@@ -30,6 +30,7 @@ from numpy.typing import NDArray
 
 from cratewise.core import keys
 from cratewise.core.audio import Signal, excerpt, resample
+from cratewise.core.lazy import load
 from cratewise.core.plugins import (
     AnalysisContext,
     Analyzer,
@@ -65,6 +66,7 @@ def magnitude(x: Signal, n_fft: int, hop: int) -> NDArray[np.float32]:
     )
     window = np.hanning(n_fft).astype(np.float32)
     out = np.empty((count, n_fft // 2 + 1), dtype=np.float32)
+    load("scipy.fft")
     from scipy import fft as sfft  # slow to load; more than twice as fast as numpy's
 
     chunk = max(16, (1 << 20) // n_fft)  # ~1M samples per step
@@ -88,6 +90,7 @@ def spectral_flux(mag: NDArray[np.float32]) -> Floats:
 
 
 def onset_envelope(flux: Floats, fps: float) -> Floats:
+    load("scipy.ndimage")
     from scipy.ndimage import uniform_filter1d  # slow to load, only needed for analysis
 
     env = flux - uniform_filter1d(flux, size=max(3, int(fps * 0.5)))  # remove slow drift
@@ -175,6 +178,7 @@ def chroma(x: Signal, rate: int) -> Floats:
     band = (freqs >= CHROMA_LO_HZ) & (freqs <= CHROMA_HI_HZ)
     spec = np.ascontiguousarray(mag[:, band])
     del mag
+    load("scipy.ndimage")
     from scipy.ndimage import median_filter
 
     tonal = median_filter(spec, size=(HARMONIC_FILTER, 1)) >= median_filter(

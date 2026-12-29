@@ -23,6 +23,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from cratewise.core.lazy import load
+
 DETAIL_PER_S = 150  # PWV3 / PWV5 columns per second (half frames of 1/75 s)
 
 
@@ -250,6 +252,7 @@ def bands(samples: NDArray[np.float32], rate: int, *columns: int) -> list[Bands]
     """The levels, once for every number of columns."""
     if min(columns) <= 0:
         raise ValueError("no columns")
+    load("scipy.signal")
     from scipy.signal import butter, sosfilt  # over a second to load: not when the app starts
 
     x = np.asarray(samples, dtype=np.float32)

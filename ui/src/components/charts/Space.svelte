@@ -1,5 +1,4 @@
 <script lang="ts" module>
-  let tooSlow = false // found out once, for every picture until the page is loaded again
   export type Playing = { id: number; title: string }
 </script>
 
@@ -18,7 +17,9 @@
   import { currentTime, fromList, play, player, type Playing as Song } from '../../lib/player.svelte'
   import { camera, pick, place, project, type Camera } from '../../lib/space/camera'
   import { GROUPS, changes, dim, dims, loadDims, marks, spanOf, spanText, usable, type Axis, type Span } from '../../lib/space/dims.svelte'
-  import { always, NX, NY, sample, shape, Stage, type Rect, type Rgb } from '../../lib/space/gl'
+  import { Pace, slow } from '../../lib/space/pace'
+  import { forget, ink, paint } from '../../lib/space/paint'
+  import { NX, NY, sample, shape, Stage, type Rect, type Rgb } from '../../lib/space/gl'
   import { toast } from '../../lib/toast.svelte'
   import { ui } from '../../lib/ui.svelte'
   import Artwork from '../Artwork.svelte'
@@ -68,6 +69,8 @@
     { name: 'Voice and bass', set: { x: 'voice', y: 'bass', z: 'energy', c: 'genre' } },
     { name: 'Groove', set: { x: 'swing', y: 'pumping', z: 'density', c: 'genre' } },
     { name: 'Breaks and drops', set: { x: 'without_bass', y: 'drop_jump', z: 'energy', c: 'energy' } },
+    { name: 'Risers and breaks', set: { x: 'riser', y: 'break_level', z: 'loudness_range', c: 'energy' } },
+    { name: 'Tuning', set: { x: 'tuning', y: 'pitched', z: 'melodic', c: 'key' } },
     { name: 'Hypnotic or melodic', set: { x: 'change', y: 'melodic', z: 'fast_notes', c: 'key' } },
     { name: 'Through the years', set: { x: 'year', y: 'energy', z: 'bpm', c: 'genre' } },
     { name: 'Sounds alike', set: { x: 'sound_x', y: 'sound_y', z: 'energy', c: 'genre' }, songs: true },
@@ -211,27 +214,6 @@
   }
 
   // ---- colours, read from the theme
-  let probe: CanvasRenderingContext2D | null = null
-  const seenColors = new Map<string, Rgb>()
-  /** Any CSS colour as three numbers, 0-1. */
-  function paint(color: string): Rgb {
-    const name = color.match(/^var\((--[\w-]+)\)$/)?.[1]
-    const text = name ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : color
-    const old = seenColors.get(text)
-    if (old) return old
-    if (!probe) {
-      const c = document.createElement('canvas')
-      c.width = c.height = 1
-      probe = c.getContext('2d', { willReadFrequently: true })!
-    }
-    probe.fillStyle = text
-    probe.fillRect(0, 0, 1, 1)
-    const [r, g, b] = probe.getImageData(0, 0, 1, 1).data
-    const out: Rgb = [r / 255, g / 255, b / 255]
-    seenColors.set(text, out)
-    return out
-  }
-  const ink = (c: Rgb, a = 1) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')} / ${a})`
   let look3 = { bg: [0, 0, 0] as Rgb, text: [1, 1, 1] as Rgb, muted: [0, 0, 0] as Rgb, accent: [0, 0, 0] as Rgb, ramp: [] as Rgb[], font: '' }
   let tintNow: Rgb = [0, 0, 0]
   const kind = (d: Dot) => d.sounds_like ?? d.genre
@@ -343,34 +325,9 @@
   let request = 0
   let clock = 0
   let before = 0
-  // A slow computer: first fewer points, then it only moves when touched, then a flat map. Some
-  // computers name a graphics chip and still take a second per picture, so the first ones are timed.
-  let late = 0
-  let coarse = false
-  let tired = false
-  let timed: number[] = []
-  function pace(ms: number) {
-    late = ms > 80 ? late + (ms > 300 ? 4 : 1) : Math.max(0, late - 1)
-    if (late < 12) return
-    late = 0
-    if (tired) return giveUp()
-    if (coarse || devicePixelRatio <= 1) tired = true
-    coarse = true
-  }
-  function time(from: number) {
-    if (!stage || timed.length > 4 || always()) return
-    stage.finish()
-    timed.push(performance.now() - from)
-    if (timed.length === 1) return // this one also had to get everything ready
-    if (timed.at(-1)! > 400) return giveUp()
-    if (timed.length < 5) return
-    const usual = Math.min(...timed.slice(1))
-    if (usual > 80) giveUp()
-    else if (usual > 30) coarse = true
-  }
+  const pace = new Pace()
   function giveUp() {
-    if (always()) return
-    tooSlow = flatOnly = true
+    flatOnly = true
     stage?.end()
     stage = null
     turning = { yaw: 0, pitch: ABOVE }
@@ -385,12 +342,15 @@
     const quick = hover || drag || morph < 1 || fly < 1 || clock < 1.6 || Math.abs(turning.yaw - yaw) + Math.abs(turning.pitch - pitch) > 0.002
     if (!quick && at - before < 30) return wake()
     const dt = before ? Math.min(0.1, (at - before) / 1000) : 0.016
-    if (before) pace(at - before)
+    if (before && pace.tick(at - before)) giveUp()
     clock += dt
     before = at
     const began = performance.now()
     const moves = draw(dt)
-    if (land && ready) time(began)
+    if (land && ready && stage && pace.timing) {
+      stage.finish()
+      if (pace.took(performance.now() - began)) giveUp()
+    }
     if (moves && seen) wake()
     else before = 0
   }
@@ -398,7 +358,7 @@
 
   /** Returns whether something still moves. */
   function draw(dt: number): boolean {
-    const calm = reduced || paused || tired
+    const calm = reduced || paused || pace.tired
     morph = Math.min(1, morph + dt * 1.6)
     fly = Math.min(1, fly + dt * 0.9)
     yaw = eased(yaw, turning.yaw, 9, dt)
@@ -420,7 +380,7 @@
     const span = tempo ? tempo.steps * tempo.step : 60
     if (stage)
       stage.draw({
-        camera: c, dpr: coarse ? 1 : Math.min(devicePixelRatio || 1, 2), time: t, light: ui.light,
+        camera: c, dpr: pace.coarse ? 1 : Math.min(devicePixelRatio || 1, 2), time: t, light: ui.light,
         bg: look3.bg, text: look3.text, accent: look3.accent, ramp: look3.ramp, tint: tintNow, tinted,
         rise, morph: ease(morph), sun,
         sway: [calm ? 0 : tempo ? 0.055 : 0.02, 14 - Math.abs((t % 28) - 14), tempo ? tempo.lo : 90],
@@ -629,7 +589,7 @@
 
   $effect(() => {
     void ui.light
-    seenColors.clear()
+    forget()
     look3 = {
       bg: paint('var(--bg)'), text: paint('var(--text)'), muted: paint('var(--muted)'), accent: paint('var(--accent)'),
       ramp: [1, 2, 3, 4, 5].map((i) => paint(`var(--energy-${i})`)),
@@ -640,7 +600,7 @@
     wake()
   })
   $effect(() => {
-    stage = tooSlow ? null : Stage.on(base)
+    stage = slow.yes ? null : Stage.on(base)
     flatOnly = !stage
     if (!stage) turning.pitch = pitch = ABOVE
     stage?.setLand(now, next)

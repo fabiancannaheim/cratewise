@@ -21,6 +21,9 @@
   import History from './pages/History.svelte'
   import Playlists from './pages/Playlists.svelte'
   import Album from './pages/Album.svelte'
+  import Anatomy from './pages/Anatomy.svelte'
+  import Flight from './pages/Flight.svelte'
+  import Sound from './pages/Sound.svelte'
   import Cues from './pages/Cues.svelte'
   import Review from './pages/Review.svelte'
   import Genres from './pages/Genres.svelte'
@@ -120,6 +123,12 @@
       <History />
     {:else if route.page === 'cues'}
       <Cues />
+    {:else if route.page === 'anatomy'}
+      <Anatomy />
+    {:else if route.page === 'flight'}
+      <Flight />
+    {:else if route.page === 'sound'}
+      <Sound />
     {:else if route.page === 'album'}
       <Album />
     {:else if route.page === 'playlists'}

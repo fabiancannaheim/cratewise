@@ -73,12 +73,16 @@ GROOVE = (
     Trait("triplets", "Triplets", "none", "many", "character:triplets"),
     Trait("density", "Percussion", "few hits", "many hits", "character:density"),
     Trait("pumping", "Pumping", "even", "pumping", "character:pumping"),
+    Trait("syncope", "Syncopation", "on the beat", "between the beats", "character:syncope"),
+    Trait("loop", "Same every bar", "always different", "like a loop", "character:loop"),
+    Trait("gate", "Chopped tones", "flowing", "in sixteenths", "character:gate"),
 )
 BASS = (
     Trait("sub", "Sub weight", "light", "heavy", "character:sub"),
     Trait("bass_fill", "Rumble", "gaps between kicks", "rumbling through", "character:bass_fill"),
     Trait("bass_notes", "Bass notes", "one note", "many notes", "character:bass_notes"),
     Trait("off_beat_bass", "Off-beat bass", "on beat", "off beat", "character:off_beat_bass"),
+    Trait("kick_weight", "Kick up front", "in the mix", "up front", "character:kick_weight"),
 )
 TONES = (
     Trait("melodic", "Melodic", "drums", "melodies", "character:melodic"),
@@ -87,6 +91,8 @@ TONES = (
     Trait("harmony", "Chord changes", "stays on one", "changes a lot", "character:harmony"),
     Trait("major", "Major or minor", "minor", "major", "character:major"),
     Trait("tension", "Tension", "clean chords", "rubbing notes", "character:tension"),
+    Trait("height", "Low or high tones", "low tones", "high tones", "character:height"),
+    Trait("pitched", "Clear pitches", "blurred", "clear", "character:pitched"),
     Trait("warmth", "Warmth", "thin", "warm", "character:warmth"),
     Trait("presence", "Presence", "in the back", "up front", "character:presence"),
     Trait("air", "Air", "closed", "airy", "character:air"),
@@ -99,6 +105,9 @@ COURSE = (
     Trait("filter", "Filter rides", "none", "wide", "character:filter"),
     Trait("drop_jump", "Drop impact", "smooth", "huge", "character:drop_jump"),
     Trait("without_bass", "Without bass", "always bass", "long breaks", "character:without_bass"),
+    Trait("riser", "Risers", "no build-up", "huge build-ups", "character:riser"),
+    Trait("break_level", "Full breaks", "empty breaks", "full breaks", "character:break_level"),
+    Trait("loudness_range", "Quiet to loud", "even", "wide range", "character:loudness_range"),
     Trait("peak_at", "Loudest moment", "early", "late", "character:peak_at"),
 )
 TRAITS = (*FEEL, *SOUND, *GROOVE, *BASS, *TONES, *COURSE)
