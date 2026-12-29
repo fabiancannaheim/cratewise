@@ -81,6 +81,7 @@ export const PAGES = {
   gamehomefield: { hash: 'games?look=field', ready: async (page) => { await openGame(page, 'home'); await page.keyboard.press('Shift+Digit1'); await page.keyboard.press('Shift+Digit2') } },
   gameproposal: { hash: 'games', ready: (page) => playGame(page) },
   gamedone: { hash: 'games', ready: async (page) => { await playGame(page); await page.getByRole('button', { name: /^Change \d+ songs?$/ }).click(); await page.getByRole('link', { name: 'See the map' }).waitFor(); await undoGame(page) } },
+  views: { hash: 'views', ready: (page) => page.getByRole('heading', { name: /^Are these both/ }).waitFor() },
   yardstick: { hash: 'yardstick', ready: async (page) => { const start = page.getByRole('button', { name: 'Start listening' }); await start.or(page.getByLabel('Genre', { exact: true })).first().waitFor(); if (await start.isVisible()) await start.click(); await page.getByLabel('Genre', { exact: true }).waitFor() } },
   ear: { hash: 'ear?for=peak' },
   attributes: { hash: 'library?sort=dim_dark&desc=true', view: 'list', ready: (page) => page.locator('.cell.dim_dark .place').first().waitFor() },

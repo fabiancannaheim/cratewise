@@ -20,6 +20,7 @@ from cratewise.db import transaction, utc_now
 
 NEAR = 10  # among so many nearest songs of the library: alike
 APART = timedelta(days=14)  # answers of one sitting are no change of view
+PORTION = 256  # songs compared with the library at once
 SAID = ("both", "newer", "older")
 
 Rows = list[dict[str, Any]]
@@ -36,8 +37,11 @@ def _when(text: str) -> datetime | None:
         return None
 
 
-def open_checks(conn: sqlite3.Connection, limit: int = 20) -> list[dict[str, Any]]:
-    """Pairs to ask about, the most alike first; every song comes up once at most."""
+def open_checks(
+    conn: sqlite3.Connection, limit: int = 20, only: tuple[int, int, int] | None = None
+) -> list[dict[str, Any]]:
+    """Pairs to ask about, the most alike first; every song comes up once at most. `only`: just
+    this one (genre, yes, no), if it is still a question."""
     # Borderline and "close, but not it" are meant to lie side by side: no contradiction.
     said: dict[int, dict[str, dict[int, str]]] = defaultdict(lambda: {"yes": {}, "no": {}})
     for r in conn.execute(
@@ -51,10 +55,22 @@ def open_checks(conn: sqlite3.Connection, limit: int = 20) -> list[dict[str, Any
         " AND (x.fit IS NULL OR x.fit = 'core')",
         {"user": USER},
     ):
+        if only and (r["genre_id"], r["track_id"]) not in (only[:2], (only[0], only[2])):
+            continue
         mine = said[r["genre_id"]][r["what"]]
         mine[r["track_id"]] = max(r["created_at"], mine.get(r["track_id"], ""))
-    said = {g: s for g, s in said.items() if s["yes"] and s["no"]}
-    if not said:
+    done = {tuple(r) for r in conn.execute("SELECT genre_id, yes_id, no_id FROM view_checks")}
+    # What sounds alike is slow to look up, so only for a no with a yes far enough away.
+    dated = {g: {t: d for t, at in s["yes"].items() if (d := _when(at))} for g, s in said.items()}
+    nos: dict[int, list[tuple[int, datetime]]] = defaultdict(list)
+    for g, s in said.items():
+        if dated[g]:
+            first, last = min(dated[g].values()), max(dated[g].values())
+            for no, at in s["no"].items():
+                b = _when(at)
+                if b and max(abs(b - first), abs(b - last)) >= APART:
+                    nos[no].append((g, b))
+    if not nos:
         return []
 
     import numpy as np
@@ -62,29 +78,27 @@ def open_checks(conn: sqlite3.Connection, limit: int = 20) -> list[dict[str, Any
     from cratewise.core.sound_map import embeddings
 
     ids, vectors = embeddings(conn)
-    at = {int(t): n for n, t in enumerate(ids)}
-    done = {tuple(r) for r in conn.execute("SELECT genre_id, yes_id, no_id FROM view_checks")}
+    row_of = {int(t): n for n, t in enumerate(ids)}
     names = genres.load_tree(conn).names
     found: list[tuple[float, dict[str, Any]]] = []
-    near: dict[int, dict[int, float]] = {}
-    for g, s in said.items():
-        for no, no_at in s["no"].items():
-            if no not in at:
-                continue
-            if no not in near:
-                like = vectors @ vectors[at[no]]
-                like[at[no]] = -2
-                best = np.argsort(-like)[:NEAR]
-                near[no] = {int(ids[i]): float(like[i]) for i in best}
-            for yes, alike in near[no].items():
-                a, b = _when(s["yes"].get(yes, "")), _when(no_at)
-                if a is None or b is None or abs(a - b) < APART or (g, yes, no) in done:
-                    continue
-                found.append((alike, {
-                    "genre_id": g, "name": names[g], "yes": yes, "no": no,
-                    "yes_at": s["yes"][yes], "no_at": no_at,
-                    "newer": "yes" if a > b else "no",
-                }))  # fmt: skip
+    known = [no for no in nos if no in row_of]
+    for k in range(0, len(known), PORTION):
+        part = known[k : k + PORTION]
+        like = vectors[[row_of[no] for no in part]] @ vectors.T
+        for no, row in zip(part, like, strict=True):
+            row[row_of[no]] = -2
+            best = np.argpartition(-row, min(NEAR, len(row) - 1))[:NEAR]
+            for n in best:
+                yes = int(ids[n])
+                for g, b in nos[no]:
+                    a = dated[g].get(yes)
+                    if a is None or abs(a - b) < APART or (g, yes, no) in done:
+                        continue
+                    found.append((float(row[n]), {
+                        "genre_id": g, "name": names[g], "yes": yes, "no": no,
+                        "yes_at": said[g]["yes"][yes], "no_at": said[g]["no"][no],
+                        "newer": "yes" if a > b else "no",
+                    }))  # fmt: skip
     out: list[dict[str, Any]] = []
     used: set[int] = set()
     for _alike, pair in sorted(found, key=lambda f: (-f[0], f[1]["genre_id"])):
@@ -112,14 +126,7 @@ def settle(conn: sqlite3.Connection, genre_id: int, yes: int, no: int, said: str
     if said not in SAID:
         raise ViewError(f"Unknown answer {said!r}.")
     with transaction(conn):
-        pair = next(
-            (
-                p
-                for p in open_checks(conn, limit=10**6)
-                if (p["genre_id"], p["yes"], p["no"]) == (genre_id, yes, no)
-            ),
-            None,
-        )
+        pair = next(iter(open_checks(conn, only=(genre_id, yes, no))), None)
         if pair is None:
             raise ViewError("These two answers no longer disagree.")
         changes: dict[str, Any] = {}

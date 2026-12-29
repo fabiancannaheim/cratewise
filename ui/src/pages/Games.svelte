@@ -19,6 +19,7 @@
   import Proposal from '../components/games/Proposal.svelte'
 
   let places = $state.raw<Place[] | null>(null)
+  let changed = $state(0) // answers that contradict each other (D-119)
   let game = $state.raw<Game | null>(null)
   let error = $state<string | null>(null)
   let busy = $state(false)
@@ -45,6 +46,8 @@
       else {
         game = null
         places = (await api.get<{ places: Place[] }>('/api/games')).places
+        // Takes a moment with many answers, and the games don't wait for it.
+        void api.get<{ questions: unknown[] }>('/api/views').then((r) => (changed = r.questions.length), () => (changed = 0))
       }
     } catch (e) {
       error = errorText(e)
@@ -186,6 +189,15 @@
           </section>
         {/each}
       </div>
+      {#if changed}
+        <section class="changed">
+          <div>
+            <h2>Did your view change?</h2>
+            <p class="muted">Songs that sound alike, but you answered differently, weeks apart. Which answer holds?</p>
+          </div>
+          <a class="button" href={href('views')}>{changed} {changed === 1 ? 'pair' : 'pairs'} to look at</a>
+        </section>
+      {/if}
     {/if}
   {:else if !game}
     <Loading />
@@ -294,6 +306,18 @@
     padding: 0 var(--s-6) var(--s-6);
     border-radius: var(--radius-lg);
     background: var(--surface);
+  }
+  .changed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-6);
+    padding: var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .changed p {
+    margin: var(--s-3) 0 0;
   }
   .covers {
     display: grid;

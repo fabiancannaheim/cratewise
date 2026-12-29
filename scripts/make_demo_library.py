@@ -443,7 +443,7 @@ def own_music(run: Path, home: Path) -> None:
             )
 
 
-TEMPLATE = 2  # one more whenever the template gets something new, so an old one is made again
+TEMPLATE = 4  # one more whenever the template gets something new, so an old one is made again
 
 
 def make_template(out: Path) -> None:
@@ -562,7 +562,41 @@ def pretend_to_listen(db_file: Path) -> None:
     labels.ensure_seeded(conn)
     labels.guess(conn)
     pretend_to_ask(conn)
+    change_of_view(conn)
     conn.close()
+
+
+def change_of_view(conn: sqlite3.Connection) -> None:
+    """Twice a yes in spring and a no in autumn for two songs that sound alike (D-119)."""
+    from cratewise.core import genres, sound_map
+    from cratewise.db import transaction
+
+    genres.ensure_seeded(conn)  # what the app does when it starts
+    ids, vectors = sound_map.embeddings(conn)
+    names = dict(conn.execute("SELECT id, genre_names FROM tracks WHERE status = 'present'"))
+    known = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM genres")}
+    used: set[int] = set()
+    for name in ("Techno", "Deep House"):
+        near = [
+            (float(vectors[a] @ vectors[b]), int(ids[a]), int(ids[b]))
+            for a in range(len(ids)) if names.get(int(ids[a])) == name
+            for b in range(len(ids)) if name not in (names.get(int(ids[b])) or name)
+        ]  # fmt: skip
+        pair = next((p for p in sorted(near, reverse=True) if used.isdisjoint(p[1:])), None)
+        if pair is None:
+            continue
+        for song, what, when in (
+            (pair[1], "accepted", "2026-04-11T20:15:00+00:00"),
+            (pair[2], "rejected", "2026-10-03T21:40:00+00:00"),
+        ):
+            used.add(song)
+            genres.set_track_genre(conn, [song], known[name], what)
+            with transaction(conn):
+                conn.execute(
+                    "UPDATE track_genres SET created_at = ? WHERE track_id = ? AND genre_id = ?"
+                    " AND source = 'user'",
+                    (when, song, known[name]),
+                )
 
 
 def pretend_to_ask(conn: sqlite3.Connection) -> None:
