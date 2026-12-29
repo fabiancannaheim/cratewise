@@ -8,6 +8,7 @@ one new song moves the place of the others.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -62,7 +63,45 @@ SOUND = (
     Trait("busy", "Busyness", "sparse", "busy", "tempo_key:onset_density"),
     Trait("bright", "Brightness", "muffled", "bright", "tempo_key:brightness_hz"),
 )
-TRAITS = (*FEEL, *SOUND)
+# Measured from the audio by core/character.py (D-098), without any model.
+GROOVE = (
+    Trait("swing", "Swing", "straight", "shuffled", "character:swing"),
+    Trait("straight", "Kick on every beat", "broken beat", "every beat", "character:straight"),
+    Trait("clap", "Clap", "no clap", "strong clap", "character:clap"),
+    Trait("off_beat_hats", "Off-beat hats", "on beat", "off beat", "character:off_beat_hats"),
+    Trait("sixteenths", "Sixteenth hats", "few", "many", "character:sixteenths"),
+    Trait("triplets", "Triplets", "none", "many", "character:triplets"),
+    Trait("density", "Percussion", "few hits", "many hits", "character:density"),
+    Trait("pumping", "Pumping", "even", "pumping", "character:pumping"),
+)
+BASS = (
+    Trait("sub", "Sub weight", "light", "heavy", "character:sub"),
+    Trait("bass_fill", "Rumble", "gaps between kicks", "rumbling through", "character:bass_fill"),
+    Trait("bass_notes", "Bass notes", "one note", "many notes", "character:bass_notes"),
+    Trait("off_beat_bass", "Off-beat bass", "on beat", "off beat", "character:off_beat_bass"),
+)
+TONES = (
+    Trait("melodic", "Melodic", "drums", "melodies", "character:melodic"),
+    Trait("fast_notes", "Fast notes", "long notes", "arpeggios", "character:fast_notes"),
+    Trait("acid", "Moving filter", "still", "like acid", "character:acid"),
+    Trait("harmony", "Chord changes", "stays on one", "changes a lot", "character:harmony"),
+    Trait("major", "Major or minor", "minor", "major", "character:major"),
+    Trait("tension", "Tension", "clean chords", "rubbing notes", "character:tension"),
+    Trait("warmth", "Warmth", "thin", "warm", "character:warmth"),
+    Trait("presence", "Presence", "in the back", "up front", "character:presence"),
+    Trait("air", "Air", "closed", "airy", "character:air"),
+    Trait("noise", "Noise", "clear tones", "noisy", "character:noise"),
+    Trait("punch", "Punch", "squashed", "punchy", "character:punch"),
+    Trait("width", "Width", "narrow", "wide", "character:width"),
+)
+COURSE = (
+    Trait("change", "Hypnotic or changing", "hypnotic", "always new", "character:change"),
+    Trait("filter", "Filter rides", "none", "wide", "character:filter"),
+    Trait("drop_jump", "Drop impact", "smooth", "huge", "character:drop_jump"),
+    Trait("without_bass", "Without bass", "always bass", "long breaks", "character:without_bass"),
+    Trait("peak_at", "Loudest moment", "early", "late", "character:peak_at"),
+)
+TRAITS = (*FEEL, *SOUND, *GROOVE, *BASS, *TONES, *COURSE)
 KEYS = tuple(t.key for t in TRAITS)
 
 
@@ -104,19 +143,21 @@ def _raw(conn: sqlite3.Connection) -> tuple[list[int], Floats]:
     plain = [t.source for t in TRAITS if ":" not in t.source]
     themes = [THEMES.index(t.source[6:]) for t in TRAITS if t.source.startswith("theme:")]
     heard = [t.source[10:] for t in TRAITS if t.source.startswith("tempo_key:")]
+    numbers_of = [t.source[10:] for t in TRAITS if t.source.startswith("character:")]
     order = [
         *(k for k in KEYS if ":" not in _SOURCE[k]),
         *(k for k in KEYS if _SOURCE[k].startswith("theme:")),
         *(k for k in KEYS if _SOURCE[k].startswith("tempo_key:")),
         "bass",
         "contrast",
+        *(k for k in KEYS if _SOURCE[k].startswith("character:")),
     ]
     ids: list[int] = []
     rows: list[list[float]] = []
     cur = conn.cursor()
     cur.row_factory = None
-    for tid, sound, wave, *values in cur.execute(
-        "SELECT t.id, s.data, w.data"
+    for tid, sound, wave, character, *values in cur.execute(
+        "SELECT t.id, s.data, w.data, c.extra"
         + "".join(f", t.{c}" for c in plain)
         + "".join(f", json_extract(r.extra, '$.energy_raw.{h}')" for h in heard)
         + " FROM tracks t"
@@ -124,12 +165,18 @@ def _raw(conn: sqlite3.Connection) -> tuple[list[int], Floats]:
         " LEFT JOIN track_blobs w ON w.track_id = t.id AND w.name = 'waveform'"
         " LEFT JOIN analysis_runs r ON r.track_id = t.id AND r.analyzer = 'tempo_key'"
         "   AND r.status = 'ok'"
+        " LEFT JOIN analysis_runs c ON c.track_id = t.id AND c.analyzer = 'character'"
+        "   AND c.status = 'ok'"
         " WHERE t.status IN ('present', 'cloud_only') ORDER BY t.id"
     ):
         numbers = [np.nan if v is None else float(v) for v in values]
         n = len(plain)
         ids.append(int(tid))
-        rows.append([*numbers[:n], *_themes(sound, themes), *numbers[n:], *wave_shape(wave)])
+        seen = json.loads(character) if character else {}
+        measured = [float(seen.get(k, np.nan)) for k in numbers_of]
+        rows.append(
+            [*numbers[:n], *_themes(sound, themes), *numbers[n:], *wave_shape(wave), *measured]
+        )
     table = np.array(rows, dtype=np.float64).reshape(len(ids), len(KEYS))
     return ids, table[:, [order.index(k) for k in KEYS]]
 

@@ -247,7 +247,8 @@ def _analyze_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[s
         options=options,
         also=[
             *(name for name in ("club", "parts", "moments") if params.get(name)),
-            *(["kick"] if params.get("parts") else []),  # both need the beats of the whole song
+            # All three need the beats of the whole song.
+            *(["kick", "character"] if params.get("parts") else []),
         ],
     )
     out = res.to_dict()

@@ -26,7 +26,7 @@ class Dimension:
     name: str
     low: str
     high: str
-    group: str  # "facts", "feel" or "sound"
+    group: str  # "facts", "feel", "sound", "groove", "bass" or "course"
     step: float
     start: float = 0.0  # where a step begins: 0.5 below whole numbers for BPM
     unit: str = ""
@@ -51,7 +51,13 @@ ALL: dict[str, Dimension] = {
         Dimension("kick_length", "Kick length", "short", "long", "facts", 20, 0, "ms", False),
         *(
             Dimension(t.key, t.name, t.low, t.high, group, 0.05, models=t.models)
-            for group, some in (("feel", traits.FEEL), ("sound", traits.SOUND))
+            for group, some in (
+                ("feel", traits.FEEL),
+                ("sound", (*traits.SOUND, *traits.TONES)),
+                ("groove", traits.GROOVE),
+                ("bass", traits.BASS),
+                ("course", traits.COURSE),
+            )
             for t in some
         ),
     )

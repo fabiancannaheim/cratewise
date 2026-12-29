@@ -1,6 +1,7 @@
 """Built-in analyzer plugins. Importing this package registers them."""
 
 from cratewise.analyzers import (
+    character,
     club,
     fileinfo,
     fingerprint,
@@ -14,6 +15,7 @@ from cratewise.analyzers import (
 )
 
 __all__ = [
+    "character",
     "club",
     "fileinfo",
     "fingerprint",

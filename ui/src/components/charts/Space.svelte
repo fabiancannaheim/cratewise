@@ -17,7 +17,7 @@
   import { keyHue, showKey } from '../../lib/keys'
   import { currentTime, fromList, play, player, type Playing as Song } from '../../lib/player.svelte'
   import { camera, pick, place, project, type Camera } from '../../lib/space/camera'
-  import { changes, dim, dims, loadDims, marks, spanOf, spanText, usable, type Axis, type Span } from '../../lib/space/dims.svelte'
+  import { GROUPS, changes, dim, dims, loadDims, marks, spanOf, spanText, usable, type Axis, type Span } from '../../lib/space/dims.svelte'
   import { always, NX, NY, sample, shape, Stage, type Rect, type Rgb } from '../../lib/space/gl'
   import { toast } from '../../lib/toast.svelte'
   import { ui } from '../../lib/ui.svelte'
@@ -66,6 +66,9 @@
     { name: 'Mood', set: { x: 'valence', y: 'arousal', z: 'energy', c: 'relaxed' } },
     { name: 'Dance floor', set: { x: 'danceability', y: 'dark', z: 'energy', c: 'energy' } },
     { name: 'Voice and bass', set: { x: 'voice', y: 'bass', z: 'energy', c: 'genre' } },
+    { name: 'Groove', set: { x: 'swing', y: 'pumping', z: 'density', c: 'genre' } },
+    { name: 'Breaks and drops', set: { x: 'without_bass', y: 'drop_jump', z: 'energy', c: 'energy' } },
+    { name: 'Hypnotic or melodic', set: { x: 'change', y: 'melodic', z: 'fast_notes', c: 'key' } },
     { name: 'Through the years', set: { x: 'year', y: 'energy', z: 'bpm', c: 'genre' } },
     { name: 'Sounds alike', set: { x: 'sound_x', y: 'sound_y', z: 'energy', c: 'genre' }, songs: true },
   ]
@@ -85,7 +88,7 @@
     // What was chosen may be gone (another library, the sound models removed).
     if (dims.loaded && known.size && ![view.x, view.y].every((k) => known.has(k) || (k.startsWith('sound_') && heard))) untrack(() => (view = { ...view, ...VIEWS[0].set }))
   })
-  const options = (without: string[]) => usable().filter((d) => !without.includes(d.key)).map((d) => ({ value: d.key, label: d.name }))
+  const options = (without: string[]) => usable().filter((d) => !without.includes(d.key)).map((d) => ({ value: d.key, label: d.name, group: GROUPS[d.group] }))
   const mapped = $derived(view.x.startsWith('sound_'))
   const axisOptions = (mine: string, other: string) => (mapped ? [{ value: mine, label: 'Sounds alike' }, ...options([])] : options([other]))
   /** Where songs lie by sound the depth means nothing, so it gets no colours of its own. */

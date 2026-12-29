@@ -76,6 +76,11 @@ DIMENSION_SQL: dict[str, str] = {
             "danceability", "valence", "arousal", "party", "happy", "sad", "relaxed",
             "aggressive", "dark", "dreamy", "emotional", "groovy", "voice", "acoustic",
             "loudness", "bass", "contrast", "busy", "bright",
+            "swing", "straight", "clap", "off_beat_hats", "sixteenths", "triplets",
+            "density", "pumping", "sub", "bass_fill", "bass_notes", "off_beat_bass",
+            "melodic", "fast_notes", "acid", "harmony", "major", "tension",
+            "warmth", "presence", "air", "noise", "punch", "width", "change",
+            "filter", "drop_jump", "without_bass",             "peak_at",
         )
     },
 }  # fmt: skip
@@ -283,16 +288,18 @@ def _order(query: TrackQuery) -> str:
 
 
 def parts_known(conn: sqlite3.Connection) -> dict[str, int]:
-    """In how many songs the parts (S1) and the kick were looked for, by the way it is done now."""
-    from cratewise.core import kick, parts  # numpy: not needed to start the program
+    """In how many songs parts (S1), kick and character were looked for, the way it is done now."""
+    from cratewise.core import character, kick, parts  # numpy: not needed to start the program
 
     songs, done = conn.execute(
         "SELECT count(*), count(r.track_id) FROM tracks t LEFT JOIN analysis_runs r"
         " ON r.track_id = t.id AND r.analyzer = 'parts' AND r.version = ?"
         "   AND EXISTS (SELECT 1 FROM analysis_runs k WHERE k.track_id = t.id"
         "     AND k.analyzer = 'kick' AND k.version = ?)"
+        "   AND EXISTS (SELECT 1 FROM analysis_runs c WHERE c.track_id = t.id"
+        "     AND c.analyzer = 'character' AND c.version = ?)"
         " WHERE t.status = 'present'",
-        (parts.VERSION, kick.VERSION),
+        (parts.VERSION, kick.VERSION, character.VERSION),
     ).fetchone()
     return {"songs": int(songs), "done": int(done)}
 

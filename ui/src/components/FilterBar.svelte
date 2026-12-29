@@ -3,6 +3,7 @@
   // a button. The state is the page address (same names as the API's
   // parameters). Each filter opens the matching chart, and shows what is set as a chip with
   // a remove button.
+  import { untrack } from 'svelte'
   import { Search, SlidersHorizontal, X } from '@lucide/svelte'
   import { onDestroy, onMount, type Snippet } from 'svelte'
   import { api, type Counted } from '../lib/api'
@@ -23,7 +24,7 @@
   import RangeBars from './charts/RangeBars.svelte'
 
   import RangeSlider from './RangeSlider.svelte'
-  import { dims, dimTexts, limitChange, limits, loadDims, usable } from '../lib/space/dims.svelte'
+  import { GROUPS, dims, dimTexts, limitChange, limits, loadDims, usable } from '../lib/space/dims.svelte'
   import { remember, remembered } from '../lib/folds.svelte'
 
   let { params, onchange, tools }: { params: URLSearchParams; onchange: (p: URLSearchParams) => void; tools: Snippet } = $props()
@@ -138,10 +139,11 @@
     ]),
   )
   const characterText = $derived((void dims.all, joinShort(dimTexts(params))))
-  const CHARACTER = [
-    { name: 'How it feels', group: 'feel' },
-    { name: 'How it sounds', group: 'sound' },
-  ]
+  // One group open at a time, first the one with a filter in it.
+  const CHARACTER = (['feel', 'sound', 'groove', 'bass', 'course'] as const).map((group) => ({ name: GROUPS[group], group }))
+  const inGroup = (group: string) => usable().filter((d) => d.group === group)
+  const limited = (group: string) => inGroup(group).filter((d) => limits(params, d.key))
+  const firstGroup = $derived((CHARACTER.find((c) => limited(c.group).length) ?? CHARACTER.find((c) => inGroup(c.group).length))?.group)
   const feelText = $derived(joinShort(list('feel').map((id) => labelById(Number(id))?.name ?? '…')))
   let likeTitle = $state('…')
   $effect(() => {
@@ -255,11 +257,15 @@
       <div class="body character">
         <p class="faint small">Compared with your own library: 80–100 % is the top fifth of your songs.</p>
         {#each CHARACTER as c (c.group)}
-          {#if usable().some((d) => d.group === c.group)}
-            <h2>{c.name}</h2>
-            {#each usable().filter((d) => d.group === c.group) as d (d.key)}
-              <RangeSlider name={d.name} low={d.low} high={d.high} value={limits(params, d.key)} onchange={(v) => update(limitChange(params, d.key, v))} />
-            {/each}
+          {#if inGroup(c.group).length}
+            <details name="character" open={untrack(() => firstGroup === c.group)}>
+              <summary>{c.name} <small>{limited(c.group).length ? `${limited(c.group).length} set` : inGroup(c.group).length}</small></summary>
+              <div class="limits">
+                {#each inGroup(c.group) as d (d.key)}
+                  <RangeSlider name={d.name} low={d.low} high={d.high} value={limits(params, d.key)} onchange={(v) => update(limitChange(params, d.key, v))} />
+                {/each}
+              </div>
+            </details>
           {/if}
         {/each}
       </div>
@@ -421,6 +427,22 @@
     margin: 0 0 calc(var(--s-3) * -1);
     font-size: var(--t-2);
     color: var(--muted);
+  }
+  summary {
+    min-height: var(--control);
+    align-content: center;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  summary small {
+    float: right;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .limits {
+    display: grid;
+    gap: var(--s-5);
+    padding: var(--s-3) 0 var(--s-4);
   }
   .presets {
     display: grid;
