@@ -501,7 +501,19 @@ def _friend_compare_job(ctx: JobContext, params: dict[str, Any], cfg: Config) ->
     return {"counts": compare.run(ctx.conn, int(params["friend"]), progress)}
 
 
+def _samples_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core import samples
+
+    def progress(done: int, total: int) -> None:
+        ctx.progress(done, total)
+        ctx.checkpoint()
+
+    ctx.phase("Listening to your samples")
+    return dict(samples.read(ctx.conn, progress))
+
+
 JOB_KINDS: dict[str, JobFn] = {
+    "samples": _samples_job,
     "scan": _scan_job,
     "switch": _switch_job,
     "analyze": _analyze_job,

@@ -65,6 +65,19 @@ def measure(x: NDArray[np.float32], rate: int, beats_s: Sequence[float]) -> Kick
     return Kick(round(math.sqrt(first.hz * second.hz), 1), round((first.ms + second.ms) / 2))
 
 
+def of_one(x: NDArray[np.float32], rate: int) -> float | None:
+    """The tone of a kick that stands alone, as a sample does (Hz)."""
+    top = float(np.abs(x).max()) if len(x) else 0.0
+    if top < 1e-4:
+        return None
+    start = int(np.argmax(np.abs(x) > 0.05 * top)) / rate
+    room = np.zeros(int(0.1 * rate), dtype=np.float32)
+    alone = np.concatenate([room, x[: 2 * rate], np.zeros(rate, dtype=np.float32)])
+    piece = _pieces(alone, rate, [start + 0.1])
+    found = _fit(np.repeat(piece, FEWEST, axis=0)) if len(piece) else None
+    return round(found.hz, 1) if found else None
+
+
 def _pieces(x: NDArray[np.float32], rate: int, beats_s: Sequence[float]) -> Floats:
     from scipy.signal import butter, sosfiltfilt
 
