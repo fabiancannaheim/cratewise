@@ -356,4 +356,4 @@ numbers of both; whether it still holds is in `action_log`), `playlist_decisions
 deletes it).
 
 **0030_samples (D-099):** `sample_folders` (chosen by the user) and `samples`: one row per audio file in them, apart from `tracks`. `kind_from` says who named the kind
-(`user`, `name`, `sound`), `digest` finds equal sounds, `features` holds the 32 numbers "more like this" compares, `x`/`y` the place on the map, `version` the reading.
+(`user`, `name`, `sound`), `digest` finds equal sounds, `features` holds the 32 numbers "more like this" compares, `x`/`y` the place on the map, `kick_shape` a kick's low end, `version` the reading.

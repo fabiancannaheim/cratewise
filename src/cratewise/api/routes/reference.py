@@ -50,7 +50,7 @@ def audio_file(name: str) -> Path:
     return path
 
 
-def _file(source: Source, conn: sqlite3.Connection) -> Path:
+def song_file(source: Source, conn: sqlite3.Connection) -> Path:
     if source.track_id is not None:
         row = conn.execute("SELECT path FROM tracks WHERE id = ?", (source.track_id,)).fetchone()
         if row is None:
@@ -64,7 +64,7 @@ def _file(source: Source, conn: sqlite3.Connection) -> Path:
 
 
 def _measured(source: Source, conn: sqlite3.Connection, paths: AppPaths) -> dict[str, Any]:
-    path = _file(source, conn)
+    path = song_file(source, conn)
     try:
         return reference.measure(path, paths.data_dir / "reference-cache")
     except DecodeError as e:
@@ -87,7 +87,7 @@ def reference_compare(body: Compare, conn: Conn, paths: Paths) -> dict[str, Any]
 @router.post("/arrangement")
 def reference_arrangement(body: Source, conn: Conn, paths: Paths) -> dict[str, Any]:
     """How a song is built, bar by bar (S2). A few seconds the first time."""
-    path, bpm = _file(body, conn), None
+    path, bpm = song_file(body, conn), None
     if body.track_id is not None:
         bpm = conn.execute("SELECT bpm FROM tracks WHERE id = ?", (body.track_id,)).fetchone()[0]
     try:
@@ -107,7 +107,7 @@ def reference_clip(
     """A piece of a song as WAV, to switch between songs while they play."""
     if (track_id is None) == (path is None):
         raise HTTPException(400, "Give either a track or a file.")
-    source = _file(Source(track_id=track_id, path=path), conn)
+    source = song_file(Source(track_id=track_id, path=path), conn)
     try:
         data = clip(source, start_s, seconds)
     except PreviewError as e:

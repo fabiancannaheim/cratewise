@@ -1,11 +1,12 @@
 <script lang="ts">
   // All samples by sound (D-099): a map to wander through by ear, and the same as a list.
-  import { Copy, FolderCog, FolderOpen, GripVertical, Orbit, Play, Square, X } from '@lucide/svelte'
+  import { AudioWaveform, Copy, FolderCog, FolderOpen, GripVertical, Orbit, Play, Square, X } from '@lucide/svelte'
   import { onMount, tick, untrack } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { dragFile, inDesktopApp } from '../lib/desktop'
   import { count, plural } from '../lib/format'
   import { ACTIVE, eta, jobState, whenJobFinishes } from '../lib/jobs.svelte'
+  import type { Song } from '../lib/reference.svelte'
   import { replaceParams, route } from '../lib/router.svelte'
   import { hear, heard, heardAt, hush, KIND_NAMES, kindColor, kindName, lengthText, loadSamples, places, samples, tuned, wave, type Sample } from '../lib/samples.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -16,6 +17,7 @@
   import Loading from '../components/Loading.svelte'
   import SampleFolders from '../components/SampleFolders.svelte'
   import Select from '../components/Select.svelte'
+  import SongPicker from '../components/SongPicker.svelte'
 
   const HOVER_MS = 70
   const POINTING = 'cratewise.samples.pointing'
@@ -34,7 +36,7 @@
   const all = $derived(samples.now.items)
   const byId = $derived(new Map(all.map((s) => [s.id, s])))
   /** Instead of the whole list: the ones that sound like this one, the closest first. */
-  let like = $state.raw<{ of: Sample; ids: number[] } | null>(null)
+  let like = $state.raw<{ title: string; name: string; ids: number[]; hint?: string } | null>(null)
   const job = $derived(jobState.jobs.find((j) => j.kind === 'samples' && ACTIVE.includes(j.status)))
 
   // ---- what is asked for (in the address, so that Back works)
@@ -86,13 +88,36 @@
   async function alike(s: Sample) {
     try {
       const ids = await api.get<number[]>(`/api/samples/${s.id}/alike`)
-      like = { of: s, ids: [s.id, ...ids] }
-      chosen = s.id
-      await tick()
-      scroller?.scrollTo({ top: 0 })
+      await instead({ title: 'Sounds like', name: s.name, ids: [s.id, ...ids] })
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
+  }
+  async function instead(l: NonNullable<typeof like>) {
+    like = l
+    chosen = l.ids[0]
+    await tick()
+    scroller?.scrollTo({ top: 0 })
+  }
+  // A kick like in a song: what all its beats have in common, against every kick.
+  const CLOSE = 0.85
+  let picking = $state(false)
+  let song = $state<string | null>(null) // the one that is being listened to
+  async function kickOf(s: Song) {
+    picking = false
+    song = s.title
+    try {
+      const r = await api.post<{ clear: boolean; items: { id: number; match: number }[] }>('/api/samples/kicks', s.source)
+      if (!r.clear) toast(`${s.title} has no clear kick on every beat, so there is nothing to compare.`, { tone: 'info' })
+      else if (!r.items.length) toast('There are no kicks among your samples yet.', { tone: 'info' })
+      else {
+        await instead({ title: 'Kicks like in', name: s.title, ids: r.items.map((i) => i.id), hint: r.items[0].match < CLOSE ? 'None is very close. These are the nearest.' : undefined })
+        void hear(r.items[0].id)
+      }
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+    song = null
   }
   function back() {
     like = null
@@ -160,7 +185,7 @@
     }
   }
   function keys(e: KeyboardEvent) {
-    if (typing(e) || folders || (e.target as HTMLElement).closest('button, a')) return
+    if (typing(e) || folders || picking || (e.target as HTMLElement).closest('button, a')) return
     if (e.key === ' ' && one) {
       e.preventDefault()
       e.stopPropagation()
@@ -198,7 +223,8 @@
         {#each [['', 'All'], ['shot', 'Single hits'], ['loop', 'Loops']] as [v, t] (v)}<button aria-pressed={length === v} onclick={() => want({ length: v })}>{t}</button>{/each}
       </div>
       <label class="listen"><input type="checkbox" bind:checked={pointing} /> Play what I point at</label>
-      <button class="folders" onclick={() => (folders = true)}><FolderCog size={16} /> Folders</button>
+      <button class="right" disabled={song !== null} onclick={() => (picking = true)}><AudioWaveform size={16} /> {song === null ? 'A kick like in a song…' : 'Listening to the song…'}</button>
+      <button onclick={() => (folders = true)}><FolderCog size={16} /> Folders</button>
     {/if}
   </header>
 
@@ -252,7 +278,7 @@
         {/if}
         <div class="over">
           {#if like}
-            <span class="what">Sounds like <strong>{like.of.name}</strong></span>
+            <span class="what">{like.title} <strong>{like.name}</strong>{#if like.hint}<small class="muted">{like.hint}</small>{/if}</span>
             <button class="icon" aria-label="Back to all" title="Back to all" onclick={back}><X size={18} /></button>
           {:else}
             <span class="muted">{plural(list.length, 'sample')}</span>
@@ -291,6 +317,7 @@
   {/if}
 </div>
 
+{#if picking}<SongPicker title="Which song's kick?" start="library" onpick={(s) => void kickOf(s)} onclose={() => (picking = false)} />{/if}
 {#if folders}
   <Dialog title="Sample folders" width="40rem" onclose={() => (folders = false)}>
     <SampleFolders onread={() => (folders = false)} />
@@ -324,7 +351,7 @@
     gap: var(--s-4);
     min-height: var(--control);
   }
-  .folders {
+  .right {
     margin-left: auto;
   }
   .reading {
@@ -394,6 +421,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .over small {
+    display: block;
+    font-size: var(--t-2);
   }
   .head .what > * {
     display: block;

@@ -65,17 +65,50 @@ def measure(x: NDArray[np.float32], rate: int, beats_s: Sequence[float]) -> Kick
     return Kick(round(math.sqrt(first.hz * second.hz), 1), round((first.ms + second.ms) / 2))
 
 
-def of_one(x: NDArray[np.float32], rate: int) -> float | None:
-    """The tone of a kick that stands alone, as a sample does (Hz)."""
+@dataclass(frozen=True)
+class Alone:
+    """A kick that stands alone, as a sample does."""
+
+    hz: float | None = None
+    shape: Floats | None = None  # its low end, always at the same loudness and length
+
+
+def of_one(x: NDArray[np.float32], rate: int) -> Alone:
     top = float(np.abs(x).max()) if len(x) else 0.0
     if top < 1e-4:
-        return None
+        return Alone()
     start = int(np.argmax(np.abs(x) > 0.05 * top)) / rate
     room = np.zeros(int(0.1 * rate), dtype=np.float32)
     alone = np.concatenate([room, x[: 2 * rate], np.zeros(rate, dtype=np.float32)])
     piece = _pieces(alone, rate, [start + 0.1])
-    found = _fit(np.repeat(piece, FEWEST, axis=0)) if len(piece) else None
-    return round(found.hz, 1) if found else None
+    if not len(piece):
+        return Alone()
+    found = _fit(np.repeat(piece, FEWEST, axis=0))
+    typical = _typical(piece)
+    return Alone(round(found.hz, 1) if found else None, typical[0] if typical else None)
+
+
+def shape(x: NDArray[np.float32], rate: int, beats_s: Sequence[float]) -> Floats | None:
+    """The low end of a song's kick, to compare with `Alone.shape`. None: no clear kick."""
+    pieces = _pieces(x, rate, beats_s)
+    half = len(pieces) // 2
+    if half < FEWEST:
+        return None
+    first, second, whole = _typical(pieces[:half]), _typical(pieces[half:]), _typical(pieces)
+    if first is None or second is None or whole is None:
+        return None
+    if alike(first[0], second[0][None])[0] < ALIKE or np.median(whole[1]) < ALIKE:
+        return None
+    return whole[0]
+
+
+def alike(mine: Floats, others: Floats) -> Floats:
+    """1: the same kick, whatever its loudness. The beat may be off by a moment."""
+    best = np.full(len(others), -1.0)
+    for shift in range(-SHIFT, SHIFT + 1):
+        a, b = max(0, shift), len(mine) + min(0, shift)
+        best = np.maximum(best, others[:, a - shift : b - shift] @ mine[a:b])
+    return best
 
 
 def _pieces(x: NDArray[np.float32], rate: int, beats_s: Sequence[float]) -> Floats:
@@ -92,18 +125,15 @@ def _pieces(x: NDArray[np.float32], rate: int, beats_s: Sequence[float]) -> Floa
     )
 
 
-def _fit(pieces: Floats) -> _Fit | None:
-    from scipy.signal import hilbert
-
-    if len(pieces) < FEWEST:
+def _typical(pieces: Floats) -> tuple[Floats, Floats] | None:
+    """What the beats have in common, and how much each of them resembles it."""
+    if not len(pieces):
         return None
     loud = np.sqrt((pieces**2).mean(axis=1))
     top_level = float(np.quantile(loud, 0.9))
     if top_level < 1e-5:
         return None
     pieces = pieces[loud > 0.25 * top_level]  # breaks have no kick
-    if len(pieces) < FEWEST:
-        return None
     if len(pieces) > MOST:
         pieces = pieces[np.linspace(0, len(pieces) - 1, MOST).astype(int)]
     n = pieces.shape[1] - 2 * SHIFT
@@ -118,7 +148,17 @@ def _fit(pieces: Floats) -> _Fit | None:
         best = moved[np.arange(len(moved)), match.argmax(axis=1)]
         mean = best[alike >= np.quantile(alike, 0.6)].mean(axis=0)
         mean = mean / (np.linalg.norm(mean) + 1e-12)
+    return mean, alike
 
+
+def _fit(pieces: Floats) -> _Fit | None:
+    from scipy.signal import hilbert
+
+    typical = _typical(pieces) if len(pieces) >= FEWEST else None
+    if typical is None or len(typical[1]) < FEWEST:
+        return None
+    mean, alike = typical
+    n = len(mean)
     wave = hilbert(mean)
     level, phase = np.abs(wave), np.unwrap(np.angle(wave))
     top = int(level.argmax())

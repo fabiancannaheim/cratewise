@@ -1609,6 +1609,10 @@ test('similar moments: hear one at its place, narrow down, and come back to the 
 })
 
 test('samples: add a folder, find by ear and by likeness, correct a kind', async ({ page }) => {
+  // A second try starts from the beginning as well.
+  const headers = { 'X-Cratewise': '1' }
+  const known = (await (await page.request.get('/api/samples/folders', { headers })).json()) as { folders: { id: number }[] }
+  for (const f of known.folders) await page.request.delete(`/api/samples/folders/${f.id}`, { headers })
   await page.goto('/#/samples')
   await page.getByRole('main').getByRole('button', { name: 'Add', exact: true }).click()
   const list = page.getByRole('listbox', { name: 'Samples' })
@@ -1631,7 +1635,14 @@ test('samples: add a folder, find by ear and by likeness, correct a kind', async
   await expect(list.getByRole('option').nth(1)).toContainText('Kick')
   await page.getByRole('button', { name: 'Back to all' }).click()
 
-  // The map does the same: a star is chosen where it lies.
+  // A kick like in a song: the demo songs have one on every beat.
+  await page.getByRole('button', { name: 'A kick like in a song…' }).click()
+  await page.getByRole('searchbox', { name: 'Search the library' }).fill('Hollow Bloom')
+  await page.getByRole('list', { name: 'Songs' }).getByRole('button', { name: /^Hollow Bloom/ }).first().click()
+  await expect(page.getByText(/^Kicks like in/)).toBeVisible({ timeout: 45000 })
+  await expect(list.getByRole('option').first()).toContainText('Kick')
+  await page.getByRole('button', { name: 'Back to all' }).click()
+
   await chips.getByRole('button', { name: /^Same sound twice/ }).click()
   await expect(list.getByRole('option')).toHaveCount(2)
   await list.getByRole('option').last().click()

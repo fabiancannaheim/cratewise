@@ -203,6 +203,22 @@ def test_over_the_api(
         assert web.post("/api/samples/kind", json={"ids": [first], "kind": "fx"}).status_code == 200
         for what in ("audio", "file", "alike"):
             assert web.get(f"/api/samples/99999/{what}").status_code == 404
+        # A song made with one of the kicks leads to it.
+        song = tmp_path / "My track.wav"
+        x = np.zeros(int(48 * RATE), dtype=np.float32)
+        hit, tick = sound("kick", 9), sound("hat", 5) * 0.2
+        for beat in range(94):
+            a = int(beat * 0.5 * RATE)
+            x[a : a + len(hit)] += hit
+            x[a + RATE // 4 : a + RATE // 4 + len(tick)] += tick
+        write(song, x * 0.7)
+        like = web.post("/api/samples/kicks", json={"path": str(song)}).json()
+        names = {i["id"]: i["name"] for i in web.get("/api/samples").json()["items"]}
+        assert like["clear"] and names[like["items"][0]["id"]] == "Kick 21"
+        assert like["items"][0]["match"] > 0.9
+        write(song, (0.1 * np.sin(np.arange(20 * RATE) / 9)).astype(np.float32))
+        none = web.post("/api/samples/kicks", json={"path": str(song)}).json()
+        assert none == {"clear": False, "items": []}
         known = web.get("/api/samples/folders").json()
         folder = known["folders"][0]
         assert known["suggested"] == []

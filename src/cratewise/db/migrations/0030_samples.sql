@@ -20,6 +20,7 @@ CREATE TABLE samples (
     bpm       REAL,                       -- from the name
     note      TEXT,                       -- from the name, as "F#" or "F# minor"
     kick_hz   REAL,                       -- the tone a kick comes to rest on
+    kick_shape BLOB,                      -- float16, its low end, to find a song's kick
     kind      TEXT,                       -- NULL = not sure
     kind_from TEXT,                       -- "user", "name" or "sound"
     x         REAL,                       -- place on the map, 0-1; alike sounds are close

@@ -1663,3 +1663,11 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **WAV and AIFF at 44.1 kHz are read directly,** everything else with ffmpeg. Both give the same numbers (150 real files, largest difference 0.0000001). 3,767 samples take 56 seconds on the user's PC.
 - **The map is a flat canvas, not the 3D stage of D-096:** it needs no graphics chip and has no ground or height to show. 3,766 stars are drawn in under 17 ms. Eight colours for 14 kinds: kinds
   used alike share one, names stand on the map. The list beside it has the same samples for the keyboard and screen readers.
+- **"A kick like in a song"** lays all beats on top of each other (D-097), which leaves the low end of the kick, and compares its shape with every kick sample. In 60 made-up songs (a real kick
+  with bass, hats and claps on top) the right one of 406 kicks came first 55 times and was always among the first ten. For 12 of 13 real songs it found a kick to compare; how good those
+  suggestions are only the ear can tell. It knows nothing of the click above 220 Hz. Below a likeness of 0.85 the page says that none is very close.
+
+## D-100: Dragging a sample into Ableton (2026-12-29)
+- **Only in the desktop app:** a browser can't hand a file on the disk to another program. New Rust dependency `drag` (Apache-2.0/MIT, by CrabNebula, works on Windows, macOS and Linux).
+- **Always a copy.** The other program is offered "copy" and nothing else, so dropping a sample in the Explorer can't move the original away.
+- **The page can only hand out existing audio files** (`desktop/src/dragging.rs`), and only the page of the local server may ask for it.

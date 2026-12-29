@@ -24,10 +24,14 @@ from typing import Any, Literal
 import numpy as np
 from numpy.typing import NDArray
 
-from cratewise.core import kick, sound_map
+from cratewise.core import kick, parts, sound_map
+from cratewise.core.arrangement import tempo
+from cratewise.core.audio import decode
 from cratewise.core.binaries import find_tool, no_window
+from cratewise.core.keep import kept
 from cratewise.core.keys import FLATS
 from cratewise.core.scanner import AUDIO_EXTENSIONS
+from cratewise.core.usb import grid
 from cratewise.db import transaction, utc_now
 from cratewise.paths import is_cloud_placeholder, is_under, long_path, path_key
 
@@ -41,6 +45,7 @@ START_S = 4  # the first seconds say what it is
 EDGES_HZ = (0, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 12000, 22050)
 AT_ONCE = 4
 STEP = 48
+SONGS_KEPT = 200
 LEARN_MOST = 2500
 LEARN_LEAST = 40  # named samples; fewer teach nothing
 RIGHT = 0.85  # how often the sound has to be right before it may name a sample
@@ -130,7 +135,7 @@ class Heard:
     seconds: float
     features: NDArray[np.float32]
     digest: str
-    kick_hz: float | None = None
+    kick: kick.Alone
 
 
 def listen(path: Path, *, maybe_kick: bool = True) -> Heard:
@@ -145,7 +150,7 @@ def listen(path: Path, *, maybe_kick: bool = True) -> Heard:
         len(x) / RATE,
         measure(x, RATE),
         hashlib.sha1(exact, usedforsecurity=False).hexdigest(),
-        kick.of_one(x, RATE) if maybe_kick else None,
+        kick.of_one(x, RATE) if maybe_kick else kick.Alone(),
     )
 
 
@@ -421,11 +426,13 @@ def _keep(
     if isinstance(heard, str):
         values |= {"error": heard, "features": None, "digest": None}
     else:
+        shape = heard.kick.shape
         facts = facts_by_name(path.stem, heard.seconds, " ".join(inside))
         values |= {
             "error": None, "seconds": round(heard.seconds, 3), "digest": heard.digest,
             "features": heard.features.tobytes(),
-            "kick_hz": heard.kick_hz,
+            "kick_hz": heard.kick.hz,
+            "kick_shape": None if shape is None else shape.astype("<f2").tobytes(),
             **facts,
         }  # fmt: skip
     names = ", ".join(values)
@@ -596,6 +603,48 @@ def alike(conn: sqlite3.Connection, sample_id: int, limit: int = 30) -> list[int
         if len(found) == limit:
             break
     return found
+
+
+def kick_of_song(path: Path, bpm: float | None, keep: Path) -> dict[str, Any] | None:
+    """The low end of a song's kick. A few seconds the first time. None: it has no clear one."""
+
+    def find() -> dict[str, Any]:
+        audio = decode(long_path(path))
+        found = grid.find(audio.samples, audio.sample_rate, bpm or tempo(audio))
+        shape = None
+        if found is not None and found.confidence >= parts.SURE:
+            beats = [b.time_s for b in found.beats(audio.seconds)]
+            shape = kick.shape(audio.samples, audio.sample_rate, beats)
+        return {"shape": None if shape is None else [round(float(v), 5) for v in shape]}
+
+    key = f"kickshape{kick.VERSION}|{round((bpm or 0) * 100)}"
+    found: dict[str, Any] = kept(keep, path, key, SONGS_KEPT, find)
+    return found if found["shape"] else None
+
+
+def kicks_like(
+    conn: sqlite3.Connection, shape: list[float], limit: int = 30
+) -> list[dict[str, Any]]:
+    """The kick samples with the most similar low end, the closest first. 1: the same one."""
+    mine = np.asarray(shape)
+    rows = [
+        r
+        for r in conn.execute(
+            "SELECT id, digest, kick_shape FROM samples WHERE kick_shape IS NOT NULL ORDER BY id"
+        )
+        if len(r["kick_shape"]) == 2 * len(mine)
+    ]
+    if not rows:
+        return []
+    others = np.stack([np.frombuffer(r["kick_shape"], "<f2") for r in rows]).astype(np.float64)
+    match = kick.alike(mine, others)
+    out: list[dict[str, Any]] = []
+    heard: set[str] = set()
+    for i in np.argsort(-match, kind="stable"):
+        if rows[i]["digest"] not in heard and len(out) < limit:
+            heard.add(rows[i]["digest"])
+            out.append({"id": rows[i]["id"], "match": round(float(match[i]), 3)})
+    return out
 
 
 def set_kind(conn: sqlite3.Connection, ids: list[int], kind: str | None) -> None:

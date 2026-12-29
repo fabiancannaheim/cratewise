@@ -8,14 +8,18 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from cratewise.api.deps import db
+from cratewise.api.deps import app_paths, db
+from cratewise.api.routes.reference import Source, song_file
+from cratewise.config import AppPaths
 from cratewise.core import samples
+from cratewise.core.audio import DecodeError
 from cratewise.core.desktop import reveal
 from cratewise.core.preview import PreviewError, clip
 from cratewise.paths import long_path, path_key
 
 router = APIRouter(prefix="/api/samples", tags=["samples"])
 Conn = Annotated[sqlite3.Connection, Depends(db)]
+Paths = Annotated[AppPaths, Depends(app_paths)]
 LONGEST_S = 30.0
 
 
@@ -65,6 +69,22 @@ def samples_kind(body: Kind, conn: Conn) -> dict[str, bool]:
     except samples.SampleError as e:
         raise HTTPException(400, str(e)) from e
     return {"ok": True}
+
+
+@router.post("/kicks")
+def samples_kicks(body: Source, conn: Conn, paths: Paths) -> dict[str, Any]:
+    """The kick samples that sound most like the kick of a song. `clear`: it has one."""
+    path, bpm = song_file(body, conn), None
+    if body.track_id is not None:
+        bpm = conn.execute("SELECT bpm FROM tracks WHERE id = ?", (body.track_id,)).fetchone()[0]
+    try:
+        found = samples.kick_of_song(path, bpm, paths.data_dir / "arrangement-cache")
+    except DecodeError as e:
+        raise HTTPException(415, f"{path.name}: {e}") from e
+    return {
+        "clear": found is not None,
+        "items": samples.kicks_like(conn, found["shape"]) if found else [],
+    }
 
 
 @router.get("/{sample_id}/alike")
