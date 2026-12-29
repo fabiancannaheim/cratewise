@@ -1,0 +1,73 @@
+"""Which of two songs is more ...? The user's answers, and what they teach (D-108)."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict
+
+from cratewise.api.deps import db
+from cratewise.core import ear
+
+router = APIRouter(prefix="/api/ear", tags=["ear"])
+Conn = Annotated[sqlite3.Connection, Depends(db)]
+
+
+@contextmanager
+def _errors() -> Iterator[None]:
+    try:
+        yield
+    except ear.EarError as e:
+        raise HTTPException(400, str(e)) from e
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    left: int
+    right: int
+    answer: Literal["left", "right", "same"]
+
+
+class Use(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    on: bool
+
+
+@router.get("/{scale}")
+def question(scale: str, conn: Conn) -> dict[str, Any]:
+    with _errors():
+        return ear.ask(conn, scale)
+
+
+@router.post("/{scale}", status_code=201)
+def answer(scale: str, body: Annotated[Answer, Body()], conn: Conn) -> dict[str, Any]:
+    """Keeps the answer; the next question comes with it."""
+    with _errors():
+        done = ear.answer(conn, scale, body.left, body.right, body.answer)
+        return {"id": done, **ear.ask(conn, scale)}
+
+
+@router.delete("/{scale}/{answer_id}")
+def take_back(scale: str, answer_id: int, conn: Conn) -> dict[str, int]:
+    with _errors():
+        ear.take_back(conn, scale, answer_id)
+    return {"id": answer_id}
+
+
+@router.get("/{scale}/result")
+def result(scale: str, conn: Conn) -> dict[str, Any]:
+    with _errors():
+        return ear.result(conn, scale)
+
+
+@router.put("/{scale}/use")
+def use(scale: str, body: Annotated[Use, Body()], conn: Conn) -> dict[str, bool]:
+    with _errors():
+        ear.use(conn, scale, body.on)
+    return {"used": body.on}

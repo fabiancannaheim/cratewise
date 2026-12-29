@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from cratewise.core import anatomy, dimensions, genres, labels
+from cratewise.core import anatomy, dimensions, ear, genres, labels
 from cratewise.core.explore import facets, song_map
 from cratewise.core.stats import library_insights, library_stats
 from cratewise.core.tracks import ALL_KEYS, TrackQuery, search_tracks
@@ -210,4 +210,20 @@ def test_anatomy_speed_50k(big_db: Path) -> None:
     got, elapsed = timed(partial(anatomy.anatomy, conn, TrackQuery()))
     assert got["dims"]
     assert elapsed < 1.5 * CI_FACTOR, f"{elapsed * 1000:.0f} ms"
+    conn.close()
+
+
+def test_ear_speed_50k(big_db: Path) -> None:
+    """The next two songs come at once; learning may take a moment."""
+    conn = open_database(big_db)
+    conn.execute("UPDATE tracks SET duration_s = 300 WHERE duration_s IS NULL OR duration_s < 60")
+    conn.commit()
+    for _ in range(45):
+        a, b = (s["id"] for s in ear.ask(conn, "peak")["pair"])
+        ear.answer(conn, "peak", a, b, "left" if a % 7 > b % 7 else "right")
+    _, elapsed = timed(partial(ear.ask, conn, "peak"))
+    assert elapsed < 0.15 * CI_FACTOR, f"{elapsed * 1000:.0f} ms"
+    got, elapsed = timed(partial(ear.result, conn, "peak"))
+    assert got["ready"]
+    assert elapsed < 3 * CI_FACTOR, f"{elapsed * 1000:.0f} ms"
     conn.close()

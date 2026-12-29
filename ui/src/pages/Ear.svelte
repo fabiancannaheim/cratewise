@@ -1,0 +1,455 @@
+<script lang="ts">
+  // Your ear (D-108): two songs, one question. What the answers say about Cratewise's guesses, and a
+  // scale learned from them. No tempo or energy is shown with the songs: they would answer for the user.
+  import { ArrowLeft, Equal, Undo2 } from '@lucide/svelte'
+  import { onMount } from 'svelte'
+  import { fly } from 'svelte/transition'
+  import { api, errorText } from '../lib/api'
+  import { duration } from '../lib/format'
+  import { currentTime, play, player, seek, toggle, type Playing } from '../lib/player.svelte'
+  import { href, navigate } from '../lib/router.svelte'
+  import { dim, limitChange, loadDims } from '../lib/space/dims.svelte'
+  import { toast } from '../lib/toast.svelte'
+  import { overlayOpen, typing, ui } from '../lib/ui.svelte'
+  import Artwork from '../components/Artwork.svelte'
+  import EmptyState from '../components/EmptyState.svelte'
+  import Loading from '../components/Loading.svelte'
+  import PlayCover from '../components/PlayCover.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
+  import Waveform from '../components/Waveform.svelte'
+
+  type Song = Playing & { title: string; start_s: number }
+  type Side = 'left' | 'right'
+  type Asked = { answers: number; enough: number; pair: Song[] | null }
+  type Share = { right: number; of: number } | null
+  type Result = {
+    answers: number; same: number; clear: number; enough: number; used: boolean; ready: boolean
+    learned: Share; today: Share; bpm: Share; energy: Share; you: Share
+    better: 'yes' | 'no' | 'maybe' | 'unknown'
+    because: { key: string; r: number }[]
+    high: Song[]; low: Song[]
+  }
+  const URL = '/api/ear/peak'
+  const STEADY = 100 // from so many answers the numbers hardly move
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  void loadDims()
+
+  let asked = $state.raw<Asked | null>(null)
+  let result = $state.raw<Result | null>(null)
+  let error = $state<string | null>(null)
+  let busy = $state(false)
+  let history = $state.raw<{ id: number; pair: Song[] }[]>([])
+
+  async function load() {
+    error = null
+    try {
+      asked = await api.get<Asked>(URL)
+      if (asked.answers >= asked.enough) void look()
+    } catch (e) {
+      error = errorText(e)
+    }
+  }
+  async function look() {
+    try {
+      result = await api.get<Result>(`${URL}/result`)
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+  onMount(() => {
+    void load()
+    return () => (ui.deck = null)
+  })
+
+  const pair = $derived(asked?.pair ?? null)
+  const here = (s: Song) => player.track?.id === s.id
+  // The waveforms on this page are the player: no second one below.
+  $effect(() => {
+    ui.deck = pair?.some(here) ? (player.track?.id ?? null) : null
+  })
+  const hear = (s: Song) => play(s, { startAt: s.start_s, list: () => undefined })
+
+  async function say(answer: Side | 'same') {
+    if (!pair || busy) return
+    busy = true
+    const [left, right] = pair
+    try {
+      const next = await api.post<Asked & { id: number }>(URL, { left: left.id, right: right.id, answer })
+      history = [...history, { id: next.id, pair }]
+      const sounded = (player.playing || player.loading) && pair.some(here)
+      asked = next
+      if (sounded && next.pair) hear(next.pair[0])
+      if (next.answers >= next.enough && (!result?.ready || next.answers % 10 === 0)) void look()
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      busy = false
+    }
+  }
+  async function undo() {
+    const last = history.at(-1)
+    if (!last || !asked || busy) return
+    busy = true
+    try {
+      await api.del(`${URL}/${last.id}`)
+      history = history.slice(0, -1)
+      asked = { ...asked, answers: asked.answers - 1, pair: last.pair }
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      busy = false
+    }
+  }
+  async function use(on: boolean) {
+    busy = true
+    try {
+      await api.put(`${URL}/use`, { on })
+      if (result) result = { ...result, used: on }
+      void loadDims(true)
+      toast(on ? '“Your peak time” is now an attribute of every song.' : '“Your peak time” is gone again. Your answers are kept.')
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      busy = false
+    }
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (overlayOpen() || typing(e) || e.altKey || !pair) return
+    const k = e.key.toLowerCase()
+    const on = e.target as HTMLElement
+    if (e.ctrlKey || e.metaKey ? k !== 'z' : false) return
+    if (k === ' ' && on.closest('button, a, [role="slider"]')) return // they do it themselves
+    if (k.startsWith('arrow') && on.closest('[role="slider"]')) return
+    if (k === 'z') void undo()
+    else if (k === 'arrowleft') void say('left')
+    else if (k === 'arrowright') void say('right')
+    else if (k === 'arrowdown') void say('same')
+    else if (k === '1') hear(pair[0])
+    else if (k === '2') hear(pair[1])
+    else if (k === ' ') {
+      if (pair.some(here)) toggle()
+      else hear(pair[0])
+    } else return
+    e.preventDefault() // the player bar listens for the same keys
+  }
+
+  // ---- in words
+  const pct = (s: Share) => (s ? Math.round((100 * s.right) / s.of) : 0)
+  const goal = $derived(asked && asked.answers >= asked.enough ? STEADY : (asked?.enough ?? 0))
+  const left = $derived(goal - (asked?.answers ?? 0))
+  /** Better than chance: only then is there anything to say about the user's taste. */
+  const hears = $derived(!!result?.ready && pct(result.learned) >= 60)
+  const rows = $derived(
+    result?.ready
+      ? ([
+          ['You, when a pair came back', result.you, 'you'],
+          ['Learned from your answers', result.learned, 'learned'],
+          ['Cratewise’s guess today', result.today, ''],
+          ['Only the energy', result.energy, ''],
+          ['Only the tempo', result.bpm, ''],
+        ] as [string, Share, string][]).filter(([, s]) => s)
+      : [],
+  )
+  const verdict = $derived.by(() => {
+    if (!result?.ready) return ''
+    if (!hears) return 'It doesn’t hear what you hear yet'
+    if (result.better === 'yes') return 'It knows your ear better than the guess today'
+    if (result.better === 'no') return 'The guess today still knows your ear better'
+    return result.better === 'maybe' ? 'Not clearly better than the guess today' : 'It’s getting to know your ear'
+  })
+  const top = $derived(limitChange(new URLSearchParams(), 'peak_time', [0.9, Infinity]))
+</script>
+
+<svelte:window onkeydowncapture={keydown} />
+
+<div class="ear">
+  <header>
+    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => window.history.back()}><ArrowLeft size={18} /></button>
+    {#if pair}<span class="name">Your ear</span>{:else}<h1 class="name">Your ear</h1>{/if}
+    {#if asked?.pair}
+      <div class="bar" role="progressbar" aria-label="Answers" aria-valuemin={0} aria-valuemax={Math.max(goal, asked.answers)} aria-valuenow={asked.answers}><i style:width="{Math.min(100, (100 * asked.answers) / goal)}%"></i></div>
+      <span class="num muted">{left <= 0 ? `${asked.answers} answers` : goal === STEADY ? `${left} more until it’s steady` : `${left} more until the first result`}</span>
+    {/if}
+  </header>
+
+  {#if error}
+    <Loading {error} onretry={load} />
+  {:else if !asked}
+    <Loading />
+  {:else if !pair}
+    <EmptyState title="Not enough songs yet" text="This needs at least 20 analyzed songs in your library.">
+      <a class="button" href="#/jobs">Go to Activity</a>
+    </EmptyState>
+  {:else}
+    <h1 class="ask">Which one is more peak time?</h1>
+    <div class="pair">
+      {#each pair as s, i (s.id)}
+        {@const side = (['left', 'right'] as const)[i]}
+        <section aria-label="Song {i + 1}" in:fly={{ y: 16, duration: calm ? 0 : 200 }}>
+          <button class="cover" aria-label="{here(s) && player.playing ? 'Pause' : 'Listen to'} {s.title}" aria-keyshortcuts={String(i + 1)} onclick={() => hear(s)}>
+            <Artwork trackId={s.id} size="fill" seed={s.artist} radius="var(--radius-lg)" />
+            <span class="disc"><PlayIcon playing={here(s) && player.playing} size={26} /></span>
+          </button>
+          <div class="text">
+            <b title={s.title}>{s.title}{s.mix ? ` (${s.mix})` : ''}</b>
+            <span class="muted clip">{s.artist ?? 'Unknown artist'}</span>
+            <Waveform trackId={s.id} duration={s.duration_s ?? 0} position={here(s) ? player.time : null} getPosition={currentTime} animate={here(s) && player.playing} height={56}
+              onseek={(t) => (here(s) ? seek(t) : play(s, { startAt: t, list: () => undefined }))} />
+            <span class="line muted num"><span>Listen <kbd>{i + 1}</kbd></span><span>{duration(s.duration_s)}</span></span>
+            {#if here(s) && player.error}<p class="error">{player.error}</p>{/if}
+          </div>
+          <button class="primary big" disabled={busy} onclick={() => say(side)}>This one <kbd>{i ? '→' : '←'}</kbd></button>
+        </section>
+      {/each}
+    </div>
+    <div class="acts">
+      <button class="big" disabled={busy} onclick={() => say('same')}><Equal size={18} /> Can’t say <kbd>↓</kbd></button>
+      <button class="big ghost" disabled={busy || !history.length} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
+    </div>
+
+    {#if result?.ready}
+      <section class="result" aria-label="Result">
+        <div>
+          <h2>{verdict}</h2>
+          <p class="muted">How often each agrees with you. Tossing a coin gets 50 %. What was learned is only tested on answers it hasn’t seen.</p>
+          <ul class="bars">
+            {#each rows as [name, s, kind] (name)}
+              <li class={kind}><span>{name}</span><span class="track"><i style:width="{pct(s)}%"></i></span><b class="num">{pct(s)} %</b><span class="muted num">{s!.right} of {s!.of}</span></li>
+            {/each}
+          </ul>
+          {#if result.clear < STEADY}<p class="muted">With {result.clear} clear answers this can still move a lot. From about {STEADY} it is steadier.</p>
+          {:else if !hears}<p class="muted">What peak time means to you can’t be told from what Cratewise knows about your songs.</p>{/if}
+          <div class="use">
+            {#if result.used}
+              <button class="primary" onclick={() => navigate('library', { dims: top.dims! })}>Your most peak-time songs in the Library</button>
+              <button disabled={busy} onclick={() => use(false)}>Stop using it</button>
+            {:else if hears}
+              <button class="primary" disabled={busy} onclick={() => use(true)}>Use it for all my songs</button>
+              <span class="muted">Adds “Your peak time” to filters and pictures. The labels stay as they are.</span>
+            {/if}
+          </div>
+        </div>
+        {#if hears}<div>
+          {#if result.because.length}
+            <h2>Peak time, to you, means</h2>
+            <ul class="why">
+              {#each result.because as w (w.key)}<li><b>{dim(w.key).name}:</b> {w.r > 0 ? dim(w.key).high : dim(w.key).low}<span class="muted">, {Math.abs(w.r) > 0.6 ? 'strongly' : Math.abs(w.r) > 0.4 ? 'clearly' : 'a little'}</span></li>{/each}
+            </ul>
+          {/if}
+          {#each [['Most peak time', result.high], ['Most warm-up', result.low]] as [name, songs] (name)}
+            <h3>{name}</h3>
+            <div class="covers">
+              {#each songs as Song[] as s (s.id)}<PlayCover trackId={s.id} seed={s.artist} size={56} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />{/each}
+            </div>
+          {/each}
+        </div>{/if}
+      </section>
+    {:else}
+      <p class="how">
+        Go by feel: which one would you rather play when the floor is full? After {asked.enough} answers you see how often Cratewise’s guess agrees with you, and whether it can learn from you.
+        Now and then a pair comes back, to see how steady the answer itself is. <a href={href('review')}>Other questions</a>
+      </p>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .ear {
+    height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-6);
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--s-6) var(--s-7) var(--s-8);
+  }
+  .ear > :global(*) {
+    flex-shrink: 0;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: var(--s-5);
+  }
+  .name {
+    font-weight: 600;
+  }
+  header .muted {
+    font-size: var(--t-2);
+  }
+  .bar {
+    flex: 1;
+    height: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    transition: width var(--slow) var(--ease);
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--t-3);
+  }
+  .ask {
+    font-size: var(--t-6);
+    text-align: center;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-7);
+  }
+  .pair section {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: var(--s-6);
+    padding: var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .cover {
+    position: relative;
+    align-self: start;
+    width: 100%;
+    height: auto;
+    padding: 0;
+    background: none;
+    border-radius: var(--radius-lg);
+  }
+  .disc {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    margin: auto;
+    border-radius: var(--r-full);
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 0.86;
+  }
+  .cover:hover .disc {
+    opacity: 1;
+  }
+  .text {
+    display: grid;
+    align-content: start;
+    gap: var(--s-3);
+    min-width: 0;
+  }
+  .text b {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: var(--t-4);
+    overflow-wrap: anywhere;
+  }
+  .line {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--t-2);
+  }
+  .pair .primary {
+    grid-column: 1 / -1;
+  }
+  .acts {
+    display: flex;
+    justify-content: center;
+    gap: var(--s-4);
+  }
+  .how {
+    max-width: 720px;
+    margin: var(--s-4) auto 0;
+    color: var(--muted);
+    text-align: center;
+  }
+  .result {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--s-8);
+    padding-top: var(--s-6);
+    border-top: 1px solid var(--border);
+  }
+  h2 {
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-4);
+  }
+  h3 {
+    margin: var(--s-6) 0 var(--s-3);
+  }
+  .result p {
+    margin: 0;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bars {
+    display: grid;
+    gap: var(--s-4);
+    margin: var(--s-6) 0;
+  }
+  .bars li {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr) 52px 76px;
+    align-items: center;
+    gap: var(--s-4);
+  }
+  .bars b {
+    text-align: right;
+  }
+  .track {
+    position: relative;
+    height: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
+  }
+  .track::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--s-2)) auto calc(-1 * var(--s-2)) 50%;
+    border-left: 1px dashed var(--muted);
+  }
+  .track i {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--faint);
+    transition: width var(--slow) var(--ease);
+  }
+  .learned .track i {
+    background: var(--accent);
+  }
+  .you .track i {
+    background: var(--text);
+  }
+  .use {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4);
+    margin-top: var(--s-6);
+  }
+  .use .muted {
+    font-size: var(--t-2);
+  }
+  .why {
+    display: grid;
+    gap: var(--s-3);
+  }
+  .covers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-4);
+  }
+</style>

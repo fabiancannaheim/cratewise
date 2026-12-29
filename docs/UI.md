@@ -301,6 +301,7 @@ dialog brings it back to where it was looked for.
   app dragging into Ableton (D-100). "A kick like in a song…" compares the kicks with a song's; "What fits a song…" lists loops near its tempo and sounds in its key, each with the reason (D-101). Kind, length and search are in the address.
 - **One song as a landscape** (`#/sound?id=…`, D-104; from a song's panel, its menu and Ctrl K): click plays from there, arrows 5 seconds, with Shift 30, Page up/down a minute;
   right mouse button or buttons turn it, "From above"; whole song, 32 or 8 bars.
+- **Your ear** (`#/ear`, D-108; from Review, a song's mood labels and Ctrl K): two songs, one question. 1 and 2 listen, ← → answer, ↓ can't say, Z takes back; the next pair plays on by itself. No tempo or energy is shown: it would answer for the user. From 30 answers the result stands below.
 - **Anatomy** (`#/anatomy`, with `?song=…` or any Library filter; D-106): every attribute in a ring, from the Overview, a song's menu and Ctrl K.
 - **Flight** (`#/flight?playlist=…`, without it the draft of "Build a set"; D-105): a set as a way over the land of the library, with "Fly through"; from a playlist's menu and "Build a set".
 - **Studio** (`#/studio`, D-083): own track and references on the left; on the right first listening (keys 1 to 6 switch while it plays), then

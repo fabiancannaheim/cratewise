@@ -1720,3 +1720,13 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **What happened:** SciPy is loaded when it is first needed, so that the app starts fast. Two threads that needed different parts of it at the same moment got in each other's way: one failed with
   an ImportError. Seen on a Mac on GitHub, where a waveform was drawn while the first songs were analyzed; easy to repeat on Windows.
 - **Now** `core/lazy.py` does the loading behind a lock. A test repeats the clash, another one finds any place that loads SciPy without it.
+
+## D-108: Your ear: comparing instead of rating (2026-12-29)
+Context: the user found the guessed labels unreasonable. First it has to be known how good they are.
+- **Two songs, one question ("Which one is more peak time?").** Comparing is easier and steadier than giving marks. One question to begin with; another is one line in `core/ear.py`, a rule to compare
+  with and a column.
+- **The numbers are honest:** pairs are drawn at random; what was learned is only tested on answers it hasn't seen, without any pair that shares a song; one question in ten is an old one with its
+  sides changed, which shows how steady the user's own answer is. "Better than the guess" is only said when chance would do it less than one time in twenty.
+- **The scale** is a weighted sum of everything known about a song (Bradley-Terry, ridge). Tempo, energy and the built-in guess count three times as much from the start. Chosen with *simulated* ears
+  on 450 songs: about 0.85 of new pairs right after 100 answers, 0.5 for an ear that answers by chance. What it reaches with a real ear is not known yet.
+- **Nothing changes by itself.** "Use it for all my songs" adds the attribute "Your peak time"; labels stay. It is only offered when it is right at least 60 times in 100.

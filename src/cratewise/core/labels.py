@@ -140,7 +140,11 @@ def scores(features: dict[str, Floats], rule: dict[str, float]) -> Floats:
     return np.asarray((total - total.mean()) / spread, dtype=np.float64)
 
 
-def _features(conn: sqlite3.Connection) -> tuple[list[int], dict[str, Floats]]:
+def rule(key: str) -> dict[str, float]:
+    return _RULES[key]
+
+
+def features(conn: sqlite3.Connection) -> tuple[list[int], dict[str, Floats]]:
     from cratewise.analyzers.sound import unpack
 
     ids: list[int] = []
@@ -165,7 +169,7 @@ def _features(conn: sqlite3.Connection) -> tuple[list[int], dict[str, Floats]]:
 
 def guess(conn: sqlite3.Connection) -> int:
     """Guess all labels again; the user's own stay. Returns how many tracks have a guess."""
-    ids, features = _features(conn)
+    ids, heard = features(conn)
     rows: list[tuple[int, int, float]] = []
     if len(ids) >= MIN_TRACKS:
         for s in SETS:
@@ -180,7 +184,7 @@ def guess(conn: sqlite3.Connection) -> int:
             ]
             if not known:
                 continue
-            table = np.stack([scores(features, rule) for _, rule in known], axis=1)
+            table = np.stack([scores(heard, rule) for _, rule in known], axis=1)
             best = np.argsort(-table, axis=1, kind="stable")[:, : s.most]
             for i, tops in enumerate(best):
                 for j in tops:

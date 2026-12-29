@@ -161,3 +161,6 @@ is built and tested. Tick them off or just tell Claude what happened.
 55. **A song as a landscape.** Library → click a song → "Landscape". Click into a break and then into the drop: do the valleys and hills say what you hear? Then "8 bars" while it plays: is it smooth?
 56. **A playlist as a flight.** A playlist → the three dots → "See it as a flight" → "Fly through". Do you see where the set changes its mood, and do the red steps really clash?
 57. **Anatomy.** After "Find the parts": Overview → "Anatomy", then choose a genre you know well. Is what stands out true? Click an attribute → hear both ends: do you hear the difference?
+58. **Your ear.** Review → "Compare songs". Press 1 and 2 to listen, ← or → for the song that is more peak time, ↓ if you can't say. After 30 answers a result appears, from about
+    100 it is steady; you can stop and go on at any time. How often does the guess today agree with you, how often what was learned? Do "Most peak time" and "Most warm-up" sound right?
+    If it is good: "Use it for all my songs", then look at "Your peak time" in the Library's filters and in the pictures.

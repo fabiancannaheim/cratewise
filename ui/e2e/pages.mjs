@@ -66,6 +66,8 @@ export const PAGES = {
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
+  ear: { hash: 'ear' },
+  earresult: { hash: 'ear', ready: openEar },
   anatomy: { hash: 'anatomy?song=3', ready: (page) => page.getByRole('heading', { name: 'What stands out' }).waitFor() },
   landscape: { hash: 'library', ready: (page) => openSound(page) },
   flight: { hash: 'playlists', ready: (page) => openFlight(page) },
@@ -286,6 +288,22 @@ async function openParts(page) {
     location.hash = `/cues?of=${id}`
   })
   await page.getByRole('group', { name: 'Parts of the song' }).waitFor({ timeout: 90_000 })
+}
+
+/** Enough answers for a result, always the same ones. @param {Page} page */
+async function openEar(page) {
+  await page.evaluate(async () => {
+    const headers = { 'Content-Type': 'application/json', 'X-Cratewise': '1' }
+    const land = async (/** @type {number} */ id) => ((t) => t.bpm + 8 * (t.energy ?? 0))(await (await fetch(`/api/tracks/${id}`)).json())
+    let now = await (await fetch('/api/ear/peak')).json()
+    while (now.answers < 45) {
+      const [a, b] = now.pair
+      const answer = (await land(a.id)) > (await land(b.id)) ? 'left' : 'right'
+      now = await (await fetch('/api/ear/peak', { method: 'POST', headers, body: JSON.stringify({ left: a.id, right: b.id, answer }) })).json()
+    }
+  })
+  await page.reload()
+  await page.getByRole('region', { name: 'Result' }).waitFor({ timeout: 90_000 })
 }
 
 /** A song as a landscape, with its parts. @param {Page} page */

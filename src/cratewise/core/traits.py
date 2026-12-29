@@ -110,8 +110,11 @@ COURSE = (
     Trait("loudness_range", "Quiet to loud", "even", "wide range", "character:loudness_range"),
     Trait("peak_at", "Loudest moment", "early", "late", "character:peak_at"),
 )
-TRAITS = (*FEEL, *SOUND, *GROOVE, *BASS, *TONES, *COURSE)
+# Learned from the user's own answers (core/ear.py, D-108); empty until they switch it on.
+OWN = (Trait("peak_time", "Your peak time", "warm-up", "peak time", "own:peak"),)
+TRAITS = (*FEEL, *SOUND, *GROOVE, *BASS, *TONES, *COURSE, *OWN)
 KEYS = tuple(t.key for t in TRAITS)
+MEASURED = tuple(t.key for t in TRAITS if t not in OWN)
 
 
 def _themes(blob: bytes | None, wanted: list[int]) -> list[float]:
@@ -154,12 +157,12 @@ def _raw(conn: sqlite3.Connection) -> tuple[list[int], Floats]:
     heard = [t.source[10:] for t in TRAITS if t.source.startswith("tempo_key:")]
     numbers_of = [t.source[10:] for t in TRAITS if t.source.startswith("character:")]
     order = [
-        *(k for k in KEYS if ":" not in _SOURCE[k]),
-        *(k for k in KEYS if _SOURCE[k].startswith("theme:")),
-        *(k for k in KEYS if _SOURCE[k].startswith("tempo_key:")),
+        *(k for k in MEASURED if ":" not in _SOURCE[k]),
+        *(k for k in MEASURED if _SOURCE[k].startswith("theme:")),
+        *(k for k in MEASURED if _SOURCE[k].startswith("tempo_key:")),
         "bass",
         "contrast",
-        *(k for k in KEYS if _SOURCE[k].startswith("character:")),
+        *(k for k in MEASURED if _SOURCE[k].startswith("character:")),
     ]
     ids: list[int] = []
     rows: list[list[float]] = []
@@ -186,8 +189,8 @@ def _raw(conn: sqlite3.Connection) -> tuple[list[int], Floats]:
         rows.append(
             [*numbers[:n], *_themes(sound, themes), *numbers[n:], *wave_shape(wave), *measured]
         )
-    table = np.array(rows, dtype=np.float64).reshape(len(ids), len(KEYS))
-    return ids, table[:, [order.index(k) for k in KEYS]]
+    table = np.array(rows, dtype=np.float64).reshape(len(ids), len(MEASURED))
+    return ids, table[:, [order.index(k) for k in MEASURED]]
 
 
 _SOURCE = {t.key: t.source for t in TRAITS}
@@ -197,6 +200,7 @@ def update(conn: sqlite3.Connection) -> int:
     """Place every song again. Returns in how many songs something is known."""
     import numpy as np
 
+    from cratewise.core import ear
     from cratewise.core.energy import percentiles
 
     ids, table = _raw(conn)
@@ -213,11 +217,12 @@ def update(conn: sqlite3.Connection) -> int:
     with transaction(conn):
         conn.execute("DELETE FROM track_traits")
         conn.executemany(
-            f"INSERT INTO track_traits (track_id, {', '.join(KEYS)})"
-            f" SELECT ?1, {', '.join(f'?{i + 2}' for i in range(len(KEYS)))}"
+            f"INSERT INTO track_traits (track_id, {', '.join(MEASURED)})"
+            f" SELECT ?1, {', '.join(f'?{i + 2}' for i in range(len(MEASURED)))}"
             " WHERE EXISTS (SELECT 1 FROM tracks WHERE id = ?1)",
             rows,
         )
+    ear.update(conn)
     return len(rows)
 
 
