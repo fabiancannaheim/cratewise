@@ -1041,23 +1041,23 @@ test('build a set: settings, keep, swap, never, undo, save', async ({ page }) =>
   const first = await names()
 
   // What is kept stays in every other draft.
-  await page.getByRole('button', { name: `Keep ${first[2]}`, exact: true }).click()
+  await set.locator('.song').nth(2).getByRole('button', { name: /^Keep/ }).click()
   await page.getByRole('button', { name: 'Another draft' }).click()
   await expect.poll(names).not.toEqual(first)
   expect((await names())[2]).toBe(first[2])
 
   const before = await names()
-  await page.getByRole('button', { name: `Another song instead of ${before[4]}`, exact: true }).click()
+  await set.locator('.song').nth(4).getByRole('button', { name: /^Another song/ }).click()
   const others = page.getByRole('list', { name: 'Other songs for this place' })
   await expect(others.locator('b').first()).toBeVisible()
-  // One whose title isn't in the set yet: a remix can share it, and buttons are found by title here.
+  // One whose title isn't in the set yet, to see that it changed: a remix can share it.
   const titles = await others.locator('b').allTextContents()
   const pick = titles.findIndex((t) => !before.includes(t))
   expect(pick).toBeGreaterThanOrEqual(0)
   const other = titles[pick]
   await others.getByRole('button', { name: /^Take/ }).nth(pick).click()
   await expect.poll(async () => (await names())[4]).toBe(other)
-  await expect(set.getByRole('listitem').nth(4).getByRole('button', { name: `Keep ${other}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(set.getByRole('listitem').nth(4).getByRole('button', { name: /^Keep/ })).toHaveAttribute('aria-pressed', 'true')
 
   const swapped = await names()
   const whole = () => set.locator('.song .what').allTextContents()
