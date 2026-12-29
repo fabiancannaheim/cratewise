@@ -84,7 +84,7 @@ DIMENSION_SQL: dict[str, str] = {
             "warmth", "presence", "air", "noise", "punch", "width", "change",
             "filter", "drop_jump", "without_bass", "peak_at",
             "syncope", "loop", "gate", "kick_weight", "height", "pitched", "riser",
-            "break_level", "loudness_range",
+            "break_level", "loudness_range", "peak_time",
         )
     },
 }  # fmt: skip

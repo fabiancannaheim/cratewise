@@ -49,7 +49,7 @@
 </div>
 <p class="faint small">
   {guessed ? 'Dashed: guessed from the sound, compared with the rest of your library. Click to confirm.' : 'Click what fits.'}
-  <a href={href('settings', { to: 'labels' })}>Edit the lists</a>
+  <a href={href('settings', { to: 'labels' })}>Edit the lists</a>, or <a href={href('ear')}>teach Cratewise your ear</a>
 </p>
 
 <style>

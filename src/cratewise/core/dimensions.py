@@ -54,7 +54,7 @@ ALL: dict[str, Dimension] = {
         *(
             Dimension(t.key, t.name, t.low, t.high, group, 0.05, models=t.models)
             for group, some in (
-                ("feel", traits.FEEL),
+                ("feel", (*traits.OWN, *traits.FEEL)),
                 ("sound", (*traits.SOUND, *traits.TONES)),
                 ("groove", traits.GROOVE),
                 ("bass", traits.BASS),

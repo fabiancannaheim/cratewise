@@ -16,6 +16,7 @@ from cratewise import __version__
 from cratewise.api.routes import (
     cleanup,
     cues,
+    ear,
     friends,
     jobs,
     online,
@@ -180,6 +181,7 @@ def create_app(
     app.include_router(review.router)
     app.include_router(genre_routes.router)
     app.include_router(label_routes.router)
+    app.include_router(ear.router)
     app.include_router(online.router)
     app.include_router(usb.router)
     app.include_router(cues.router)

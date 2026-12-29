@@ -360,4 +360,6 @@ deletes it).
 
 **0031_sample_tone (D-101):** `samples.tone`: the note a bass or melodic sample was heard to play, apart from `note`, which comes from its name.
 
+**0033_ear (D-108):** `comparisons`: the user's answers to "which of these two is more …" (`again`: a pair that came back), and `track_traits.peak_time`, empty until the user uses what was learned.
+
 **0032_more_character (D-103):** `tracks.tuning` (cents from 440 Hz, empty if unclear) and nine columns in `track_traits`.

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Ctrl+K: jump to a page, find a track, or run an action (U7).
-  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, ChartNetwork, Copy, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Mountain, Network, Orbit, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, TriangleAlert, Usb, Users } from '@lucide/svelte'
+  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, ChartNetwork, Copy, Ear, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Mountain, Network, Orbit, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, TriangleAlert, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
@@ -52,6 +52,7 @@
     { id: 'p-samples', group: 'Go to', label: 'Samples', icon: Orbit, words: 'sounds splice ableton kick snare hat loop one shot producer galaxy map', run: go('samples') },
     { id: 'p-studio', group: 'Go to', label: 'Studio: my track against references', icon: AudioWaveform, words: 'compare producer mix master bounce loudness eq reference', run: go('studio') },
     { id: 'p-shopping', group: 'Go to', label: 'Shopping list', icon: ShoppingBag, words: 'buy get songs beatport bandcamp friends', run: go('shopping') },
+    { id: 'p-ear', group: 'Go to', label: 'Your ear: compare two songs', icon: Ear, words: 'train learn teach label guess peak warm-up machine learning experiment', run: go('ear') },
     { id: 'p-anatomy', group: 'Go to', label: 'Anatomy of your library', icon: ChartNetwork, words: 'attributes ring fingerprint profile correlation together picture', run: go('anatomy') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
     { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },
