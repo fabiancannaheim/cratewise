@@ -1832,3 +1832,4 @@ Context: step G4. The user should judge the feel of the games before the others 
 - The sound comes from today's model. If G2 finds a better one, only `embeddings` changes.
 - Not yet: the answers of games in the answers file, looking for hidden groups, "Something's off" buttons.
 - The yardstick (D-115) now takes a third of the songs at most (but at least 30). In a small library it took every song, and nothing was left to learn from or to play with.
+- Filtering by genre looks up the songs of the genre once instead of the genres of every song. With 50,000 songs, counting House takes 36 ms instead of 242; one page of the list takes 36 ms instead of 4, which nobody notices. The landscape test had been just over its limit (304-307 ms of 300).
