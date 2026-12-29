@@ -123,7 +123,7 @@
   }
   .you {
     font-size: var(--t-2);
-    color: var(--accent);
+    color: var(--accent-hover); /* the accent itself is too pale on this grey (light theme) */
   }
   .tiny {
     width: 1.3rem;

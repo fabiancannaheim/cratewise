@@ -443,7 +443,7 @@ def own_music(run: Path, home: Path) -> None:
             )
 
 
-TEMPLATE = 5  # one more whenever the template gets something new, so an old one is made again
+TEMPLATE = 6  # one more whenever the template gets something new, so an old one is made again
 
 
 def make_template(out: Path) -> None:
@@ -576,7 +576,13 @@ def change_of_view(conn: sqlite3.Connection) -> None:
     ids, vectors = sound_map.embeddings(conn)
     names = dict(conn.execute("SELECT id, genre_names FROM tracks WHERE status = 'present'"))
     known = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM genres")}
-    songs = [(n, int(t), names[int(t)]) for n, t in enumerate(ids) if names.get(int(t))]
+    # The songs of the other questions about genres keep theirs.
+    asked = {r[0] for r in conn.execute("SELECT track_id FROM discogs_matches")}
+    songs = [
+        (n, int(t), names[int(t)])
+        for n, t in enumerate(ids)
+        if names.get(int(t)) and int(t) not in asked
+    ]
     alike = vectors @ vectors.T
     np.fill_diagonal(alike, -2)
     place = (-alike).argsort(axis=1).argsort(axis=1)  # place[b][a]: a is b's nth nearest
@@ -586,11 +592,11 @@ def change_of_view(conn: sqlite3.Connection) -> None:
         for b, no, other in songs
         if name in known and name not in other
     )
-    used: set[int] = set()
+    used: set[int | str] = set()  # every song and every genre once
     for _place, no, yes, name in close:
-        if not used.isdisjoint((yes, no)):
+        if not used.isdisjoint((yes, no, name)):
             continue
-        used |= {yes, no}
+        used |= {yes, no, name}
         for song, what, when in (
             (yes, "accepted", "2026-04-11T20:15:00+00:00"),
             (no, "rejected", "2026-10-03T21:40:00+00:00"),
@@ -602,7 +608,7 @@ def change_of_view(conn: sqlite3.Connection) -> None:
                     " AND source = 'user'",
                     (when, song, known[name]),
                 )
-        if len(used) == 8:
+        if len(used) == 4 * 3:
             break
 
 
