@@ -80,8 +80,8 @@ def _fits(conn: sqlite3.Connection, *ids: int) -> bool:
 
 
 def _draw(conn: sqlite3.Connection, used: set[int], rng: random.Random) -> list[int] | None:
-    """Two songs, each as likely as any other; ones not asked about yet teach more. Throwing dice for
-    the number of a song is quick, however many there are; only a library full of gaps is read."""
+    """Two songs, each as likely as any other; ones not asked about yet teach more. Throwing dice
+    for the number of a song is quick; only a library full of gaps is read whole."""
     first, last = conn.execute("SELECT min(id), max(id) FROM tracks").fetchone()
     out: list[int] = []
     for _ in range(400):
