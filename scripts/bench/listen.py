@@ -2,7 +2,7 @@
 # requires-python = "==3.12.*"
 # dependencies = [
 #   "numpy", "torch>=2.6", "torchaudio", "transformers>=4.45,<5", "open_clip_torch>=4.2.1",
-#   "nnAudio", "einops", "safetensors", "huggingface-hub",
+#   "nnAudio", "einops", "safetensors", "huggingface-hub", "psutil",
 # ]
 # ///
 """Let sound models listen to the songs of a database, for docs/BENCHMARK_GENRES.md (G2).
@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import psutil
 import torch
 
 WINDOWS = (0.2, 0.4, 0.6, 0.8)  # middle of each excerpt, as a share of the song
@@ -33,7 +34,7 @@ SECONDS = 30
 SAVE_EVERY = 50
 FFMPEG = next((Path(__file__).parents[2] / "src/cratewise/bin").glob("ffmpeg*"))
 
-Listen = Callable[[np.ndarray], np.ndarray]  # (windows, samples) -> (layers, numbers)
+Listen = Callable[[np.ndarray], np.ndarray]  # (excerpts, samples) -> (layers, numbers)
 
 
 def clap2(size: str, revision: str) -> tuple[int, Listen]:
@@ -132,6 +133,11 @@ def excerpts(path: str, duration: float, rate: int) -> np.ndarray | None:
     return np.stack(out)
 
 
+def peak() -> int:
+    info = psutil.Process().memory_info()
+    return int(getattr(info, "peak_wset", info.rss))
+
+
 def save(file: Path, done: dict[int, np.ndarray]) -> None:
     ids = sorted(done)
     part = file.with_suffix(".part.npz")
@@ -149,6 +155,10 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
+    if hasattr(
+        psutil, "BELOW_NORMAL_PRIORITY_CLASS"
+    ):  # Windows: whoever uses the computer goes first
+        psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
     conn = sqlite3.connect(f"{a.db.resolve().as_uri()}?mode=ro", uri=True)
     songs = {
         r[0]: r[1:]
@@ -176,7 +186,8 @@ def main() -> None:
             continue
         t = time.time()
         with torch.inference_mode():
-            done[i] = listen(x).astype(np.float16)
+            # One excerpt at a time: all four at once need too much memory on a laptop.
+            done[i] = np.mean([listen(w[None]) for w in x], axis=0).astype(np.float16)
         spent += time.time() - t
         if n % SAVE_EVERY == 0 or n == len(todo):
             save(file, done)
@@ -184,6 +195,7 @@ def main() -> None:
             print(f"{n}/{len(todo)}  {each:.2f} s a song, {spent / n:.2f} listening", flush=True)
     if done:
         save(file, done)
+    print(f"most memory: {peak() / 1e9:.1f} GB")
 
 
 if __name__ == "__main__":
