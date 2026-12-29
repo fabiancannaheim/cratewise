@@ -21,6 +21,8 @@ export function server(name) {
       CRATEWISE_STICKS: name === 'flows' ? `${run}/STICK` : `${run}/STICK-view`,
       // Never the sounds of this computer.
       CRATEWISE_SAMPLES: `${run}/samples`,
+      // Never this computer's Ableton Live.
+      CRATEWISE_LIVE_SET: `${repo}/ui/e2e/empty-set.xml`,
       // Looks like a key, isn't one. No test starts a question.
       CRATEWISE_ANTHROPIC: 'not-a-key',
       PYTHON_KEYRING_BACKEND: 'keyring.backends.null.Keyring',
