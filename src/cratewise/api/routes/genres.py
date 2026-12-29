@@ -74,6 +74,14 @@ class TrackGenre(BaseModel):
     track_ids: list[int] = Field(min_length=1, max_length=5000)
     genre_id: int
     verdict: Literal["accepted", "rejected"] | None
+    fit: Literal["core", "borderline", "near"] | None = None
+
+
+class Link(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    other: int
+    kind: Literal["influenced", "confused"]
+    note: str | None = Field(default=None, max_length=1000)
 
 
 def _run(fn: Callable[[], Any]) -> Any:
@@ -200,6 +208,20 @@ def genre_remove_alias(gid: int, conn: Conn, alias: str) -> dict[str, int]:
     return {"step": _change(conn, lambda: genres.remove_alias(conn, gid, alias))[1]}
 
 
+@router.put("/genres/{gid}/links")
+def genre_link(gid: int, body: Annotated[Link, Body()], conn: Conn) -> dict[str, int]:
+    """`gid` comes from `other`, or the two are often confused."""
+    _, step = _change(conn, lambda: genres.set_link(conn, gid, body.other, body.kind, body.note))
+    return {"step": step}
+
+
+@router.delete("/genres/{gid}/links/{other}")
+def genre_unlink(
+    gid: int, other: int, conn: Conn, kind: Literal["influenced", "confused"]
+) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genres.remove_link(conn, gid, other, kind))[1]}
+
+
 @router.get("/genre-map")
 def genre_map(conn: Conn) -> list[dict[str, Any]]:
     return genres.mappings(conn)
@@ -234,7 +256,9 @@ def track_genres(track_id: int, conn: Conn) -> dict[str, Any]:
 
 @router.put("/tracks/genres")
 def set_track_genres(body: Annotated[TrackGenre, Body()], conn: Conn) -> dict[str, int]:
-    n = _run(lambda: genres.set_track_genre(conn, body.track_ids, body.genre_id, body.verdict))
+    n = _run(
+        lambda: genres.set_track_genre(conn, body.track_ids, body.genre_id, body.verdict, body.fit)
+    )
     return {"changed": n}
 
 

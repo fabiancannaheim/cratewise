@@ -23,6 +23,7 @@ STRICT = {
     "genre_parents": (("child_id", "parent_id"), "1", ()),
     "genre_aliases": (("id",), "1", ()),
     "genre_map": (("id",), "1", ()),
+    "genre_links": (("from_id", "to_id", "kind"), "1", ()),
 }
 ANSWERS = {
     "track_genres": (

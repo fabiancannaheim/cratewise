@@ -454,13 +454,14 @@ def _move_user_rows(conn: sqlite3.Connection, source: int, into: int) -> None:
     )
     conn.execute(
         "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, raw_name, confidence,"
-        " status, created_at, inherited_from) SELECT track_id, ?, source, raw_name, confidence,"
-        " status, created_at, inherited_from FROM track_genres WHERE genre_id = ? AND source = ?",
+        " status, created_at, inherited_from, fit) SELECT track_id, ?, source, raw_name,"
+        " confidence, status, created_at, inherited_from, fit FROM track_genres"
+        " WHERE genre_id = ? AND source = ?",
         (into, source, USER),
     )
     conn.execute(  # answers waiting for their song
-        "INSERT OR IGNORE INTO kept_answers (song_id, genre_id, value, created_at)"
-        " SELECT song_id, ?, value, created_at FROM kept_answers WHERE genre_id = ?",
+        "INSERT OR IGNORE INTO kept_answers (song_id, genre_id, value, created_at, fit)"
+        " SELECT song_id, ?, value, created_at, fit FROM kept_answers WHERE genre_id = ?",
         (into, source),
     )
 
@@ -498,10 +499,76 @@ def merge(conn: sqlite3.Connection, source: int, into: int) -> None:
                     "INSERT OR IGNORE INTO genre_parents (child_id, parent_id) VALUES (?, ?)",
                     (into, p),
                 )
+        for r in conn.execute(
+            "SELECT * FROM genre_links WHERE ? IN (from_id, to_id)", (source,)
+        ).fetchall():
+            ends = [into if r[k] == source else r[k] for k in ("from_id", "to_id")]
+            if ends[0] != ends[1]:
+                keep_link(conn, ends[0], ends[1], r["kind"], r["note"], r["created_at"])
         for column in ("genre_id", "second_id"):  # what the yardstick's answers mean now
             conn.execute(f"UPDATE yardstick SET {column} = ? WHERE {column} = ?", (into, source))
         conn.execute("DELETE FROM genres WHERE id = ?", (source,))
         _after_tree_change(conn)
+
+
+LINKS = ("influenced", "confused")
+
+
+def keep_link(
+    conn: sqlite3.Connection, a: int, b: int, kind: str, note: str | None, at: str
+) -> None:
+    if kind == "confused" and a > b:  # the same both ways
+        a, b = b, a
+    conn.execute(
+        "INSERT OR IGNORE INTO genre_links (from_id, to_id, kind, note, created_at)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (a, b, kind, note, at),
+    )
+
+
+def set_link(conn: sqlite3.Connection, a: int, b: int, kind: str, note: str | None = None) -> None:
+    """A note about two genres: `a` was influenced by `b`, or the two are often confused.
+    It never gives a song a genre. Said again, the new note replaces the old one."""
+    if kind not in LINKS:
+        raise GenreError(f"Unknown link {kind!r}.")
+    if a == b:
+        raise GenreError("That is the same genre twice.")
+    names = _called(conn, a, b)
+    what = "comes from" if kind == "influenced" else "is often confused with"
+    with step(conn, f"{names[0]} {what} {names[1]}"):
+        _unlink(conn, a, b, kind)
+        keep_link(conn, a, b, kind, (note or "").strip() or None, utc_now())
+
+
+def _unlink(conn: sqlite3.Connection, a: int, b: int, kind: str) -> None:
+    ends = (min(a, b), max(a, b)) if kind == "confused" else (a, b)
+    conn.execute("DELETE FROM genre_links WHERE from_id = ? AND to_id = ? AND kind = ?",
+                 (*ends, kind))  # fmt: skip
+
+
+def remove_link(conn: sqlite3.Connection, a: int, b: int, kind: str) -> None:
+    names = _called(conn, a, b)
+    with step(conn, f"No link between {names[0]} and {names[1]} any more"):
+        _unlink(conn, a, b, kind)
+
+
+def _links(conn: sqlite3.Connection, gid: int) -> list[dict[str, Any]]:
+    """`way`: 'from' = this genre comes from the other, 'to' = the other from this one, 'both'."""
+    out = []
+    for r in conn.execute(
+        "SELECT l.*, a.name AS from_name, b.name AS to_name FROM genre_links l"
+        " JOIN genres a ON a.id = l.from_id JOIN genres b ON b.id = l.to_id"
+        " WHERE ? IN (l.from_id, l.to_id)",
+        (gid,),
+    ):
+        mine = r["from_id"] == gid
+        out.append({
+            "id": r["to_id"] if mine else r["from_id"],
+            "name": r["to_name"] if mine else r["from_name"],
+            "kind": r["kind"], "note": r["note"],
+            "way": "both" if r["kind"] == "confused" else "from" if mine else "to",
+        })  # fmt: skip
+    return sorted(out, key=lambda x: (x["kind"], x["name"]))
 
 
 def delete(conn: sqlite3.Connection, gid: int, tracks: str = "up") -> None:
@@ -852,11 +919,21 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
 # ---------------------------------------------------------------------- per track
 
 
+FITS = {"core": "accepted", "borderline": "accepted", "near": "rejected"}
+
+
 def set_track_genre(
-    conn: sqlite3.Connection, track_ids: Iterable[int], genre_id: int, verdict: str | None
+    conn: sqlite3.Connection,
+    track_ids: Iterable[int],
+    genre_id: int,
+    verdict: str | None,
+    fit: str | None = None,
 ) -> int:
     """The user says a track is (accepted) / isn't (rejected) this genre, or takes their
-    word back (None). Returns how many tracks changed."""
+    word back (None). `fit`: a typical example ('core') or just about ('borderline') of it,
+    or close but not it ('near'). Returns how many tracks changed."""
+    if fit is not None and FITS.get(fit) != verdict:
+        raise GenreError(f"{fit!r} doesn't go with this answer.")
     if verdict not in ("accepted", "rejected", None):
         raise GenreError("verdict must be 'accepted', 'rejected' or empty")
     ids = sorted(set(track_ids))
@@ -887,8 +964,8 @@ def set_track_genre(
             if verdict is not None:
                 conn.execute(
                     "INSERT INTO track_genres (track_id, genre_id, source, confidence, status,"
-                    " created_at) SELECT id, ?, ?, 1.0, ?, ? FROM tracks WHERE id = ?",
-                    (genre_id, USER, verdict, now, tid),
+                    " created_at, fit) SELECT id, ?, ?, 1.0, ?, ?, ? FROM tracks WHERE id = ?",
+                    (genre_id, USER, verdict, now, fit, tid),
                 )
         return recompute(conn, ids)
 
@@ -896,7 +973,7 @@ def set_track_genre(
 def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
     rows = conn.execute(
         """SELECT tg.genre_id, g.name, tg.source, tg.raw_name, tg.confidence, tg.status,
-                  tg.shown FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
+                  tg.shown, tg.fit FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
            WHERE tg.track_id = ? ORDER BY tg.shown DESC, tg.confidence DESC, g.name""",
         (track_id,),
     ).fetchall()
@@ -913,6 +990,8 @@ def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
             entry["sources"].append(
                 {k: r[k] for k in ("source", "raw_name", "confidence", "status")}
             )
+            if r["source"] == USER:
+                entry["fit"] = r["fit"]
     return {
         "genres": list(shown.values()),
         "suggestions": [
@@ -927,7 +1006,9 @@ def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
             if r["status"] == "review"
         ],
         "rejected": [
-            {"id": r["genre_id"], "name": r["name"]} for r in rows if r["status"] == "rejected"
+            {"id": r["genre_id"], "name": r["name"], "fit": r["fit"]}
+            for r in rows
+            if r["status"] == "rejected"
         ],
         "tag": tag[0] if tag else None,
     }
@@ -1011,6 +1092,11 @@ def genre_detail(conn: sqlite3.Connection, gid: int) -> dict[str, Any]:
         "paths": paths or [[g["name"]]],
         "aliases": [r[0] for r in conn.execute(
             "SELECT alias FROM genre_aliases WHERE genre_id = ? ORDER BY alias", (gid,))],
+        "links": _links(conn, gid),
+        "fits": dict(conn.execute(
+            "SELECT tg.fit, COUNT(*) FROM track_genres tg JOIN tracks t ON t.id = tg.track_id"
+            " AND t.status = 'present' WHERE tg.genre_id = ? AND tg.fit IS NOT NULL"
+            " GROUP BY tg.fit", (gid,)).fetchall()),
         "sources": {s: n for s, n in sources},
         "mapped_from": [dict(r) for r in conn.execute(
             "SELECT source, raw_example FROM genre_map WHERE target_id = ? ORDER BY raw_example",

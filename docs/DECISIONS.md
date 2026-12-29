@@ -1797,3 +1797,10 @@ Context: step G3. The games will change the tree often; nobody plays with someth
 - Tested with random edits, merges and undos: every earlier state comes back exactly.
 - A merge now takes the yardstick's answers along; before, they lost their genre and kept only the word.
 - Not in the history: taking in a file of answers (the database is copied before that) and answers about single songs (Review has its own undo).
+
+## D-117: How well a song fits, and notes between genres (2026-12-29)
+Context: step G3. "Is it Deep House?" often has a better answer than yes or no.
+- **One more word on the user's own answer** (`track_genres.fit`): a typical example, borderline, or close but not it. The typical ones are the anchors and the close ones the near misses that games and suggestions will learn from first.
+- **It changes no genre by itself:** borderline still counts as yes, close as no. The newest answer counts.
+- **"Is a kind of" alone builds the tree.** "Often confused with" and "comes from" are notes (`genre_links`): they never give a song a genre. The first is the same both ways.
+- Both go along in a merge, in the file of answers and in Undo.

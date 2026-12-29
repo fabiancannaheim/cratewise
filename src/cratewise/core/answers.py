@@ -67,12 +67,15 @@ def put_aside(conn: sqlite3.Connection, root_id: int | None = None) -> int:
             " ORDER BY id"
         )
         for column, what in (
-            ("genre_id", "genre_id, x.status, x.created_at FROM track_genres"),
-            ("label_id", "label_id, x.status, x.created_at FROM track_labels"),
-            ("field", "field, x.value, coalesce(x.decided_at, x.fetched_at) FROM track_values"),
+            ("genre_id", "genre_id, x.status, x.created_at, x.fit FROM track_genres"),
+            ("label_id", "label_id, x.status, x.created_at, NULL FROM track_labels"),
+            (
+                "field",
+                "field, x.value, coalesce(x.decided_at, x.fetched_at), NULL FROM track_values",
+            ),
         ):
             conn.execute(
-                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at)"
+                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at, fit)"
                 f" SELECT s.id, x.{what} x JOIN kept_songs s ON s.track_id = x.track_id"
                 f" WHERE x.source = 'user' AND x.track_id IN ({here})"
                 + (" AND x.value IS NOT NULL" if column == "field" else "")
@@ -180,7 +183,7 @@ def bring_back(conn: sqlite3.Connection, sound: bool = True) -> dict[str, int]:
             for t in files:  # copies of one song: the answer is about all of them
                 for sql in (
                     "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, status,"
-                    " created_at) SELECT ?, genre_id, 'user', value, created_at"
+                    " created_at, fit) SELECT ?, genre_id, 'user', value, created_at, fit"
                     " FROM kept_answers WHERE song_id = ? AND genre_id IS NOT NULL",
                     "INSERT OR IGNORE INTO track_labels (track_id, label_id, source, confidence,"
                     " status, created_at) SELECT ?, label_id, 'user', 1, value, created_at"
@@ -256,6 +259,8 @@ def _export(conn: sqlite3.Connection) -> dict[str, Any]:
         a: dict[str, Any] = {"at": r["created_at"]}
         if r["genre_id"] is not None:
             a |= {"genre": names[r["genre_id"]], "yes": r["value"] == "accepted"}
+            if r["fit"]:
+                a["fit"] = r["fit"]
         elif r["label_id"] is not None:
             a |= {"label": label[r["label_id"]], "yes": r["value"] == "accepted"}
         else:
@@ -293,6 +298,13 @@ def _export(conn: sqlite3.Connection) -> dict[str, Any]:
                 else [r["bpm_hint_min"], r["bpm_hint_max"]],
             }
             for r in conn.execute("SELECT * FROM genres ORDER BY id")
+        ],
+        "links": [
+            {
+                "from": names[r["from_id"]], "to": names[r["to_id"]], "kind": r["kind"],
+                "note": r["note"], "at": r["created_at"],
+            }
+            for r in conn.execute("SELECT * FROM genre_links ORDER BY from_id, to_id, kind")
         ],
         "names": [
             {
@@ -339,6 +351,14 @@ class _Genre(BaseModel):
     own: bool = True
 
 
+class _Link(BaseModel):
+    from_: Name = Field(alias="from")
+    to: Name
+    kind: Literal["influenced", "confused"]
+    note: Text | None = None
+    at: Name
+
+
 class _Meaning(BaseModel):
     source: Name
     name: Name
@@ -352,6 +372,7 @@ class _Answer(BaseModel):
     label: tuple[Name, Name] | None = None
     field: Name | None = None
     yes: bool = True
+    fit: Literal["core", "borderline", "near"] | None = None
     value: Text = ""
 
 
@@ -394,6 +415,7 @@ class _Measured(BaseModel):
 
 class _File(BaseModel):
     genres: list[_Genre]
+    links: list[_Link] = []
     names: list[_Meaning] = []
     labels: list[tuple[Name, Name]] = []
     questions: list[_Question] = []
@@ -500,6 +522,10 @@ def _load_tree(conn: sqlite3.Connection, file: _File) -> str:
             (m.source, norm(m.name), m.name, "genre" if target else "ignore", target,
              USER if m.own else "seed", now),
         )  # fmt: skip
+    for x in file.links:
+        a, b = known.get(norm(x.from_)), known.get(norm(x.to))
+        if a and b and a != b:
+            genres.keep_link(conn, a, b, x.kind, x.note, x.at)
     genres.rebuild_closure(conn)
     return "taken" if replace else "added"
 
@@ -636,7 +662,13 @@ def _keep_answers(
             continue
         if what is not None:
             conn.execute(
-                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at)"
-                " VALUES (?, ?, ?, ?)",
-                (song, what, value, a.at),
+                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at, fit)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (
+                    song,
+                    what,
+                    value,
+                    a.at,
+                    a.fit if a.genre and genres.FITS.get(a.fit or "") == verdict else None,
+                ),
             )

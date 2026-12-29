@@ -374,3 +374,6 @@ deletes it).
 
 ## Changes to the genres (0037, D-116)
 `genre_steps`: one row per change of the tree or of what names mean, with the rows before and after (`changes`) and the steps it marked as undone (`flags`). Written by `core/genre_steps.step`, read by `core/genre_history.py`.
+
+## How well a song fits, and links between genres (0038, D-117)
+`track_genres.fit` and `kept_answers.fit`: `core`, `borderline` (accepted) or `near` (rejected), only on the user's own answers. `genre_links`: notes between two genres, `influenced` (from comes from to) or `confused` (both ways, smaller id first).

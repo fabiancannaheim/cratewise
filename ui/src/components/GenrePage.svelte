@@ -2,11 +2,12 @@
   // One genre (PLAN_GENRES.md 7.3), like a record sleeve: its covers, a play button, the
   // genres inside it, its songs, and beside them how it sounds. Names and sources are folded.
   import Loading from './Loading.svelte'
-  import { ChevronRight, Library, Pencil, Play, Shapes } from '@lucide/svelte'
+  import { ChevronRight, Library, Pencil, Play, Shapes, X } from '@lucide/svelte'
   import { api, errorText, type Counted, type Track, type TrackPage } from '../lib/api'
-  import { familySlots, genreState, loadGenres, seriesColor, slotOf, SOURCE_NAMES, type GenreDetail } from '../lib/genres.svelte'
+  import { familySlots, genreChange, genreState, loadGenres, seriesColor, slotOf, SOURCE_NAMES, type GenreDetail } from '../lib/genres.svelte'
   import { fromList, play, type Playing } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
+  import GenrePicker from './GenrePicker.svelte'
   import ChartCard from './charts/ChartCard.svelte'
   import RangeBars from './charts/RangeBars.svelte'
   import RankedBars from './charts/RankedBars.svelte'
@@ -56,6 +57,7 @@
   }
 
   $effect(() => {
+    void genreState.version // an Undo changes it from outside
     load(id, only)
   })
 
@@ -84,6 +86,16 @@
   const empty = $derived(children.filter((c) => !c!.tracks))
   let allKids = $state(false)
   const songs = (n: number) => `${n.toLocaleString()} song${n === 1 ? '' : 's'}`
+
+  // Notes about other genres: they never give a song a genre.
+  const LINKS = [
+    { kind: 'confused', way: 'both', label: 'Often confused with', add: 'Add one that is easy to mix up…' },
+    { kind: 'influenced', way: 'from', label: 'Comes from', add: 'Add one it comes from…' },
+  ] as const
+  const link = (kind: string, g: { id: number; name: string }) =>
+    genreChange(() => api.put(`/api/genres/${id}/links`, { other: g.id, kind }), `Noted: ${detail?.name} ${kind === 'confused' ? 'is often confused with' : 'comes from'} ${g.name}.`)
+  const unlink = (kind: string, g: { id: number; name: string }) =>
+    genreChange(() => api.del(`/api/genres/${id}/links/${g.id}?kind=${kind}`), `${g.name} is no longer noted here.`)
 
   async function more() {
     const before = tracks
@@ -174,6 +186,27 @@
             <RankedBars data={stats.labels.slice(0, 6)} total={stats.tracks} link={(v) => href('library', { genre: id, label: v })} />
           </ChartCard>
         {/if}
+        <section class="links" aria-label="Notes about other genres">
+          {#each LINKS as l (l.kind)}
+            {@const those = detail.links.filter((x) => x.kind === l.kind && x.way === l.way)}
+            <h3>{l.label}</h3>
+            {#if those.length}
+              <ul>
+                {#each those as x (x.id)}
+                  <li>
+                    <a href={href('genres', { g: x.id })}>{x.name}</a>{#if x.note}<span class="muted">{x.note}</span>{/if}
+                    <button class="icon" aria-label={`Remove ${x.name} from “${l.label}”`} title="Remove" onclick={() => unlink(l.kind, x)}><X size={14} /></button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <GenrePicker label={l.label} placeholder={l.add} exclude={[id, ...those.map((x) => x.id)]} onpick={(g) => link(l.kind, g)} />
+          {/each}
+          {#if detail.links.some((x) => x.way === 'to')}
+            <h3>Led to</h3>
+            <p>{#each detail.links.filter((x) => x.way === 'to') as x, i (x.id)}{i ? ', ' : ''}<a href={href('genres', { g: x.id })}>{x.name}</a>{/each}</p>
+          {/if}
+        </section>
         {#if detail.description || detail.aliases.length || sourceTotal || detail.mapped_from.length}
           <details>
             <summary>About this genre</summary>
@@ -197,6 +230,23 @@
 {/snippet}
 
 <style>
+  .links h3 {
+    margin: var(--s-5) 0 var(--s-3);
+    font-size: var(--t-3);
+  }
+  .links ul {
+    list-style: none;
+    margin: 0 0 var(--s-3);
+    padding: 0;
+  }
+  .links li {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+  }
+  .links li .icon {
+    margin-left: auto;
+  }
   .head {
     display: flex;
     align-items: flex-end;

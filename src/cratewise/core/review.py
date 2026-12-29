@@ -181,12 +181,17 @@ def items(
 
 
 def _user_genres(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, Rows]:
-    return _by_track(
+    found = _by_track(
         conn,
-        "SELECT track_id, genre_id, raw_name, confidence, status, created_at, inherited_from"
+        "SELECT track_id, genre_id, raw_name, confidence, status, created_at, inherited_from, fit"
         " FROM track_genres WHERE track_id IN ({ids}) AND source = ? ORDER BY genre_id",
         ids, USER,
     )  # fmt: skip
+    # Without an empty `fit`, answers stored before it existed can still be undone.
+    return {
+        i: [{k: v for k, v in r.items() if k != "fit" or v} for r in rows]
+        for i, rows in found.items()
+    }
 
 
 def _hints(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, Rows]:
