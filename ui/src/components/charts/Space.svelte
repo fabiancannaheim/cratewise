@@ -68,6 +68,8 @@
     { name: 'Voice and bass', set: { x: 'voice', y: 'bass', z: 'energy', c: 'genre' } },
     { name: 'Groove', set: { x: 'swing', y: 'pumping', z: 'density', c: 'genre' } },
     { name: 'Breaks and drops', set: { x: 'without_bass', y: 'drop_jump', z: 'energy', c: 'energy' } },
+    { name: 'Risers and breaks', set: { x: 'riser', y: 'break_level', z: 'loudness_range', c: 'energy' } },
+    { name: 'Tuning', set: { x: 'tuning', y: 'pitched', z: 'melodic', c: 'key' } },
     { name: 'Hypnotic or melodic', set: { x: 'change', y: 'melodic', z: 'fast_notes', c: 'key' } },
     { name: 'Through the years', set: { x: 'year', y: 'energy', z: 'bpm', c: 'genre' } },
     { name: 'Sounds alike', set: { x: 'sound_x', y: 'sound_y', z: 'energy', c: 'genre' }, songs: true },

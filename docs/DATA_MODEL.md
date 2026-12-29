@@ -359,3 +359,5 @@ deletes it).
 (`user`, `name`, `sound`), `digest` finds equal sounds, `features` holds the 32 numbers "more like this" compares, `x`/`y` the place on the map, `kick_shape` a kick's low end, `version` the reading.
 
 **0031_sample_tone (D-101):** `samples.tone`: the note a bass or melodic sample was heard to play, apart from `note`, which comes from its name.
+
+**0032_more_character (D-103):** `tracks.tuning` (cents from 440 Hz, empty if unclear) and nine columns in `track_traits`.

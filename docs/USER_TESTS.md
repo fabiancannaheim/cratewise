@@ -16,7 +16,7 @@ is built and tested. Tick them off or just tell Claude what happened.
 
 **Still open** (2026-12-28), most useful first:
 - 40 the parts of a song (does "Drop" end in the right place?), 41 cues from a playlist, 42 "Is it the same song?" with a friend's file
-- 49 samples by sound, 50 dragging into Ableton, 51 a kick like in a song, 52 what fits a song, 53 structure for Ableton
+- 49 samples by sound, 50 dragging into Ableton, 51 a kick like in a song, 52 what fits a song, 53 structure for Ableton, 54 tuning and the other new attributes
 - 48 swing, pumping and the other measured attributes, 46 the library in 3D and the new attributes (replaces 43), 47 the tone of the kick, 44 upgrades, 45 similar moments
 - once, when the PC is free: Filters → "Intro and breaks" → "Find the parts"
 - 25 to 27 and 29 to 37, when there is time
@@ -157,3 +157,4 @@ is built and tested. Tick them off or just tell Claude what happened.
 51. **A kick like in a song.** Samples → "A kick like in a song…" → a song whose kick you love. Are the first five usable instead of it?
 52. **What fits a song.** Samples → "What fits a song…" → a bounce of yours. Tempo and key right? Try the first five bass sounds over it: does any clash?
 53. **Structure for Ableton.** Studio → "Structure of a song…" → a favourite. Open the new file in your Downloads folder with Live: does it open without a message, are tempo and markers there?
+54. **Tuning and the other new attributes.** After "Find the parts": Overview → the picture "Tuning". Is a song you know to be at 432 Hz at -32? "Risers and breaks": are the songs at the far end the ones with the biggest build-ups?

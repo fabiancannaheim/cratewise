@@ -1685,3 +1685,12 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **The format isn't documented.** The form of a marker was read from sets that come with Live 12. If a version looks different, Cratewise refuses instead of writing something half right.
 - **Not a MIDI file with markers:** nothing found says that Live takes them over.
 - Only the build-up is taken, no sound and no notes of the song. The parts are a guess of the ear (D-084) and assume four beats to a bar.
+
+## D-103: Ten more measured attributes (2026-12-29)
+- **Tuning** in cents from 440 Hz (a song at 432 Hz is at -32), from the tones that stand out of what is around them; without enough tones that agree there is none. **Syncopation, same every bar,
+  chopped tones; kick up front; low or high tones, clear pitches; risers, full breaks, quiet to loud.** Also the length of the outro, which was known but couldn't be chosen.
+- **The same two checks as D-098.** Made-up songs: the tuning is right within 2 cents, quiet to loud within half a dB. 24 real songs, cut, made quieter and turned into a poor MP3: rank correlation 0.95 to 1.00.
+- **Left out:** tempo drift (up to 30 ms in tracks made by machines: it heard the bass line), how loosely the kicks land (the same), a half-time snare (0.52), wobbling bass and echoing
+  room (wrong on made-up songs), rolling bass and dotted echoes (worked, but the test copy has almost no song with a rolling bass, and the echoes came out much like swing). Mono compatibility says the same as width.
+- **"Find the parts" has to run once more** for songs read with the first version.
+- **When checking, keep the peaks:** songs stored in 16 bits after resampling were clipped, and "moving filter" fell from 0.96 to 0.81.

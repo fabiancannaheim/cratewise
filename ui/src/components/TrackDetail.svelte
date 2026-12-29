@@ -251,6 +251,7 @@
             {#if showProof && t.status === 'present'}<Proof copies={[{ id: t.id, name: t.title ?? t.filename }]} />{/if}
             {#if traits.length}<SoundProfile {heard} {traits} />{/if}
             {#if t.kick_hz && t.kick_ms}<p title="Measured, about half a semitone exact">Kick around <strong>{f.note(t.kick_hz)}</strong> <span class="muted num">({Math.round(t.kick_hz)} Hz), {Math.round(t.kick_ms)} ms long</span></p>{/if}
+            {#if t.tuning !== null}<p title="Measured from the notes: how the song is tuned against 440 Hz">Tuned to <strong>A = {Math.round(440 * 2 ** (t.tuning / 1200))} Hz</strong>{#if Math.abs(t.tuning) >= 5} <span class="muted num">({Math.abs(Math.round(t.tuning))} cents {t.tuning < 0 ? 'low' : 'high'})</span>{/if}</p>{/if}
             {#if !showProof}
               <p class="muted">See how high the sound reaches, and hear only what’s above the cutoff: that’s where a file made from an MP3 gives itself away.</p>
               <button disabled={t.status !== 'present'} onclick={() => (showProof = true)}>Show the proof</button>

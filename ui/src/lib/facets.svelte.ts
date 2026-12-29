@@ -86,9 +86,10 @@ export function rangeText(r: Range, unit = ''): string {
   if (!r) return ''
   const [a, b] = r
   const u = unit && ` ${unit}`
-  if (a === -Infinity) return `up to ${b}${u}`
-  if (b === Infinity) return `from ${a}${u}`
-  return a === b ? `${a}${u}` : `${a}–${b}${u}`
+  const n = (v: number) => (v < 0 ? `−${-v}` : `${v}`) // a real minus: "−30 to −25"
+  if (a === -Infinity) return `up to ${n(b)}${u}`
+  if (b === Infinity) return `from ${n(a)}${u}`
+  return a === b ? `${n(a)}${u}` : `${n(a)}${a < 0 || b < 0 ? ' to ' : '–'}${n(b)}${u}`
 }
 export function energyText(r: Range): string {
   return r ? `${Math.max(0, r[0])}–${Math.min(9, r[1]) + 1}` : ''
