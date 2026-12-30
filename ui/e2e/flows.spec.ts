@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utime
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, openSplit, playCheck, sortSplit, undoSplit } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, openSplit, openVibe, playCheck, sortSplit, undoSplit } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -2192,7 +2192,12 @@ test('something’s off: from a genre and from a song to the right game', async 
   await expect(ask).toBeVisible()
   await page.keyboard.press('Shift+Digit1')
   await page.getByRole('button', { name: /^It lives here/ }).click()
-  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  // Decided at once, or first asked about another song that sounds the same.
+  const changed = page.getByRole('heading', { name: 'Changed' })
+  const decide = page.getByRole('button', { name: 'Change 1 song', exact: true })
+  await expect(changed.or(decide)).toBeVisible()
+  if (await decide.isVisible()) await decide.click()
+  await expect(changed).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await page.getByRole('button', { name: 'Back to the song' }).click()
   await expect(page).toHaveURL(new RegExp(`track=${song.id}`))
@@ -2230,8 +2235,17 @@ test('genre games: two things in here, sorted by keys, named and taken back', as
   await sortSplit(page)
   const make = page.getByRole('button', { name: /^Make / })
   await expect(make).toBeDisabled()
+  // A title longer than a genre's name may be: the suggested name still has to be accepted.
+  await page.route('**/api/games/*/proposal', async (r) => {
+    const got = await r.fetch()
+    const p = await got.json()
+    for (const side of p.sides) side.songs[0].title = 'A very long title that goes on '.repeat(5)
+    await r.fulfill({ response: got, json: p })
+  })
+  await page.reload()
   await page.getByLabel('What would you call this?').first().fill('Night Bus')
   await page.getByRole('button', { name: /^No word yet/ }).click()
+  await expect(page.getByLabel('What would you call this?').nth(1)).toHaveValue(/^Like A very long title.*…$/)
   await page.getByRole('button', { name: /^Make both genres inside/ }).click()
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Night Bus' })).toBeVisible()
@@ -2240,6 +2254,31 @@ test('genre games: two things in here, sorted by keys, named and taken back', as
   const names = (await (await page.request.get('/api/genres')).json()).nodes.map((n: { name: string }) => n.name)
   expect(names).not.toContain('Night Bus')
   await undoSplit(page)
+})
+
+test('genre games: collect a feeling without a word, and make it a genre', async ({ page }) => {
+  await page.goto('/#/games')
+  await openVibe(page)
+  const at = page.getByRole('progressbar', { name: 'Rounds' })
+  await page.getByRole('button', { name: /^Same feeling/ }).first().click()
+  await page.getByRole('button', { name: /^Take 1, next six/ }).click()
+  await expect(at).toHaveAttribute('aria-valuenow', '1')
+  await page.keyboard.press('z')
+  await expect(at).toHaveAttribute('aria-valuenow', '0')
+  await page.keyboard.press('Shift+Digit1')
+  await page.keyboard.press('Shift+Digit3')
+  await page.getByRole('button', { name: /^Take 2, next six/ }).click()
+  await expect(at).toHaveAttribute('aria-valuenow', '1')
+  await page.getByRole('button', { name: /^None of these/ }).click()
+  await expect(at).toHaveAttribute('aria-valuenow', '2')
+  await page.getByRole('button', { name: 'That’s enough' }).click()
+  await expect(page.getByRole('heading', { name: '3 songs with this feeling' })).toBeVisible()
+  await expect(page.getByText('The song you started from, and 2 of the 12 you heard')).toBeVisible()
+  await page.getByLabel('Has it a word now?').fill('Night Bus')
+  await page.getByRole('button', { name: 'Make a genre of 3' }).click()
+  await expect(page.getByRole('link', { name: 'Night Bus' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
 })
 
 test('genre games: drag a song to where it lives', async ({ page }) => {

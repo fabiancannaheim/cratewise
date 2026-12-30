@@ -5,7 +5,7 @@
   import { api, errorText } from '../../lib/api'
   import { genreChange, genreState } from '../../lib/genres.svelte'
   import { player } from '../../lib/player.svelte'
-  import { titleOf, type Game, type Moved, type Song, type SplitReport } from '../../lib/games'
+  import { LONGEST_NAME, likeName, titleOf, type Game, type Moved, type Song, type SplitReport } from '../../lib/games'
   import Loading from '../Loading.svelte'
   import PlayCover from '../PlayCover.svelte'
 
@@ -33,7 +33,7 @@
     heard: ['There are two things in here, and Cratewise hears them too', `It would have sorted ${report?.right} of your ${report?.answers} songs the same way. So it can suggest where others belong.`],
     unheard: ['You hear a border that Cratewise doesn’t', `It would have sorted only ${report?.right} of your ${report?.answers} songs the same way. So it suggests nothing more; what you sorted counts.`],
   })
-  const like = (n: number) => `Like ${report?.sides[n].songs[0]?.title ?? ''}`.slice(0, 100)
+  const like = (n: number) => likeName(report?.sides[n].songs[0]?.title ?? '')
   const named = $derived(names.map((n) => n.trim()))
   const short = (n: string) => (n.length > 28 ? `${n.slice(0, 27).trimEnd()}…` : n)
   const fresh = $derived(named.filter(Boolean).length)
@@ -69,7 +69,7 @@
     <div class="sides">
       {#each report.sides as s, n (n)}
         <section aria-label={like(n)} style:--c="var(--series-{n + 1})">
-          <label>What would you call this? <input type="text" maxlength="100" placeholder="No name: stays just {game.name}" bind:value={names[n]} /></label>
+          <label>What would you call this? <input type="text" maxlength={LONGEST_NAME} placeholder="No name: stays just {game.name}" bind:value={names[n]} /></label>
           <button class={['suggest', { taken: named[n] }]} onclick={() => (names[n] = like(n))}><span class="muted">No word yet? Use</span> {like(n)}</button>
           <h2>You put here <span class="num muted">{s.songs.length}</span></h2>
           <ul>{#each s.songs as x (x.id)}<li>{@render song(x)}</li>{/each}</ul>

@@ -30,14 +30,15 @@ def _errors() -> Iterator[None]:
 
 class Begin(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["odd", "home", "check", "split"]
+    kind: Literal["odd", "home", "check", "split", "vibe"]
     genre_id: int | None = None
-    song_id: int | None = None  # home: only this song, which is wrong in that genre
+    song_id: int | None = None  # home: only this, wrong in that genre; vibe: the start
 
 
 class Said(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    what: Literal["odd", "all", "home", "none", "unsure", "pair", "side", "both"]
+    what: Literal["odd", "all", "home", "none", "unsure", "pair", "side", "both", "some"]
+    songs: list[int] = Field(default_factory=list, max_length=6)
     pair: int | None = None
     side: int | None = None
     song: int | None = None
@@ -57,6 +58,13 @@ class Decision(BaseModel):
 class Side(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, max_length=100)  # empty: no new genre
+    songs: list[int] = Field(max_length=100)
+
+
+class Collected(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, max_length=100)
+    parent_id: int | None = None
     songs: list[int] = Field(max_length=100)
 
 
@@ -120,3 +128,11 @@ def split(game: int, body: Split, conn: Conn) -> dict[str, Any]:
     """Two things in one genre: new genres inside it. `step` as in settle."""
     with _errors():
         return {"step": games.settle_split(conn, game, [x.model_dump() for x in body.sides])}
+
+
+@router.post("/{game}/collect")
+def collect(game: int, body: Collected, conn: Conn) -> dict[str, Any]:
+    """Collect the vibe: the songs become a genre. `step` as in settle."""
+    with _errors():
+        step = games.settle_vibe(conn, game, body.name, body.parent_id, body.songs)
+        return {"step": step}

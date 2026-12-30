@@ -105,6 +105,8 @@ export const PAGES = {
   gamepair: { hash: 'games', ready: (page) => openSplit(page) },
   gamesort: { hash: 'games', ready: async (page) => { await openSplit(page); await page.keyboard.press('Enter'); await page.getByRole('heading', { name: 'Which one is it more like?' }).waitFor(); await undoSplit(page) } },
   gamesplit: { hash: 'games', ready: async (page) => { await openSplit(page); await sortSplit(page); await undoSplit(page) } },
+  gamevibe: { hash: 'games', ready: async (page) => { await openVibe(page); await page.keyboard.press('Shift+Digit2') } },
+  gamevibeend: { hash: 'games', ready: async (page) => { await openVibe(page); await page.keyboard.press('Shift+Digit1'); await page.keyboard.press('Enter'); await page.getByRole('button', { name: 'That’s enough' }).click(); await page.getByLabel('Has it a word now?').waitFor() } },
   views: { hash: 'views', ready: (page) => page.getByRole('heading', { name: /^Are these both/ }).waitFor() },
   yardstick: { hash: 'yardstick', ready: async (page) => { const start = page.getByRole('button', { name: 'Start listening' }); await start.or(page.getByLabel('Genre', { exact: true })).first().waitFor(); if (await start.isVisible()) await start.click(); await page.getByLabel('Genre', { exact: true }).waitFor() } },
   ear: { hash: 'ear?for=peak' },
@@ -472,6 +474,14 @@ export async function openSplit(page) {
     location.hash = `#/games?id=${game.id}`
   })
   await page.getByRole('heading', { name: 'Do these two differ in the way you mean?' }).waitFor()
+}
+
+/** "Collect the vibe" from the first song of a list that can be asked about.
+ * @param {Page} page */
+export async function openVibe(page) {
+  await page.getByRole('button', { name: 'Choose a song' }).click()
+  await page.getByRole('list', { name: 'Songs' }).getByRole('button', { name: /^(?!Listen|Pause)/ }).first().click()
+  await page.getByRole('heading', { name: 'Which of these have the same feeling?' }).waitFor()
 }
 
 /** Every other song to the other side.
