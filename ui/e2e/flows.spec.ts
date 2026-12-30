@@ -1627,6 +1627,12 @@ test('new genre maps to try: switch, go into a genre, pull a song and take it ba
     await page.getByRole('button', { name: style, exact: true }).click()
     await expect(map).toBeVisible()
   }
+  // Close up, songs turn into their covers.
+  const cover = page.waitForRequest(/artwork\?size=128/)
+  const box = (await map.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -180)
+  await cover
   await page.getByRole('button', { name: 'Hold it still' }).click()
   // The list beside it does the same for the keyboard.
   await page.getByRole('navigation', { name: 'Top-level genres' }).getByRole('button', { name: /^Electronic/ }).press('Enter')

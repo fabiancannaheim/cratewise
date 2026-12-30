@@ -181,3 +181,13 @@ Artist and label together (both weighed against how much they release). The styl
 - **Counting:** the shares of a song add up to one song. 70 % Deep House and 30 % Tech House count once in House.
 - **Neighbours by shared songs:** genres with many songs between them lie side by side and grow a bridge. Genres in different families get a thread; the song stays with its main genre.
 - A genre with two parents works the same way: it lies in the main one, with a thread to the other.
+
+## 8. Priorities changed (2026-12-30)
+
+- **G10 to G12 are on hold** at the user's wish ("this has not a high priority"). The half-built collecting and ranking of new
+  releases is on the branch `feat/new-releases`: no page, no tests, not merged.
+- **First: genre magic has to be a joy from A to Z.** The user asked who defines the hierarchy and its top level, and can't see
+  the whole way. They are right: the first tree is a fixed list of 68 genres (`core/genre_seed.py`) and nobody is asked about it.
+  In the test copy (2,162 songs) 34 of them are used, 478 songs are only "Electronic" and 332 have no genre.
+- **Proposed, not decided:** collect names automatically, then a short start in which the user makes the top level from their
+  own songs, then the games on the messiest places, then only new songs. Waits for the user's yes.

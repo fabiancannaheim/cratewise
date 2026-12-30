@@ -7,12 +7,14 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { api, errorText } from '../../lib/api'
   import { genreChange, type GenreTree } from '../../lib/genres.svelte'
-  import { look as see, onScreen, Painter, type Eye, type Look, type View } from '../../lib/genrespace/gl'
+  import { afloat, COVER, Covers, depth } from '../../lib/genrespace/covers'
+  import { look as see, onScreen, Painter, type Eye, type Look, type Rgb, type View } from '../../lib/genrespace/gl'
   import { lay, LOOSE, type Ball, type Bridge, type Map3, type Song } from '../../lib/genrespace/layout'
   import { player } from '../../lib/player.svelte'
   import { forget, paint } from '../../lib/space/paint'
   import { Pace } from '../../lib/space/pace'
   import { ui } from '../../lib/ui.svelte'
+  import Artwork from '../Artwork.svelte'
   import Loading from '../Loading.svelte'
   import ChartTip from './ChartTip.svelte'
 
@@ -36,12 +38,14 @@
   let W = $state(0)
   let H = $state(0)
   let canvas = $state<HTMLCanvasElement>()
+  let sheet = $state<HTMLCanvasElement>()
   let still = $state(false)
   const quiet = $derived(still || prefersReducedMotion.current)
-  let tip = $state<{ x: number; y: number; name: string; text: string } | null>(null)
+  let tip = $state<{ x: number; y: number; name: string; text: string; song?: Song } | null>(null)
   type Label = { id: number; name: string; songs: number; x: number; y: number; big: number; dim: number }
   let labels = $state.raw<Label[]>([])
-  let rings = $state.raw<({ x: number; y: number } | null)[]>([])
+  let rings = $state.raw<({ x: number; y: number; r: number } | null)[]>([])
+  const covers = new Covers(() => (dirty = true))
 
   async function load() {
     error = null
@@ -73,6 +77,13 @@
   const at = (m: number) => { const x = Math.min(1, Math.max(0, m)); return x * x * (3 - 2 * x) }
   const hueOf = (g: number) => (g === LOOSE ? paint('var(--series-other)') : paint(colour(Math.abs(g))))
 
+  /** Between two genres, a song has something of both colours. */
+  function songHue(s: Song): Rgb {
+    const c = hueOf(s.genres[0] ?? LOOSE)
+    const d = s.genres[1] ? hueOf(s.genres[1]) : c
+    const k = s.genres[1] ? s.shares[0] / (s.shares[0] + s.shares[1]) : 1
+    return [c[0] * k + d[0] * (1 - k), c[1] * k + d[1] * (1 - k), c[2] * k + d[2] * (1 - k)]
+  }
   function upload(m: Map3, list: Song[]) {
     if (!painter) return
     const balls = [...m.balls.values()].filter((b) => b.id >= 0).sort((a, b) => a.depth - b.depth)
@@ -89,10 +100,7 @@
     const [p, hue, kind] = [new Float32Array(n * 3), new Float32Array(n * 4), new Float32Array(n * 2)]
     list.forEach((s, i) => {
       p.set(wasAt.get(s.id) ?? m.at.subarray(i * 3, i * 3 + 3), i * 3)
-      const c = hueOf(s.genres[0] ?? LOOSE)
-      const d = s.genres[1] ? hueOf(s.genres[1]) : c
-      const k = s.genres[1] ? s.shares[0] / (s.shares[0] + s.shares[1]) : 1
-      hue.set([c[0] * k + d[0] * (1 - k), c[1] * k + d[1] * (1 - k), c[2] * k + d[2] * (1 - k), 1], i * 4)
+      hue.set([...songHue(s), 1], i * 4)
       kind.set([s.energy ?? 0.4, s.own ? 1 : 0], i * 2)
     })
     painter.songs(p, m.at, hue, kind)
@@ -213,7 +221,11 @@
       const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)]
       if (canvas!.width !== w || canvas!.height !== h) [canvas!.width, canvas!.height] = [w, h]
       painter.draw({ look, view, dpr, time: clock / 1000, light: ui.light, bg: paint(ui.light ? 'var(--bg)' : 'var(--sky-2)'), ink: paint('var(--muted)'), morph: prefersReducedMotion.current ? 1 : (now - morph.from) / morph.ms >= 1 || morph.from < 0 ? 1 : at((now - morph.from) / morph.ms), rise: prefersReducedMotion.current ? 1 : at((now - born) / 1500), mine: mine ? 1 : 0, wide: Math.max(8.4, map.size * 0.16) }, w, h)
-      name()
+      const ctx = sheet!.getContext('2d')!
+      if (sheet!.width !== w || sheet!.height !== h) [sheet!.width, sheet!.height] = [w, h]
+      const flying = Math.min(morph.from < 0 ? 1 : (now - morph.from) / morph.ms, (now - born) / 1500)
+      covers.draw(ctx, { songs: songs!, at: map.at, view, time: clock / 1000, there: prefersReducedMotion.current ? 1 : Math.max(0, Math.min(1, flying * 5 - 4)), pale: mine, skip: taking, top: hot?.song ?? -1, hue: songHue, dpr })
+      name(clock / 1000)
       if (moving) dirty = true
     }
     frame = requestAnimationFrame(step)
@@ -225,7 +237,9 @@
   })
 
   // ---- names: the big ones first, none over another
-  function name() {
+  /** How big a song is on the screen: a light, or close up its cover. */
+  const wide = (far: number) => { const r = (COVER * view!.scale) / far; return r > 9 ? r : Math.min(13, r * 0.7) }
+  function name(time: number) {
     if (!view || !map) return
     const top = focus === null ? 0 : (map.balls.get(focus)?.depth ?? 0) + 1
     const taken: [number, number, number, number][] = []
@@ -252,8 +266,8 @@
     labels = out
     // A ring around the song that plays, and around the one under the hand.
     const on = [player.track ? songs!.findIndex((s) => s.id === player.track!.id) : -1, taking < 0 ? (hot?.song ?? -1) : -1]
-    rings = on.map((i) => (i < 0 ? null : onScreen(view!, map!.at, i * 3))).map((p) => (p && p[2] > 0 ? { x: p[0], y: p[1] } : null))
-    if (taking >= 0 && held) rings = [...rings, { x: held.x, y: held.y }]
+    rings = on.map((i) => (i < 0 ? null : afloat(view!, map!.at, i, time))).map((p) => (p && p[2] > 0 ? { x: p[0], y: p[1], r: wide(p[2]) } : null))
+    if (taking >= 0 && held) rings = [...rings, { x: held.x, y: held.y, r: 8 }]
   }
 
   // ---- the hand
@@ -266,8 +280,11 @@
     for (let i = 0; i < songs.length && !places; i++) {
       const p = onScreen(view, map.at, i * 3)
       const d = Math.hypot(p[0] - x, p[1] - y)
-      const size = Math.min(13, (0.3 * view.scale) / p[2])
-      if (p[2] > 0 && size > 1.6 && d < Math.min(near, size + 5)) [best, near] = [i, d]
+      if (p[2] <= 0) continue
+      const size = wide(p[2])
+      // Of covers that overlap, the one in front.
+      const [reach, rank] = size > 9 ? [size, depth(p[2]) / 1e9] : [Math.min(11, size + 5), d]
+      if (size > 1.6 && d < reach && rank <= near) [best, near] = [i, rank]
     }
     if (best >= 0) return { song: best }
     let ball: Ball | undefined
@@ -332,7 +349,7 @@
     hot = under(x, y)
     if (hot?.song !== undefined) {
       const s = songs![hot.song]
-      tip = { x, y: y - 14, name: s.title, text: `${s.artist || 'Unknown artist'} · ${shareWords(s)}` }
+      tip = { x, y: y - 14, name: s.title, text: `${s.artist || 'Unknown artist'} · ${shareWords(s)}`, song: s }
     } else if (hot?.way) tip = { x, y: y - 14, name: count(hot.way.songs), text: `between ${nameOf(hot.way.a)} and ${nameOf(hot.way.b)}` }
     else if (hot?.ball !== undefined && hot.ball !== focus) tip = { x, y: y - 14, name: nameOf(hot.ball), text: count(map!.balls.get(hot.ball)!.songs) }
     else tip = null
@@ -418,11 +435,12 @@
       role="img" aria-label="Map of your genres: {map ? `${map.bridges.length} pairs of genres share songs` : 'loading'}. The list beside it leads into every genre."
       onpointerdown={(e) => { canvas!.setPointerCapture(e.pointerId); const [x, y] = spot(e); held = { x, y, moved: false, pan: e.shiftKey || e.button === 2, song: e.button === 0 && !e.shiftKey ? (under(x, y)?.song ?? -1) : -1 } }}
       onpointermove={move} onpointerup={up} onpointercancel={back} onpointerleave={() => { if (!held) hot = tip = null }} oncontextmenu={(e) => e.preventDefault()}></canvas>
+    <canvas class="sheet" bind:this={sheet} aria-hidden="true"></canvas>
     <div class="names" aria-hidden="true">
       {#each labels as l (l.id)}<span class={['n', `b${l.big}`]} style:transform="translate({l.x}px, {l.y}px) translate(-50%, -50%)" style:opacity={l.dim}>{l.name}</span>{/each}
-      {#each rings as r, i (i)}{#if r}<i class={{ ring: true, on: i === 0 }} style:transform="translate({r.x}px, {r.y}px) translate(-50%, -50%)"></i>{/if}{/each}
+      {#each rings as r, i (i)}{#if r}<i class={{ ring: true, on: i === 0 }} style:transform="translate({r.x}px, {r.y}px) translate(-50%, -50%)" style:width="{r.r * 2 + 6}px" style:height="{r.r * 2 + 6}px"></i>{/if}{/each}
     </div>
-    {#if tip}<ChartTip x={tip.x} y={tip.y} width={W}><b>{tip.name}</b> {tip.text}</ChartTip>{/if}
+    {#if tip}<ChartTip x={tip.x} y={tip.y} width={W}>{#if tip.song}<span class="with"><Artwork trackId={tip.song.art ? tip.song.id : null} seed={tip.song.artist} size={56} /><span><b>{tip.name}</b><br />{tip.text}</span></span>{:else}<b>{tip.name}</b> {tip.text}{/if}</ChartTip>{/if}
     <button class="icon still" aria-label={still ? 'Let it move' : 'Hold it still'} title={still ? 'Let it move' : 'Hold it still'} onclick={() => (still = !still)}>{#if still}<Play size={16} />{:else}<Pause size={16} />{/if}</button>
   {/if}
 </div>
@@ -443,6 +461,16 @@
   }
   canvas.hand {
     cursor: pointer;
+  }
+  .sheet {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .with {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
   }
   .names {
     position: absolute;
@@ -467,8 +495,6 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 22px;
-    height: 22px;
     border: 2px solid var(--text);
     border-radius: var(--r-full);
   }
