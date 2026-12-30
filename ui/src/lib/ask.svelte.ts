@@ -7,6 +7,8 @@ export type Question = {
   action: string
   danger?: boolean
   /** Ask for a line of text (the answer is that text). */
+  /** Something to tick beside it. Ticked, the answer is 'option' instead of 'yes'. */
+  option?: { label: string; on: boolean }
   input?: { label: string; placeholder?: string; value?: string }
 }
 

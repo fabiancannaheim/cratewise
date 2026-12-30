@@ -249,3 +249,61 @@ def test_no_order_for_imported_playlists(client: TestClient, conn: sqlite3.Conne
     pid = playlists.import_csv(conn, "Theirs", "Track Name,Artist Name(s)\nAlpha,Nora\n")
     r = client.post(f"/api/playlists/{pid}/suggest-order", json={})
     assert r.status_code == 400 and "Make your own copy" in r.json()["detail"]
+
+
+def spotify_list(conn: sqlite3.Connection, number: str, titles: list[str]) -> int:
+    items = [
+        ItemInfo(external_id=f"{number}{n}", artists=["Nora"], title=t, mix=None,
+                 album=None, isrc=None, duration_s=300.0 - n, url=None, added_at=None)
+        for n, t in enumerate(titles)
+    ]  # fmt: skip
+    info = PlaylistInfo(
+        source_id=number, name=f"List {number}", owner="x", description=None, url=None,
+        image_url=None, snapshot_id="1", track_count=len(items),
+    )  # fmt: skip
+    return playlists.save_playlist(conn, "spotify", info, items)
+
+
+def test_leaving_spotify_keeps_only_what_is_mine(
+    conn: sqlite3.Connection, ids: list[int], client: TestClient
+) -> None:
+    """D-129: what came from Spotify goes; my files in it can become my own playlists."""
+    spotify_list(conn, "a", ["Alpha", "Beta", "Nothing I have"])
+    spotify_list(conn, "b", ["Nothing either"])
+    spotify_list(conn, "c", ["Beta"])
+    mine = own_playlists.create(conn, "Mine", [ids[2], ids[1]])  # has all of c already
+    conn.execute(
+        "INSERT INTO playlist_decisions (item_key, track_id, verdict, decided_at)"
+        " VALUES ('sp:a0', ?, 'same', '2026')",
+        (ids[0],),
+    )
+    conn.commit()
+
+    gone = client.post("/api/spotify/disconnect", json={"keep": True}).json()
+    assert (gone["deleted"], gone["made"]) == (3, 1)
+    left = playlists.list_playlists(conn)
+    assert [(p["source"], p["name"], p["track_count"]) for p in left] == [
+        ("own", "List a", 2), ("own", "Mine", 2),
+    ]  # fmt: skip
+    # Nothing of Spotify's stays in the copy, and my answers stay.
+    rows = conn.execute("SELECT external_id, url, track_id FROM playlist_items").fetchall()
+    assert {r[0] for r in rows} == {None} and {r[1] for r in rows} == {None}
+    assert conn.execute("SELECT COUNT(*) FROM playlist_decisions").fetchone()[0] == 1
+    assert [i["track_id"] for i in playlist_match._items(conn, mine)] == [ids[2], ids[1]]
+
+
+def test_leaving_spotify_without_copies_or_during_an_import(
+    conn: sqlite3.Connection, ids: list[int], client: TestClient
+) -> None:
+    spotify_list(conn, "a", ["Alpha"])
+    conn.execute(
+        "INSERT INTO jobs (kind, status, params, created_at)"
+        " VALUES ('spotify_import', 'running', '{}', '2026')"
+    )
+    conn.commit()
+    assert client.post("/api/spotify/disconnect", json={"keep": False}).status_code == 400
+    assert len(playlists.list_playlists(conn)) == 1  # nothing half done
+    conn.execute("DELETE FROM jobs")
+    conn.commit()
+    gone = client.post("/api/spotify/disconnect", json={"keep": False}).json()
+    assert (gone["deleted"], gone["made"]) == (1, 0) and playlists.list_playlists(conn) == []

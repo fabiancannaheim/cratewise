@@ -323,7 +323,7 @@
 {#snippet imports()}
   <section>
     <h2>From Spotify</h2>
-      <SpotifyConnect onchange={onStatus} />
+      <SpotifyConnect onchange={onStatus} onleft={loadImported} />
       {#if status?.connected}
         <div class="toolbar">
           <input type="search" placeholder="Find a playlist…" aria-label="Find a playlist on Spotify" bind:value={filter} />

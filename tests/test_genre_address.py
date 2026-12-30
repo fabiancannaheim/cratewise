@@ -108,11 +108,21 @@ def test_in_the_answers_file(conn: sqlite3.Connection) -> None:  # noqa: F811
 def test_api(client: tuple[TestClient, int]) -> None:  # noqa: F811
     web, _ = client
     nodes = {n["name"]: n["id"] for n in web.get("/api/genres").json()["nodes"]}
-    made = web.post("/api/genres", json={"name": "Morning Fog", "parents": [nodes["House"]]}, headers=WRITE)
+    made = web.post(
+        "/api/genres", json={"name": "Morning Fog", "parents": [nodes["House"]]}, headers=WRITE
+    )
     fog = made.json()["id"]
     url = f"/api/genres/{fog}/address"
-    assert web.put(url, json={"kind": "kind_of", "names": ["Nonsense"]}, headers=WRITE).status_code == 400
-    assert web.put(url, json={"kind": "kind_of", "names": ["House"]}, headers=WRITE).status_code == 200
+    assert (
+        web.put(url, json={"kind": "kind_of", "names": ["Nonsense"]}, headers=WRITE).status_code
+        == 400
+    )
+    assert (
+        web.put(url, json={"kind": "kind_of", "names": ["House"]}, headers=WRITE).status_code == 200
+    )
     assert web.get(f"/api/genres/{fog}").json()["address"]["names"] == ["House"]
     assert web.delete(url, headers=WRITE).status_code == 200
-    assert web.put("/api/genres/99999/address", json={"kind": "mine"}, headers=WRITE).status_code == 404
+    assert (
+        web.put("/api/genres/99999/address", json={"kind": "mine"}, headers=WRITE).status_code
+        == 404
+    )

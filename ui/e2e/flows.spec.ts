@@ -2321,3 +2321,34 @@ test('two layers: my own genre, where the world finds it, and where we part ways
   }
   expect((await get<{ flows: { mine: { name: string } }[] }>('/api/genres-compare')).flows.some((f) => f.mine.name === 'Morning Fog')).toBe(false)
 })
+
+test('leaving Spotify: what goes is said first, and my own playlists can stay', async ({ page }) => {
+  // No real Spotify here: the page is told it is connected, and what it asks for is caught.
+  let connected = true
+  const sent: unknown[] = []
+  await page.route('**/api/spotify/status', (r) => r.fulfill({ json: { connected, client_id: 'x'.repeat(32), user: 'Test', needs_reconnect: false, redirect_uri: 'http://127.0.0.1/' } }))
+  await page.route('**/api/spotify/playlists', (r) => r.fulfill({ json: { items: [] } }))
+  await page.route('**/api/playlists', async (r) => {
+    const own = await (await r.fetch()).json()
+    await r.fulfill({ json: [...own, ...(connected ? [{ ...own[0], id: 9001, source: 'spotify', source_id: 'a', name: 'Friday' }] : [])] })
+  })
+  await page.route('**/api/spotify/disconnect', (r) => {
+    sent.push(r.request().postDataJSON())
+    connected = false
+    return r.fulfill({ json: { removed: true, deleted: 1, made: 1 } })
+  })
+  await page.goto('/#/settings')
+  const leave = page.getByRole('button', { name: 'Disconnect', exact: true })
+  await leave.first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('The playlist you imported from Spotify is deleted from Cratewise too')
+  const keep = dialog.getByRole('checkbox', { name: 'First make my own playlists of the songs I have' })
+  await expect(keep).toBeChecked()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  expect(sent).toEqual([])
+  await leave.first().click()
+  await dialog.getByRole('button', { name: 'Disconnect' }).click()
+  await expect(page.getByText('One playlist is now your own.')).toBeVisible()
+  expect(sent).toEqual([{ keep: true }])
+  await expect(page.getByRole('button', { name: 'Connect Spotify' })).toBeVisible()
+})

@@ -1906,3 +1906,11 @@ Context: the user wants a tree of their own that others still understand, and as
 - **A public address for own genres** (`genre_addresses`, migration 0045): the same as, a kind of, a mix of two, or only mine. A genre with a public name is its own address. For the others it is suggested from what the world calls their songs (at least 5 songs; 60 % in one genre, or 30 % in each of two), else from the tree above. Only a click makes it so. The limits are chosen, not measured.
 - A public name is one from the tree Cratewise comes with or from Wikidata. A song's own genre is never turned into its address by itself.
 - Addresses are in the answers file and in Undo. Sharing and shops will use them when those steps are built; so far nothing goes out with them.
+
+## D-129: Disconnecting from Spotify also deletes what was imported (2026-12-30)
+Context: QUESTIONS 28. The user agreed, "at least if that is what spotify requires us to do". Read on 2026-12-30: [terms](https://developer.spotify.com/terms) of 8 December 2026 with paragraph 5.3 of the appendix, and the [policy](https://developer.spotify.com/policy) valid from 7 January 2027.
+- **It is required:** personal data goes within five days after disconnecting, and Spotify's content, which names playlists, may not be kept for good. There is no exception for data that stays on the user's own computer. The rest of the appendix (from paragraph 6) could only be read as a summary.
+- **Said first, with a way to keep one's own:** the question names how many playlists go and offers, ticked, to make own playlists of the files the user has. Those hold only the library's own data, nothing of Spotify's. None is made where an own playlist already has all the files.
+- Kept: answers about which file is which song (they are the user's), own playlists, files. Not while an import runs.
+- **Daily copies** of the database still hold the playlists until five newer ones replace them.
+- Not handled: access taken away on Spotify's website. Cratewise only notices at the next refresh; the button does the rest.

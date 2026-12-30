@@ -126,10 +126,20 @@ def spotify_callback(
     return _back(request, connected=user.user_name or user.user_id or "yes")
 
 
+class Leave(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    keep: bool = True
+
+
 @router.post("/spotify/disconnect")
-def spotify_disconnect(paths: Paths) -> dict[str, bool]:
-    """Forget the login (on Spotify's side, access can be removed under Account → Apps)."""
-    return {"removed": spotify.delete_token(paths.data_dir)}
+def spotify_disconnect(
+    paths: Paths, conn: Conn, body: Annotated[Leave | None, Body()] = None
+) -> dict[str, Any]:
+    """Forget the login and what was imported, as Spotify requires (D-129). On Spotify's side,
+    access can be removed under Account → Apps."""
+    with _friendly():
+        gone = own_playlists.leave_spotify(conn, body is None or body.keep)
+    return {"removed": spotify.delete_token(paths.data_dir), **gone}
 
 
 @router.get("/spotify/playlists")

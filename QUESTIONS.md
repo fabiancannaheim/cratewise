@@ -170,7 +170,7 @@ Measured against the yardstick (190 songs with an answer in the tree). 71 of the
 
 ## 28. Imported Spotify playlists: how long are they kept?
 
-**Answered (2026-12-30): b)**, "at least if that is what spotify requires us to do". Next: read the appendix on data protection, then build it.
+**Answered (2026-12-30): b)**, "at least if that is what spotify requires us to do". The terms do require it. Built, D-129.
 
 Spotify's rules were read again on 2026-12-30 ([policy](https://developer.spotify.com/policy), the version valid from 7 January 2027; [terms](https://developer.spotify.com/terms), 8 December 2026; the terms only up to section VIII, the appendix on data protection not yet).
 
