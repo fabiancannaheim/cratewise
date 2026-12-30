@@ -12,6 +12,7 @@ export const PAGES = {
     ready: (page) => page.getByRole('button', { name: 'Sounds alike' }).click(),
   },
   alike: { hash: 'library?like=3&sort=like' },
+  judge: { hash: 'judge', ready: (page) => page.getByRole('region', { name: 'What helps most right now' }).waitFor() },
   info: { hash: 'info' },
   soundmodels: { hash: 'info', ready: (page) => page.getByRole('listitem').filter({ hasText: 'How it sounds' }).getByRole('button', { name: 'Details' }).click() },
   discogs: { hash: 'info', ready: (page) => page.getByRole('listitem').filter({ hasText: 'Discogs' }).first().getByRole('button', { name: 'Details' }).click() },

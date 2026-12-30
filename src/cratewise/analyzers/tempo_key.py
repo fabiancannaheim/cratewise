@@ -25,6 +25,9 @@ computed afterwards relative to the whole library (core/energy.py).
 
 from __future__ import annotations
 
+import re
+from typing import Any
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -153,6 +156,39 @@ def estimate_bpm(env: Floats, fps: float) -> tuple[float, float, float]:
     return round(bpm, 2), round(confidence, 3), raw
 
 
+FAST = 150.0
+# How much the kick repeats from beat to beat. Of 54 real songs, those shown at 150 and more had
+# 0.41 at most, house and techno 0.48 and more (one 0.34).
+EVERY_BEAT = 0.45
+_FAST_GENRE = re.compile(
+    r"drum\s*(?:&|and|'?n'?|\+)\s*bass|\bd\s*[&n]\s*b\b|jungle|hard\s*(?:core|style|\s?techno)"
+    r"|gabber|breakcore|frenchcore|speedcore|footwork|juke|schranz|psy",
+    re.IGNORECASE,
+)
+
+
+def slower(bpm: float, kick: Floats, fps: float, genre: str | None, tag: float | None) -> bool:
+    """Is a tempo of 150 or more really one of half of that (D-134)? Hip-hop at 88 has hi-hats twice
+    a beat and looks like 176. A straight song at 176 has a kick on every beat; drum and bass
+    hasn't, so there the names in the file have to say it."""
+    if bpm < FAST or bpm / 2 < BPM_MIN:
+        return False
+    if tag and abs(tag / bpm - 1) <= TAG_BPM_TOLERANCE:
+        return False
+    if tag and abs(2 * tag / bpm - 1) <= TAG_BPM_TOLERANCE:
+        return True
+    if genre and _FAST_GENRE.search(genre):
+        return False
+    ac = autocorrelation(kick)
+    return bool(_sample(ac, np.array([1.0, 3.0]) * 60 * fps / bpm).mean() < EVERY_BEAT)
+
+
+def kick_curve(mag: NDArray[np.float32]) -> Floats:
+    """Where the low end hits, 30 to 150 Hz, a little smoothed."""
+    low = np.sqrt((mag[:, 3:14].astype(np.float64) ** 2).sum(axis=1))
+    return np.convolve(np.maximum(np.diff(low), 0), np.ones(5) / 5, "same")
+
+
 def fold_ratio(a: float, b: float) -> float:
     """a/b folded into [0.75, 1.5) by factors of two (120 vs 60 -> 1.0)."""
     r = a / b
@@ -226,11 +262,16 @@ def excerpt_11k(ctx: AnalysisContext, seconds: float) -> Signal:
 
 class TempoKey(Analyzer):
     name = "tempo_key"
-    version = 4
+    version = 5  # 5: slow songs aren't doubled any more (D-134); see migration 0048
     cost = "expensive"
     requires_audio = True
     depends_on = ("fileinfo",)
     columns = ("bpm", "bpm_confidence", "key", "key_camelot", "key_confidence", "energy")
+
+    @staticmethod
+    def _tag(ctx: AnalysisContext, key: str) -> Any:
+        read = ctx.results.get("tags")  # read in the same run, or before
+        return read.fields.get(key) if read else ctx.track.fields.get(key)
 
     def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
         seconds = float(ctx.options.get("analyze_seconds", 90))
@@ -248,10 +289,14 @@ class TempoKey(Analyzer):
         centroid = (
             float(np.median(weighted[total > 0] / total[total > 0])) if np.any(total > 0) else 0.0
         )
+        kick = kick_curve(mag)
         flux_raw = spectral_flux(mag)
         del mag
         env = onset_envelope(flux_raw, fps)
         bpm, bpm_conf, raw = estimate_bpm(env, fps)
+        tag_bpm, genre = (self._tag(ctx, k) for k in ("tag_bpm", "genre_tag"))
+        if slower(bpm, kick, fps, genre, float(tag_bpm) if tag_bpm else None):
+            bpm = round(bpm / 2, 2)
         tonic, minor, key_conf, top = estimate_key(chroma(x, RATE))
         code = keys.camelot(tonic, minor)
 
@@ -267,7 +312,6 @@ class TempoKey(Analyzer):
                 "brightness_hz": round(centroid, 1),
             },
         }
-        tag_bpm = ctx.track.fields.get("tag_bpm")
         if tag_bpm:
             ratio = fold_ratio(bpm, float(tag_bpm))
             extra["tag_bpm_agrees"] = abs(ratio - 1.0) <= TAG_BPM_TOLERANCE

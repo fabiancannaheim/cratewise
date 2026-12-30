@@ -110,6 +110,9 @@ COURSE = (
     Trait("loudness_range", "Quiet to loud", "even", "wide range", "character:loudness_range"),
     Trait("peak_at", "Loudest moment", "early", "late", "character:peak_at"),
 )
+# These two follow "has vocals" (0.84 and 0.76 in the test library) and little else: they aren't
+# offered as attributes (D-134). What the user teaches Cratewise about them is.
+UNSURE = frozenset({"groovy", "happy"})
 TRAITS = (*FEEL, *SOUND, *GROOVE, *BASS, *TONES, *COURSE)
 KEYS = tuple(t.key for t in TRAITS)
 
@@ -239,5 +242,5 @@ def of_track(conn: sqlite3.Connection, track_id: int) -> list[dict[str, Any]]:
     return [
         {"key": t.key, "name": t.name, "low": t.low, "high": t.high, "rank": row[t.key]}
         for t in TRAITS
-        if row[t.key] is not None
+        if row[t.key] is not None and t.key not in UNSURE
     ]

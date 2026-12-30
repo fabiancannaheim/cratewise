@@ -10,6 +10,7 @@
   import { paneWidth } from './lib/panes.svelte'
   import Player from './components/Player.svelte'
   import Toaster from './components/Toaster.svelte'
+  import Judge from './pages/Judge.svelte'
   import Info from './pages/Info.svelte'
   import Setup from './pages/Setup.svelte'
   import Library from './pages/Library.svelte'
@@ -133,6 +134,8 @@
       <History />
     {:else if route.page === 'cues'}
       <Cues />
+    {:else if route.page === 'judge'}
+      <Judge />
     {:else if route.page === 'bags'}
       <Bags />
     {:else if route.page === 'games'}

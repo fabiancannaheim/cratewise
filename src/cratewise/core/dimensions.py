@@ -99,7 +99,8 @@ def every(conn: sqlite3.Connection) -> list[Dimension]:
         for s in ear.scales(conn)
         if ear.in_use(conn, s.key)
     ]
-    return [*taught, *ALL.values()]
+    # Old links and filters still find what isn't offered any more.
+    return [*taught, *(d for d in ALL.values() if d.key not in traits.UNSURE)]
 
 
 def without(query: TrackQuery, *keys: str) -> TrackQuery:

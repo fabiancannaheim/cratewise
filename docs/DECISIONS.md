@@ -1951,3 +1951,17 @@ Context: the user found it odd that Discogs, the song lookup and the sound model
 - **"Song info"** (`#/info`): Discogs, MusicBrainz/AcoustID, AI search, tempo and key, groove and structure, sound models, each with how far it is and one button, and "What got filled". Settings keeps keys and switches. Old links still work.
 - **The guide** (`#/setup`): music, listening, gaps, playlists, genres. What is done is read from the library, not remembered. Every step can be skipped, the whole guide too ("Start without the guide"). Only someone who began it is reminded of it on the Overview.
 - **Missing is not zero.** Groove, bass and structure are measured on request, and that was said nowhere: in the test library 1,647 of 2,162 songs, nearly all electronic ones, had no values, and the maps showed groove for hip-hop only. Now the maps, Anatomy, the Overview and "Song info" say for how many songs a value is known and offer to measure the others.
+
+## D-134: Slow songs aren't doubled, and "Groovy" and "Happy" aren't offered (2026-12-30)
+Context: the user saw no groove in house and asked how good the attributes are. Looked at on the test library.
+- **Tempo:** for 1,063 of 1,086 songs with a BPM tag (98 %) both agree. The errors sit above 150: all 4 tagged songs that were doubled there say half. Slow songs were doubled because fast tempos were preferred.
+- **Now** 150 or more stays only if the kick comes on every beat, the tag says so, or the genre in the file is a fast one (drum and bass, jungle, hardcore ...). The kick rule was set on 54 real songs: at most 0.41 for the 30 shown at 150 and more, 0.48 or more for 23 of 24 house and techno songs; the limit is 0.45. It was not tried on real drum and bass: there is none in the test library.
+- Migration 0048: only songs at 150 and more are read again, with the next analysis.
+- **"Groovy" and "Happy"** come from an outside model and follow "has vocals" (0.76 and 0.84). They stay as questions under "Teach", where the user's answers replace them. Old links and filters still work.
+- **Not taken:** a groove value from counted hits. It put a song the user calls groovy near the bottom. The next try is judged by the user's own comparisons.
+
+## D-135: "Your ear" is the one place where Cratewise asks (2026-12-30)
+Context: comparing songs and the yardstick lay under Review, the genre games under Genres. The user approved this structure.
+- **Pages show things, one place asks.** `#/judge`, sorted by why one answers: Answer (questions about songs, "Did your view change?"), Shape (genre games, bags), Teach (compare two songs), Test (yardstick). On top the one thing that helps most now: bags, then the songs in only a wide genre, then waiting questions, then "Groovy".
+- Only Answer has a number in the menu: the rest is never owed.
+- Clean up stays apart: those decisions move files. Genres keeps its buttons, they open the same games.

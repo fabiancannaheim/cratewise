@@ -35,7 +35,7 @@
     starting = true
     try {
       await api.post('/api/jobs', { kind: 'ai_facts', params: { track_ids: ids } })
-      toast('The AI is looking. What it finds appears on Review, with its source.')
+      toast('The AI is looking. What it finds appears under Your ear, with its source.')
       onclose()
     } catch (e) {
       error = errorText(e)

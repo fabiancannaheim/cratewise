@@ -172,7 +172,7 @@
 <div class="ear">
   <header>
     <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (scale ? navigate('ear') : window.history.back())}><ArrowLeft size={18} /></button>
-    {#if pair || !scale}<span class="name">Your ear{#if about}: {about.name}{/if}</span>{:else}<h1 class="name">Your ear{#if about}: {about.name}{/if}</h1>{/if}
+    {#if pair || !scale}<span class="name">Teach{#if about}: {about.name}{/if}</span>{:else}<h1 class="name">Teach{#if about}: {about.name}{/if}</h1>{/if}
     {#if asked?.pair}
       <div class="bar" role="progressbar" aria-label="Answers" aria-valuemin={0} aria-valuemax={Math.max(goal, asked.answers)} aria-valuenow={asked.answers}><i style:width="{Math.min(100, (100 * asked.answers) / goal)}%"></i></div>
       <span class="num muted">{left <= 0 ? `${asked.answers} answers` : goal === STEADY ? `${left} more until it’s steady` : `${left} more until the first result`}</span>

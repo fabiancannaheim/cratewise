@@ -20,7 +20,6 @@
   import Proposal from '../components/games/Proposal.svelte'
 
   let places = $state.raw<Place[] | null>(null)
-  let changed = $state(0) // answers that contradict each other (D-119)
   let game = $state.raw<Game | null>(null)
   let error = $state<string | null>(null)
   let busy = $state(false)
@@ -40,8 +39,6 @@
       else {
         game = null
         places = (await api.get<{ places: Place[] }>('/api/games')).places
-        // Takes a moment with many answers, and the games don't wait for it.
-        void api.get<{ questions: unknown[] }>('/api/views').then((r) => (changed = r.questions.length), () => (changed = 0))
       }
     } catch (e) {
       error = errorText(e)
@@ -185,7 +182,7 @@
         <a class="button" href="#/jobs">Go to Activity</a>
       </EmptyState>
     {:else}
-      <h1>Sort by ear</h1>
+      <h1>Shape your genres</h1>
       <div class="panels">
         {#each panels as p (p.kind)}
           <section>
@@ -198,15 +195,13 @@
           </section>
         {/each}
       </div>
-      {#if changed}
-        <section class="changed">
-          <div>
-            <h2>Did your view change?</h2>
-            <p class="muted">Songs that sound alike, but you answered differently, weeks apart. Which answer holds?</p>
-          </div>
-          <a class="button" href={href('views')}>{changed} {changed === 1 ? 'pair' : 'pairs'} to look at</a>
-        </section>
-      {/if}
+      <section class="changed">
+        <div>
+          <h2>Pack your music into bags</h2>
+          <p class="muted">Your top-level genres, all at once: which few record bags would you pack? About ten minutes.</p>
+        </div>
+        <a class="button" href={href('bags')}>Pack</a>
+      </section>
     {/if}
   {:else if !game}
     <Loading />

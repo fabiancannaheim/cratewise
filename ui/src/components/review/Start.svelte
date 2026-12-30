@@ -1,6 +1,7 @@
 <script lang="ts">
   // What is waiting: by kind, how much, and one button to begin. Or all of it as a list.
-  import { Check, Ear, List, Network, Play, Ruler, Undo2, X } from '@lucide/svelte'
+  import { Check, List, Network, Play, Undo2, X } from '@lucide/svelte'
+  import { onMount } from 'svelte'
   import { api, errorText } from '../../lib/api'
   import { date } from '../../lib/format'
   import { jobState } from '../../lib/jobs.svelte'
@@ -21,6 +22,8 @@
   const STEP = 100
 
   let list = $state(false)
+  let changed = $state(0) // answers that contradict each other (D-119); takes a moment, nothing waits for it
+  onMount(() => void api.get<{ questions: unknown[] }>('/api/views').then((r) => (changed = r.questions.length), () => {}))
   let shown = $state(STEP)
   const open = $derived(review.questions)
   const total = $derived(open.reduce((n, q) => n + q.ids.length, 0))
@@ -47,8 +50,6 @@
 
 {#snippet hints()}
   <button class="ghost big" onclick={suggest} disabled={suggesting} title="Compare songs without a real genre with the rest of your library"><Network size={18} /> {suggesting ? 'Comparing…' : 'Suggest genres'}</button>
-  <a class="button ghost big" href={href('ear')} title="Which of two songs is darker, groovier, more peak time? Cratewise learns from it"><Ear size={18} /> Compare songs</a>
-  <a class="button ghost big" href={href('yardstick')} title="Say the genre of 200 songs by ear, so that Cratewise can measure how well it recognises genres"><Ruler size={18} /> Yardstick</a>
 {/snippet}
 
 <div class="start">
@@ -103,6 +104,15 @@
     </ul>
     {#if open.length > shown}<button onclick={() => (shown += STEP)}>Show more ({(open.length - shown).toLocaleString()} left)</button>{/if}
   {/if}
+  {#if changed}
+    <section class="changed">
+      <div>
+        <h2>Did your view change?</h2>
+        <p>Songs that sound alike, but you answered differently, weeks apart. Which answer holds?</p>
+      </div>
+      <a class="button" href={href('views')}>{changed} {changed === 1 ? 'pair' : 'pairs'} to look at</a>
+    </section>
+  {/if}
   <Drafts />
 </div>
 
@@ -133,6 +143,18 @@
     margin: 0;
     color: var(--muted);
   }
+  .changed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-6);
+    margin-top: var(--s-8);
+    padding: var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .changed h2 { margin: 0; font-size: var(--t-4); }
+  .changed p { margin: var(--s-2) 0 0; color: var(--muted); }
   .kinds {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

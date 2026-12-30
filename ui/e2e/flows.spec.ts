@@ -1947,8 +1947,9 @@ test('samples: point at a star to hear it, click to choose it', async ({ page })
 
 test('your ear: answer by key, take one back, a result after enough, and use it', async ({ page }) => {
   test.slow()
-  await page.goto('/#/review')
-  await page.getByRole('link', { name: 'Compare songs' }).click()
+  await page.goto('/#/judge')
+  await expect(page.getByRole('region', { name: 'What helps most right now' }).getByRole('button')).toBeVisible()
+  await page.getByRole('link', { name: 'Teach', exact: true }).first().click()
   await page.getByRole('link', { name: /^Peak time/ }).click()
   await expect(page.getByRole('heading', { name: 'Which one is more peak time?' })).toBeVisible()
   const titles = () => page.locator('.pair b').allTextContents()
@@ -2317,7 +2318,7 @@ test('genre games: a second genre further away moves next to the first', async (
 })
 
 test('did your view change: answer, skip, undo, and the last word is kept', async ({ page }) => {
-  await page.goto('/#/games')
+  await page.goto('/#/review')
   const link = page.getByRole('link', { name: /^\d+ pairs to look at$/ })
   await link.click()
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
