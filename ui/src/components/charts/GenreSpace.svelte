@@ -164,7 +164,7 @@
     const b = id !== null ? map?.balls.get(id) : undefined
     const r = b?.r ?? map?.size ?? 10
     const tan = Math.tan((18 * Math.PI) / 180) * Math.min(1, W / Math.max(1, H))
-    return { at: b ? [...b.at] : [0, 0, 0], far: (r * (look === 'space' ? 0.92 : 1.05)) / (look === 'space' ? Math.sin(Math.atan(tan)) : tan), yaw: look === 'space' && turned ? eye.yaw : 0, pitch: look === 'space' ? (turned ? eye.pitch : 0.14) : 0 }
+    return { at: b ? [...b.at] : [0, 0, 0], far: (r * (look === 'space' ? (b ? 0.92 : 0.76) : 1.05)) / (look === 'space' ? Math.sin(Math.atan(tan)) : tan), yaw: look === 'space' && turned ? eye.yaw : 0, pitch: look === 'space' ? (turned ? eye.pitch : 0.14) : 0 }
   }
   function fly(to: Eye) {
     goal = to

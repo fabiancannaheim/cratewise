@@ -177,6 +177,7 @@
       <div class="bar" role="progressbar" aria-label="Answers" aria-valuemin={0} aria-valuemax={Math.max(goal, asked.answers)} aria-valuenow={asked.answers}><i style:width="{Math.min(100, (100 * asked.answers) / goal)}%"></i></div>
       <span class="num muted">{left <= 0 ? `${asked.answers} answers` : goal === STEADY ? `${left} more until it’s steady` : `${left} more until the first result`}</span>
     {/if}
+    <a class="keep" href={href('settings', { to: 'answers' })}>Save my answers…</a>
   </header>
 
   {#if !scale}
@@ -264,6 +265,10 @@
 </div>
 
 <style>
+  .keep {
+    margin-left: auto;
+    white-space: nowrap;
+  }
   .ear {
     height: 100%;
     overflow-y: auto;

@@ -2012,3 +2012,9 @@ Context: step G6, for "something is off, but no idea what".
 Context: PROGRESS listed "the games' answers in the export" as open. The real library starts with an empty database and gets the answers from that file.
 - **Everything a game decided is in it already**, because games write ordinary answers: yes, no, place between two genres, new genres with their place in the tree (`tests/test_games_travel.py`).
 - **Left out: the single clicks** (rounds, "can't tell", undecided games). Nothing in Cratewise reads them after a game is decided, and they hang on songs of one library. They stay in that library's database. If learning from them is ever wanted, they can be added as a new optional part of the file.
+
+## D-143: "Space" lies side by side (2026-12-30)
+Context: the design critic found that Space hides songs behind others (D-130).
+- Genres are packed next to each other as in the flat maps; depth only moves some forward and some back. The picture sways gently instead of turning all the way, because every full turn puts genres behind each other. Turning by hand still goes all the way.
+- Beside the maps, what is inside a genre comes before its charts; it used to start below the picture.
+- "Teach" links to the page that saves the answers as a file: the user looked for it there.

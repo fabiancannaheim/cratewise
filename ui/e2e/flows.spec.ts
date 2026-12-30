@@ -2135,7 +2135,8 @@ test('protect my files: nothing can be moved, and the pages say why', async ({ p
 })
 
 test('your answers: save them as a file and take the file in again', async ({ page }) => {
-  await page.goto('/#/settings?to=answers')
+  await page.goto('/#/ear')
+  await page.getByRole('link', { name: 'Save my answers…' }).click()
   await expect(page.getByRole('heading', { name: 'Your answers' })).toBeVisible()
   const saving = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save as a file' }).click()
