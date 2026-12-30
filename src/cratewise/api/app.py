@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,6 +15,7 @@ from cratewise import __version__
 from cratewise.api.routes import (
     answers,
     assistants,
+    backups,
     cleanup,
     cues,
     ear,
@@ -42,13 +42,9 @@ from cratewise.api.routes import (
 )
 from cratewise.api.routes import genres as genre_routes
 from cratewise.api.routes import labels as label_routes
-from cratewise.config import AppPaths, library_id, load_config
-from cratewise.core import backup, genres, labels, share_folder, traits
-from cratewise.core.cues import prepare_ahead
-from cratewise.core.instance import AlreadyRunning
-from cratewise.core.jobs import JobRunner
+from cratewise.api.work import Work
+from cratewise.config import AppPaths, library_id
 from cratewise.core.protection import ProtectedError
-from cratewise.db import open_database
 
 # Built UI (ui/dist) is copied here by the build; absent in a fresh dev checkout.
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -111,49 +107,16 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        conn = open_database(app_paths.db_file)  # create / migrate before serving
-        try:
-            genres.ensure_seeded(conn)  # the first genre tree, once (M15)
-            labels.ensure_seeded(conn)  # mood, time of day, set role (M17)
-            genres.ensure_layers(conn)  # what the world calls a song beside my word (D-128)
-            traits.ensure(conn)  # how every song sounds, once (D-096)
-        finally:
-            conn.close()
-        runner = JobRunner(app_paths.db_file, lambda: load_config(app_paths.config_file))
-        app.state.runner = runner
-        saving: threading.Thread | None = None
-        stopping = threading.Event()
-        sharing: threading.Thread | None = None
-        if start_jobs:
-            try:
-                runner.start()
-            except AlreadyRunning as e:
-                app.state.problem = str(e)
-                raise
-            saving = threading.Thread(
-                target=backup.daily, args=(app_paths.db_file,), name="cw-backup", daemon=True
-            )
-            saving.start()
-            sharing = threading.Thread(
-                target=share_folder.rounds,
-                args=(app_paths.db_file, stopping),
-                name="cw-share",
-                daemon=True,
-            )
-            sharing.start()
+        work: Work = app.state.work
+        work.start()
         try:
             yield
         finally:
-            stopping.set()
-            prepare_ahead([])
-            runner.stop()
-            if saving is not None:
-                saving.join(10)
-            if sharing is not None:
-                sharing.join(10)
+            work.stop()
 
     app = FastAPI(title="Cratewise", version=__version__, lifespan=lifespan)
     app.state.paths = app_paths
+    app.state.work = Work(app, app_paths, start_jobs)
     app.state.problem = None  # why the server couldn't start, in words for the user
     app.state.desktop = desktop  # shown in the app's own window, not in a browser
 
@@ -169,6 +132,15 @@ def create_app(
             and request.headers.get(CSRF_HEADER) != "1"
         ):
             return JSONResponse({"detail": f"Missing {CSRF_HEADER} header."}, 403)
+        work: Work = app.state.work
+        path = request.url.path
+        if (
+            (work.closed or work.busy)
+            and path.startswith("/api/")
+            and not path.startswith(("/api/health", "/api/backups"))
+        ):
+            why = "The database is damaged." if work.closed else "A copy is being brought back."
+            return JSONResponse({"detail": why, "code": "resting"}, 503)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = CONTENT_POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -210,6 +182,7 @@ def create_app(
     app.include_router(cues.router)
     app.include_router(cues.all_router)
     app.include_router(answers.router)
+    app.include_router(backups.router)
     app.include_router(rekordbox.router)
     app.include_router(assistants.router)
     app.include_router(friends.router)

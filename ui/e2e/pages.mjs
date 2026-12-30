@@ -1,6 +1,18 @@
 // Every page worth a look: for the accessibility tests and the screenshots.
 /** @typedef {import('@playwright/test').Page} Page */
 
+/** The page as it is when the database can't be opened. The server is fine; its answers are changed here.
+ *  @param {Page} page */
+export async function brokenDatabase(page) {
+  await page.route('**/api/**', (r) => r.fulfill({ status: 503, json: { detail: 'The database is damaged.', code: 'resting' } }))
+  await page.route('**/api/backups', async (r) => {
+    const got = await (await r.fetch()).json()
+    await r.fulfill({ json: { ...got, damaged: true, closed: true } })
+  })
+  await page.reload()
+  await page.getByText('They are in').waitFor()
+}
+
 /** A made-up export from Rekordbox: songs of the demo library, one that isn't there, folders, cues, a
  *  loop, two tempos.
  *  @param {Page} page */
@@ -164,6 +176,8 @@ export const PAGES = {
   settings: { hash: 'settings' },
   protect: { hash: 'settings?to=protect' },
   answers: { hash: 'settings?to=answers' },
+  backups: { hash: 'settings?to=backups', ready: (page) => page.getByText('They are in').waitFor() },
+  rescue: { hash: 'library', ready: (page) => brokenDatabase(page) },
   switchfolder: { hash: 'settings', ready: (page) => page.getByRole('button', { name: 'Switch…' }).first().click() },
   advanced: { hash: 'settings?to=advanced-part' },
   display: { hash: 'settings?to=display' },

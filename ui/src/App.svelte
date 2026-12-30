@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type Root } from './lib/api'
+  import { api, ApiError, type Root } from './lib/api'
   import { connectJobs, whenJobFinishes } from './lib/jobs.svelte'
   import { loadCounts } from './lib/cues.svelte'
   import { loadPrefs } from './lib/prefs.svelte'
@@ -46,6 +46,7 @@
   import Samples from './pages/Samples.svelte'
   import Studio from './pages/Studio.svelte'
   import Shopping from './pages/Shopping.svelte'
+  import Backups from './components/Backups.svelte'
   import AskDialog from './components/AskDialog.svelte'
   import QuarantineDialog from './components/QuarantineDialog.svelte'
   import CommandPalette from './components/CommandPalette.svelte'
@@ -56,13 +57,15 @@
 
   let roots = $state<Root[] | null>(null)
   let serverDown = $state(false)
+  let damaged = $state(false) // the database can't be opened (D-149)
 
   async function loadRoots() {
     try {
       roots = await api.get<Root[]>('/api/roots')
-      serverDown = false
-    } catch {
-      serverDown = true
+      serverDown = damaged = false
+    } catch (e) {
+      damaged = e instanceof ApiError && e.status === 503
+      serverDown = !damaged
     }
   }
 
@@ -99,7 +102,9 @@
   <main id="main" tabindex="-1">
     {#key route.page}
     <div class="fade">
-    {#if serverDown}
+    {#if damaged}
+      <div class="page rescue"><Backups closed /></div>
+    {:else if serverDown}
       <div class="page">
         <h1>Can't reach Cratewise</h1>
         <p>The Cratewise program doesn't answer. Is it still running?</p>
@@ -202,6 +207,9 @@
     grid-template-rows: 1fr auto;
     height: 100vh;
     min-width: 1024px;
+  }
+  .rescue {
+    max-width: 760px;
   }
   .shell > :global(.splitter) {
     grid-area: 1 / 2 / 3 / 3;

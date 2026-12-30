@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utime
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openRekordbox, openSound, openSplit, openVibe, playCheck, sortSplit, undoSplit } from './pages.mjs'
+import { brokenDatabase, openAlbum, openCues, openFilter, openFlight, openGame, openPart, openRekordbox, openSound, openSplit, openVibe, playCheck, sortSplit, undoSplit } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -549,6 +549,34 @@ test('playlists: play one from its cover, import a list, forget it', async ({ pa
   await page.getByRole('menuitem', { name: 'Forget this playlist' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Forget playlist' }).click()
   await expect(page.getByRole('button', { name: 'From a friend', exact: true })).toHaveCount(0)
+})
+
+// The restore itself is tested in tests/test_restore.py: here it would pull the library away from the other tests.
+test('backups: go back to a copy, also when the database is damaged', async ({ page }) => {
+  let asked = ''
+  const answer = async () => page.route('**/api/backups/restore', async (r) => {
+    asked = r.request().postDataJSON().name
+    await r.fulfill({ json: { moves_kept: true } })
+  })
+  await answer()
+  await page.goto('/#/settings?to=backups')
+  await page.getByRole('button', { name: /^Restore / }).first().click()
+  await expect(page.getByRole('dialog')).toContainText('Your music files stay where they are')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  expect(asked).toBe('')
+  await page.getByRole('button', { name: /^Restore / }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByText(/^Restored\./)).toBeVisible()
+  expect(asked).toMatch(/^cratewise/)
+
+  await page.goto('/#/library')
+  await brokenDatabase(page)
+  await answer()
+  await expect(page.getByRole('heading', { name: 'The library can’t be opened' })).toBeVisible()
+  await page.unroute('**/api/**')
+  await page.getByRole('button', { name: /^Restore / }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByRole('heading', { name: 'Backups' })).toBeVisible()
 })
 
 test('rekordbox: see what its file brings, import it, undo it', async ({ page }) => {

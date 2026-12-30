@@ -31,8 +31,12 @@ def connect(db_file: Path, *, any_thread: bool = False) -> sqlite3.Connection:
     db_file.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_file, isolation_level=None, check_same_thread=not any_thread)
     conn.row_factory = sqlite3.Row
-    for pragma in PRAGMAS:
-        conn.execute(pragma)
+    try:
+        for pragma in PRAGMAS:
+            conn.execute(pragma)
+    except sqlite3.Error:
+        conn.close()  # else a damaged file stays open and can't be put aside
+        raise
     return conn
 
 

@@ -15,6 +15,7 @@
   import { inDesktopApp } from '../lib/desktop'
   import { lookForUpdate, updates } from '../lib/updates.svelte'
   import { api, errorText, type Root, type Settings } from '../lib/api'
+  import Backups from '../components/Backups.svelte'
   import YourAnswers from '../components/YourAnswers.svelte'
   import { loadProtection, protection, setProtection } from '../lib/protection.svelte'
   import { ask } from '../lib/ask.svelte'
@@ -41,6 +42,7 @@
       { id: 'folders', label: 'Music folders' },
       { id: 'protect', label: 'Protect my files' },
       { id: 'answers', label: 'Your answers' },
+      { id: 'backups', label: 'Backups' },
       { id: 'copies', label: 'Which copy to keep' },
       { id: 'labels', label: 'Moods and roles' },
       { id: 'edits', label: 'Your edits' },
@@ -343,6 +345,8 @@
     {#if here === 'assistants'}<section><Assistants /></section>{/if}
 
     {#if here === 'answers'}<section><YourAnswers /></section>{/if}
+
+    {#if here === 'backups'}<section><Backups /></section>{/if}
 
     {#if here === 'protect'}<section>
       <h1>Protect my files</h1>
