@@ -144,6 +144,14 @@ def desktop_app(
 
 
 @app.command()
+def assistant() -> None:
+    """The door for AI assistants (MCP). Their program starts this; see Settings."""
+    from cratewise.assistant_server import run
+
+    run(get_paths().db_file)
+
+
+@app.command()
 def status() -> None:
     """Show where Cratewise keeps its data and what's in the library."""
     paths = get_paths()

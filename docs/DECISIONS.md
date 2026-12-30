@@ -1858,3 +1858,12 @@ Context: suggestions followed fixed rules and learned from every genre a song sh
 - **Only questions on Review, "going by your answers".** A no stays final, and teaches too. The yardstick teaches nothing.
 - Speed: about 40 s for 50,000 songs and 3,000 answers, in the background job.
 - The limits were read off the same yardstick answers they are reported on, so the real figures may be a little lower.
+
+## D-124: AI assistants may look and propose, never change (2026-12-30)
+Context: step G7. An assistant such as Claude can search the library, read the genres and taste scales, and propose, over the open Model Context Protocol.
+- **Off from the start, asked before every call.** Settings, AI assistants says in plain words what goes out, and that a cloud assistant sends all it reads to its company. Every screen works without one.
+- **No port.** The assistant's program starts Cratewise's door itself (`Cratewise-server --assistant`, from source `cratewise assistant`) and talks over its input and output. So no web page and no other computer can reach it. Assistants that can only connect to web addresses don't work with it.
+- **Eight tools** (`assistant_server.py`; what they may do is in `core/assistant.py`): six read, two propose. A genre becomes a question on Review, a playlist a draft there (migration 0041), both with undo. A no stays final. None deletes, moves, or answers a question; a test holds the list.
+- **What a song consists of is named field by field.** No path, file name, comment or key; a song without a title goes out without one. Errors only say that something failed.
+- **No playlists from Spotify or files:** Spotify forbids giving its content to such models. Only playlists made in Cratewise.
+- New dependency: **mcp** (the official package, MIT). It speaks the protocol of 2026-07-28 and the ones before; writing that ourselves would have to be repeated with each version. It brings `cryptography` and, on Windows, `pywin32`.

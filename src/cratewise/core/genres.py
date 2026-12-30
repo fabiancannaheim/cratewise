@@ -29,12 +29,13 @@ TAG = "tag"
 TEMPO = "tempo"
 DISCOGS = "discogs"  # styles of the release (M14)
 MODEL = "model"  # styles heard by the sound models (M13)
+ASSISTANT = "assistant"  # what an AI assistant proposes (core/assistant.py)
 LIBRARY = "library"  # what the user's similar tracks are (core/genre_hints.py)
 SEED_KEY = "genres_seeded"
 SHOWN_NAMES = 2  # the library column shows at most this many names (Q-G6)
 
 # Confidence per source (PLAN_GENRES.md 5.3; later sources add theirs).
-CONFIDENCE = {USER: 1.0, TAG: 0.9, DISCOGS: 0.8, TEMPO: 0.5}
+CONFIDENCE = {USER: 1.0, TAG: 0.9, DISCOGS: 0.8, TEMPO: 0.5, ASSISTANT: 0.5}
 # A release with more styles than this says little about one of its tracks.
 MAX_STYLES = 3
 # A style the models are at least this sure of may be suggested.
@@ -901,6 +902,9 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
             want[(g, DISCOGS)] = (raw, CONFIDENCE[DISCOGS], "review", 0)
         for g in set() if library else hints - set(heard):
             want[(g, TEMPO)] = (None, CONFIDENCE[TEMPO], "review", 0)
+        for (g, s), r in old.items():  # waits until the user has said something about the song
+            if s == ASSISTANT and not user_ok and g not in blocked | shown:
+                want[(g, s)] = (r["raw_name"], r["confidence"], "review", 0)
         dirty = False
         for key, r in old.items():
             if key[1] == USER:

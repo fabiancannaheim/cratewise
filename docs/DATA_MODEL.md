@@ -383,3 +383,9 @@ deletes it).
 
 ## Genre games (0040, D-120)
 `games` (kind `odd` or `home`, genre, when settled, what was decided) and `game_rounds` (what was asked, what was said, as JSON).
+
+## Playlist drafts (0041, D-124)
+
+`playlist_drafts`: playlists an AI assistant proposes (name, note, track ids in order). `settled_at` empty: waits
+on Review. `playlist_id`: the playlist made from it. Genre suggestions of assistants are rows of `track_genres`
+with source `assistant` and status `review`.

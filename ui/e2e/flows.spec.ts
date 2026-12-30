@@ -1893,6 +1893,7 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
 })
 
 test('share the landscape: a page that works without Cratewise and without the internet, and an image', async ({ page, browser }, info) => {
+  test.slow() // two pages draw the landscape; without a graphics card that alone takes 15 s
   await page.goto('/#/overview')
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share your landscape' })
@@ -1960,6 +1961,37 @@ test('an attribute as a column: add it, the most first, and it stays', async ({ 
   await expect(head).toBeVisible()
   await page.getByRole('columnheader', { name: /^BPM/ }).getByRole('button').click()
   await expect(head).toHaveCount(0)
+})
+
+test('columns and views changed before the kept ones have arrived: nothing is lost', async ({ page }) => {
+  const kept = async () => (await page.request.get('/api/ui-settings')).json()
+  const put = (key: string, data: unknown) => page.request.put(`/api/ui-settings/${key}`, { headers: { 'X-Cratewise': '1' }, data })
+  const before = await kept()
+  await put('library_columns', { visible: ['song', 'bpm', 'year'], widths: { bpm: 90 }, v: 4 })
+  await put('saved_filters', [{ name: 'Older', query: 'bpm_min=100' }])
+  let answer = () => {}
+  const late = new Promise<void>((done) => (answer = done))
+  await page.route('**/api/ui-settings', async (route) => {
+    await late
+    await route.continue()
+  })
+  await openLibrary(page, '?bpm_min=90')
+  await page.getByRole('columnheader', { name: /^Key/ }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Hide this column' }).click()
+  await expect(page.getByRole('columnheader', { name: /^Key/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('checkbox', { name: 'Label', exact: true }).check()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Saved views' }).click()
+  await page.getByRole('button', { name: 'Save the current filters…' }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Newer')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save view' }).click()
+  answer()
+  await expect.poll(async () => (await kept()).saved_filters.map((v: { name: string }) => v.name)).toEqual(['Older', 'Newer'])
+  await expect.poll(async () => (await kept()).library_columns).toEqual({ visible: ['song', 'bpm', 'year', 'label'], widths: { bpm: 90 }, v: 4 })
+  await expect(page.getByRole('columnheader', { name: /^Year/ })).toBeVisible()
+  await put('library_columns', before.library_columns ?? { visible: ['art', 'song', 'bpm', 'key', 'energy', 'genre', 'duration'], widths: {}, v: 4 })
+  await put('saved_filters', before.saved_filters ?? [])
 })
 
 test('your ear: a question of my own, and away with it again', async ({ page }) => {
@@ -2115,14 +2147,16 @@ test('did your view change: answer, skip, undo, and the last word is kept', asyn
   await link.click()
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
   await expect(ask).toBeVisible()
-  const first = await ask.textContent()
+  // The next pair can be about the same genre: the songs tell which one it is.
+  const both = page.locator('.ask')
+  const first = await both.innerText()
   await page.getByRole('button', { name: /^Skip/ }).click()
-  await expect(ask).not.toHaveText(first!)
+  await expect(both).not.toHaveText(first, { useInnerText: true })
   await page.keyboard.press('z')
-  await expect(ask).toHaveText(first!)
+  await expect(both).toHaveText(first, { useInnerText: true })
   // Both are: one question less, also for the next visit.
   await page.keyboard.press('y')
-  await expect(ask).not.toHaveText(first!)
+  await expect(both).not.toHaveText(first, { useInnerText: true })
   await page.reload()
   await expect(page.getByText(`1 of ${pairs - 1}`)).toBeVisible()
   for (let n = 2; n < pairs; n++) {
@@ -2133,4 +2167,32 @@ test('did your view change: answer, skip, undo, and the last word is kept', asyn
   await expect(page.getByRole('heading', { name: 'That’s all' })).toBeVisible()
   await page.getByRole('button', { name: /^Undo/ }).click()
   await expect(ask).toBeVisible()
+})
+
+test('an assistant is let in, and its playlist becomes one only by a yes', async ({ page }) => {
+  await page.goto('/#/settings?to=assistants')
+  const door = page.getByLabel('Let assistants in')
+  await expect(door).not.toBeChecked()
+  await expect(page.getByText('mcpServers')).toBeHidden()
+  await door.check()
+  await expect(page.getByText('mcpServers')).toBeVisible()
+  expect((await (await page.request.get('/api/assistants')).json()).on).toBe(true)
+  await door.uncheck()
+  await expect(page.getByText('mcpServers')).toBeHidden()
+
+  const own = async () => ((await (await page.request.get('/api/playlists')).json()) as { name: string }[]).map((p) => p.name)
+  const before = await own()
+  await page.goto('/#/review')
+  const draft = page.getByRole('article', { name: 'Warm-up for a small room' })
+  await expect(draft.getByRole('listitem')).toHaveCount(5)
+  await draft.getByRole('button', { name: 'Show all 8' }).click()
+  await expect(draft.getByRole('listitem')).toHaveCount(8)
+  await draft.getByRole('button', { name: 'Listen', exact: true }).click()
+  await expect(draft.locator('li.sounds')).toHaveCount(1)
+  await draft.getByRole('button', { name: 'Make it a playlist' }).click()
+  await expect(page.getByRole('link', { name: 'Open “Warm-up for a small room”' })).toBeVisible()
+  expect(await own()).toHaveLength(before.length + 1)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(draft).toBeVisible()
+  expect(await own()).toEqual(before)
 })

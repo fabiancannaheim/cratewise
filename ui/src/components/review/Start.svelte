@@ -9,6 +9,7 @@
   import { toast } from '../../lib/toast.svelte'
   import Artwork from '../Artwork.svelte'
   import PlayIcon from '../PlayIcon.svelte'
+  import Drafts from './Drafts.svelte'
 
   let { onstart, onyes }: { onstart: (only: Kind | null, first?: Question) => void; onyes: (q: Question, yes: boolean) => void } = $props()
 
@@ -102,6 +103,7 @@
     </ul>
     {#if open.length > shown}<button onclick={() => (shown += STEP)}>Show more ({(open.length - shown).toLocaleString()} left)</button>{/if}
   {/if}
+  <Drafts />
 </div>
 
 <style>

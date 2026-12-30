@@ -437,6 +437,22 @@ def self_test(out: Path | None = None) -> int:
 # --- entry point --------------------------------------------------------------------
 
 
+def assistant_door() -> int:
+    """Talk to an AI assistant over input and output (assistant_server.py). Nothing else may be
+    printed there, and nobody is there to click a message away."""
+    from cratewise.assistant_server import run
+
+    # The packaged app has no console and may start without these, although they are connected.
+    if sys.stdin is None:
+        sys.stdin = open(0, encoding="utf-8", closefd=False)  # noqa: SIM115
+    if sys.stdout is None:
+        sys.stdout = open(1, "w", encoding="utf-8", closefd=False)  # noqa: SIM115
+    paths = AppPaths.default()
+    setup_logging(paths.log_dir, to_console=False)
+    run(paths.db_file)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--self-test"]:
@@ -445,6 +461,8 @@ def main(argv: list[str] | None = None) -> int:
         from cratewise.desktop_backend import run
 
         return run()
+    if args[:1] == ["--assistant"]:
+        return assistant_door()
     headless = "--no-window" in args
 
     has_console = headless or (sys.stdout is not None and not frozen())

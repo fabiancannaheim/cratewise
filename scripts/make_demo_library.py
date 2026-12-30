@@ -47,7 +47,7 @@ import numpy.typing as npt
 from make_fixtures import SR, ffmpeg, find_ffmpeg, long_path, tag_args, write_wav
 from PIL import Image, ImageDraw, ImageFilter
 
-from cratewise.core import compare, friends, samples, share, wishlist
+from cratewise.core import assistant, compare, friends, samples, share, wishlist
 from cratewise.db import open_database
 
 VERSION = 7
@@ -635,6 +635,21 @@ def pretend_to_ask(conn: sqlite3.Connection) -> None:
             )  # fmt: skip
 
 
+def pretend_to_be_an_assistant(db_file: Path) -> None:
+    """A playlist an AI assistant drafted (D-124)."""
+    conn = open_database(db_file)
+    ids = [
+        r[0]
+        for r in conn.execute(
+            "SELECT id FROM tracks WHERE status = 'present' AND bpm BETWEEN 100 AND 122"
+            " ORDER BY bpm, id LIMIT 8"
+        )
+    ]
+    why = "Starts slow and gets a little faster with every song."
+    assistant.draft_playlist(conn, "Warm-up for a small room", ids, why)
+    conn.close()
+
+
 def make_samples(folder: Path) -> None:
     """A little sample library: six packs of drum hits and tones, a loop, one sound twice."""
 
@@ -759,6 +774,7 @@ def main(argv: list[str] | None = None) -> int:
         run = out / "run"
         for home in ("home", "home-view"):
             shutil.copytree(out / "template", run / home)
+            pretend_to_be_an_assistant(run / home / "data" / "cratewise.sqlite3")
         own_music(run, run / "home-view")
         conn = open_database(run / "home-view" / "data" / "cratewise.sqlite3")
         friend_file(run / f"Oru{share.SUFFIX}", "Oru", 400, "a", conn)

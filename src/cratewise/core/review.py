@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from cratewise.core import genres, identify, online, values
-from cratewise.core.genres import LIBRARY
+from cratewise.core.genres import ASSISTANT, LIBRARY
 from cratewise.core.values import FIELDS, USER
 from cratewise.db import transaction
 from cratewise.db.connection import utc_now
@@ -200,12 +200,13 @@ def _user_genres(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, Rows
 
 
 def _hints(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, Rows]:
-    """Suggestions from the library: an answer deletes them and nothing makes them again."""
+    """Suggestions of the library and of assistants: an answer deletes them, nothing makes them
+    again."""
     return _by_track(
         conn,
-        "SELECT track_id, genre_id, raw_name, confidence, created_at FROM track_genres"
-        " WHERE track_id IN ({ids}) AND source = ?",
-        ids, LIBRARY,
+        "SELECT track_id, genre_id, source, raw_name, confidence, created_at FROM track_genres"
+        " WHERE track_id IN ({ids}) AND source IN (?, ?)",
+        ids, LIBRARY, ASSISTANT,
     )  # fmt: skip
 
 
@@ -381,7 +382,7 @@ def _undo_genre(conn: sqlite3.Connection, changes: dict[int, Any], ids: list[int
                 _insert(conn, "track_genres", {**r, "source": USER})
         for r in changes[i]["hints"]:
             if r["genre_id"] in known:
-                _insert(conn, "track_genres", {**r, "source": LIBRARY, "status": "review"})
+                _insert(conn, "track_genres", {"source": LIBRARY, **r, "status": "review"})
     genres.recompute(conn, back)
     return back
 
