@@ -2025,3 +2025,9 @@ Context: the user's first 45 comparisons for "Groovy" (34 clear). Learned the ol
 - **A third way to learn:** the one attribute that agrees with most answers. Few answers can't settle a hundred weights, but they can point at one thing. As before the answers decide which way is used, and that choice is tested too: 69 % for "Groovy" over 12 shuffles (59 to 75 %), "Aggressive" stays at 77 %.
 - **Songs without that attribute get no place** instead of one in the middle. "Teach" says how many of the compared songs were never measured and measures just those.
 - Not built: a fixed groove value for everybody. This is one person and 34 answers; more of them can still change the picture.
+
+## D-145: Beat grids by hand (M39), then the import from Rekordbox (M40) (2026-12-30)
+Asked for by the user. Plan: `docs/PLAN_REKORDBOX.md`.
+- **Grids get stored,** as sections with their own tempo: set by hand before Rekordbox's before found. Until now every grid was found anew and had one tempo.
+- **The import reads the XML file Rekordbox exports itself,** not the encrypted `master.db`. In the copy of the user's data the analysis files hold grids but no cues (0 of 929 songs).
+- **Order (proposed):** after "Over time", before G13; M39 first, because M40 needs a place for grids.

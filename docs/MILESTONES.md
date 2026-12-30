@@ -319,6 +319,14 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 - [ ] Sets with date, place, notes and recording, apart from the songs.
 - [ ] The player's history on the stick becomes a set (needs a check with the user's XDJ).
 
+## M39 — Correct beat grids by hand (planned, docs/PLAN_REKORDBOX.md section 3, D-145; asked for by the user on 2026-12-30)
+
+Acceptance: section 3 of the plan.
+
+## M40 — Import from Rekordbox (planned, docs/PLAN_REKORDBOX.md section 4, D-145; asked for by the user on 2026-12-30)
+
+Acceptance: section 4 of the plan.
+
 ## M13 — Sound models (docs/PLAN_ENRICH.md section 8, D-047)
 
 - Nothing is downloaded before the user accepted the licence. Every file must match its checksum;
