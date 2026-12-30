@@ -220,9 +220,9 @@
     <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id && !game?.single ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
     <span class="name">{game ? (game.single ? (game.genre_id === null ? 'One song' : `One song, now ${game.name}`) : odd ? `Odd one out: ${game.name}` : check ? `Can you tell them apart: ${game.name}` : split ? `Two things in ${game.name}?` : game.name) : 'Genre games'}</span>
     {#if game && round && !game.single}
-      <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
+      <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}>{#each { length: game.total } as _, i (i)}<i class={{ over: i < game.done, now: i === game.done }}></i>{/each}</div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
-      <button disabled={!game.done} onclick={() => (early = true)}>That’s enough</button>
+      {#if game.done}<button onclick={() => (early = true)}>That’s enough</button>{/if}
     {/if}
   </header>
 
@@ -373,16 +373,21 @@
   }
   .bar {
     flex: 1;
+    display: flex;
+    gap: var(--s-2);
     height: 4px;
-    border-radius: var(--radius-sm);
-    background: var(--surface-3);
   }
   .bar i {
-    display: block;
-    height: 100%;
+    flex: 1;
     border-radius: var(--radius-sm);
+    background: var(--surface-3);
+    transition: background-color var(--slow) var(--ease);
+  }
+  .bar .over {
     background: var(--text);
-    transition: width var(--slow) var(--ease);
+  }
+  .bar .now {
+    background: var(--muted);
   }
   h1 {
     margin: 0;

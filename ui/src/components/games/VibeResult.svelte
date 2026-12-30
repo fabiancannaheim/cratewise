@@ -34,6 +34,11 @@
   }
   onMount(load)
 
+  const chance = $derived.by(() => {
+    if (!report?.taken) return ''
+    const n = Math.round(report.offered / report.taken)
+    return n < 2 ? 'Most of these will probably fit.' : `About one in ${n} of these will probably fit.`
+  })
   const called = $derived(name.trim())
   const known = $derived(called ? [...genreState.byId.values()].find((g) => g.name.toLowerCase() === called.toLowerCase()) : undefined)
   const songs = $derived([...(report?.songs ?? []), ...(report?.more ?? [])].filter((s) => use.includes(s.id)))
@@ -64,27 +69,27 @@
 {:else}
   <header>
     <h1>{report.taken ? `${report.songs.length} songs with this feeling` : 'Nothing had this feeling'}</h1>
-    <p>{report.taken ? `You took ${report.taken} of the ${report.offered} songs you heard. Expect about the same share among those below.` : `None of ${report.offered} songs. Try another song that has it even more clearly.`}
-      {#if report.taken && report.live.length}<span class="muted">Now they are in {report.live.map((g) => `${g.name} (${g.songs})`).join(', ')}.</span>{/if}</p>
+    <p>{report.taken ? `The song you started from, and ${report.taken} of the ${report.offered} you heard. Nothing has changed yet.` : `None of ${report.offered} songs. Try another song that has it even more clearly.`}</p>
   </header>
   {#if report.taken}
-    <section aria-label="What it becomes" class="form">
-      <label>Has it a word now? <input type="text" maxlength="100" placeholder="A name, or leave it" bind:value={name} /></label>
-      <div class="inside">
-        {#if known}<span class="muted">{known.name} exists already: the songs go there.</span>
-        {:else if parent}<span>Inside <b>{parent.name}</b></span><button class="ghost icon" aria-label="Not inside {parent.name}" title="Not inside {parent.name}" onclick={() => (parent = null)}><X size={16} /></button>
-        {:else}<GenrePicker label="Inside which genre?" placeholder="Inside which genre? (optional)" onpick={(g) => (parent = { id: g.id, name: g.name })} />{/if}
-      </div>
-    </section>
     <div class="lists">
-      {@render list('You took', '', report.songs)}
-      {#if report.more.length}{@render list('More like these', 'Only a guess from the sound. Listen, and tick where it fits.', report.more)}{/if}
+      {@render list('Collected', '', report.songs)}
+      {#if report.more.length}{@render list('More like these', `${chance} Listen, and tick where it does.`, report.more)}{/if}
     </div>
   {/if}
   <div class="decide">
     {#if report.taken}
-      <button class="primary big" disabled={busy || !called || !songs.length} onclick={() => settle(called)}>{known ? `Add ${songs.length} songs to ${known.name}` : `Make it a genre with ${songs.length} songs`}</button>
-      <button class="big" disabled={busy || !songs.length} onclick={playlist}>Make a playlist</button>
+      <label class="name">Has it a word now? <input type="text" maxlength="100" placeholder="Name it to make a genre" bind:value={name} /></label>
+      <div class="name">
+        <span>{known ? 'That genre exists' : 'Put it under'}</span>
+        <div class="inside">
+          {#if known}<span class="muted">The songs join {known.name}.</span>
+          {:else if parent}<b>{parent.name}</b><button class="ghost icon" aria-label="Not under {parent.name}" title="Not under {parent.name}" onclick={() => (parent = null)}><X size={16} /></button>
+          {:else}<GenrePicker label="Put it under" placeholder="Any genre, or none" onpick={(g) => (parent = { id: g.id, name: g.name })} />{/if}
+        </div>
+      </div>
+      <button class="primary big" disabled={busy || !called || !songs.length} onclick={() => settle(called)}>{known ? `Add ${songs.length} songs` : `Make a genre of ${songs.length}`}</button>
+      <button class={['big', { primary: !called }]} disabled={busy || !songs.length} onclick={playlist}>Make a playlist of {songs.length}</button>
       <button class="big ghost" disabled={busy} onclick={() => settle(null)}>Leave it</button>
     {:else}<button class="primary big" disabled={busy} onclick={() => settle(null)}>Done</button>{/if}
   </div>
@@ -96,8 +101,8 @@
     {#if hint}<p class="muted">{hint}</p>{/if}
     <ul>
       {#each some as s (s.id)}
-        <li>
-          <PlayCover trackId={s.id} seed={s.artist} size={40} name={titleOf(s)} on={player.track?.id === s.id && player.playing} onclick={() => hear(s)} />
+        <li class={{ sounds: player.track?.id === s.id }}>
+          <PlayCover trackId={s.id} seed={s.artist} size={40} always name={titleOf(s)} on={player.track?.id === s.id && player.playing} onclick={() => hear(s)} />
           <div class="who"><b title={titleOf(s)}>{titleOf(s)}</b><span class="muted">{s.artist ?? 'Unknown artist'}</span></div>
           <label class="tick"><input type="checkbox" value={s.id} bind:group={use} aria-label="{titleOf(s)} belongs to it" /></label>
         </li>
@@ -118,20 +123,20 @@
   p {
     margin: var(--s-3) 0 0;
   }
-  .form,
   .lists {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    align-items: end;
+    align-items: start;
     gap: var(--s-7);
   }
-  .lists {
-    align-items: start;
-  }
-  .form > label {
+  .name {
     display: grid;
-    gap: var(--s-3);
-    font-weight: 600;
+    gap: var(--s-2);
+    width: 220px;
+    font-size: var(--t-2);
+  }
+  .sounds b {
+    color: var(--accent);
   }
   .inside {
     display: flex;
@@ -171,7 +176,8 @@
     position: sticky;
     bottom: calc(-1 * var(--s-8)); /* over the page's own space below */
     display: flex;
-    align-items: center;
+    align-items: end;
+    flex-wrap: wrap;
     gap: var(--s-4);
     margin-bottom: calc(-1 * var(--s-8));
     padding: var(--s-5) 0;

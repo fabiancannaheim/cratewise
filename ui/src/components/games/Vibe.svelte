@@ -19,7 +19,7 @@
     {@const took = picked.includes(s.id)}
     <li class={{ took }}>
       <PlayCover trackId={s.id} seed={s.artist} size="fill" always name={titleOf(s)} on={on(s)} onclick={() => hear(s)} />
-      <div class="who"><b title={titleOf(s)}>{titleOf(s)}</b><span class="muted small">{s.artist ?? 'Unknown artist'}</span></div>
+      <div class="who two"><b title={titleOf(s)}>{titleOf(s)}</b><span class="muted small">{s.artist ?? 'Unknown artist'}</span></div>
       <button aria-pressed={took} class={{ chosen: took }} onclick={() => flip(s.id)}>{#if took}<Check size={16} />{:else}<Plus size={16} />{/if} Same feeling<span class="sr-only">: {titleOf(s)}</span> <kbd>⇧{i + 1}</kbd></button>
     </li>
   {/each}
@@ -67,6 +67,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Two lines, always: the mix tells versions apart, and the buttons stay level. */
+  .two b {
+    display: -webkit-box;
+    min-height: 2lh;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   @media (max-width: 1300px) {
     ul {
