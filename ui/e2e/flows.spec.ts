@@ -2147,14 +2147,16 @@ test('did your view change: answer, skip, undo, and the last word is kept', asyn
   await link.click()
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
   await expect(ask).toBeVisible()
-  const first = await ask.textContent()
+  // The next pair can be about the same genre: the songs tell which one it is.
+  const both = page.locator('.ask')
+  const first = await both.innerText()
   await page.getByRole('button', { name: /^Skip/ }).click()
-  await expect(ask).not.toHaveText(first!)
+  await expect(both).not.toHaveText(first, { useInnerText: true })
   await page.keyboard.press('z')
-  await expect(ask).toHaveText(first!)
+  await expect(both).toHaveText(first, { useInnerText: true })
   // Both are: one question less, also for the next visit.
   await page.keyboard.press('y')
-  await expect(ask).not.toHaveText(first!)
+  await expect(both).not.toHaveText(first, { useInnerText: true })
   await page.reload()
   await expect(page.getByText(`1 of ${pairs - 1}`)).toBeVisible()
   for (let n = 2; n < pairs; n++) {
