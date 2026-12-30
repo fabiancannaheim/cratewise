@@ -138,7 +138,8 @@
   }
 
   function playIds(ids: number[]) {
-    const of = new Map((universe?.stars ?? []).map((s) => [s.id, s]))
+    if (!universe) return void (waiting = () => playIds(ids))
+    const of = new Map(universe.stars.map((s) => [s.id, s]))
     const those = ids.map((i) => of.get(i)).filter((s) => !!s)
     if (those.length) playStar(those[0], those)
   }
@@ -158,7 +159,16 @@
     if (id) walk(id)
     return out
   }
+  /** Asked for before the songs had arrived: done as soon as they are here. */
+  let waiting: (() => void) | null = null
+  $effect(() => {
+    if (!universe || !waiting) return
+    const now = waiting
+    waiting = null
+    untrack(now)
+  })
   function shuffle() {
+    if (!universe) return void (waiting = shuffle)
     const ids = within(centre)
     const pool = (universe?.stars ?? []).filter((s) => !ids || ids.has(s.genre))
     if (!pool.length) return

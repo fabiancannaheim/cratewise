@@ -235,8 +235,8 @@
 
     {#if result?.unmeasured.length}
       <p class="gap">
-        <span>For {plural(result.unmeasured.length, 'song')} you compared, the rhythm was never measured. Without it Cratewise learns less from those answers.</span>
-        <button disabled={measuring} onclick={measure}>{measuring ? 'Measuring…' : 'Measure them'}</button>
+        <span>For {plural(result.unmeasured.length, 'song')} you compared, the rhythm was never measured. Cratewise learns more from your answers once it is.</span>
+        <button disabled={measuring} onclick={measure}>{measuring ? 'Measuring…' : result.unmeasured.length === 1 ? 'Measure it' : 'Measure them'}</button>
       </p>
     {/if}
     {#if result?.ready}

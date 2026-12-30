@@ -1979,7 +1979,7 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
   await page.reload()
   await expect(result.getByText('Learned from your answers')).toBeVisible()
   // Songs whose rhythm was never measured: measured from here, and the hint goes.
-  const measure = page.getByRole('button', { name: 'Measure them' })
+  const measure = page.getByRole('button', { name: /^Measur(e|ing)/ })
   if (await measure.isVisible()) {
     await measure.click()
     await expect(measure).toBeHidden({ timeout: 60_000 })
@@ -2286,6 +2286,16 @@ test('genre games: collect a feeling without a word, and make it a genre', async
   await expect(page.getByRole('link', { name: 'Night Bus' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
+
+test('surprise me: clicked before the songs have arrived, it still plays one', async ({ page }) => {
+  await page.route('**/api/genre-universe*', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000))
+    await route.continue()
+  })
+  await page.goto('/#/genres?view=space')
+  await page.getByRole('button', { name: 'Surprise me' }).click()
+  await expect(page.getByRole('region', { name: 'Picked song' })).toBeVisible()
 })
 
 test('something’s off: from what is selected on the map', async ({ page }) => {
