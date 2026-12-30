@@ -477,7 +477,7 @@ export async function openSplit(page) {
 /** Every other song to the other side.
  * @param {Page} page */
 export async function sortSplit(page) {
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: /^Yes, sort by this/ }).click()
   for (let n = 1; n < 11; n++) {
     await page.waitForFunction((was) => document.querySelector('[role=progressbar][aria-label=Rounds]')?.getAttribute('aria-valuenow') === was, String(n))
     await page.keyboard.press(n % 2 ? 'ArrowLeft' : 'ArrowRight')
