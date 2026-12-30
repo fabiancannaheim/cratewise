@@ -2192,7 +2192,12 @@ test('something’s off: from a genre and from a song to the right game', async 
   await expect(ask).toBeVisible()
   await page.keyboard.press('Shift+Digit1')
   await page.getByRole('button', { name: /^It lives here/ }).click()
-  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  // Decided at once, or first asked about another song that sounds the same.
+  const changed = page.getByRole('heading', { name: 'Changed' })
+  const decide = page.getByRole('button', { name: 'Change 1 song', exact: true })
+  await expect(changed.or(decide)).toBeVisible()
+  if (await decide.isVisible()) await decide.click()
+  await expect(changed).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await page.getByRole('button', { name: 'Back to the song' }).click()
   await expect(page).toHaveURL(new RegExp(`track=${song.id}`))
