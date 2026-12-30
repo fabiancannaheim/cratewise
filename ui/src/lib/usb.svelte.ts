@@ -34,6 +34,8 @@ export interface UsbResult {
   history: number
   grids_rekordbox: number
   grids_own: number
+  /** Not in reports from before M39. */
+  grids_hand?: number
   without_grid: string[]
   unplayable: string[]
   too_big: string[]

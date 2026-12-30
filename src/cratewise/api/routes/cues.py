@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, load_config
-from cratewise.core import cues, loops, relief, transitions
+from cratewise.core import cues, grids, loops, relief, transitions
 from cratewise.core.audio import DecodeError
 from cratewise.core.playlist_export import song_label
 from cratewise.core.plugins import AnalyzerError
@@ -41,6 +41,13 @@ class Cues(BaseModel):
     model_config = ConfigDict(extra="forbid")
     cues: list[Cue] = Field(max_length=cues.HOT_SLOTS + cues.MAX_MEMORY)
     was: list[Cue] | None = Field(default=None, max_length=100)
+
+
+class Grid(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # [first beat in ms, BPM, its place in the bar]; None: back to the grid that is found
+    sections: list[list[float]] | None = Field(max_length=grids.MAX_SECTIONS)
+    was: list[list[float]] | None = Field(default=None, max_length=grids.MAX_SECTIONS)
 
 
 class Loop(BaseModel):
@@ -97,11 +104,14 @@ def beats_of(track_id: int, conn: sqlite3.Connection, paths: AppPaths) -> Prepar
     if usb.rekordbox_grids:
         own = usb.rekordbox_folder
         folder = Path(own) if own else rekordbox.default_folder()
+    by_hand = grids.of_track(conn, track_id)
     path, mtime_ns, bpm = Path(row["path"]), int(row["mtime_ns"] or 0), float(row["bpm"])
 
     def run() -> dict[str, Any]:
         try:
-            return cues.prepare(path, paths.data_dir / "cue-cache", track_id, mtime_ns, bpm, folder)
+            return cues.prepare(
+                path, paths.data_dir / "cue-cache", track_id, mtime_ns, bpm, folder, by_hand
+            )
         except (DecodeError, AnalyzerError, OSError) as e:
             raise HTTPException(422, f"Can't read the audio: {e}") from e
 
@@ -114,11 +124,36 @@ def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
     prepare = beats_of(track_id, conn, paths)
     with cues.someone_waits():
         d = prepare()
+    if source := grids.source_of(conn, track_id):  # `kept`: what a change has to know of
+        d = {**d, "kept": True, "grid": "rekordbox" if source == "rekordbox" else "hand"}
     if d["capped"]:  # only the first minutes were read, but cues can be anywhere
         row = conn.execute("SELECT duration_s FROM tracks WHERE id = ?", (track_id,)).fetchone()
         seconds = max(float(row["duration_s"] or 0) if row else 0.0, d["seconds"])
-        d = {**d, "seconds": seconds, "beats": transitions.go_on(d["beats"], d["bpm"], seconds)}
+        by_hand = grids.of_track(conn, track_id)
+        beats = (
+            grids.in_ms(by_hand, seconds) if by_hand
+            else transitions.go_on(d["beats"], d["bpm"], seconds)
+        )  # fmt: skip
+        d = {**d, "seconds": seconds, "beats": beats}
     return d
+
+
+@router.put("/grid")
+def grid_put(track_id: int, body: Grid, conn: Conn) -> dict[str, Any]:
+    """The song's beat grid, set by hand. Undo is the same call with the one from before."""
+    try:
+        saved = grids.save(conn, track_id, body.sections, body.was, check=True)
+    except grids.GridChanged as e:
+        raise HTTPException(409, str(e)) from e
+    except grids.GridError as e:
+        raise HTTPException(400, str(e)) from e
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    return {
+        "sections": grids.as_lists(saved) if saved else None,
+        "bpm": float(_track(conn, track_id)["bpm"]),
+        "again": grids.to_measure(conn, track_id),
+    }
 
 
 @router.get("/relief")

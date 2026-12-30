@@ -43,15 +43,23 @@ audio.addEventListener('timeupdate', () => (player.time = audio.currentTime))
 audio.addEventListener('durationchange', () => {
   if (Number.isFinite(audio.duration) && audio.duration > 0) player.duration = audio.duration
 })
+let sounded = false // up to now, without a pause in between
 audio.addEventListener('playing', () => {
+  sounded = true
   player.playing = true
   player.loading = false
 })
-audio.addEventListener('pause', () => (player.playing = false))
+audio.addEventListener('pause', () => {
+  player.playing = false
+  if (!audio.ended) sounded = false
+})
 audio.addEventListener('waiting', () => (player.loading = true))
 audio.addEventListener('ended', () => {
   player.playing = false
-  if (!next()) player.time = 0
+  // A paused song moved to its end also "ended": it stays where it was put.
+  if (!sounded) return
+  sounded = false
+  if (!next()) seek(0)
 })
 audio.addEventListener('error', async () => {
   player.loading = false

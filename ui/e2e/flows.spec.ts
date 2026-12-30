@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utime
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, openSplit, openVibe, playCheck, sortSplit, undoSplit } from './pages.mjs'
+import { brokenDatabase, openAlbum, openCues, openFilter, openFlight, openGame, openPart, openRekordbox, openSound, openSplit, openVibe, playCheck, sortSplit, undoSplit } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -549,6 +549,57 @@ test('playlists: play one from its cover, import a list, forget it', async ({ pa
   await page.getByRole('menuitem', { name: 'Forget this playlist' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Forget playlist' }).click()
   await expect(page.getByRole('button', { name: 'From a friend', exact: true })).toHaveCount(0)
+})
+
+// The restore itself is tested in tests/test_restore.py: here it would pull the library away from the other tests.
+test('backups: go back to a copy, also when the database is damaged', async ({ page }) => {
+  let asked = ''
+  const answer = async () => page.route('**/api/backups/restore', async (r) => {
+    asked = r.request().postDataJSON().name
+    await r.fulfill({ json: { moves_kept: true } })
+  })
+  await answer()
+  await page.goto('/#/settings?to=backups')
+  await page.getByRole('button', { name: /^Restore / }).first().click()
+  await expect(page.getByRole('dialog')).toContainText('Your music files stay where they are')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  expect(asked).toBe('')
+  await page.getByRole('button', { name: /^Restore / }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByText(/^Restored\./)).toBeVisible()
+  expect(asked).toMatch(/^cratewise/)
+
+  await page.goto('/#/library')
+  await brokenDatabase(page)
+  await answer()
+  await expect(page.getByRole('heading', { name: 'The library can’t be opened' })).toBeVisible()
+  await page.unroute('**/api/**')
+  await page.getByRole('button', { name: /^Restore / }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByRole('heading', { name: 'Backups' })).toBeVisible()
+})
+
+test('rekordbox: see what its file brings, import it, undo it', async ({ page }) => {
+  await page.goto('/#/playlists')
+  await page.getByRole('button', { name: 'Import…' }).click()
+  await page.getByRole('button', { name: 'Import from Rekordbox…' }).click()
+  await page.getByLabel('The file from Rekordbox').setInputFiles({ name: 'other.xml', mimeType: 'text/xml', buffer: Buffer.from('<x/>') })
+  await expect(page.getByRole('alert')).toContainText('isn\'t a collection from Rekordbox')
+  await openRekordbox(page)
+  await expect(page.getByText('4 of 5 songs in the file are in your library')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /Sommer \/ Nacht am See 1 of 2 songs/ })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: /^Empty/ })).toBeDisabled()
+  await expect(page.getByText('1 song not in your library')).toBeVisible()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(page.getByText(/2 playlists, .*beat grids for 3 songs/)).toBeVisible()
+  await expect(page.getByText('kick and groove of 3 songs were measured with the old beats')).toBeVisible()
+  await page.getByRole('button', { name: 'See your playlists' }).click()
+  await expect(page.getByRole('button', { name: 'Sommer / Nacht am See', exact: true })).toBeVisible()
+  await page.goto('/#/playlists?import=rekordbox')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText('Taken back.')).toBeVisible()
+  await page.goto('/#/playlists')
+  await expect(page.getByRole('button', { name: 'Peak', exact: true })).toHaveCount(0)
 })
 
 test('copy an imported playlist into an own one', async ({ page }) => {
@@ -2159,7 +2210,7 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Odd one out' }) }).getByRole('button', { name: /^House / }).click()
   const at = page.getByRole('progressbar', { name: 'Rounds' })
   await expect(at).toHaveAttribute('aria-valuenow', '0')
-  await expect(page.getByRole('button', { name: /^Next/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Next ↵/ })).toBeDisabled()
   // By keys: they all belong, and back again.
   await page.keyboard.press('ArrowUp')
   await expect(at).toHaveAttribute('aria-valuenow', '1')
@@ -2167,7 +2218,7 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await expect(at).toHaveAttribute('aria-valuenow', '0')
   // By mouse: one doesn't belong.
   await page.getByRole('button', { name: /^Take out ⇧2$/ }).click()
-  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: /^Next ↵/ }).click()
   await expect(at).toHaveAttribute('aria-valuenow', '1')
   await page.getByRole('button', { name: 'That’s enough' }).click()
   await expect(page.getByRole('heading', { name: 'What your answers come to' })).toBeVisible()
@@ -2367,7 +2418,7 @@ test('genre games: drag a song to where it lives', async ({ page }) => {
   await page.mouse.move(to.x + to.width / 2, to.y - 20, { steps: 8 })
   await page.mouse.up()
   await expect(name).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: /^Next/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^Next ↵/ })).toBeEnabled()
   await expect(page.getByRole('button', { name: /^Only just/ })).toHaveAttribute('aria-pressed', 'false')
   // Near the rim: only just.
   const rim = (await page.locator('circle.halo').first().boundingBox())!
@@ -2413,7 +2464,7 @@ test('genre games: a place between two genres, by drag, keys and slider', async 
   await slider.fill('0.7')
   // What is kept, and what is proposed from it.
   const sent = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/rounds/'))
-  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: /^Next ↵/ }).click()
   expect(await (await sent).postDataJSON()).toMatchObject({ what: 'home', share: 0.3, fit: null })
   await page.getByRole('button', { name: 'That’s enough' }).click()
   await expect(page.getByText(`Mostly ${b}, some ${a}`)).toBeVisible()
@@ -2634,7 +2685,7 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
   await genre.fill('Kitchen Fog')
   await page.getByRole('button', { name: 'My own word: “Kitchen Fog”' }).click()
   await expect(page.locator('.chosen')).toHaveText('House, also Kitchen Fog')
-  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: /^Next ↵/ }).click()
   await expect.poll(at).toBe(from + 1)
   await page.keyboard.press('ArrowDown')
   await expect.poll(at).toBe(from + 2)
@@ -2643,6 +2694,7 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
 })
 
 test('genres over time: watch what changed, go back, and undo that', async ({ page }) => {
+  test.setTimeout(120_000) // many flights of the map, on test computers without a graphics chip
   await page.request.post('/api/genres', { data: { name: 'Night Bus' }, headers: { 'X-Cratewise': '1' } })
   await page.goto('/#/genres?view=glow')
   await page.getByRole('button', { name: 'Over time' }).click()
@@ -2665,4 +2717,83 @@ test('genres over time: watch what changed, go back, and undo that', async ({ pa
   expect(await names()).not.toContain('Night Bus')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect.poll(names).toContain('Night Bus')
+})
+
+test('beat grid: two moments set the tempo, a second tempo, cues move along, undo', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.goto('/#/library')
+  await page.getByRole('row').nth(2).click()
+  await openCues(page)
+  const id = Number(new URL(page.url()).hash.match(/of=(\d+)/)![1])
+  type Beats = { sections: number[][]; beats: number[][]; grid: string; bpm: number; seconds: number }
+  const read = async (): Promise<Beats> => (await page.request.get(`/api/tracks/${id}/beats`)).json()
+  const head = { 'X-Cratewise': '1' }
+  const found = await read()
+  const put = (data: object) => page.request.put(`/api/tracks/${id}/grid`, { headers: head, data })
+  await put({ sections: [[100, 120, 1]], was: null })
+  // A cue on a beat of that grid.
+  await page.request.put(`/api/tracks/${id}/cues`, { headers: head, data: { cues: [{ kind: 'hot', slot: 0, time_ms: 2100, end_ms: null, beats: null, color: 'green', name: '' }] } })
+  await page.reload()
+  await page.getByRole('button', { name: 'Beat grid' }).click()
+  const editor = page.getByRole('region', { name: 'Beat grid' })
+  await expect(editor.getByText('Set by you')).toBeVisible()
+  const tempo = editor.getByRole('textbox', { name: 'Tempo in BPM' })
+  await expect(tempo).toHaveValue('120')
+
+  // The one a little later, with the mouse; then by keyboard back and forth.
+  await editor.getByRole('button', { name: '+10 ms', exact: true }).click()
+  await page.keyboard.press('.')
+  await page.keyboard.press(',')
+  await expect.poll(async () => (await read()).sections[0][0]).toBe(110)
+  await editor.getByRole('button', { name: 'Double' }).click()
+  await expect(tempo).toHaveValue('240')
+  await page.keyboard.press('z')
+  await expect(tempo).toHaveValue('120')
+  await tempo.fill('5')
+  await tempo.press('Enter')
+  await expect(page.getByText('The tempo has to be between 20 and 400 BPM.')).toBeVisible()
+  await expect(tempo).toHaveValue('120')
+
+  // Start and end: the tempo follows.
+  await editor.getByRole('button', { name: 'Go to the start' }).click()
+  await page.keyboard.press('o')
+  await editor.getByRole('button', { name: /Fit the tempo to this beat/ }).click()
+  await expect(page.getByText(/Go further away first/)).toBeVisible()
+  await editor.getByRole('button', { name: 'Go to the end' }).click()
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('f')
+  await expect.poll(async () => Number(await tempo.inputValue())).toBeLessThan(120)
+  await expect.poll(async () => Number(await tempo.inputValue())).toBeGreaterThan(117)
+
+  // A second tempo from the middle on, and away again.
+  await page.getByRole('slider').first().press('Home')
+  // At its end a paused song stays there. (It went back to 0:00, while the sound was at the end.)
+  await page.keyboard.press('End')
+  await expect(page.getByText('0:48.000')).toBeVisible()
+  await page.waitForTimeout(300)
+  await expect(page.getByText('0:48.000')).toBeVisible()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight')
+  await expect(page.getByText('0:20.000')).toBeVisible()
+  await editor.getByRole('button', { name: /New tempo from here/ }).click()
+  await expect(editor.getByText('Tempo 2 of 2')).toBeVisible()
+  await tempo.fill('90,5')
+  await tempo.press('Enter')
+  await expect.poll(async () => (await read()).sections.map((s) => s[1])[1]).toBe(90.5)
+  const now = await read()
+  expect(now.grid).toBe('hand')
+  await editor.getByRole('button', { name: /Remove the change/ }).click()
+  await expect(editor.getByText(/Tempo \d of 2/)).toBeHidden()
+
+  await editor.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Move it to the new ones' }).click()
+  const cue = async () => (await (await page.request.get(`/api/tracks/${id}/cues`)).json()).cues[0].time_ms as number
+  await expect.poll(async () => { const c = await cue(); return (await read()).beats.some((b) => b[0] === c) }).toBe(true)
+  expect(await cue()).not.toBe(2100)
+
+  // Back to what Cratewise found.
+  await page.keyboard.press('g')
+  await editor.getByRole('button', { name: 'Back to the automatic grid' }).click()
+  await expect(editor.getByText('Found by Cratewise')).toBeVisible({ timeout: 60_000 })
+  expect((await read()).beats).toEqual(found.beats)
 })

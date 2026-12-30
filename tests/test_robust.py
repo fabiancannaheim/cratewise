@@ -332,7 +332,8 @@ def test_daily_copy_of_the_database(conn: sqlite3.Connection, music: Path, db_fi
         assert backup.daily(db_file, date(2026, 1, day)) is None
         mine.touch()
     names = [p.name for p in backup.existing(db_file.parent)]
-    assert names == [f"cratewise-2026-01-0{d}.sqlite3" for d in range(4, 9)]
+    # The last seven days, and 1 January for its week and month: D-149.
+    assert names == [f"cratewise-2026-01-0{d}.sqlite3" for d in range(1, 9)]
     assert mine.exists()  # only our own copies are cleared away
     assert made is not None
     assert connect(made).execute("SELECT COUNT(*) FROM tracks").fetchone()[0] == 1

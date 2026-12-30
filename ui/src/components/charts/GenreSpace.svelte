@@ -219,11 +219,21 @@
     const step = (now: number) => {
       frame = requestAnimationFrame(step)
       if (!painter || !map || !W || !H || document.hidden) return
-      const moving = now - flight.start < flight.ms || now - morph.from < morph.ms || now - born < 1500
+      let moving = now - flight.start < flight.ms || now - morph.from < morph.ms || now - born < 1500
       const live = !quiet && !pace.tired
-      if (!dirty && !moving && !(live && now - before > 30)) return
+      if (!dirty && !moving && !(live && now - before > 30)) {
+        if (!live) before = 0 // it rests: that is no slow picture
+        return
+      }
+      // Floating is worth less load than flying, so it stops from 50 ms per picture on.
       // Also while the songs only float: close up, with all the covers, that can be the slowest part.
-      if ((moving || live) && before && pace.tick(now - before)) return onflat()
+      if ((moving || live) && before && pace.tick((now - before) * (moving ? 1 : 1.6))) return onflat()
+      // Slower still: no way there in jerks that only keep the computer busy, but the end of it.
+      if (moving && pace.tired && before && now - before > 300) {
+        flight.start = Math.min(flight.start, now - flight.ms)
+        morph.from = born = -1e9
+        moving = false
+      }
       if (live) clock += Math.min(60, now - before)
       before = now
       dirty = false

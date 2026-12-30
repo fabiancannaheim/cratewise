@@ -7,7 +7,7 @@ shows (the user's own edits win); the genre comes from the own genre tree.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 
 from cratewise.config import Config
-from cratewise.core import artwork, keys, playlist_match, playlists
+from cratewise.core import artwork, grids, keys, playlist_match, playlists
 from cratewise.core.audio import MAX_DECODE_SECONDS, WHOLE_SECONDS
 from cratewise.core.cues import of_track as cues_of
 from cratewise.core.usb import anlz, grid, history, rekordbox, sticks
@@ -33,6 +33,8 @@ CUE_COLORS = {
     "pink": (0x2D, 0xFF, 0x12, 0x7B), "red": (0x2A, 0xE6, 0x28, 0x28),
     "orange": (0x26, 0xE0, 0x64, 0x1B), "yellow": (0x20, 0xC3, 0xAF, 0x04),
 }  # fmt: skip
+# From a song and the grid set by hand, if there is one, to what reads its sound.
+Analyser = Callable[[sqlite3.Row, "Sequence[grids.Section] | None"], Callable[[], Analysis]]
 MIN_GRID_CONFIDENCE = 0.6  # below: no grid is better than one that's off
 
 __all__ = ["ExportError", "find_stick", "gather", "preview", "protected_folders", "run"]
@@ -102,7 +104,7 @@ def gather(
     conn: sqlite3.Connection,
     playlist_ids: list[int],
     uncertain: bool,
-    analyser: Callable[[sqlite3.Row], Callable[[], Analysis]] | None = None,
+    analyser: Analyser | None = None,
     cache_dir: Path | None = None,
     cues: bool = False,
 ) -> Selection:
@@ -143,11 +145,14 @@ def _song(item: dict[str, Any]) -> str:
 def _track(
     conn: sqlite3.Connection,
     track_id: int,
-    analyser: Callable[[sqlite3.Row], Callable[[], Analysis]] | None,
+    analyser: Analyser | None,
     cache_dir: Path | None,
     with_cues: bool = False,
 ) -> ExportTrack:
-    t = conn.execute("SELECT * FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    t = conn.execute(
+        "SELECT t.*, g.source AS grid_source FROM tracks t"
+        " LEFT JOIN track_grids g ON g.track_id = t.id WHERE t.id = ?", (track_id,),
+    ).fetchone()  # fmt: skip
     genre = conn.execute(
         "SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
         " WHERE tg.track_id = ? AND tg.shown = 1 ORDER BY tg.confidence DESC,"
@@ -159,6 +164,8 @@ def _track(
     bpm = float(t["bpm"] or t["tag_bpm"] or 0.0)
     rate = int(t["sample_rate"] or 44100)
     seconds = float(t["duration_s"] or 0.0)
+
+    by_hand = grids.of_track(conn, track_id)
 
     def cover(size: int) -> bytes | None:
         if cache_dir is None or not t["has_artwork"]:
@@ -182,8 +189,9 @@ def _track(
         sample_rate=rate,
         sample_depth=int(t["bit_depth"] or 16),
         total_samples=round(seconds * rate),
-        analyse=analyser(t) if analyser else None,
+        analyse=analyser(t, by_hand) if analyser else None,
         analysis_key=f"{ANALYSIS_VERSION}/{bpm:.2f}"
+        + (f"/hand-{grids.mark(by_hand)}" if by_hand else "")
         # Up to 2026-12 only the first ten minutes were read (D-088).
         + ("/whole" if seconds >= MAX_DECODE_SECONDS - 1 else ""),
         cover=cover,
@@ -239,8 +247,10 @@ def _tags(conn: sqlite3.Connection, track_id: int) -> list[tuple[str, str]]:
 
 def _make_analyser(
     library: rekordbox.Library,
-) -> Callable[[sqlite3.Row], Callable[[], Analysis]]:
-    def for_track(t: sqlite3.Row) -> Callable[[], Analysis]:
+) -> Analyser:
+    def for_track(
+        t: sqlite3.Row, by_hand: Sequence[grids.Section] | None
+    ) -> Callable[[], Analysis]:
         def analyse() -> Analysis:
             from cratewise.core.audio import decode
 
@@ -249,6 +259,13 @@ def _make_analyser(
             x, rate = audio.samples, audio.sample_rate
             offset = grid.mp3_offset_s(path)
             late = np.concatenate([np.zeros(round(offset * rate), np.float32), x])
+            if by_hand:
+                end = len(late) / rate
+                if audio.capped:
+                    end = max(end, float(t["duration_s"] or 0.0) + offset)
+                source = "hand" if t["grid_source"] == "user" else "rekordbox"
+                tempo = grids.main_bpm(by_hand, float(t["duration_s"] or 0.0))
+                return Analysis(late, rate, grids.beats(by_hand, end, offset), tempo, source)
             if beats := library.beats(path.name, x, rate):
                 return Analysis(late, rate, beats, beats[0].bpm, "rekordbox")
             bpm = float(t["bpm"] or t["tag_bpm"] or 0.0)
@@ -335,7 +352,7 @@ def run(
         "stick": stick.name, "playlists": len(sel.playlists), "tracks": r.tracks,
         "copied": r.copied, "already_there": r.skipped_same, "removed": r.removed,
         "with_cues": r.with_cues, "history": kept,
-        "grids_rekordbox": r.grids_rekordbox, "grids_own": r.grids_own,
+        "grids_rekordbox": r.grids_rekordbox, "grids_own": r.grids_own, "grids_hand": r.grids_hand,
         "without_grid": r.without_grid, "unplayable": r.unplayable, "too_big": r.too_big,
         "swapped": sel.swapped, "failed": len(r.failed), "missing": sel.missing,
     }  # fmt: skip

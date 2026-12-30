@@ -177,7 +177,7 @@ went wrong with "Try again" when it failed. "Nothing here" is only said when tha
 ## Playlists (U13, D-067)
 
 Tiles: a click anywhere opens the playlist, the round button on the cover plays it. Below the cover how the
-energy runs, the name, and how many of the songs are there. "…" has open, play, export, delete. A list view remains. Importing (Spotify, CSV) is a page of
+energy runs, the name, and how many of the songs are there. "…" has open, play, export, delete. A list view remains. Importing (Spotify, Rekordbox, CSV) is a page of
 its own behind "Import…".
 
 One playlist: cover, name and actions on top (play, export to USB, make my own / suggest an order, club
@@ -298,6 +298,10 @@ Under the small waveform the parts of the song (D-082): a click plays from there
 or all at once (one undo step); nothing is set before a click. No parts: no strip and no suggestions.
 Under the bar, "Similar moments" (F, D-095): `components/cues/Moments.svelte`. Songs played there replace the page's song in the player; closing the
 dialog brings it back to where it was looked for.
+
+"Beat grid" (G, D-147): `components/cues/GridEditor.svelte` takes the place of the pads, the waveform comes closer and its beats are pink lines in front of the
+wave, with the number of the bar at every "1". The line in the middle is where things are set. `lib/grid.ts` counts the beats as `core/grids.py` does.
+Everything is saved at once; "Done" leads back, with Undo in the message and an offer to move cues that stood on the old beats.
 
 ## Friends and sharing (M35, D-074)
 

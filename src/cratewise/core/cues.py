@@ -21,6 +21,7 @@ from typing import Any
 
 import numpy as np
 
+from cratewise.core import grids
 from cratewise.core.audio import (
     MAX_DECODE_SECONDS,
     WHOLE_SECONDS,
@@ -45,7 +46,7 @@ COLORS = ("green", "aqua", "blue", "purple", "pink", "red", "orange", "yellow")
 FIELDS = ("kind", "slot", "time_ms", "end_ms", "beats", "color", "name")
 
 PER_SECOND = 150  # columns of the large waveform, as many as a player shows
-VERSION = 4  # part of the cache name: raise it when the picture, the grid or the parts change
+VERSION = 5  # part of the cache name: raise it when the picture, the grid or the parts change
 KEEP_PREPARED = 400  # 0.3 MB each
 
 
@@ -194,31 +195,45 @@ def _file_now(conn: sqlite3.Connection, track_id: int) -> Path:
     return Path(r[0])
 
 
+# What was made for the sound of a song by hand: the same for both.
+_BY_HAND = ("cues", "track_grids")
+
+
+def _has(conn: sqlite3.Connection, table: str, track_id: int) -> bool:
+    sql = f"SELECT 1 FROM {table} WHERE track_id = ? LIMIT 1"
+    return conn.execute(sql, (track_id,)).fetchone() is not None
+
+
 def take_over(conn: sqlite3.Connection, group_ids: list[int]) -> int:
-    """After duplicates were cleared: the kept file gets the cues of a removed copy, if it has none
-    and both are the same recording. Two files of one song rarely start at the same
-    millisecond, so the sound decides by how much the cues move. Reads audio: never call it
-    inside a transaction."""
+    """After duplicates were cleared: the kept file gets the cues and the beat grid of a removed
+    copy, where it has none and both are the same recording. Two files of one song rarely start
+    at the same millisecond, so the sound decides by how much they move. Reads audio: never call
+    it inside a transaction."""
     done = 0
     for gid in group_ids:
         g = conn.execute(
             "SELECT g.keeper_track_id AS keeper, t.path, t.content_hash FROM duplicate_groups g"
             " JOIN tracks t ON t.id = g.keeper_track_id"
-            " WHERE g.id = ? AND g.status != 'ignored' AND t.status = 'present'"
-            " AND NOT EXISTS (SELECT 1 FROM cues c WHERE c.track_id = t.id)",
+            " WHERE g.id = ? AND g.status != 'ignored' AND t.status = 'present'",
             (gid,),
         ).fetchone()
         if g is None:
             continue
+        missing = {t for t in _BY_HAND if not _has(conn, t, g["keeper"])}
         copies = conn.execute(
             "SELECT t.id, t.content_hash, max(c.updated_at) AS at FROM duplicate_members m"
-            " JOIN tracks t ON t.id = m.track_id JOIN cues c ON c.track_id = t.id"
+            " JOIN tracks t ON t.id = m.track_id"
+            " JOIN (SELECT track_id, updated_at FROM cues"
+            "       UNION ALL SELECT track_id, updated_at FROM track_grids) c ON c.track_id = t.id"
             " WHERE m.group_id = ? AND t.id != ? AND t.status = 'quarantined'"
             " GROUP BY t.id ORDER BY at DESC",
             (gid, g["keeper"]),
         ).fetchall()
         kept = None
         for copy in copies:
+            useful = {t for t in missing if _has(conn, t, copy["id"])}
+            if not useful:
+                continue
             shift: float | None = 0.0
             length = math.inf
             if copy["content_hash"] is None or copy["content_hash"] != g["content_hash"]:
@@ -234,28 +249,38 @@ def take_over(conn: sqlite3.Connection, group_ids: list[int]) -> int:
             if shift is None:
                 continue
             moved = []
-            for c in of_track(conn, copy["id"]):
+            for c in of_track(conn, copy["id"]) if "cues" in useful else []:
                 c["time_ms"] += round(shift * 1000)
                 c["end_ms"] = c["end_ms"] and c["end_ms"] + round(shift * 1000)
                 if c["time_ms"] >= 0 and (c["end_ms"] or c["time_ms"]) <= length:
                     moved.append(c)
             with transaction(conn):
-                if not of_track(conn, g["keeper"]):
+                if moved and not _has(conn, "cues", g["keeper"]):
                     _insert(conn, g["keeper"], moved, copy["id"])
-                    done += 1
-            break
+                grid = grids.of_track(conn, copy["id"]) if "track_grids" in useful else None
+                if grid and not _has(conn, "track_grids", g["keeper"]):
+                    grids.save(
+                        conn, g["keeper"], grids.moved(grid, shift), origin=copy["id"],
+                        source=grids.source_of(conn, copy["id"]) or "user",
+                    )  # fmt: skip
+            missing -= useful
+            done += 1
     return done
 
 
 def left_behind(conn: sqlite3.Connection, group_ids: list[int]) -> int:
-    """Groups where a removed copy has cues and the kept file got none."""
+    """Groups where a removed copy has cues or a beat grid and the kept file got none."""
+    lost = " OR ".join(
+        f"(EXISTS (SELECT 1 FROM {t} c WHERE c.track_id = m.track_id)"
+        f" AND NOT EXISTS (SELECT 1 FROM {t} k WHERE k.track_id = g.keeper_track_id))"
+        for t in _BY_HAND
+    )
     row = conn.execute(
-        """SELECT count(DISTINCT g.id) FROM duplicate_groups g
+        f"""SELECT count(DISTINCT g.id) FROM duplicate_groups g
            JOIN duplicate_members m ON m.group_id = g.id AND m.track_id != g.keeper_track_id
            JOIN tracks t ON t.id = m.track_id AND t.status = 'quarantined'
-           JOIN cues c ON c.track_id = t.id
            WHERE g.id IN (SELECT value FROM json_each(?)) AND g.status != 'ignored'
-             AND NOT EXISTS (SELECT 1 FROM cues k WHERE k.track_id = g.keeper_track_id)""",
+             AND ({lost})""",
         (json.dumps(group_ids),),
     ).fetchone()
     return int(row[0])
@@ -264,6 +289,7 @@ def left_behind(conn: sqlite3.Connection, group_ids: list[int]) -> int:
 def drop_inherited(conn: sqlite3.Connection, restored: int) -> None:
     """The removed copy is back: what the kept file took from it goes again."""
     conn.execute("DELETE FROM cues WHERE inherited_from = ?", (restored,))
+    grids.drop_inherited(conn, restored)
 
 
 # ---------------------------------------------------------------------- the large waveform
@@ -318,12 +344,18 @@ def _turn(track_id: int) -> Iterator[None]:
 
 
 def prepare(
-    path: Path, cache_dir: Path, track_id: int, mtime_ns: int, bpm: float, grids: Path | None
+    path: Path,
+    cache_dir: Path,
+    track_id: int,
+    mtime_ns: int,
+    bpm: float,
+    rekordbox: Path | None,
+    by_hand: Sequence[grids.Section] | None = None,
 ) -> dict[str, Any]:
     """The waveform in detail and the beats the export would write, from the cache or
     freshly made (a few seconds). The music file is only read."""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    source = "r" if grids else "o"
+    source = "h" + grids.mark(by_hand) if by_hand else "r" if rekordbox else "o"
     file = cache_dir / f"{track_id}-{mtime_ns}-{round(bpm * 100)}{source}-v{VERSION}.json"
     with _turn(track_id):
         if file.is_file():
@@ -335,7 +367,7 @@ def prepare(
                     return found
             except ValueError:
                 pass
-        data = _prepare(path, bpm, grids)
+        data = _prepare(path, bpm, rekordbox, by_hand)
         with _lock:
             for old in cache_dir.glob(f"{track_id}-*.json"):
                 old.unlink(missing_ok=True)
@@ -397,7 +429,9 @@ def _work_ahead() -> None:
             log.info("not prepared ahead: %s", e)
 
 
-def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
+def _prepare(
+    path: Path, bpm: float, rekordbox: Path | None, by_hand: Sequence[grids.Section] | None
+) -> dict[str, Any]:
     from cratewise.analyzers.waveform import compute
     from cratewise.core import parts
     from cratewise.core.usb import grid
@@ -409,12 +443,19 @@ def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
     w = compute(x[: points * size], rate, points=points, capped=audio.capped)
     beats: list[tuple[int, int]] = []
     origin, sure = "", 0.0
+    sections: list[list[float]] = []  # to start correcting from
     offset = grid.mp3_offset_s(path)  # Rekordbox's grids count from there
-    if theirs := _rekordbox_library(grids).beats(path.name, x, rate):
+    if by_hand:
+        beats = grids.in_ms(by_hand, audio.seconds)
+        sections = grids.as_lists(by_hand)
+        origin, sure, bpm = "hand", 1.0, grids.main_bpm(by_hand, audio.seconds)
+    elif theirs := _rekordbox_library(rekordbox).beats(path.name, x, rate):
         beats = [(round((b.time_s - offset) * 1000), b.beat_in_bar) for b in theirs]
+        sections = [[round(at - offset * 1000, 3), b, n] for at, b, n in grids.of_beats(theirs)]
         origin, sure, bpm = "rekordbox", 1.0, theirs[0].bpm
     elif own := grid.find(x[: MAX_DECODE_SECONDS * rate], rate, bpm):
         beats = [(round(b.time_s * 1000), b.beat_in_bar) for b in own.beats(audio.seconds)]
+        sections = [[round(own.first_beat_s * 1000, 3), own.bpm, own.first_number]]
         origin, sure, bpm = "own", own.confidence, own.bpm
     beats = [b for b in beats if b[0] >= 0]
     certain = sure >= parts.SURE  # else snapping to the beat starts switched off
@@ -427,6 +468,7 @@ def _prepare(path: Path, bpm: float, grids: Path | None) -> dict[str, Any]:
         "data": base64.b64encode(bands.tobytes()).decode("ascii"),
         "bpm": round(float(bpm), 2),
         "beats": beats,
+        "sections": sections,
         "grid": origin,
         "sure": certain,
         "parts": parts.of_song(x, rate, beats) if certain else [],

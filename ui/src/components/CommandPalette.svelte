@@ -62,6 +62,7 @@
     { id: 'p-setup', group: 'Go to', label: 'Setup guide', icon: ListChecks, words: 'wizard start first steps begin help', run: go('setup') },
     { id: 'p-bags', group: 'Go to', label: 'Pack your music into bags', icon: Package, words: 'genres tree start top level main vision organise', run: go('bags') },
     { id: 'p-games', group: 'Go to', label: 'Genre games: odd one out, where does it live', icon: Ear, words: 'play sort listen genre mess wrong', run: go('games') },
+    { id: 'p-backups', group: 'Go to', label: 'Backups', icon: Settings, words: 'restore copy database damaged go back', run: go('settings', { to: 'backups' }) },
     { id: 'p-views', group: 'Go to', label: 'Did your view change?', icon: Ear, words: 'genre answers contradict changed mind opinion', run: go('views') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
     { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },

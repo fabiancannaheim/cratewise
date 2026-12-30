@@ -69,7 +69,7 @@ class Analysis:
     rate: int
     beats: Sequence[anlz.Beat] = ()
     bpm: float = 0.0
-    grid: str = ""  # "rekordbox", "own" or "" (none)
+    grid: str = ""  # "hand", "rekordbox", "own" or "" (none)
 
 
 @dataclass
@@ -110,6 +110,7 @@ class Report:
     removed: int = 0
     grids_rekordbox: int = 0
     grids_own: int = 0
+    grids_hand: int = 0
     with_cues: int = 0
     without_grid: list[str] = field(default_factory=list)
     unplayable: list[str] = field(default_factory=list)
@@ -667,6 +668,8 @@ def _export(
                 report.copied += 1
             if entry.grid == "rekordbox":
                 report.grids_rekordbox += 1
+            elif entry.grid == "hand":
+                report.grids_hand += 1
             elif entry.grid:
                 report.grids_own += 1
             else:

@@ -2042,3 +2042,41 @@ Context: the last part of G6 ("snapshots over time") and step 4 of the user's wa
 - **"Restore these genres"** makes a moment today's (as in "Changes"), with undo. Single answers stay.
 - **Speed:** below half a second per moment with 2,162 songs. With 52,000 it takes seconds; the page says "Going back…" and stays usable, and the next moment is fetched ahead.
 - **Too slow is noticed while the songs only float too**, not just while the map flies: close up, with all the covers, that is the slowest part. It then holds still.
+
+## D-147: Beat grids by hand (2026-12-30, M39)
+Context: asked for by the user (D-145): move the grid, set the first beat, change, double or halve the BPM, changing tempo, and all of it on the stick.
+- **A grid is a list of sections**: a beat, the tempo from there, its place in the bar. Table `track_grids` (migration 0049) holds only grids set by hand; Rekordbox's and found ones are worked out as before. The order: by hand, Rekordbox's, found.
+- **Two moments are enough.** "Set the 1 here" near the start, "Fit the tempo to this beat" near the end, and the tempo follows. That is more exact than typing a tempo, and needs no numbers.
+- **The song's BPM follows** the tempo that most of the song has. What the analysis found is kept beside it and comes back with "Back to the automatic grid". A new analysis never replaces a grid or a BPM set by hand.
+- **On the stick** the grid is part of the song's mark, so only the analysis files are written again, not the music.
+- **Cues stay** where they are; if they stood on the old beats, Cratewise offers to move them. Parts, kick and groove of the song are measured again when one is done.
+- **When a duplicate goes,** its grid follows to the kept file like cues do, moved by how much later the sound starts there.
+- **Not built: "follow the beats"** for live drummers (a suggestion with a tempo for every few bars). Such songs work by hand with several tempos; to be built if the user has enough of them.
+- **The click** goes through another way to the speakers than the song, so it can be some milliseconds off. For exact work the picture counts. Not measured.
+
+## D-148: Import from Rekordbox (2026-12-30, M40)
+Context: asked for by the user (D-145): playlists, cue points, loops and beat grids, read-only.
+- **One file, chosen by the user:** the XML that Rekordbox exports itself. The browser hands Cratewise a copy of it; nothing else of Rekordbox is opened. The copy is deleted after the import, or when another file is chosen. A file with a document type (and so entities) is refused, and it may have 300 MB at most.
+- **First look, then decide.** What the file would bring is shown before anything changes. The database is copied before the import, and one click takes the import back; what the user changed since then stays.
+- **Songs** are found by path, else by file name and length (1.5 s), with the size to tell copies apart. The XML has no waveform, so that part of the plan fell away. Fits more than one file, the song is left out and listed.
+- **Folders** become part of the name ("Sommer / Nacht am See"): own playlists have no folders in Cratewise.
+- **Grids** come in for every song without one set by hand, marked as Rekordbox's (`track_grids.source`, migration 0050). The song's BPM follows. A song in 3/4 keeps its automatic grid, because players count to four.
+- **Song parts, kick and groove** belong to the beats they were measured with. After the import one click measures them again for the songs that got a grid; it doesn't start by itself, because with thousands of songs it takes hours. The undo makes the old values valid again.
+- **Times of MP3 files** are moved by what the encoder puts before the music, as for the stick (`mp3_offset_s`). A song whose file can't be opened gets no cues or grid.
+- **Built after the published description of the format, not yet compared with a real export.** The colour of cues isn't described there: Red, Green and Blue are read where they are given, and the nearest of our eight colours is taken.
+
+## D-149: Backups for a year, and "Restore" in the app (2026-12-30, G13)
+Context: the brief asks for more than five copies in a sensible rotation and a tested "Restore". Until now there were five daily copies and no way back but by hand.
+- **Kept:** the last 7 days, the first copy of each of the last 5 weeks and 12 months (at most about 24), and 5 copies made before updates. At 60 MB for 2,000 songs with everything measured, that is about 1.5 GB; a copy is skipped when less than 1 GB would stay free.
+- **Every daily copy is checked** (`quick_check`). If it is damaged, so is the database: no older copy is cleared away, and the Backups page says so.
+- **Restore** prepares everything in a file beside the database, including the update to today's version, then copies today's state aside ("Before you went back"), then replaces. So going back can be undone.
+- **Moves of music files are not turned back.** The list of moves, where those songs are now, and "Protect my files" always come from today's database, so files in quarantine can still be put back. If today's database can't be read, that list is lost with it, and the protection is switched on.
+- **What was under way when the copy was made is cancelled,** never continued: an old job could otherwise move files again.
+- **A damaged database no longer stops the start.** Cratewise opens with one page, the copies. The damaged file is kept in the folder with the copies.
+- **Restoring doesn't go through the jobs,** because the jobs themselves have to rest meanwhile. The page waits for it (2 seconds for 2,000 songs).
+- Not covered: a deleted database file. Cratewise then starts empty; the copies are still listed under Settings → Backups.
+
+## D-150: Updates are tested from every database version (2026-12-30, G13)
+- `tests/test_updates.py` fills every table of each earlier version with rows, updates, and compares all values. No version is left out, because there was no release yet and test installs exist from many states. What a migration changes on purpose is listed there with its reason; a new one that loses something fails.
+- **The lock comes before the update.** Until now a second Cratewise, for example a newer one, brought the database up to date before it noticed that another one was working on it. Now it stops first.
+- `docs/DAILY_USE.md` is the short guide for the real library.
