@@ -258,6 +258,20 @@ def answer_genre(
         bad = sorted((set(no) & waiting) - set(good))
         ids = good + bad
         before, hints = _user_genres(conn, ids), _hints(conn, ids)
+        # "Both": the genre borrowed so far becomes the user's word too, or theirs would replace it.
+        both: dict[int, list[int]] = defaultdict(list)
+        for i, rows in _by_track(
+            conn,
+            "SELECT track_id, genre_id FROM track_genres WHERE track_id IN ({ids})"
+            " AND shown = 1 AND source != 'user' AND NOT EXISTS (SELECT 1 FROM genre_closure c"
+            " WHERE c.ancestor_id = track_genres.genre_id AND c.descendant_id = ?"
+            " OR c.descendant_id = track_genres.genre_id AND c.ancestor_id = ?)",
+            sorted(set(good) - set(swap)), genre_id, genre_id,
+        ).items():  # fmt: skip
+            for r in rows:
+                both[r["genre_id"]].append(i)
+        for g, those in both.items():
+            genres.set_track_genre(conn, those, g, "accepted")
         if good:
             genres.set_track_genre(conn, good, genre_id, "accepted")
         wrong: dict[int, list[int]] = defaultdict(list)

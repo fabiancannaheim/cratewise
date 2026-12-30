@@ -14,6 +14,7 @@ export type GenreNode = {
   bpm_hint: [number, number] | null;
   tracks: number; // in or below
   direct: number; // exactly this genre
+  own: number; // of `tracks`, by my own word
   created_by: "seed" | "user";
 };
 
@@ -46,6 +47,19 @@ export type TrackGenreInfo = {
   }[];
   rejected: { id: number; name: string; fit: GenreFit | null }[];
   tag: string | null;
+  /** What the world calls it, word for word. */
+  public: { source: string; raw: string; genres: { id: number; name: string }[] }[];
+};
+
+/** The map: what songs are called, only my word lit up, or what the world calls them. */
+export type Ears = "all" | "mine" | "world" | "compare";
+export type Side = { id: number; name: string };
+export type Compared = {
+  same: number;
+  close: number;
+  different: number;
+  only_mine: number;
+  flows: { mine: Side; world: Side; songs: number; kind: "same" | "close" | "different" }[];
 };
 
 export type Unmapped = {

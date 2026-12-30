@@ -136,6 +136,10 @@ export type Track = {
   year: number | null
   genre_tag: string | null
   genre_names: string | null
+  /** 1: the genres are my own word. 0: borrowed from the file or Discogs, or none. */
+  genre_own?: number | null
+  /** What the file and Discogs call it, whatever I said. */
+  genre_public?: string | null
   tag_bpm: number | null
   tag_key: string | null
   has_artwork: number | null

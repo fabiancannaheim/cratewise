@@ -6,7 +6,7 @@
   import { api, type Counted } from '../lib/api'
 
   import { duration } from '../lib/format'
-  import { genreState } from '../lib/genres.svelte'
+  import { genreState, type GenreNode } from '../lib/genres.svelte'
   import { player } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
@@ -31,6 +31,7 @@
     star,
     total,
     noGenre,
+    byId,
     onplay,
     onshuffle,
   }: {
@@ -38,23 +39,26 @@
     star: Star | null
     total: number
     noGenre: number
+    /** The world's counts instead of mine. */
+    byId?: Map<number, GenreNode>
     onplay: (s: Star) => void
     onshuffle: () => void
   } = $props()
 
-  const g = $derived(focus ? genreState.byId.get(focus) : undefined)
+  const g = $derived(focus ? (byId ?? genreState.byId).get(focus) : undefined)
   let stats = $state<Stats | null>(null)
   let statsFor = $state<number | null>(null)
 
   $effect(() => {
     const id = focus
+    const layer = byId ? 'public' : 'shown'
     if (!id) {
       stats = null
       statsFor = null
       return
     }
     api
-      .get<Stats>(`/api/genres/${id}/stats`)
+      .get<Stats>(`/api/genres/${id}/stats`, { layer })
       .then((s) => {
         if (focus === id) {
           stats = s

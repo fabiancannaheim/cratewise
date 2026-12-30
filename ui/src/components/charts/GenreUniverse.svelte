@@ -10,6 +10,7 @@
     mix: string
     duration: number | null
     art: boolean
+    own?: boolean // its genre is my own word
   }
   export type Universe = { stars: Star[]; total: number; sampled: boolean }
   export type Pick = { kind: 'genre'; id: number | null } | { kind: 'star'; star: Star }
@@ -37,6 +38,7 @@
     focus = null,
     focusPath = [],
     picked = null,
+    mine = false,
     onfocus,
     onpick,
     onplay,
@@ -46,6 +48,7 @@
     focus?: number | null // genre id the view is zoomed into (null: whole library)
     focusPath?: number[] // the genres above it the way the user came (a genre can have two parents)
     picked?: number | null // highlighted star id
+    mine?: boolean // only my own word shines, the borrowed ones are pale
     onfocus: (id: number | null, path: number[]) => void
     onpick?: (p: Pick | null) => void
     onplay?: (s: Star, siblings: Star[]) => void
@@ -64,7 +67,7 @@
   // ------------------------------------------------------------------ layout
 
   const layout = $derived.by(() => {
-    const byId = genreState.byId
+    const byId = tree === genreState.tree ? genreState.byId : new Map(tree.nodes.map((n) => [n.id, n]))
     const starsOf = new Map<number, Star[]>()
     for (const s of universe?.stars ?? []) {
       const l = starsOf.get(s.genre)
@@ -73,7 +76,8 @@
     }
     const ratio = universe && universe.sampled ? universe.stars.length / Math.max(1, universe.total) : 1
     const roots = tree.nodes.filter((n) => !n.parents.length && n.tracks > 0)
-    const fam = familySlots(tree, byId)
+    // The world's map keeps the colours of mine.
+    const fam = familySlots(genreState.tree ?? tree, genreState.byId)
     // -1 (umbrella) is drawn as neutral starlight: palette index 9
     const slotFor = (id: number, inherited: number) => {
       const s = fam.get(id)
@@ -327,7 +331,9 @@
         const e = s.energy ?? 0.4
         // sequential: calm = soft and small, energetic = vivid and big (towards white at
         // night, deep by day). Close up every song gets the full size for its cover.
-        const c = light ? mix(mix(base, WHITE, 0.6), mix(base, BLACK, 0.25), e) : mix(mix(base, pal.surface, 0.55), mix(base, WHITE, 0.7), e)
+        const vivid = light ? mix(mix(base, WHITE, 0.6), mix(base, BLACK, 0.25), e) : mix(mix(base, pal.surface, 0.55), mix(base, WHITE, 0.7), e)
+        const pale = mine && !s.own
+        const c = pale ? mix(pal.series[8], light ? WHITE : pal.surface, 0.62) : vivid
         const close = r > 13
         const rr = Math.max(0.6, r * (close ? 0.88 : 0.42 + 0.46 * e))
         const j = close ? 0 : r * 0.32
@@ -349,9 +355,9 @@
           ctx.arc(x, y, rr, 0, Math.PI * 2)
           ctx.stroke()
         } else {
-          if (!light && rr > 1 && e > 0.45) {
+          if (!light && !pale && rr > 1 && (e > 0.45 || mine)) {
             const glow = ctx.createRadialGradient(xs, ys, 0, xs, ys, rr * 3)
-            glow.addColorStop(0, css(c, 0.35 * e))
+            glow.addColorStop(0, css(c, mine ? 0.5 : 0.35 * e))
             glow.addColorStop(1, css(c, 0))
             ctx.globalCompositeOperation = 'lighter'
             ctx.fillStyle = glow
@@ -681,6 +687,7 @@
   $effect(() => {
     void ui.light
     void picked
+    void mine
     void player.track
     readPalette()
   })

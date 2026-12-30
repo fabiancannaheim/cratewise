@@ -12,7 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
 from cratewise.core import genre_history, genres
+from cratewise.core.tracks import LIST_COLUMNS
 
+Layer = Literal["shown", "public"]
 router = APIRouter(prefix="/api", tags=["genres"])
 
 Conn = Annotated[sqlite3.Connection, Depends(db)]
@@ -99,8 +101,8 @@ def _change(conn: sqlite3.Connection, fn: Callable[[], Any]) -> tuple[Any, int]:
 
 
 @router.get("/genres")
-def genre_tree(conn: Conn) -> dict[str, Any]:
-    return genres.tree_payload(conn)
+def genre_tree(conn: Conn, layer: Layer = "shown") -> dict[str, Any]:
+    return genres.tree_payload(conn, layer)
 
 
 @router.post("/genres")
@@ -146,8 +148,8 @@ def genre_return(number: int, conn: Conn) -> dict[str, Any]:
 
 
 @router.get("/genres/{gid}/stats")
-def genre_stats(gid: int, conn: Conn, only: bool = False) -> dict[str, Any]:
-    return _run(lambda: genres.genre_stats(conn, gid, only))  # type: ignore[no-any-return]
+def genre_stats(gid: int, conn: Conn, only: bool = False, layer: Layer = "shown") -> dict[str, Any]:
+    return _run(lambda: genres.genre_stats(conn, gid, only, layer))  # type: ignore[no-any-return]
 
 
 @router.get("/genres/{gid}")
@@ -267,6 +269,23 @@ def genre_overview(conn: Conn) -> list[dict[str, Any]]:
     return genres.top_level_counts(conn)
 
 
+@router.get("/genres-compare")
+def genres_compare(conn: Conn) -> dict[str, Any]:
+    return genres.compare_layers(conn)
+
+
+@router.get("/genres-compare/songs")
+def genres_compare_songs(conn: Conn, mine: int, world: int) -> list[dict[str, Any]]:
+    """At most 200 songs, as the track list gives them."""
+    some = genres.compare_songs(conn, mine, world)[:200]
+    rows = conn.execute(
+        f"SELECT {', '.join(LIST_COLUMNS)} FROM tracks WHERE id IN ({','.join('?' * len(some))})"
+        " ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE, id",
+        some,
+    )
+    return [dict(r) for r in rows]
+
+
 @router.get("/genre-universe")
-def genre_universe(conn: Conn) -> dict[str, Any]:
-    return genres.universe(conn)
+def genre_universe(conn: Conn, layer: Layer = "shown") -> dict[str, Any]:
+    return genres.universe(conn, layer=layer)

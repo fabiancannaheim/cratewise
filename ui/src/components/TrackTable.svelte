@@ -487,7 +487,7 @@
               {:else if c.kind === 'format'}
                 <FormatBadge ext={t.ext} lossless={t.is_lossless} />
               {:else}
-                <span class="clip">{c.value(t)}</span>
+                <span class={["clip", { borrowed: c.borrowed?.(t) }]}>{c.value(t)}</span>
               {/if}
             </div>
           {/each}
@@ -806,5 +806,8 @@
   }
   .msg p {
     margin: 0 0 var(--s-4);
+  }
+  .borrowed {
+    color: var(--muted);
   }
 </style>

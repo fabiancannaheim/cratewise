@@ -18,7 +18,7 @@ import unicodedata
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from cratewise.core.genre_seed import TAG_MAP, TREE
 from cratewise.core.genre_steps import step
@@ -816,6 +816,39 @@ def _second_opinion(
     return {best: said[best]}
 
 
+def _finest(tree: Tree, some: Iterable[int]) -> set[int]:
+    """Most specific only: without those that are an ancestor of another one (3.1.4)."""
+    all_ = set(some)
+    return {g for g in all_ if not any(h != g and tree.is_ancestor(g, h) for h in all_)}
+
+
+def _found(
+    tree: Tree, mapper: Mapper, tag: str | None, styles: Sequence[str], blocked: set[int]
+) -> dict[int, tuple[str, str, float]]:
+    """genre -> (source, raw, confidence): what the file and Discogs call the song."""
+    found: dict[int, tuple[str, str, float]] = {}
+    for raw in split_values(tag):
+        for g in mapper.resolve(TAG, raw).genres:
+            if g not in blocked and g not in found:
+                found[g] = (TAG, raw, CONFIDENCE[TAG])
+    # Discogs fills gaps: a genre for a track without one, or a finer one than its tag.
+    had = set(found)
+    for raw in styles if len(styles) <= MAX_STYLES else []:
+        for g in mapper.resolve(DISCOGS, raw).genres:
+            if g in blocked or g in had:
+                continue
+            if not had or any(tree.is_ancestor(h, g) for h in had):
+                found.setdefault(g, (DISCOGS, raw, CONFIDENCE[DISCOGS]))
+    return found
+
+
+def ensure_layers(conn: sqlite3.Connection) -> None:
+    """Once after the update that brought the two layers (D-128): work both out for every song."""
+    ids = [r[0] for r in conn.execute("SELECT id FROM tracks WHERE genre_own IS NULL")]
+    with transaction(conn):
+        recompute(conn, ids)
+
+
 def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) -> int:
     """Recompute source rows and `genre_names` (all tracks if None). Idempotent; never
     touches user rows. Returns how many tracks changed. Runs in the caller's
@@ -829,16 +862,17 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
     if not tracks:
         return 0
     existing: dict[int, dict[tuple[int, str], sqlite3.Row]] = defaultdict(dict)
-    names_now: dict[int, str | None] = {}
+    names_now: dict[int, tuple[Any, ...]] = {}
     for i in range(0, len(tracks), 500):
         chunk = [t["id"] for t in tracks[i : i + 500]]
         marks = ",".join("?" * len(chunk))
         for r in conn.execute(f"SELECT * FROM track_genres WHERE track_id IN ({marks})", chunk):
             existing[r["track_id"]][(r["genre_id"], r["source"])] = r
-        for tid, names in conn.execute(
-            f"SELECT id, genre_names FROM tracks WHERE id IN ({marks})", chunk
+        for tid, *texts in conn.execute(
+            f"SELECT id, genre_names, genre_own, genre_public FROM tracks WHERE id IN ({marks})",
+            chunk,
         ):
-            names_now[tid] = names
+            names_now[tid] = tuple(texts)
     now = utc_now()
     changed = 0
     for t in tracks:
@@ -852,32 +886,24 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
             if user_no
             else set()
         )
-        found: dict[int, tuple[str, str, float]] = {}  # genre -> (source, raw, confidence)
-        for raw in split_values(t["genre_tag"]):
-            for g in mapper.resolve(TAG, raw).genres:
-                if g not in blocked and g not in found:
-                    found[g] = (TAG, raw, CONFIDENCE[TAG])
-        # Discogs fills gaps: a genre for a track without one, or a finer one than its tag.
-        # A genre the user chose is an answer, not a gap.
         styles = json.loads(t["discogs"] or "[]")
-        had = set(found)
-        for raw in styles if len(styles) <= MAX_STYLES and not user_ok else []:
-            for g in mapper.resolve(DISCOGS, raw).genres:
-                if g in blocked or g in had:
-                    continue
-                if not had or any(tree.is_ancestor(h, g) for h in had):
-                    found.setdefault(g, (DISCOGS, raw, CONFIDENCE[DISCOGS]))
-        candidates = (set(found) | user_ok) & set(tree.names)
-        # Most specific only: drop genres that are an ancestor of another one (3.1.4).
-        shown = {
-            g for g in candidates if not any(h != g and tree.is_ancestor(g, h) for h in candidates)
-        }
+        public = _found(tree, mapper, t["genre_tag"], styles, set())
+        found = _found(tree, mapper, t["genre_tag"], styles, blocked) if blocked else public
+        had = {g for g, f in found.items() if f[0] == TAG}
+        if user_ok:
+            # The user's own word replaces what is borrowed. Only the file may still be finer
+            # ("House" and a tag "Deep House"), unless the song was put between two genres.
+            between = any(old[(g, USER)]["share"] for g in user_ok)
+            borrowed = {g for g in had if any(tree.is_ancestor(u, g) for u in user_ok - {g})}
+            borrowed = set() if between else borrowed
+        else:
+            borrowed = set(found)
+        shown = _finest(tree, (borrowed | user_ok) & set(tree.names))
+        world = _finest(tree, public)
         hints = _tempo_suggestions(tree, shown, blocked | user_ok, t["bpm"])
         want: dict[tuple[int, str], tuple[str | None, float, str, int]] = {}
-        for g, (src, raw, conf) in found.items():
-            if g in user_ok:
-                continue
-            want[(g, src)] = (raw, conf, "auto", int(g in shown))
+        for g, (src, raw, conf) in (public | found).items():
+            want[(g, src)] = (raw, conf, "auto", int(g in shown and g not in user_ok))
         # One question per track: the user's own library knows best.
         library = {
             g: r for (g, s), r in old.items()
@@ -924,14 +950,17 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
                 dirty = True
         for key, (raw_name, conf, status, flag) in want.items():
             r = old.get(key)
-            if r is not None and (r["raw_name"], r["confidence"], r["status"], r["shown"]) == (
-                raw_name, conf, status, flag,
-            ):  # fmt: skip
+            pub = int(status == "auto" and key[0] in world)
+            row = (raw_name, conf, status, flag, pub)
+            if r is not None and row == tuple(
+                r[k] for k in ("raw_name", "confidence", "status", "shown", "public")
+            ):
                 continue
             conn.execute(
                 "INSERT OR REPLACE INTO track_genres (track_id, genre_id, source, raw_name,"
-                " confidence, status, shown, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (tid, key[0], key[1], raw_name, conf, status, flag,
+                " confidence, status, shown, public, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (tid, key[0], key[1], raw_name, conf, status, flag, pub,
                  r["created_at"] if r is not None else now),
             )  # fmt: skip
             dirty = True
@@ -945,8 +974,14 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
             ),
         )
         names = ", ".join(tree.names[g] for g in order) or None
-        if names != names_now.get(tid):
-            conn.execute("UPDATE tracks SET genre_names = ? WHERE id = ?", (names, tid))
+        by_name = sorted(world, key=lambda g: (-public[g][2], tree.names[g]))
+        called = ", ".join(tree.names[g] for g in by_name) or None
+        now_is = (names, int(bool(shown & user_ok)), called)
+        if now_is != names_now.get(tid):
+            conn.execute(
+                "UPDATE tracks SET genre_names = ?, genre_own = ?, genre_public = ? WHERE id = ?",
+                (*now_is, tid),
+            )
             dirty = True
         changed += dirty
     return changed
@@ -1046,7 +1081,7 @@ def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
         (track_id,),
     ).fetchall()
     tree = load_tree(conn)
-    tag = conn.execute("SELECT genre_tag FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    said = next(iter(_evidence(conn, [track_id])), None)
     shown: dict[int, dict[str, Any]] = {}
     for r in rows:
         if r["shown"]:
@@ -1082,8 +1117,21 @@ def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
             for r in rows
             if r["status"] == "rejected"
         ],
-        "tag": tag[0] if tag else None,
+        "tag": said["genre_tag"] if said else None,
+        "public": _claims(conn, tree, said) if said else [],
     }
+
+
+def _claims(conn: sqlite3.Connection, tree: Tree, said: sqlite3.Row) -> list[dict[str, Any]]:
+    """What the world calls the song, word for word, with the genres of the tree it means."""
+    mapper = Mapper(conn, tree)
+    words = [(TAG, raw) for raw in split_values(said["genre_tag"])]
+    words += [(DISCOGS, raw) for raw in json.loads(said["discogs"] or "[]")]
+    return [
+        {"source": source, "raw": raw, "genres": [
+            {"id": g, "name": tree.names[g]} for g in mapper.resolve(source, raw).genres]}
+        for source, raw in words
+    ]  # fmt: skip
 
 
 def _first_path(tree: Tree, gid: int) -> list[str]:
@@ -1099,22 +1147,38 @@ def _first_path(tree: Tree, gid: int) -> list[str]:
 # ---------------------------------------------------------------------- reading
 
 
-def tree_payload(conn: sqlite3.Connection) -> dict[str, Any]:
-    """Nodes with counts (in and below / directly), edges, aliases, mappings count."""
+Layer = Literal["shown", "public"]
+
+
+def tree_payload(conn: sqlite3.Connection, layer: Layer = "shown") -> dict[str, Any]:
+    """Nodes with counts (in and below / directly), edges, aliases, mappings count. `own`: how
+    many of them are there by the user's word. `layer`: what songs are called, or what the world
+    calls them."""
+    # Never from outside as text: it goes into the SQL.
+    flag = "public" if layer == "public" else "shown"
     tree = load_tree(conn)
     below = dict(
         conn.execute(
-            """SELECT c.ancestor_id, COUNT(DISTINCT tg.track_id) FROM genre_closure c
-               JOIN track_genres tg ON tg.genre_id = c.descendant_id AND tg.shown = 1
+            f"""SELECT c.ancestor_id, COUNT(DISTINCT tg.track_id) FROM genre_closure c
+               JOIN track_genres tg ON tg.genre_id = c.descendant_id AND tg.{flag} = 1
                JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
                GROUP BY c.ancestor_id"""
         ).fetchall()
     )
     direct = dict(
         conn.execute(
-            """SELECT tg.genre_id, COUNT(DISTINCT tg.track_id) FROM track_genres tg
+            f"""SELECT tg.genre_id, COUNT(DISTINCT tg.track_id) FROM track_genres tg
                JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
-               WHERE tg.shown = 1 GROUP BY tg.genre_id"""
+               WHERE tg.{flag} = 1 GROUP BY tg.genre_id"""
+        ).fetchall()
+    )
+    own = dict(
+        conn.execute(
+            f"""SELECT c.ancestor_id, COUNT(DISTINCT tg.track_id) FROM genre_closure c
+               JOIN track_genres tg ON tg.genre_id = c.descendant_id AND tg.{flag} = 1
+               AND tg.source = 'user'
+               JOIN tracks t ON t.id = tg.track_id AND t.status = 'present'
+               GROUP BY c.ancestor_id"""
         ).fetchall()
     )
     aliases: dict[int, list[str]] = defaultdict(list)
@@ -1137,11 +1201,12 @@ def tree_payload(conn: sqlite3.Connection) -> dict[str, Any]:
             "bpm_hint": [r["bpm_hint_min"], r["bpm_hint_max"]]
             if r["bpm_hint_min"] is not None else None,
             "tracks": below.get(gid, 0), "direct": direct.get(gid, 0),
+            "own": own.get(gid, 0),
             "created_by": r["created_by"],
         })  # fmt: skip
     total, none = conn.execute(
-        """SELECT COUNT(*), SUM(NOT EXISTS (SELECT 1 FROM track_genres tg WHERE
-             tg.track_id = t.id AND tg.shown = 1)) FROM tracks t WHERE t.status = 'present'"""
+        f"""SELECT COUNT(*), SUM(NOT EXISTS (SELECT 1 FROM track_genres tg WHERE
+             tg.track_id = t.id AND tg.{flag} = 1)) FROM tracks t WHERE t.status = 'present'"""
     ).fetchone()
     return {"nodes": nodes, "total": total or 0, "no_genre": none or 0}
 
@@ -1261,19 +1326,84 @@ def preview_mapping(
         conn.execute("RELEASE preview")
 
 
+# ---------------------------------------------------------------------- my word and the world's
+
+
+def _pairs(conn: sqlite3.Connection, tree: Tree) -> tuple[dict[tuple[int, int], list[int]], int]:
+    """(my genre, the world's) -> songs, for every song with the user's own word. Of several public
+    genres the one nearest to mine counts. And how many songs the world says nothing about."""
+    mine: dict[int, list[int]] = defaultdict(list)
+    world: dict[int, list[int]] = defaultdict(list)
+    for tid, g, own in conn.execute(
+        "SELECT x.track_id, x.genre_id, x.source = 'user' FROM track_genres x JOIN tracks t"
+        " ON t.id = x.track_id AND t.status = 'present'"
+        " WHERE (x.source = 'user' AND x.shown = 1 OR x.public = 1) AND x.track_id IN"
+        " (SELECT track_id FROM track_genres WHERE source = 'user' AND shown = 1)"
+        " ORDER BY x.track_id, x.genre_id"
+    ):
+        (mine if own else world)[tid].append(g)
+    out: dict[tuple[int, int], list[int]] = defaultdict(list)
+    for tid, some in mine.items():
+        for g in some:
+            if tid in world:
+                near = min(world[tid], key=lambda w: (_apart(tree, g, w), w))
+                out[(g, near)].append(tid)
+    return out, sum(t not in world for t in mine)
+
+
+KINDS = ("same", "close", "different")
+
+
+def _apart(tree: Tree, a: int, b: int) -> int:
+    """0: the same genre, 1: one is a kind of the other, 2: something else."""
+    return 0 if a == b else 1 if tree.is_ancestor(a, b) or tree.is_ancestor(b, a) else 2
+
+
+def compare_layers(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Where the user's ears and the world's labels part ways (D-128), the biggest first."""
+    tree = load_tree(conn)
+    pairs, alone = _pairs(conn, tree)
+    best: dict[int, int] = {}  # a song counts once, where the two are nearest
+    flows: list[dict[str, Any]] = []
+    for (g, w), songs in pairs.items():
+        far = _apart(tree, g, w)
+        for t in songs:
+            best[t] = min(far, best.get(t, 2))
+        flows.append({
+            "mine": {"id": g, "name": tree.names[g]}, "world": {"id": w, "name": tree.names[w]},
+            "songs": len(songs), "kind": KINDS[far],
+        })  # fmt: skip
+    flows.sort(key=lambda f: (-f["songs"], f["mine"]["name"], f["world"]["name"]))
+    return {
+        **{k: sum(v == n for v in best.values()) for n, k in enumerate(KINDS)},
+        "only_mine": alone,
+        "flows": flows,
+    }
+
+
+def compare_songs(conn: sqlite3.Connection, mine: int, world: int) -> list[int]:
+    """The songs the user calls `mine` and the world `world`."""
+    return _pairs(conn, load_tree(conn))[0].get((mine, world), [])
+
+
 # ---------------------------------------------------------------------- filters
 
 
 def filter_sql(
-    include: Sequence[int], only: Sequence[int], exclude: Sequence[int], none: bool
+    include: Sequence[int],
+    only: Sequence[int],
+    exclude: Sequence[int],
+    none: bool,
+    layer: Layer = "shown",
 ) -> tuple[list[str], list[Any]]:
     """WHERE parts for the track list (t = tracks). PLAN_GENRES.md 6."""
+    flag = "public" if layer == "public" else "shown"
     where: list[str] = []
     args: list[Any] = []
     # The songs of a genre are looked up once, not the genres of every song: several times
     # faster to count, and a page of a sorted list stays far below the limit.
     below = (
-        "SELECT tg.track_id FROM track_genres tg WHERE tg.shown = 1 AND tg.genre_id IN"
+        f"SELECT tg.track_id FROM track_genres tg WHERE tg.{flag} = 1 AND tg.genre_id IN"
         " (SELECT descendant_id FROM genre_closure WHERE ancestor_id IN ({}))"
     )
 
@@ -1285,7 +1415,7 @@ def filter_sql(
         args += list(include)
     if only:
         where.append(
-            "EXISTS (SELECT 1 FROM track_genres tg WHERE tg.track_id = t.id AND tg.shown = 1"
+            f"EXISTS (SELECT 1 FROM track_genres tg WHERE tg.track_id = t.id AND tg.{flag} = 1"
             f" AND tg.genre_id IN ({','.join('?' * len(only))}))"
         )
         args += list(only)
@@ -1294,7 +1424,7 @@ def filter_sql(
         args += list(exclude)
     if none:
         where.append(
-            "NOT EXISTS (SELECT 1 FROM track_genres tg WHERE tg.track_id = t.id AND tg.shown = 1)"
+            f"NOT EXISTS (SELECT 1 FROM track_genres tg WHERE tg.track_id = t.id AND tg.{flag} = 1)"
         )
     return where, args
 
@@ -1312,10 +1442,12 @@ def top_level_counts(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-def genre_stats(conn: sqlite3.Connection, gid: int, only: bool = False) -> dict[str, Any]:
+def genre_stats(
+    conn: sqlite3.Connection, gid: int, only: bool = False, layer: Layer = "shown"
+) -> dict[str, Any]:
     """Charts for the genre page: BPM, keys, years, top artists and labels, energy."""
     _genre(conn, gid)
-    where, args = filter_sql([] if only else [gid], [gid] if only else [], [], False)
+    where, args = filter_sql([] if only else [gid], [gid] if only else [], [], False, layer)
     base = f"FROM tracks t WHERE t.status = 'present' AND {' AND '.join(where)}"
 
     def pairs(sql: str, n: int = 0) -> list[dict[str, Any]]:
@@ -1401,15 +1533,20 @@ def suggestion_count(conn: sqlite3.Connection) -> int:
 UNIVERSE_LIMIT = 8000
 
 
-def universe(conn: sqlite3.Connection, limit: int = UNIVERSE_LIMIT) -> dict[str, Any]:
+def universe(
+    conn: sqlite3.Connection, limit: int = UNIVERSE_LIMIT, layer: Layer = "shown"
+) -> dict[str, Any]:
     """Every track for the genre universe (the map's stars), once per shown genre;
     genre 0 = no genre. Over `limit` rows, an even sample (`sampled` says so).
-    Columns: id, genre, energy (0-1), bpm, key, artist, title, mix, duration, artwork."""
+    Columns: id, genre, energy (0-1), bpm, key, artist, title, mix, duration, artwork,
+    whether the genre is the user's own word. `layer` as in `tree_payload`."""
+    flag = "public" if layer == "public" else "shown"
     rows = conn.execute(
-        """SELECT t.id, COALESCE(tg.genre_id, 0) AS g, t.energy, t.bpm, t.key_camelot,
-                  t.artist, t.title, t.mix, t.duration_s, t.has_artwork, t.filename
+        f"""SELECT t.id, COALESCE(tg.genre_id, 0) AS g, t.energy, t.bpm, t.key_camelot,
+                  t.artist, t.title, t.mix, t.duration_s, t.has_artwork, t.filename,
+                  tg.source = 'user' AS own
            FROM tracks t
-           LEFT JOIN track_genres tg ON tg.track_id = t.id AND tg.shown = 1
+           LEFT JOIN track_genres tg ON tg.track_id = t.id AND tg.{flag} = 1
            WHERE t.status = 'present'
            ORDER BY g, t.energy, t.id"""
     ).fetchall()
@@ -1422,7 +1559,7 @@ def universe(conn: sqlite3.Connection, limit: int = UNIVERSE_LIMIT) -> dict[str,
          None if r["energy"] is None else round(r["energy"], 3),
          None if r["bpm"] is None else round(r["bpm"], 1),
          r["key_camelot"], r["artist"] or "", r["title"] or r["filename"] or "", r["mix"] or "",
-         r["duration_s"], bool(r["has_artwork"])]
+         r["duration_s"], bool(r["has_artwork"]), bool(r["own"])]
         for r in rows
     ]  # fmt: skip
     return {"tracks": tracks, "total": total, "sampled": total > limit}
