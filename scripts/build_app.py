@@ -244,6 +244,29 @@ def run_pyinstaller() -> None:
     )
 
 
+def assistant_test(exe: Path) -> None:
+    """Talk to the packaged app as an AI assistant's program does (D-124): it has no console,
+    so its input and output have to be proven here."""
+    import anyio
+    from mcp import Client, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    async def talk(home: str) -> tuple[int, str]:
+        env = {**os.environ, "CRATEWISE_HOME": home}
+        params = StdioServerParameters(command=str(exe), args=["--assistant"], env=env)
+        with anyio.fail_after(120):
+            async with Client(stdio_client(params)) as c:
+                tools = (await c.list_tools()).tools
+                answer = await c.call_tool("list_genres", {})
+                return len(tools), answer.model_dump_json()
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        tools, answer = anyio.run(talk, tmp)
+    if not tools or "no library yet" not in answer:
+        raise SystemExit(f"The door for assistants doesn't work: {tools} tools, {answer}")
+    print(f"The door for assistants works: {tools} tools.")
+
+
 def self_test(exe: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="cratewise-build-") as tmp:
         report_file = Path(tmp) / "self-test.json"
@@ -318,7 +341,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_backend:
         run_pyinstaller()
     if not args.skip_self_test:
-        self_test(BACKEND / ("Cratewise-server.exe" if os_name == "windows" else BACKEND.name))
+        exe = BACKEND / ("Cratewise-server.exe" if os_name == "windows" else BACKEND.name)
+        self_test(exe)
+        assistant_test(exe)
     if args.backend_only:
         return 0
     licenses = BACKEND / "LICENSES"

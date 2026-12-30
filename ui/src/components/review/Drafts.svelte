@@ -65,7 +65,7 @@
             <p>{songs(d.songs.length)}{d.note ? `. ${d.note}` : ''}</p>
           </div>
           <button class="ghost" disabled={!d.songs.length} onclick={() => listen(d)}><Play size={16} /> Listen</button>
-          <button class="primary" disabled={busy || !d.songs.length} onclick={() => settle(d, true)}><Check size={16} /> Make it a playlist</button>
+          <button disabled={busy || !d.songs.length} onclick={() => settle(d, true)}><Check size={16} /> Make it a playlist</button>
           <button class="ghost" disabled={busy} onclick={() => settle(d, false)}><X size={16} /> Drop it</button>
         </div>
         <SongRows songs={whole.includes(d.id) ? d.songs : d.songs.slice(0, FIRST)} label="Songs of {d.name}" note={(t) => t.genre_names ?? ''} />
