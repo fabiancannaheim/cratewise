@@ -802,8 +802,15 @@ class JobRunner:
     def _conn(self) -> sqlite3.Connection:
         return connect(self.db_file)
 
+    def hold(self) -> None:
+        """This library is ours from now on; AlreadyRunning if another program has it."""
+        self._instance.acquire()
+
+    def let_go(self) -> None:
+        self._instance.release()
+
     def start(self) -> None:
-        self._instance.acquire()  # before anything counts as left over from a crash
+        self.hold()  # before anything counts as left over from a crash
         conn = self._conn()
         try:
             recover_interrupted(conn)

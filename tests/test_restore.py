@@ -14,9 +14,11 @@ from fastapi.testclient import TestClient
 from cratewise.api.app import create_app
 from cratewise.config import AppPaths
 from cratewise.core import actions, backup, own_playlists, protection
+from cratewise.core.instance import AlreadyRunning, InstanceLock
 from cratewise.core.library import add_root
 from cratewise.core.scanner import scan
-from cratewise.db import connect, open_database
+from cratewise.db import connect, migrate, open_database
+from cratewise.db.migrate import builtin_migrations
 
 HEADERS = {"X-Cratewise": "1"}
 
@@ -185,3 +187,38 @@ def test_not_while_something_runs(paths: AppPaths, music: Path) -> None:
             )
         r = web.post("/api/backups/restore", json={"name": made.name})
         assert r.status_code == 409 and "still running" in r.json()["detail"]
+
+
+def test_two_side_by_side(tmp_path: Path) -> None:
+    """Two worlds at once: each has its own library, and stopping one leaves the other alone."""
+    homes = [
+        AppPaths(tmp_path / n / "config", tmp_path / n / "data", tmp_path / n / "logs")
+        for n in ("real", "tryout")
+    ]
+    first, second = (create_app(paths=p) for p in homes)
+    with TestClient(first, base_url="http://127.0.0.1", headers=HEADERS) as a:
+        with TestClient(second, base_url="http://127.0.0.1", headers=HEADERS) as b:
+            assert b.post("/api/playlists", json={"name": "Only here"}).status_code < 300
+            assert a.get("/api/playlists").json() == []
+            ids = [web.get("/api/health").json()["library"] for web in (a, b)]
+            assert ids[0] != ids[1]
+        assert a.post("/api/jobs", json={"kind": "scan"}).status_code < 300
+    assert lists(homes[1]) == ["Only here"] and lists(homes[0]) == []
+
+
+def test_no_update_while_another_works_on_it(paths: AppPaths) -> None:
+    old = builtin_migrations()[:-1]
+    with closing(connect(paths.db_file)) as conn:
+        migrate(conn, old)
+    lock = InstanceLock(paths.data_dir)
+    lock.acquire()
+    app = create_app(paths=paths)
+    try:
+        with pytest.raises(AlreadyRunning), TestClient(app, base_url="http://127.0.0.1"):
+            pass
+    finally:
+        lock.release()
+    assert "already working" in app.state.problem
+    with closing(connect(paths.db_file)) as conn:
+        version = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
+    assert version == old[-1].version

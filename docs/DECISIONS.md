@@ -2074,3 +2074,8 @@ Context: the brief asks for more than five copies in a sensible rotation and a t
 - **A damaged database no longer stops the start.** Cratewise opens with one page, the copies. The damaged file is kept in the folder with the copies.
 - **Restoring doesn't go through the jobs,** because the jobs themselves have to rest meanwhile. The page waits for it (2 seconds for 2,000 songs).
 - Not covered: a deleted database file. Cratewise then starts empty; the copies are still listed under Settings → Backups.
+
+## D-150: Updates are tested from every database version (2026-12-30, G13)
+- `tests/test_updates.py` fills every table of each earlier version with rows, updates, and compares all values. No version is left out, because there was no release yet and test installs exist from many states. What a migration changes on purpose is listed there with its reason; a new one that loses something fails.
+- **The lock comes before the update.** Until now a second Cratewise, for example a newer one, brought the database up to date before it noticed that another one was working on it. Now it stops first.
+- `docs/DAILY_USE.md` is the short guide for the real library.

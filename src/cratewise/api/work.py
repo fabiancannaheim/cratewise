@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from cratewise.config import AppPaths, load_config
 from cratewise.core import backup, genres, labels, share_folder, traits
 from cratewise.core.cues import prepare_ahead
-from cratewise.core.instance import AlreadyRunning
+from cratewise.core.instance import AlreadyRunning, InstanceLock
 from cratewise.core.jobs import JobRunner
 from cratewise.db import open_database
 
@@ -30,6 +30,15 @@ class Work:
 
     def start(self) -> None:
         db_file = self._paths.db_file
+        # Before anything is touched: a newer Cratewise must not update the database while
+        # an older one works on it.
+        runner = JobRunner(db_file, lambda: load_config(self._paths.config_file))
+        if self._run:
+            try:
+                runner.hold()
+            except AlreadyRunning as e:
+                self._app.state.problem = str(e)
+                raise
         try:
             conn = open_database(db_file)  # create / migrate before serving
             try:
@@ -40,21 +49,17 @@ class Work:
             finally:
                 conn.close()
         except Exception as e:
+            runner.let_go()
             if not backup.is_damage(e):
                 raise
             log.exception("The database is damaged")
             self.closed = self.damaged = True
             return
         self.closed = self.damaged = False
-        runner = JobRunner(db_file, lambda: load_config(self._paths.config_file))
         self._app.state.runner = runner
         if not self._run:
             return
-        try:
-            runner.start()
-        except AlreadyRunning as e:
-            self._app.state.problem = str(e)
-            raise
+        runner.start()
         self._stopping = threading.Event()
         self._threads = [
             threading.Thread(target=self._copy, name="cw-backup", daemon=True),
@@ -90,9 +95,14 @@ class Work:
         self.busy = True
         try:
             self.stop()
+            lock = InstanceLock(self._paths.data_dir)
             try:
+                lock.acquire()
                 return backup.restore(self._paths.db_file, name)
+            except AlreadyRunning as e:
+                raise backup.RestoreError(str(e)) from e
             finally:
+                lock.release()
                 self.start()
         finally:
             self.busy = False

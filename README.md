@@ -20,6 +20,7 @@ Windows (primary), macOS, Linux.
 
 | File | What's in it |
 |---|---|
+| [docs/DAILY_USE.md](docs/DAILY_USE.md) | Short guide: starting with your real library, trying out versions, getting things back |
 | [docs/PLAN.md](docs/PLAN.md) | Vision, users, scope of version 1, roadmap |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, plugin system, tech stack, cross-platform rules |
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | SQLite schema and migrations |
@@ -133,13 +134,12 @@ exact locations are on the **Settings** page (section "Tools and files"):
 | Settings (`config.toml`) | `%LOCALAPPDATA%\cratewise\` | `~/Library/Application Support/cratewise/` | `~/.config/cratewise/` |
 | Logs | `%LOCALAPPDATA%\cratewise\Logs\` | `~/Library/Logs/cratewise/` | `~/.local/state/cratewise/log/` |
 
-**Backup:** quit Cratewise, then copy the database file (`cratewise.sqlite3`) somewhere
-safe. It holds all analysis results, your decisions (keepers, ignored issues) and the
-History needed to undo quarantine moves. Cratewise also makes an automatic copy
-(`cratewise.sqlite3.bak-…`) next to it before each database upgrade, and one a day in the
-folder `backups` (the newest five; same drive, so still copy one elsewhere now and then).
-To restore, quit Cratewise, delete `cratewise.sqlite3-wal` and `cratewise.sqlite3-shm` if
-they are there, and copy the backup over `cratewise.sqlite3`.
+**Backup:** the database (`cratewise.sqlite3`) holds all analysis results, your genres, answers,
+playlists and cues, and the History needed to undo quarantine moves. Cratewise copies it once a
+day into the folder `backups` (the last seven days, then one a week, then one a month for a
+year), and as `cratewise.sqlite3.bak-…` before each update. Settings → Backups brings a copy
+back; if the database is damaged, Cratewise opens with that page. The copies are on the same
+drive, so copy the folder to another one now and then. Your music is not in it.
 
 **Uninstall:** delete the app folder, and the data folders above if you don't want to
 keep the analysis.

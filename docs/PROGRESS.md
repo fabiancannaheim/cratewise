@@ -13,7 +13,7 @@ Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too.
 5. "Over time" (D-146) is built (pull request 78): with it G6 has all its parts.
 6. **M39, beat grids by hand (D-147), is built on `feat/beat-grids`**: table `track_grids`, `core/grids.py`, `ui/src/lib/grid.ts`, `components/cues/GridEditor.svelte`. Open: the test on the XDJ (USER_TESTS 83), "follow the beats" for live drummers.
 7. **M40, import from Rekordbox (D-148), is built on `feat/rekordbox-import`**: `core/rekordbox_import.py`, `api/routes/rekordbox.py`, `RekordboxImport.svelte`, migration 0050. Open: comparing it with the user's real XML export (USER_TESTS 84).
-8. **G13 has begun (branch `feat/restore`):** rotation of copies and "Restore" (D-149; `core/backup.py`, `api/work.py`, `Backups.svelte`). Next in G13: update test from every released database version, two instances side by side, the guide. The release needs the user's yes.
+8. **G13 has begun (branch `feat/restore`):** rotation of copies and "Restore" (D-149; `core/backup.py`, `api/work.py`, `Backups.svelte`). Pull request 79 holds M39, M40 and this. On `feat/daily-use` (D-150): update test from every database version, two side by side, lock before update, guide `docs/DAILY_USE.md`. Left in G13: proof of the protection on the installed build with invented music, and the release, which needs the user's yes.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 
