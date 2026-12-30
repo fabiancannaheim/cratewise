@@ -6,7 +6,7 @@
   import { genreChange, genreState } from '../../lib/genres.svelte'
   import { player } from '../../lib/player.svelte'
   import { createPlaylist } from '../../lib/playlists'
-  import { titleOf, type Game, type Moved, type Song, type VibeReport } from '../../lib/games'
+  import { LONGEST_NAME, likeName, titleOf, type Game, type Moved, type Song, type VibeReport } from '../../lib/games'
   import GenrePicker from '../GenrePicker.svelte'
   import Loading from '../Loading.svelte'
   import PlayCover from '../PlayCover.svelte'
@@ -56,7 +56,7 @@
   async function playlist() {
     if (busy) return
     busy = true
-    const made = await createPlaylist(called || `Like ${report?.songs[0]?.title ?? 'this'}`, { track_ids: songs.map((s) => s.id) })
+    const made = await createPlaylist(called || likeName(report?.songs[0]?.title ?? 'this'), { track_ids: songs.map((s) => s.id) })
     busy = false
     if (made) await settle(null)
   }
@@ -79,7 +79,7 @@
   {/if}
   <div class="decide">
     {#if report.taken}
-      <label class="name">Has it a word now? <input type="text" maxlength="100" placeholder="Name it to make a genre" bind:value={name} /></label>
+      <label class="name">Has it a word now? <input type="text" maxlength={LONGEST_NAME} placeholder="Name it to make a genre" bind:value={name} /></label>
       <div class="name">
         <span>{known ? 'That genre exists' : 'Put it under'}</span>
         <div class="inside">
