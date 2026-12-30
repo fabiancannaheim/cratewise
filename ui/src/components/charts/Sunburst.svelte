@@ -40,7 +40,7 @@
     parent: GenreNode | null
   }
 
-  const byId = $derived(genreState.byId)
+  const byId = $derived(tree === genreState.tree ? genreState.byId : new Map(tree.nodes.map((n) => [n.id, n])))
   const centreNode = $derived(centre === null ? null : (byId.get(centre) ?? null))
 
   function kids(ids: number[]): GenreNode[] {

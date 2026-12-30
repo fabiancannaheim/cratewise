@@ -161,12 +161,16 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
 
 ## 27. Do genres from Discogs count on their own, or only as suggestions?
 
+**Answered (2026-12-30): both layers, D-128.** They keep filling gaps, but marked as borrowed; the user's own word goes first, and the public one always stays beside it.
+
 Measured against the yardstick (190 songs with an answer in the tree). 71 of them show a genre that came from Discogs on its own. The user's own word is among the shown genres for 30, for 16 it is only wider or narrower, for 25 it is a different genre.
 
 - **a) They keep counting on their own (as it is; the user's rule from the brief).** More songs have an exact genre, but about one in three of these songs shows a wrong one.
 - b) Only suggestions. Of the 71 songs, none would show a genre that contradicts the user, 54 would show a wider or narrower one from the file ("Electronic"), 17 none until the user answers. The 30 right ones would have to be confirmed.
 
 ## 28. Imported Spotify playlists: how long are they kept?
+
+**Answered (2026-12-30): b)**, "at least if that is what spotify requires us to do". The terms do require it. Built, D-129.
 
 Spotify's rules were read again on 2026-12-30 ([policy](https://developer.spotify.com/policy), the version valid from 7 January 2027; [terms](https://developer.spotify.com/terms), 8 December 2026; the terms only up to section VIII, the appendix on data protection not yet).
 

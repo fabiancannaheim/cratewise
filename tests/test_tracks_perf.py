@@ -171,6 +171,7 @@ def test_genre_filters_and_tree_speed_50k(big_db: Path) -> None:
         "house but not tech house": TrackQuery(genres=[house], genres_not=[tech]),
         "no genre": TrackQuery(genre_none=True),
         "sort by genre": TrackQuery(sort="genre"),
+        "sort by public genre": TrackQuery(sort="genre_public"),
     }
     for name, q in queries.items():
         (items, total), elapsed = timed(partial(search_tracks, conn, q))
@@ -180,6 +181,27 @@ def test_genre_filters_and_tree_speed_50k(big_db: Path) -> None:
     conn.close()
     assert tree["total"] == N_TRACKS
     assert elapsed < LIMIT_S * CI_FACTOR, f"genre tree: {elapsed * 1000:.0f} ms"
+
+
+def test_two_layers_speed_50k(big_db: Path) -> None:
+    """My ears, the world and where they part ways (D-128), with 5,000 songs of my own word."""
+    conn = open_database(big_db)
+    mine = _gid(conn, "Downtempo")
+    conn.execute("BEGIN")
+    conn.execute(
+        "INSERT INTO track_genres (track_id, genre_id, source, status, shown, created_at)"
+        " SELECT id, ?, 'user', 'accepted', 1, '2026' FROM tracks ORDER BY id LIMIT 5000",
+        (mine,),
+    )
+    world, tree_s = timed(lambda: genres.tree_payload(conn, "public"))
+    parts, compare_s = timed(lambda: genres.compare_layers(conn))
+    detail, detail_s = timed(lambda: genres.genre_detail(conn, mine))
+    conn.rollback()
+    conn.close()
+    assert world["total"] == N_TRACKS and detail["address"]["by"] == "name"
+    assert sum(parts[k] for k in ("same", "close", "different", "only_mine")) == 5000
+    for name, s in {"the world": tree_s, "compare": compare_s, "a genre": detail_s}.items():
+        assert s < LIMIT_S * CI_FACTOR, f"{name}: {s * 1000:.0f} ms"
 
 
 def test_chart_counts_speed_50k(big_db: Path) -> None:

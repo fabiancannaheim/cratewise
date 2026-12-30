@@ -10,7 +10,7 @@
   import GenrePicker from './GenrePicker.svelte'
   import Menu, { below, type MenuItem } from './Menu.svelte'
 
-  let { trackId, copies = [], tag = true }: { trackId: number; copies?: number[]; tag?: boolean } = $props()
+  let { trackId, copies = [] }: { trackId: number; copies?: number[] } = $props()
 
   let info = $state<TrackGenreInfo | null>(null)
   let adding = $state(false)
@@ -44,6 +44,9 @@
     return two.length === 2 ? between(two[0].name, two[1].name, two[0].share!) : ''
   })
 
+  const own = $derived(info?.genres.some((g) => g.sources.some((s) => s.source === 'user')) ?? false)
+  const world = $derived(['tag', 'discogs'].map((source) => ({ source, words: info?.public.filter((p) => p.source === source) ?? [] })).filter((w) => w.words.length))
+
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   const openMenu = (e: MouseEvent, id: number, name: string) =>
     (menu = {
@@ -67,9 +70,10 @@
 {#if info}
   <div class="genres">
     {#each info.genres as g (g.id)}
-      <span class="chip" title={`${g.path.join(' › ')} · from ${g.sources.map(from).join(', ')}`}>
+      {@const mine = g.sources.some((s) => s.source === 'user')}
+      <span class={["chip", { borrowed: !mine }]} title={`${g.path.join(' › ')} · from ${g.sources.map(from).join(', ')}`}>
         <a href={href('genres', { g: g.id })}>{g.name}</a>
-        {#if g.sources.some((s) => s.source === 'user')}<span class="you">You</span>{/if}
+        {#if mine}<span class="you">You</span>{:else}<button class="icon tiny" aria-label={`Yes, it is ${g.name}`} title="Borrowed from the file or Discogs. Yes, I call it that too" onclick={() => verdict(g.id, 'accepted', g.name)}><Check size={11} /></button>{/if}
         {#if g.fit === 'core'}<span class="you" title="You called it a typical example">typical</span>{:else if g.fit === 'borderline'}<span class="you" title="You called it borderline">borderline</span>{:else if g.share}<span class="you" title="You put it between two genres: {place}">{part(g.share)}</span>{/if}
         <button class="icon tiny" aria-label={`How well it fits ${g.name}`} title="How well does it fit?" onclick={(e) => openMenu(e, g.id, g.name)}><ChevronDown size={11} /></button>
         <button class="icon tiny" aria-label={`Not ${g.name}`} title="Not this genre" onclick={() => verdict(g.id, 'rejected', g.name)}><X size={11} /></button>
@@ -101,7 +105,14 @@
       {/each}
     </div>
   {/if}
-  {#if tag && info.tag}<div class="faint small">Tag: {info.tag}</div>{/if}
+  {#if own && world.length}
+    <div class="faint small rej">
+      The world says:
+      {#each world as w (w.source)}
+        <span>{#each w.words as p, i (p.raw)}{i ? ', ' : ''}{p.raw}{#each p.genres.filter((x) => !info!.genres.some((y) => y.id === x.id)) as x (x.id)}{' '}<button class="icon tiny" aria-label={`Call it ${x.name} too`} title={`Call it ${x.name} too`} onclick={() => verdict(x.id, 'accepted', x.name)}><Plus size={11} /></button>{/each}{/each} ({SOURCE_NAMES[w.source] ?? w.source})</span>
+      {/each}
+    </div>
+  {/if}
 {/if}
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
 
@@ -121,9 +132,17 @@
     background: var(--surface-3);
     font-size: var(--t-2);
   }
+  .borrowed {
+    outline: 1px dashed var(--border-strong);
+    outline-offset: -1px;
+    background: none;
+  }
   .chip a {
     color: var(--text);
     text-decoration: none;
+  }
+  .borrowed a {
+    color: var(--muted);
   }
   .chip a:hover {
     text-decoration: underline;

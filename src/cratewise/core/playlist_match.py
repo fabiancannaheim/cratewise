@@ -486,9 +486,11 @@ def _items(conn: sqlite3.Connection, playlist_id: int) -> list[dict[str, Any]]:
     ]
 
 
-def match_playlist(conn: sqlite3.Connection, playlist_id: int) -> list[dict[str, Any]]:
-    """Every item of the playlist with its `match`."""
-    idx = library_index(conn)
+def match_playlist(
+    conn: sqlite3.Connection, playlist_id: int, idx: LibraryIndex | None = None
+) -> list[dict[str, Any]]:
+    """Every item of the playlist with its `match`. `idx`: for many playlists in a row."""
+    idx = idx or library_index(conn)
     decisions = load_decisions(conn)
     out = []
     for item in _items(conn, playlist_id):

@@ -371,7 +371,7 @@
       <div title="10 is the most intense tenth of your library"><dt>Energy</dt><dd>{s.energy == null ? '–' : f.feel(s.energy)}</dd></div>
     </dl>
 
-    <div class="genre">{#if t}<TrackGenres {trackId} copies={copies.map((c) => c.id)} tag={false} />{/if}</div>
+    <div class="genre">{#if t}<TrackGenres {trackId} copies={copies.map((c) => c.id)} />{/if}</div>
     <p class="muted">{#if s.album}<a href={href('album', { of: s.id })} title="Every song you own from this album"><Disc3 size={14} /> {s.album}</a><br />{/if}{#if about}{about}<br />{/if}{file}</p>
     {#each open as i (i.id)}<p class="gone"><TriangleAlert size={16} /> {i.details?.text ?? i.kind}</p>{/each}
     <div class="actions">{@render actions(s)}</div>

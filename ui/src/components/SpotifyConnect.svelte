@@ -4,9 +4,10 @@
   import { ask } from '../lib/ask.svelte'
   import { onDestroy, onMount } from 'svelte'
   import { api, errorText, type SpotifyStatus } from '../lib/api'
+  import { toast } from '../lib/toast.svelte'
   import { inDesktopApp } from '../lib/desktop'
 
-  let { onchange }: { onchange?: (s: SpotifyStatus) => void } = $props()
+  let { onchange, onleft }: { onchange?: (s: SpotifyStatus) => void; onleft?: () => void } = $props()
 
   let status = $state<SpotifyStatus | null>(null)
   let clientId = $state('')
@@ -73,9 +74,19 @@
   }
 
   async function disconnect() {
-    if (!(await ask({ title: 'Disconnect Spotify?', text: 'Playlists you imported stay in Cratewise.', action: 'Disconnect' }))) return
     try {
-      await api.post('/api/spotify/disconnect')
+      const n = (await api.get<{ source: string }[]>('/api/playlists')).filter((p) => p.source.startsWith('spotify')).length
+      const what = n === 1 ? 'The playlist you imported from Spotify is' : `The ${n} playlists you imported from Spotify are`
+      const said = await ask({
+        title: 'Disconnect Spotify?',
+        text: n ? `${what} deleted from Cratewise too: Spotify asks for that. Nothing changes on Spotify, and your files stay.` : 'Nothing changes on Spotify.',
+        action: 'Disconnect',
+        option: n ? { label: 'First make my own playlists of the songs I have', on: true } : undefined,
+      })
+      if (!said) return
+      const { made } = await api.post<{ made: number }>('/api/spotify/disconnect', { keep: said === 'option' })
+      if (made) toast(made === 1 ? 'One playlist is now your own.' : `${made} playlists are now your own.`)
+      onleft?.()
       await load()
     } catch (e) {
       error = errorText(e)

@@ -11,8 +11,10 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import genre_history, genres
+from cratewise.core import genre_address, genre_history, genres
+from cratewise.core.tracks import LIST_COLUMNS
 
+Layer = Literal["shown", "public"]
 router = APIRouter(prefix="/api", tags=["genres"])
 
 Conn = Annotated[sqlite3.Connection, Depends(db)]
@@ -84,6 +86,12 @@ class Link(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
 
 
+class Address(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["same", "kind_of", "mix", "mine"]
+    names: list[str] = Field(default=[], max_length=2)
+
+
 def _run(fn: Callable[[], Any]) -> Any:
     with _errors():
         return fn()
@@ -99,8 +107,8 @@ def _change(conn: sqlite3.Connection, fn: Callable[[], Any]) -> tuple[Any, int]:
 
 
 @router.get("/genres")
-def genre_tree(conn: Conn) -> dict[str, Any]:
-    return genres.tree_payload(conn)
+def genre_tree(conn: Conn, layer: Layer = "shown") -> dict[str, Any]:
+    return genres.tree_payload(conn, layer)
 
 
 @router.post("/genres")
@@ -146,8 +154,8 @@ def genre_return(number: int, conn: Conn) -> dict[str, Any]:
 
 
 @router.get("/genres/{gid}/stats")
-def genre_stats(gid: int, conn: Conn, only: bool = False) -> dict[str, Any]:
-    return _run(lambda: genres.genre_stats(conn, gid, only))  # type: ignore[no-any-return]
+def genre_stats(gid: int, conn: Conn, only: bool = False, layer: Layer = "shown") -> dict[str, Any]:
+    return _run(lambda: genres.genre_stats(conn, gid, only, layer))  # type: ignore[no-any-return]
 
 
 @router.get("/genres/{gid}")
@@ -222,6 +230,18 @@ def genre_unlink(
     return {"step": _change(conn, lambda: genres.remove_link(conn, gid, other, kind))[1]}
 
 
+@router.put("/genres/{gid}/address")
+def genre_address_set(gid: int, body: Annotated[Address, Body()], conn: Conn) -> dict[str, int]:
+    """Where others find this genre (D-128)."""
+    say = genre_address.set_address
+    return {"step": _change(conn, lambda: say(conn, gid, body.kind, body.names))[1]}
+
+
+@router.delete("/genres/{gid}/address")
+def genre_address_remove(gid: int, conn: Conn) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genre_address.remove(conn, gid))[1]}
+
+
 @router.get("/genre-map")
 def genre_map(conn: Conn) -> list[dict[str, Any]]:
     return genres.mappings(conn)
@@ -267,6 +287,23 @@ def genre_overview(conn: Conn) -> list[dict[str, Any]]:
     return genres.top_level_counts(conn)
 
 
+@router.get("/genres-compare")
+def genres_compare(conn: Conn) -> dict[str, Any]:
+    return genres.compare_layers(conn)
+
+
+@router.get("/genres-compare/songs")
+def genres_compare_songs(conn: Conn, mine: int, world: int) -> list[dict[str, Any]]:
+    """At most 200 songs, as the track list gives them."""
+    some = genres.compare_songs(conn, mine, world)[:200]
+    rows = conn.execute(
+        f"SELECT {', '.join(LIST_COLUMNS)} FROM tracks WHERE id IN ({','.join('?' * len(some))})"
+        " ORDER BY artist COLLATE NOCASE, title COLLATE NOCASE, id",
+        some,
+    )
+    return [dict(r) for r in rows]
+
+
 @router.get("/genre-universe")
-def genre_universe(conn: Conn) -> dict[str, Any]:
-    return genres.universe(conn)
+def genre_universe(conn: Conn, layer: Layer = "shown") -> dict[str, Any]:
+    return genres.universe(conn, layer=layer)

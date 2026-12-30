@@ -14,6 +14,8 @@ export type GenreNode = {
   bpm_hint: [number, number] | null;
   tracks: number; // in or below
   direct: number; // exactly this genre
+  own: number; // of `tracks`, by my own word
+  known: boolean; // others use its name too
   created_by: "seed" | "user";
 };
 
@@ -46,6 +48,19 @@ export type TrackGenreInfo = {
   }[];
   rejected: { id: number; name: string; fit: GenreFit | null }[];
   tag: string | null;
+  /** What the world calls it, word for word. */
+  public: { source: string; raw: string; genres: { id: number; name: string }[] }[];
+};
+
+/** The map: what songs are called, only my word lit up, or what the world calls them. */
+export type Ears = "all" | "mine" | "world" | "compare";
+export type Side = { id: number; name: string };
+export type Compared = {
+  same: number;
+  close: number;
+  different: number;
+  only_mine: number;
+  flows: { mine: Side; world: Side; songs: number; kind: "same" | "close" | "different" }[];
 };
 
 export type Unmapped = {
@@ -64,7 +79,17 @@ export type Unmapped = {
   suggestions: { kind: "split" | "similar" | "wider"; ids: number[]; names: string[] }[];
 };
 
+/** Where others find a genre: said by me, by its name, or only suggested. */
+export type GenreAddress = {
+  kind: "same" | "kind_of" | "mix" | "mine" | null;
+  names: string[];
+  by: "you" | "name" | null;
+  hint: { kind: "kind_of" | "mix"; names: string[]; songs: number; of: number } | null;
+  world: { id: number; name: string; songs: number }[];
+};
+
 export type GenreDetail = {
+  address: GenreAddress;
   id: number;
   name: string;
   description: string | null;

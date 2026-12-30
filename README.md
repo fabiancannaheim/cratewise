@@ -117,7 +117,7 @@ account. Spotify asks every app to be registered once:
    Playlists page) and click **Connect Spotify**, then **Agree** on Spotify's page.
 
 No password or secret is stored; the login token is in `spotify-token.json` in the
-data folder (delete it or click **Disconnect** to log out). Spotify doesn't let personal
+data folder. **Disconnect** logs out and deletes the imported playlists; the ones you own can stay. Spotify doesn't let personal
 apps read playlists Spotify made itself (Discover Weekly, Release Radar, editorial
 playlists); import those as a CSV file instead, e.g. made with
 [Exportify](https://exportify.app).

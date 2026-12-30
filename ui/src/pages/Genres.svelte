@@ -2,7 +2,7 @@
   // Genres (M15, PLAN_GENRES.md 7): the genre map, the editable tree, the names still to
   // map, and one page per genre (?g=id).
   import Loading from '../components/Loading.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { ChevronLeft, CircleDot, Orbit } from '@lucide/svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import ChartCard from '../components/charts/ChartCard.svelte'
@@ -14,10 +14,11 @@
   import GenreOutline from '../components/GenreOutline.svelte'
   import GenreUnmapped from '../components/GenreUnmapped.svelte'
   import GenreHistory from '../components/GenreHistory.svelte'
+  import GenreCompare from '../components/GenreCompare.svelte'
   import GenrePage from '../components/GenrePage.svelte'
   import { api, errorText } from '../lib/api'
   import { whenJobFinishes } from '../lib/jobs.svelte'
-  import { familySlots, genreState, loadGenres, pathOf, seriesColor, slotOf, type GenreNode } from '../lib/genres.svelte'
+  import { familySlots, genreState, loadGenres, pathOf, seriesColor, slotOf, type Ears, type GenreNode, type GenreTree } from '../lib/genres.svelte'
   import { href, navigate, replaceParams, route } from '../lib/router.svelte'
   import { pct } from '../lib/charts'
 
@@ -35,7 +36,29 @@
   const genreId = $derived(params.has('g') ? Number(params.get('g')) : null)
   const tab = $derived((params.get('tab') as (typeof TABS)[number]['id'] | null) ?? 'map')
   const centre = $derived(params.has('c') ? Number(params.get('c')) : null)
+  const EARS: [Ears, string, string][] = [
+    ['all', 'All', 'Every song, as it is called now'],
+    ['mine', 'My ears', 'Your own word shines, borrowed genres are pale'],
+    ['world', 'The world', 'What the files and Discogs call your songs'],
+    ['compare', 'Compare', 'Where you and the world part ways'],
+  ]
+  const ears = $derived((EARS.find(([id]) => id === params.get('ears'))?.[0] ?? 'all') as Ears)
+  const wanted = () => (ears === 'world' ? 'public' : 'shown')
+  let world = $state.raw<GenreTree | null>(null)
+  function setEars(v: Ears) {
+    const p = new URLSearchParams(params)
+    if (v === 'all') p.delete('ears')
+    else p.set('ears', v)
+    replaceParams(p)
+  }
   const tree = $derived(genreState.tree)
+  // The map can show the world's counts instead of mine; names, tree and colours are the same.
+  const shownTree = $derived(ears === 'world' && world ? world : tree)
+  const byId = $derived(shownTree === tree ? genreState.byId : new Map(shownTree!.nodes.map((n) => [n.id, n])))
+  $effect(() => {
+    void wanted()
+    untrack(loadUniverse)
+  })
 
   async function counts() {
     try {
@@ -46,16 +69,20 @@
   }
 
   // The universe's stars: every song with its genre (one request, compact rows).
-  type Row = [number, number, number | null, number | null, string | null, string, string, string, number | null, boolean]
+  type Row = [number, number, number | null, number | null, string | null, string, string, string, number | null, boolean, boolean]
   let universe = $state<Universe | null>(null)
   async function loadUniverse() {
+    const layer = wanted()
     try {
-      const r = await api.get<{ tracks: Row[]; total: number; sampled: boolean }>('/api/genre-universe')
+      const r = await api.get<{ tracks: Row[]; total: number; sampled: boolean }>('/api/genre-universe', { layer })
+      const counted = layer === 'public' ? await api.get<GenreTree>('/api/genres', { layer }) : null
+      if (layer !== wanted()) return
+      world = counted
       universe = {
         total: r.total,
         sampled: r.sampled,
-        stars: r.tracks.map(([id, genre, energy, bpm, key, artist, title, mix, dur, art]) => ({
-          id, genre, energy, bpm, key, artist, title, mix, duration: dur, art,
+        stars: r.tracks.map(([id, genre, energy, bpm, key, artist, title, mix, dur, art, own]) => ({
+          id, genre, energy, bpm, key, artist, title, mix, duration: dur, art, own,
         })),
       }
     } catch {
@@ -72,7 +99,6 @@
   onMount(() => {
     first()
     counts()
-    loadUniverse()
     const onEdit = () => loadUniverse()
     window.addEventListener('cratewise:values-edited', onEdit)
     const stop = whenJobFinishes(() => {
@@ -135,12 +161,12 @@
     return s < 0 ? 'var(--starlight)' : seriesColor(s)
   }
   const inside = $derived.by(() => {
-    if (!tree) return []
-    const tops = tree.nodes.filter((n) => !n.parents.length && n.tracks)
+    if (!shownTree) return []
+    const tops = shownTree.nodes.filter((n) => !n.parents.length && n.tracks)
     // One umbrella genre says nothing: list what is below it.
-    const ids = centre === null ? (tops.length === 1 ? tops[0].children : tops.map((n) => n.id)) : (genreState.byId.get(centre)?.children ?? [])
+    const ids = centre === null ? (tops.length === 1 ? tops[0].children : tops.map((n) => n.id)) : (byId.get(centre)?.children ?? [])
     return ids
-      .map((i) => genreState.byId.get(i))
+      .map((i) => byId.get(i))
       .filter((n): n is GenreNode => !!n && n.tracks > 0)
       .sort((a, b) => b.tracks - a.tracks)
   })
@@ -174,18 +200,19 @@
 
   // The table view of the map: the tree as indented rows, each genre once per place.
   const rows = $derived.by(() => {
+    const tree = shownTree
     if (!tree) return []
     const out: (string | number)[][] = []
     const walk = (n: GenreNode, depth: number) => {
       if (!n.tracks || depth > 6) return
       out.push([`${'  '.repeat(depth)}${n.name}`, n.tracks, n.direct, pct(n.tracks, tree.total)])
       n.children
-        .map((c) => genreState.byId.get(c))
+        .map((c) => byId.get(c))
         .filter((c): c is GenreNode => !!c)
         .sort((a, b) => b.tracks - a.tracks)
         .forEach((c) => walk(c, depth + 1))
     }
-    const top = centre !== null ? [genreState.byId.get(centre)].filter((n): n is GenreNode => !!n) : tree.nodes.filter((n) => !n.parents.length)
+    const top = centre !== null ? [byId.get(centre)].filter((n): n is GenreNode => !!n) : tree.nodes.filter((n) => !n.parents.length)
     top.sort((a, b) => b.tracks - a.tracks).forEach((n) => walk(n, 0))
     if (centre === null) out.push(['No genre', tree.no_genre, tree.no_genre, pct(tree.no_genre, tree.total)])
     return out
@@ -221,20 +248,25 @@
         bare
       >
         <div class="viewbar">
-          <nav class="crumbs" aria-label="Where you are">
+          {#if ears !== 'compare'}<nav class="crumbs" aria-label="Where you are">
             {#if centre !== null}
               <button class="icon" onclick={() => zoom(upTo ?? null)} aria-label="Up one level" title="Up one level (Esc)"><ChevronLeft size={18} /></button>
             {/if}
             <button class="link" onclick={() => zoom(null)}>All genres</button>
             {#each crumbs as c (c.id)} › <button class="link" onclick={() => zoom(c.id)}>{c.name}</button>{/each}
             {#if centre === 0} › No genre{/if}
-          </nav>
-          <div class="seg" role="group" aria-label="Map style">
+          </nav>{/if}
+          <div class="seg ears" role="group" aria-label="Whose genres">
+            {#each EARS as [id, label, title] (id)}<button {title} aria-pressed={ears === id} onclick={() => setEars(id)}>{label}</button>{/each}
+          </div>
+          {#if ears !== 'compare'}<div class="seg" role="group" aria-label="Map style">
             <button class={{ on: view === 'universe' }} aria-pressed={view === 'universe'} onclick={() => setView('universe')}><Orbit size={14} /> Universe</button>
             <button class={{ on: view === 'rings' }} aria-pressed={view === 'rings'} onclick={() => setView('rings')}><CircleDot size={14} /> Rings</button>
-          </div>
+          </div>{/if}
         </div>
-        {#if view === 'universe'}
+        {#if ears === 'compare'}
+          <GenreCompare colour={swatch} />
+        {:else if view === 'universe'}
           <!-- Escape / Backspace anywhere in the map: one level up -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
@@ -250,8 +282,9 @@
             <div class="stage">
               <div class="canvasbox">
                 <GenreUniverse
-                  {tree}
+                  tree={shownTree!}
                   {universe}
+                  mine={ears === 'mine'}
                   focus={centre}
                   picked={star?.id ?? null}
                   focusPath={path}
@@ -259,12 +292,15 @@
                   onplay={(s, sibs) => playStar(s, sibs)}
                 />
               </div>
+              {#if ears === 'mine' && tree.nodes.every((n) => !n.own)}
+                <p class="muted">Everything is borrowed so far. Each song you answer for starts to shine. <a href={href('games')}>Play with your genres</a></p>
+              {/if}
               {#if universe?.sampled}
                 <p class="small muted">Showing {universe.stars.length.toLocaleString()} of {universe.total.toLocaleString()} songs as dots; bubble sizes count all.</p>
               {/if}
             </div>
             <div class="side">
-              <GenreExplorePanel focus={centre} {star} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
+              <GenreExplorePanel focus={centre} {star} byId={ears === 'world' ? byId : undefined} total={shownTree!.total} noGenre={shownTree!.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
               {#if inside.length}
                 <nav class="inside" aria-label={centre === null ? 'Top-level genres' : `Inside ${sel?.name ?? ''}`}>
                   {#each inside as n (n.id)}
@@ -273,9 +309,9 @@
                       <i style:width="{(100 * n.tracks) / Math.max(1, ...inside.map((x) => x.tracks))}%" style:background={swatch(n.id)}></i>
                     </button>
                   {/each}
-                  {#if centre === null && tree.no_genre}
-                    <button class="ghost" onclick={() => zoom(0)}><span>No genre</span><span class="muted">{tree.no_genre.toLocaleString()}</span>
-                      <i style:width="{(100 * tree.no_genre) / Math.max(1, ...inside.map((x) => x.tracks))}%" style:background="var(--series-other)"></i></button>
+                  {#if centre === null && shownTree!.no_genre}
+                    <button class="ghost" onclick={() => zoom(0)}><span>No genre</span><span class="muted">{shownTree!.no_genre.toLocaleString()}</span>
+                      <i style:width="{(100 * shownTree!.no_genre) / Math.max(1, ...inside.map((x) => x.tracks))}%" style:background="var(--series-other)"></i></button>
                   {/if}
                 </nav>
               {/if}
@@ -284,10 +320,10 @@
         {:else}
           <div class="mapwrap">
             <div>
-              <Sunburst {tree} centre={centre === 0 ? null : centre} onzoom={zoom} onselect={(id) => (selected = id)} {selected} />
+              <Sunburst tree={shownTree!} centre={centre === 0 ? null : centre} onzoom={zoom} onselect={(id) => (selected = id)} {selected} />
               <p class="muted">Rings are the levels of your tree. Click to zoom in, the centre to go back up. Hatched: songs with no more specific genre.</p>
             </div>
-            <GenreExplorePanel focus={selected ?? centre} star={null} total={tree.total} noGenre={tree.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
+            <GenreExplorePanel focus={selected ?? centre} star={null} byId={ears === 'world' ? byId : undefined} total={shownTree!.total} noGenre={shownTree!.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
           </div>
         {/if}
       </ChartCard>
@@ -346,6 +382,9 @@
     gap: var(--s-5);
     margin-bottom: var(--s-4);
     flex-wrap: wrap;
+  }
+  .ears {
+    margin-left: auto;
   }
   .crumbs {
     display: flex;

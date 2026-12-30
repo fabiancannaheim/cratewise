@@ -18,7 +18,8 @@ LIST_COLUMNS = (
     "id", "root_id", "path", "rel_path", "filename", "ext", "size_bytes", "status",
     "first_seen_at", "mtime_ns", "codec", "is_lossless", "bitrate_kbps", "bitrate_mode",
     "sample_rate", "bit_depth", "duration_s", "artist", "title", "mix", "album",
-    "label", "year", "genre_tag", "genre_names", "tag_bpm", "tag_key", "has_artwork", "bpm",
+    "label", "year", "genre_tag", "genre_names", "genre_own", "genre_public",
+    "tag_bpm", "tag_key", "has_artwork", "bpm",
     "key_camelot", "energy", "lufs", "quality_verdict", "cutoff_hz",
     "intro_bars", "bass_in_bars", "breaks", "outro_bars", "kick_hz", "kick_ms", "tuning",
 )  # fmt: skip
@@ -32,6 +33,7 @@ SORTS: dict[str, str] = {
     "label": "t.label COLLATE NOCASE",
     "genre": "t.genre_names COLLATE NOCASE",
     "genre_tag": "t.genre_tag COLLATE NOCASE",
+    "genre_public": "t.genre_public COLLATE NOCASE",
     "filename": "t.filename COLLATE NOCASE",
     "path": "t.path COLLATE NOCASE",
     "bpm": "t.bpm",

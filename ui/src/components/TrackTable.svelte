@@ -487,7 +487,7 @@
               {:else if c.kind === 'format'}
                 <FormatBadge ext={t.ext} lossless={t.is_lossless} />
               {:else}
-                <span class="clip">{c.value(t)}</span>
+                <span class={["clip", { mine: c.mine?.(t) }]}>{c.value(t)}</span>
               {/if}
             </div>
           {/each}
@@ -806,5 +806,9 @@
   }
   .msg p {
     margin: 0 0 var(--s-4);
+  }
+  .mine {
+    color: var(--text);
+    font-weight: 600;
   }
 </style>

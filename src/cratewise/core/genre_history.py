@@ -51,7 +51,7 @@ def _take_back(conn: sqlite3.Connection, changes: dict[str, list[Change]]) -> No
             raise HistoryError(_LATER)
     # Away with what the step brought. Its own rows first: whatever still hangs on a new genre
     # after that came later.
-    for t in ("genre_links", "genre_map", "genre_aliases", "genre_parents"):
+    for t in ("genre_addresses", "genre_links", "genre_map", "genre_aliases", "genre_parents"):
         for _before, after in changes.get(t, []):
             if after:
                 _delete(conn, t, after)
@@ -63,7 +63,8 @@ def _take_back(conn: sqlite3.Connection, changes: dict[str, list[Change]]) -> No
                 "SELECT 1 FROM genre_parents WHERE child_id = :g OR parent_id = :g"
                 " UNION ALL SELECT 1 FROM genre_aliases WHERE genre_id = :g"
                 " UNION ALL SELECT 1 FROM genre_map WHERE target_id = :g"
-                " UNION ALL SELECT 1 FROM genre_links WHERE from_id = :g OR to_id = :g",
+                " UNION ALL SELECT 1 FROM genre_links WHERE from_id = :g OR to_id = :g"
+                " UNION ALL SELECT 1 FROM genre_addresses WHERE genre_id = :g",
                 {"g": gid},
             ).fetchone():
                 raise HistoryError(_LATER)
@@ -92,7 +93,7 @@ def _take_back(conn: sqlite3.Connection, changes: dict[str, list[Change]]) -> No
             f"UPDATE genres SET {', '.join(k + ' = ?' for k in before)} WHERE id = ?",
             [*before.values(), before["id"]],
         )
-    for t in ("genre_parents", "genre_aliases", "genre_map", "genre_links"):
+    for t in ("genre_parents", "genre_aliases", "genre_map", "genre_links", "genre_addresses"):
         for before, _after in changes.get(t, []):
             if before:
                 _insert(conn, t, before)

@@ -114,6 +114,7 @@ def create_app(
         try:
             genres.ensure_seeded(conn)  # the first genre tree, once (M15)
             labels.ensure_seeded(conn)  # mood, time of day, set role (M17)
+            genres.ensure_layers(conn)  # what the world calls a song beside my word (D-128)
             traits.ensure(conn)  # how every song sounds, once (D-096)
         finally:
             conn.close()

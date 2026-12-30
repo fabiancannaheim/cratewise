@@ -148,9 +148,26 @@ Could Cratewise have named what was added later? Dates of the files in the test 
 - **With a small library it hardly works:** 507 songs before, 8 % of the later ones reachable.
 - **Still open, and the real test:** whether the right songs come first among everything else those 842 labels released. That needs their catalogues: one pass through Discogs' monthly file (public domain, about 11 GB, read while it downloads, not stored). Not started; it needs the user's yes because of the size.
 
+**The real test, with Discogs' file of 1 December 2026** (5.0 million electronic releases, 0.7 million of them by labels or artists of the test library, 7.5 million songs). Everything by a label or artist known *before* is ranked with what was known before; then: where are the songs that really came later?
+
+| Before / after | Came later | In Discogs | Reachable | Among | Median better than | In the first 200 | In the first 1,000 | By chance in 1,000 |
+|---|---|---|---|---|---|---|---|---|
+| Released after 2018 | 246 | 115 | 70 | 146,111 | 87 % | 0 | 8 | 0.5 |
+| Released after 2021 | 135 | 55 | 39 | 88,584 | 90 % | 3 | 8 | 0.4 |
+| Released after 2023 | 77 | 27 | 20 | 53,133 | 98 % | 4 | 10 | 0.4 |
+| Files from after May 2025, all years | 178 | 84 | 55 | 867,329 | 96 % | 0 | 2 | 0.1 |
+
+Artist and label together (both weighed against how much they release). The style on Discogs adds nothing.
+
+- **It works for new releases, not for the whole past.** For the last few years it is about 20 times better than chance. Among 867,000 songs of all years it can't pick a handful.
+- **It names only songs of known artists and labels,** and Discogs holds about a third of the newest songs: digital releases are missing or late. Of 77 songs that came after 2023 at most 20 could have been named.
+- What is not counted: songs in the list the user would have liked but never got. So the list may be better than these numbers. Only the user's ears can say.
+- The limits of the weights were set once by judgement, not tuned. The library is the user's own test copy of about 2,000 songs.
+- **What follows:** build it as "New from your artists and labels" for the last two years, with the reason ("4 by this artist, 7 on this label"), collected in the same pass that already looks for matches on Discogs, so nothing more is downloaded.
+
 ## 7. Two layers, and a map for songs with several genres (2026-12-30)
 
-**The user said yes to two layers** ("yes that sounds amazing"):
+**The user said yes to two layers** ("yes that sounds amazing"). Built with D-128, except the health check:
 
 - **Public** (file tags, Discogs): always kept, marked as borrowed, fills the gap where the user said nothing. Never teaches the learner.
 - **Own:** what the user confirms, in games or by hand. Shown first and written to the stick. Cratewise only suggests.

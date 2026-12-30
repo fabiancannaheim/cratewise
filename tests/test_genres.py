@@ -234,14 +234,14 @@ def test_user_rows_win_and_survive(conn: sqlite3.Connection, music: Path) -> Non
     t = add(conn, music, "Deep House")
     slow, techno = gid(conn, "Slow House"), gid(conn, "Techno")
     genres.set_track_genre(conn, [t], slow, "accepted")
-    assert shown(conn, t) == {"Deep House", "Slow House"}
+    assert shown(conn, t) == {"Slow House"}  # the tag's word is only borrowed (D-128)
     # "Not House" removes the tag's Deep House, takes back the Slow House and blocks
     # everything below House.
     genres.set_track_genre(conn, [t], gid(conn, "House"), "rejected")
     assert shown(conn, t) == set()
     # Saying "Slow House" again takes back the "not House".
     genres.set_track_genre(conn, [t], slow, "accepted")
-    assert shown(conn, t) == {"Deep House", "Slow House"}
+    assert shown(conn, t) == {"Slow House"}
     genres.set_track_genre(conn, [t], techno, "rejected")
     before = conn.execute("SELECT * FROM track_genres ORDER BY genre_id, source").fetchall()
     with transaction(conn):
@@ -387,7 +387,7 @@ def test_universe_lists_every_track_once_per_genre(conn: sqlite3.Connection, mus
     assert u["total"] == 4 and not u["sampled"]
     by_track: dict[int, list[int]] = {}
     for row in u["tracks"]:
-        assert len(row) == 10
+        assert len(row) == 11 and row[10] is False
         by_track.setdefault(row[0], []).append(row[1])
     assert by_track[a] == [gid(conn, "Deep House")] and by_track[b] == [0]
     assert sorted(by_track[c]) == sorted(

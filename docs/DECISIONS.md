@@ -1895,3 +1895,22 @@ Context: the user prefers *Field* because it "allows to decide the position betw
 - "Did your view change?" counts it as a yes only for the genre it is more of, or in the middle.
 - "Only just" stays for one genre. "Odd one out" has nothing in between.
 - **Not yet:** the map doesn't use it, and nothing learns from it. Whether it improves suggestions has to be measured first.
+
+## D-128: Two layers of genres: my word, and the world's (2026-12-30)
+Context: the user wants a tree of their own that others still understand, and asked whether every song keeps the genre from Discogs beside their own. Agreed: "yes that sounds amazing!"
+- **Public** is what the file tag and Discogs come to, as if the user had said nothing (`track_genres.public`, migration 0044). It always stays, also after a no.
+- **Mine** is only what the user confirmed. It is shown first, sorted by and written to the stick. Where there is none, the public genre fills the gap and counts as borrowed.
+- **Changed with it:** a borrowed genre no longer stands beside the user's own word ("Slow House, Electronica" becomes "Slow House"). A file tag finer than the user's genre still shows. On Review, "Both" makes the borrowed genre the user's own too.
+- **The Discogs question (QUESTIONS 27) is answered by it:** it keeps counting on its own, but visibly as borrowed, and teaches nothing.
+- **Four pictures on the map:** All (as before, the default), My ears (only the user's word shines), The world, Compare (ribbons from my genres to the public ones; a ribbon plays its songs). Compare says that neither side is wrong.
+- **A public address for own genres** (`genre_addresses`, migration 0045): the same as, a kind of, a mix of two, or only mine. A genre with a public name is its own address. For the others it is suggested from what the world calls their songs (at least 5 songs; 60 % in one genre, or 30 % in each of two), else from the tree above. Only a click makes it so. The limits are chosen, not measured.
+- A public name is one from the tree Cratewise comes with or from Wikidata. A song's own genre is never turned into its address by itself.
+- Addresses are in the answers file and in Undo. Sharing and shops will use them when those steps are built; so far nothing goes out with them.
+
+## D-129: Disconnecting from Spotify also deletes what was imported (2026-12-30)
+Context: QUESTIONS 28. The user agreed, "at least if that is what spotify requires us to do". Read on 2026-12-30: [terms](https://developer.spotify.com/terms) of 8 December 2026 with paragraph 5.3 of the appendix, and the [policy](https://developer.spotify.com/policy) valid from 7 January 2027.
+- **It is required:** personal data goes within five days after disconnecting, and Spotify's content, which names playlists, may not be kept for good. There is no exception for data that stays on the user's own computer. The rest of the appendix (from paragraph 6) could only be read as a summary.
+- **Said first, with a way to keep one's own:** the question names how many playlists go and offers, ticked, to make own playlists of the files the user has. Those hold only the library's own data, nothing of Spotify's. None is made where an own playlist already has all the files.
+- Kept: answers about which file is which song (they are the user's), own playlists, files. Not while an import runs.
+- **Daily copies** of the database still hold the playlists until five newer ones replace them.
+- Not handled: access taken away on Spotify's website. Cratewise only notices at the next refresh; the button does the rest.

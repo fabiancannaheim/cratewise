@@ -2264,3 +2264,91 @@ test('an assistant is let in, and its playlist becomes one only by a yes', async
   await expect(draft).toBeVisible()
   expect(await own()).toEqual(before)
 })
+
+test('two layers: my own genre, where the world finds it, and where we part ways', async ({ page }) => {
+  const headers = { 'X-Cratewise': '1' }
+  const get = async <T,>(url: string) => (await (await page.request.get(url)).json()) as T
+  const before = (await get<{ id: number }[]>('/api/genres/history'))[0]?.id ?? 0
+  const nodes = (await get<{ nodes: { id: number; name: string }[] }>('/api/genres')).nodes
+  const id = (name: string) => nodes.find((n) => n.name === name)!.id
+  const songs = async (q: string) => (await get<{ items: { id: number; title: string; genre_own: number }[] }>(`/api/tracks?${q}&limit=20`)).items.filter((t) => !t.genre_own)
+  const mine = (await songs(`genre_only=${id('Tech House')}`)).slice(0, 5)
+  expect(mine).toHaveLength(5)
+  const fog = (await (await page.request.post('/api/genres', { headers, data: { name: 'Morning Fog', parents: [id('Techno')] } })).json()).id as number
+  try {
+    await page.request.put('/api/tracks/genres', { headers, data: { track_ids: mine.map((t) => t.id), genre_id: fog, verdict: 'accepted' } })
+
+    // The details show both: my word goes first, the world's stays.
+    await page.goto(`/#/library?track=${mine[0].id}`)
+    const word = page.getByRole('link', { name: 'Morning Fog' })
+    await expect(word.first()).toBeVisible()
+    await expect(page.getByText('The world says:')).toContainText('Tech House')
+
+    // Where we part ways: one ribbon, and its songs to listen to.
+    await page.goto('/#/genres')
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'What you call Morning Fog, the world calls Tech House.' })).toBeVisible()
+    const ribbon = page.getByRole('button', { name: 'I say Morning Fog, the world says Tech House: 5 songs' })
+    await ribbon.focus()
+    await page.keyboard.press('Enter')
+    await expect(ribbon).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('region', { name: 'Songs of this ribbon' }).getByRole('listitem')).toHaveCount(5)
+    await page.getByRole('button', { name: 'The world', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Universe' })).toBeVisible()
+
+    // Its address: suggested from its songs, confirmed by a click, taken back again.
+    await page.goto(`/#/genres?g=${fog}`)
+    const place = page.getByRole('region', { name: 'In the world’s words' })
+    await expect(place).toContainText('5 of 5 of your songs are sold there')
+    await place.getByRole('button', { name: 'A kind of Tech House' }).click()
+    await expect(place).toContainText('A kind of Tech House.')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(place).toContainText('is your own word')
+    // Or a mix I choose myself: only names others know are offered.
+    await place.getByRole('button', { name: 'Something else' }).click()
+    await place.getByRole('button', { name: 'A mix of two' }).click()
+    const field = place.getByRole('combobox')
+    await field.fill('Morning Fog')
+    await expect(page.getByRole('option', { name: /Morning Fog/ })).toHaveCount(0)
+    await field.fill('Tech House')
+    await page.keyboard.press('Enter')
+    await expect(place).toContainText('Between Tech House and …')
+    await field.fill('Downtempo')
+    await page.keyboard.press('Enter')
+    await expect(place).toContainText('Between Tech House and Downtempo.')
+  } finally {
+    await page.request.post(`/api/genres/history/${before}/return`, { headers })
+  }
+  expect((await get<{ flows: { mine: { name: string } }[] }>('/api/genres-compare')).flows.some((f) => f.mine.name === 'Morning Fog')).toBe(false)
+})
+
+test('leaving Spotify: what goes is said first, and my own playlists can stay', async ({ page }) => {
+  // No real Spotify here: the page is told it is connected, and what it asks for is caught.
+  let connected = true
+  const sent: unknown[] = []
+  await page.route('**/api/spotify/status', (r) => r.fulfill({ json: { connected, client_id: 'x'.repeat(32), user: 'Test', needs_reconnect: false, redirect_uri: 'http://127.0.0.1/' } }))
+  await page.route('**/api/spotify/playlists', (r) => r.fulfill({ json: { items: [] } }))
+  await page.route('**/api/playlists', async (r) => {
+    const own = await (await r.fetch()).json()
+    await r.fulfill({ json: [...own, ...(connected ? [{ ...own[0], id: 9001, source: 'spotify', source_id: 'a', name: 'Friday' }] : [])] })
+  })
+  await page.route('**/api/spotify/disconnect', (r) => {
+    sent.push(r.request().postDataJSON())
+    connected = false
+    return r.fulfill({ json: { removed: true, deleted: 1, made: 1 } })
+  })
+  await page.goto('/#/settings?to=spotify')
+  const leave = page.getByRole('button', { name: 'Disconnect', exact: true })
+  await leave.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('The playlist you imported from Spotify is deleted from Cratewise too')
+  const keep = dialog.getByRole('checkbox', { name: 'First make my own playlists of the songs I have' })
+  await expect(keep).toBeChecked()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  expect(sent).toEqual([])
+  await leave.click()
+  await dialog.getByRole('button', { name: 'Disconnect' }).click()
+  await expect(page.getByText('One playlist is now your own.')).toBeVisible()
+  expect(sent).toEqual([{ keep: true }])
+  await expect(page.getByRole('button', { name: 'Connect Spotify' })).toBeVisible()
+})

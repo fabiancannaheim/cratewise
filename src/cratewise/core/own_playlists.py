@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from typing import Any
 
-from cratewise.core import set_order
+from cratewise.core import playlist_match, playlists, set_order
 from cratewise.core.playlists import PlaylistError
 from cratewise.core.sound_map import embeddings
 from cratewise.db import transaction, utc_now
@@ -191,6 +191,41 @@ def owned_tracks(items: Sequence[dict[str, Any]]) -> list[int]:
         for it in items
         if it["match"]["status"] in ("owned", "owned_edit") and it["match"]["track"]
     ]
+
+
+def leave_spotify(conn: sqlite3.Connection, keep: bool) -> dict[str, int]:
+    """Delete everything imported from Spotify (D-129). `keep`: first make own playlists of the
+    user's files in them. A playlist of which an own one already has every file isn't made twice.
+    The answers about which file is which song stay: they are the user's own."""
+    with transaction(conn):
+        busy = conn.execute(
+            "SELECT 1 FROM jobs WHERE kind = 'spotify_import'"
+            " AND status IN ('queued', 'running', 'paused')"
+        ).fetchone()
+        if busy:
+            raise PlaylistError("Playlists are being imported right now. Wait or cancel it first.")
+        there = conn.execute(
+            "SELECT id, name FROM playlists WHERE source IN ('spotify', 'spotify_liked')"
+            " ORDER BY id"
+        ).fetchall()
+        made = 0
+        if keep and there:
+            own: dict[int, set[int]] = {}
+            for playlist, track in conn.execute(
+                "SELECT i.playlist_id, i.track_id FROM playlist_items i JOIN playlists p"
+                " ON p.id = i.playlist_id WHERE p.source = ? AND i.track_id IS NOT NULL",
+                (OWN,),
+            ):
+                own.setdefault(playlist, set()).add(track)
+            idx = playlist_match.library_index(conn)
+            for p in there:
+                ids = owned_tracks(playlist_match.match_playlist(conn, p["id"], idx))
+                if ids and not any(set(ids) <= has for has in own.values()):
+                    create(conn, p["name"].strip()[:MAX_NAME] or "From Spotify", ids)
+                    made += 1
+        for p in there:
+            playlists.delete_playlist(conn, p["id"])
+    return {"deleted": len(there), "made": made}
 
 
 # ---------------------------------------------------------------------- duplicates

@@ -7,6 +7,7 @@
   import { familySlots, genreChange, genreState, loadGenres, seriesColor, slotOf, SOURCE_NAMES, type GenreDetail } from '../lib/genres.svelte'
   import { fromList, play, type Playing } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
+  import GenreAddress from './GenreAddress.svelte'
   import GenrePicker from './GenrePicker.svelte'
   import ChartCard from './charts/ChartCard.svelte'
   import RangeBars from './charts/RangeBars.svelte'
@@ -182,6 +183,8 @@
 
     {#if stats && stats.tracks}
       <aside aria-label="How {detail.name} sounds">
+        <!-- A question to me goes first; answered, it is one of the notes. -->
+        {#if !detail.address.by}{@render place()}{/if}
         <ChartCard title="Tempo" rows={stats.bpm.map((b) => [b.value, b.n])} head={['BPM', 'Songs']}>
           <RangeBars data={bins(stats.bpm, stats.bpm)} label="Tempo" name={(x) => `${x} BPM`} color={() => 'var(--wave-low)'} mirror height={120} onselect={(r) => r && navigate('library', { genre: String(id), bpm_min: String(r[0] - 0.5), bpm_max: String(r[1] + 0.49) })} />
         </ChartCard>
@@ -198,6 +201,7 @@
             <RankedBars data={stats.labels.slice(0, 6)} total={stats.tracks} link={(v) => href('library', { genre: id, label: v })} />
           </ChartCard>
         {/if}
+        {#if detail.address.by}{@render place()}{/if}
         <section class="links" aria-label="Notes about other genres">
           {#each LINKS as l (l.kind)}
             {@const those = detail.links.filter((x) => x.kind === l.kind && x.way === l.way)}
@@ -236,6 +240,8 @@
 {:else}
   <Loading />
 {/if}
+
+{#snippet place()}<GenreAddress {id} name={detail!.name} address={detail!.address} />{/snippet}
 
 {#snippet crumb(name: string)}
   {#if idOf(name) !== undefined}<a href={href('genres', { g: idOf(name)! })}>{name}</a>{:else}{name}{/if}
