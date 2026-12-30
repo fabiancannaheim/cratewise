@@ -2283,7 +2283,7 @@ test('genre games: wander through doubtful songs, and on to the game that finds 
   await page.getByRole('button', { name: 'That’s enough' }).click()
   await expect(page.getByRole('heading', { name: '1 of 2 felt off' })).toBeVisible()
   // To another game and back: nothing is lost.
-  await page.getByRole('region', { name: 'Felt off' }).getByRole('button', { name: 'Something’s off' }).click()
+  await page.getByRole('region', { name: 'Felt off' }).getByRole('button', { name: /^Find out/ }).click()
   await page.getByRole('menuitem', { name: 'There is no word for this feeling' }).click()
   await expect(page.getByRole('heading', { name: 'Which of these have the same feeling?' })).toBeVisible()
   await page.goBack()

@@ -44,7 +44,7 @@
     <p>{report.off.length ? 'Find out by ear where they belong. You can come back here after each one.' : 'These were the songs Cratewise had the most doubts about.'}</p>
   </header>
   {#each report.often as g (g.id)}
-    <div class="often"><p><b>{g.songs} of them are in {g.name}.</b> Perhaps it isn’t the songs but the genre.</p><SomethingOff big genres={[g]} /></div>
+    <div class="often"><p><b>{g.songs} of them are in {g.name}.</b> Perhaps it isn’t the songs but the genre.</p><SomethingOff ask={g.name} genres={[g]} /></div>
   {/each}
   <div class={{ lists: report.off.length && report.fits.length }}>
     {#if report.off.length}{@render list('Felt off', report.off, true)}{/if}
@@ -67,7 +67,7 @@
         <li>
           <PlayCover trackId={d.song.id} seed={d.song.artist} size={48} always name={titleOf(d.song)} on={player.track?.id === d.song.id && player.playing} onclick={() => hear(d.song)} />
           <div class="who"><b title={titleOf(d.song)}>{titleOf(d.song)}</b><span class="muted">In {d.genre.name}{off && d.close.length ? `. Sounds like ${d.close.slice(0, 2).map((g) => g.name).join(' or ')}` : ''}</span></div>
-          {#if off}<SomethingOff song={d.song.id} genres={[d.genre]} />{/if}
+          {#if off}<SomethingOff ask={titleOf(d.song)} song={d.song.id} genres={[d.genre]} />{/if}
         </li>
       {/each}
     </ul>

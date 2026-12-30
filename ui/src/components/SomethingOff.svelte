@@ -8,11 +8,13 @@
   import { toast } from '../lib/toast.svelte'
   import Menu, { below, type MenuItem } from './Menu.svelte'
 
-  let { genres, song = null, big = false, onedit }: {
+  let { genres, song = null, big = false, ask = '', onedit }: {
     /** The song's genres (none: it has none), or the one genre this is about. */
     genres: { id: number; name: string }[]
     song?: number | null
     big?: boolean
+    /** That something is off was said already: the button says what comes next, and about what. */
+    ask?: string
     onedit?: () => void
   } = $props()
 
@@ -68,6 +70,6 @@
   }
 </script>
 
-<button class={big ? 'ghost big' : 'small ghost'} disabled={busy} onclick={open}
-  title={song === null ? 'Find out by ear what isn’t right' : 'Hear this song beside genres it sounds close to, and decide'}><CircleHelp size={big ? 16 : 12} /> Something’s off</button>
+<button class={ask ? '' : big ? 'ghost big' : 'small ghost'} aria-label={ask ? `Find out: ${ask}` : undefined} disabled={busy} onclick={open}
+  title={song === null ? 'Find out by ear what isn’t right' : 'Hear this song beside genres it sounds close to, and decide'}><CircleHelp size={big || ask ? 16 : 12} /> {ask ? 'Find out' : 'Something’s off'}</button>
 {#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
