@@ -15,6 +15,7 @@ from starlette.types import Scope
 from cratewise import __version__
 from cratewise.api.routes import (
     answers,
+    assistants,
     cleanup,
     cues,
     ear,
@@ -207,6 +208,7 @@ def create_app(
     app.include_router(cues.router)
     app.include_router(cues.all_router)
     app.include_router(answers.router)
+    app.include_router(assistants.router)
     app.include_router(friends.router)
     app.include_router(sets.router)
     app.include_router(transitions.router)

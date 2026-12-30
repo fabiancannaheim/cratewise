@@ -109,6 +109,8 @@ _WORD_RE = re.compile(r"\w+", re.UNICODE)
 class QueryError(ValueError):
     """A filter value that makes no sense (unknown sort column, bad key code …)."""
 
+    user_facing = True
+
 
 @dataclass
 class TrackQuery:
