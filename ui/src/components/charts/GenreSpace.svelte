@@ -240,7 +240,8 @@
       }
       if (look === 'space' && live && !turned && t >= 1) eye = goal = { ...eye, yaw: SWAY * Math.sin(clock / 9000) } // a full turn would hide genres behind others
       view = see(eye, W, H)
-      const dpr = pace.coarse ? 1 : Math.min(2, devicePixelRatio || 1)
+      // Still too slow: a quarter of the points while it moves, and sharp again where it stops.
+      const dpr = pace.tired && moving ? 0.5 : pace.coarse ? 1 : Math.min(2, devicePixelRatio || 1)
       const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)]
       if (canvas!.width !== w || canvas!.height !== h) [canvas!.width, canvas!.height] = [w, h]
       painter.draw({ look, view, dpr, time: clock / 1000, light: ui.light, bg: paint(ui.light ? 'var(--bg)' : 'var(--sky-2)'), ink: paint('var(--muted)'), morph: prefersReducedMotion.current ? 1 : (now - morph.from) / morph.ms >= 1 || morph.from < 0 ? 1 : at((now - morph.from) / morph.ms), rise: prefersReducedMotion.current ? 1 : at((now - born) / 1500), mine: mine ? 1 : 0, wide: Math.max(8.4, map.size * 0.16) }, w, h)
