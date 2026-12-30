@@ -13,7 +13,7 @@
   {#each pair as s, i (s.id)}
     {@const on = player.track?.id === s.id}
     <section aria-label={titleOf(s)} style:--c="var(--series-{i + 1})">
-      <PlayCover trackId={s.id} seed={s.artist} size={240} name={titleOf(s)} on={on && player.playing} onclick={() => hear(s)} />
+      <PlayCover trackId={s.id} seed={s.artist} size={240} always name={titleOf(s)} on={on && player.playing} onclick={() => hear(s)} />
       <div class="who"><b title={titleOf(s)}>{titleOf(s)}</b><span class="muted">{s.artist ?? 'Unknown artist'}</span></div>
       <div class="wave"><Waveform trackId={s.id} duration={s.duration_s ?? 0} position={on ? player.time : null} getPosition={currentTime} animate={on && player.playing} height={48}
         onseek={(t) => (on ? seek(t) : play(s, { startAt: t, list: () => undefined }))} /></div>

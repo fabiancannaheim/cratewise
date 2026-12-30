@@ -277,7 +277,6 @@
   {:else if round?.ends}
     <h1 class="ask">Which one is it more like?</h1>
     {#key round.place}<Check {round} {gone} {busy} {hear} onchoose={put} />{/key}
-    <p class="ask muted">{round.songs[0].title}, {round.songs[0].artist ?? 'Unknown artist'}</p>
     {#if player.error}<p class="error">{player.error}</p>{/if}
     <div class="acts">
       <button class="big" disabled={busy} onclick={() => say({ what: 'both' })}>Both <kbd>B</kbd></button>

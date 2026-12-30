@@ -69,7 +69,7 @@
       {#each report.sides as s, n (n)}
         <section aria-label={like(n)} style:--c="var(--series-{n + 1})">
           <label>What would you call this? <input type="text" maxlength="100" placeholder="No name: stays just {game.name}" bind:value={names[n]} /></label>
-          {#if !named[n]}<button class="ghost" onclick={() => (names[n] = like(n))}>No word for it yet? Take {like(n)}</button>{/if}
+          <button class={['suggest', { taken: named[n] }]} onclick={() => (names[n] = like(n))}><span class="muted">No word yet? Use</span> {like(n)}</button>
           <h2>You put here <span class="num muted">{s.songs.length}</span></h2>
           <ul>{#each s.songs as x (x.id)}<li>{@render song(x)}</li>{/each}</ul>
           {#if s.more.length}
@@ -85,15 +85,15 @@
   {/if}
   <div class="decide">
     {#if report.sides.length}
-      <button class="primary big" disabled={busy || !fresh} onclick={() => settle()}>{fresh === 2 ? 'Make these two genres' : 'Make this genre'}</button>
+      <button class="primary big" disabled={busy || !fresh} onclick={() => settle()}>{fresh === 2 ? `Make both genres inside ${game.name}` : fresh ? `Make “${named.find(Boolean)}” inside ${game.name}` : 'Make a genre'}</button>
       <button class="big ghost" disabled={busy} onclick={() => settle(true)}>Leave everything as it is</button>
-      {#if !fresh}<span class="muted">Name at least one side to make it a genre inside {game.name}.</span>{/if}
+      {#if fresh < 2}<span class="muted">{fresh ? `The other side stays just ${game.name}.` : `Name at least one side to make it a genre inside ${game.name}.`}</span>{/if}
     {:else}<button class="primary big" disabled={busy} onclick={() => settle(true)}>Done</button>{/if}
   </div>
 {/if}
 
 {#snippet song(x: Song)}
-  <PlayCover trackId={x.id} seed={x.artist} size={40} name={titleOf(x)} on={player.track?.id === x.id && player.playing} onclick={() => hear(x)} />
+  <PlayCover trackId={x.id} seed={x.artist} size={40} always name={titleOf(x)} on={player.track?.id === x.id && player.playing} onclick={() => hear(x)} />
   <div class="who"><b title={titleOf(x)}>{titleOf(x)}</b><span class="muted">{x.artist ?? 'Unknown artist'}</span></div>
 {/snippet}
 
@@ -128,7 +128,11 @@
     gap: var(--s-3);
     font-weight: 600;
   }
-  section > .ghost {
+  /* Keeps its place, so that both sides stay level. */
+  .taken {
+    visibility: hidden;
+  }
+  .suggest {
     justify-self: start;
     overflow: hidden;
     max-width: 100%;

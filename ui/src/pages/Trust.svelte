@@ -1,7 +1,7 @@
 <script lang="ts">
   // How good are the attributes (D-136)? For each: where it comes from, for how many songs it is known, whether it hears
   // what the user hears, and songs from both ends to judge it by ear.
-  import { ArrowLeft, ChevronDown, Ear } from '@lucide/svelte'
+  import { ArrowLeft, ChevronDown, Ear, Check } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { plural } from '../lib/format'
@@ -40,6 +40,8 @@
     ...GROUPS.map(([key, name]) => ({ key, name, note: '', all: data?.attributes.filter((a) => a.group === key && !a.held) ?? [] })),
     { key: 'held', name: 'Held back', note: 'These don’t measure what their name says, so the library and the pictures don’t offer them. Your answers can replace them.', all: data?.attributes.filter((a) => a.held) ?? [] },
   ].filter((g) => g.all.length))
+  /** Said once above the group when it is true for all of it. */
+  const common = (all: Attribute[]) => (all.length > 1 && all.every((a) => a.origin === all[0].origin) ? all[0].origin : null)
   const count = (o: Attribute['origin']) => data?.attributes.filter((a) => a.origin === o && !a.held).length ?? 0
 
   async function toggleEnds(a: Attribute) {
@@ -62,7 +64,7 @@
     <ul>
       {#each songs as s (s.id)}
         <li>
-          <PlayCover trackId={s.has_artwork ? s.id : null} seed={s.artist} size={56} name={s.title} on={player.track?.id === s.id && player.playing} onclick={() => hear(s, songs)} />
+          <PlayCover trackId={s.has_artwork ? s.id : null} seed={s.artist} size={56} always name={s.title} on={player.track?.id === s.id && player.playing} onclick={() => hear(s, songs)} />
           <span class="text"><span class="clip" title={s.title}>{s.title}</span><span class="clip muted small">{s.artist ?? 'Unknown artist'}</span></span>
         </li>
       {/each}
@@ -78,7 +80,7 @@
   {:else}
     {#each groups as g (g.key)}
       <section aria-labelledby="g-{g.key}">
-        <h2 id="g-{g.key}">{g.name}</h2>
+        <h2 id="g-{g.key}">{g.name}{#if common(g.all)}{' '}<span class="muted from">{ORIGIN[common(g.all)!]}</span>{/if}</h2>
         {#if g.note}<p class="muted note">{g.note}</p>{/if}
         <ul class="list">
           {#each g.all as a (a.key)}
@@ -90,21 +92,21 @@
                   <span class="muted small">{a.low} <span aria-hidden="true">↔</span><span class="sr-only">to</span> {a.high}</span>
                 </div>
                 <div class="facts small">
-                  <span>{ORIGIN[a.origin]}</span>
-                  <span class="muted num">{a.known === data.songs ? 'All songs' : a.known ? `${a.known.toLocaleString()} of ${plural(data.songs, 'song')}` : 'No songs yet'}</span>
+                  {#if !common(g.all)}<span>{ORIGIN[a.origin]}</span>{/if}
+                  <span class="muted num">{a.known === data.songs ? '' : a.known ? `${a.known.toLocaleString()} of ${plural(data.songs, 'song')}` : 'No songs yet'}</span>
                 </div>
                 <div class="ear small">
                   {#if a.agree && a.agree.of >= data.enough}
-                    <b class="num">{Math.round((100 * a.agree.right) / a.agree.of)} % as you hear it</b>
+                    <b class="num checked"><Check size={15} /> {Math.round((100 * a.agree.right) / a.agree.of)} % as you hear it</b>
                     <span class="muted num">{a.agree.right} of {a.agree.of} pairs. A coin gets 50 %</span>
                   {:else if a.origin === 'ear'}
                     <a href={href('ear', { for: a.scale! })}>See how well it learned</a>
                   {:else if a.scale}
-                    <a href={href('ear', { for: a.scale })}><Ear size={15} /> Check it by ear</a>
                     <span class="muted num">{a.agree?.of ? `${a.agree.of} of ${data.enough} answers` : 'Not checked yet'}</span>
                   {/if}
                   {#if a.follows}<span class="muted">Nearly the same as {a.follows.name}{a.follows.r < 0 ? ', the other way round' : ''}</span>{/if}
                 </div>
+                {#if a.scale && a.origin !== 'ear'}<a class="button" href={href('ear', { for: a.scale })} aria-label="Test {a.name} by ear"><Ear size={15} /> Test it by ear</a>{:else}<span></span>{/if}
                 <button aria-expanded={open === a.key} aria-label="Hear both ends of {a.name}" disabled={a.known < 2} onclick={() => toggleEnds(a)}>Hear both ends <ChevronDown size={16} /></button>
               </div>
               {#if open === a.key}
@@ -143,12 +145,14 @@
   .list > li + li { border-top: 1px solid var(--border); }
   .line {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto auto;
     align-items: center;
     gap: var(--s-6);
     padding: var(--s-4) var(--s-6);
   }
   .line > div { display: grid; gap: var(--s-1); }
+  .from { margin-left: var(--s-3); font-size: var(--t-2); font-weight: 400; }
+  .checked { display: flex; align-items: center; gap: var(--s-2); }
   .ear a {
     display: inline-flex;
     align-items: center;

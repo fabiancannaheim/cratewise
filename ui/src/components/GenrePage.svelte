@@ -176,7 +176,7 @@
         {/if}
       </div>
       {#if tracks.length}
-        <SongRows songs={tracks} label="Songs" note={(t) => t.genre_names ?? ''} />
+        <SongRows songs={tracks} label="Songs" note={(t) => (t.genre_names ?? '').split(', ').filter((n) => n !== detail?.name).join(', ')} />
         {#if total > tracks.length}<button class="more" onclick={more}>Show more ({(total - tracks.length).toLocaleString()} left)</button>{/if}
       {:else}
         <p class="muted">No songs {only ? 'directly in this genre' : 'here'} yet. Accept suggestions on <a href={href('review', { kind: 'genre' })}>Your ear</a>.</p>

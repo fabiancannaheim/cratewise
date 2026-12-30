@@ -3,7 +3,7 @@
   // two genres. "Two things in here?" (D-139): between the two songs you chose.
   import Artwork from '../Artwork.svelte'
   import PlayCover from '../PlayCover.svelte'
-  import { Music } from '@lucide/svelte'
+  import PlayIcon from '../PlayIcon.svelte'
   import { familySlots, genreState, seriesColor, slotOf } from '../../lib/genres.svelte'
   import { currentTime, play, player, seek } from '../../lib/player.svelte'
   import { titleOf, type Round, type Song } from '../../lib/games'
@@ -31,11 +31,12 @@
     <button class={['side',{ like: g.song }, i ? 'right' : 'left', { on: gone === g.id }]} style:--c={colour(g.id)} disabled={busy} onclick={() => onchoose(g.id)}>
       {#if g.song}<span class="small">Like</span>{/if}<span class="word">{g.name}</span><kbd>{i ? '→' : '←'}</kbd>
     </button>
-    {#if g.song}<div class="end"><PlayCover trackId={g.song.id} seed={g.song.artist} size={88} name={g.name} on={player.track?.id === g.song.id && player.playing} onclick={() => hear(g.song!)} /></div>{/if}
+    {#if g.song}<div class="end"><PlayCover trackId={g.song.id} seed={g.song.artist} size={88} always name={g.name} on={player.track?.id === g.song.id && player.playing} onclick={() => hear(g.song!)} /></div>{/if}
    </div>
   {/each}
-  <button class={['song', { playing: on && player.playing, left: gone !== null && gone === sides[0]?.id, right: gone !== null && gone === sides[1]?.id }]} aria-label="{song.title}: {on && player.playing ? 'pause' : 'play'}" onclick={() => hear(song)}>{#if song.has_artwork}<Artwork trackId={song.id} size="fill" radius="var(--r-full)" />{:else}<Music size={32} />{/if}</button>
+  <button class={['song', { playing: on && player.playing, left: gone !== null && gone === sides[0]?.id, right: gone !== null && gone === sides[1]?.id }]} aria-label="{song.title}: {on && player.playing ? 'pause' : 'play'}" onclick={() => hear(song)}>{#if round.ends}<Artwork trackId={song.has_artwork ? song.id : null} seed={song.artist} size="fill" radius="var(--r-full)" />{/if}<span class={{ disc: round.ends }}><PlayIcon playing={on && player.playing} size={round.ends ? 20 : 32} /></span></button>
 </div>
+{#if round.ends}<p class="what"><b>{titleOf(song)}</b><span class="muted">{song.artist ?? 'Unknown artist'}</span></p>{/if}
 <section class="now" aria-label="Playing">
   <Waveform trackId={song.id} duration={song.duration_s ?? 0} position={on ? player.time : null} getPosition={currentTime} animate={on && player.playing} height={56}
     onseek={(t) => (on ? seek(t) : play(song, { startAt: t, list: () => undefined }))} />
@@ -123,6 +124,29 @@
     transition:
       transform var(--slow) var(--ease),
       background-color var(--fast) var(--ease);
+  }
+  .song > span {
+    display: grid;
+    place-items: center;
+  }
+  .song > .disc {
+    position: absolute;
+    inset: 0;
+    width: 44px;
+    height: 44px;
+    margin: auto;
+    border-radius: var(--r-full);
+    background: var(--picture);
+    color: var(--picture-text);
+  }
+  .what {
+    display: grid;
+    margin: 0;
+    text-align: center;
+  }
+  .what b {
+    font-size: var(--t-5);
+    text-wrap: balance;
   }
   .song.playing {
     background: var(--accent);
