@@ -59,7 +59,7 @@ export type Unmapped = {
     duration_s: number | null;
     has_artwork: number;
   }[];
-  suggestions: { kind: "split" | "similar"; ids: number[]; names: string[] }[];
+  suggestions: { kind: "split" | "similar" | "wider"; ids: number[]; names: string[] }[];
 };
 
 export type GenreDetail = {
@@ -78,6 +78,13 @@ export type GenreDetail = {
     note: string | null;
   }[];
   fits: Partial<Record<GenreFit, number>>;
+  /** Where it comes from, as Wikidata tells it. */
+  reference: {
+    since: number | null;
+    country: string[];
+    from: string[];
+    url: string;
+  } | null;
 };
 
 export const genreState = $state<{

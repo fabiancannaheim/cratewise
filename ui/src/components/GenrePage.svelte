@@ -87,6 +87,17 @@
   let allKids = $state(false)
   const songs = (n: number) => `${n.toLocaleString()} song${n === 1 ? '' : 's'}`
 
+  // Where it comes from, as Wikidata tells it (D-121). Only a fact to read.
+  const SHORT: Record<string, string> = { 'United Kingdom': 'the UK', 'United States': 'the US', Netherlands: 'the Netherlands' }
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0])
+  const story = $derived.by(() => {
+    const r = detail?.reference
+    if (!r) return ''
+    const where = r.country.length ? ` in ${and(r.country.map((c) => SHORT[c] ?? c))}` : ''
+    const born = r.since ? `Started around ${r.since}${where}.` : where ? `Started${where}.` : ''
+    return [born, r.from.length ? `Grew out of ${and(r.from)}.` : ''].filter(Boolean).join(' ')
+  })
+
   // Notes about other genres: they never give a song a genre.
   const LINKS = [
     { kind: 'confused', way: 'both', label: 'Often confused with', add: 'Add one that is easy to mix up…' },
@@ -128,6 +139,7 @@
       <p class="muted facts">
         {songs(node.tracks)}{#if node.bpm_hint}{' '}· usually {node.bpm_hint[0]}–{node.bpm_hint[1]} BPM{/if}
       </p>
+      {#if story}<p class="muted facts">{story} <a href={detail.reference!.url} target="_blank" rel="noreferrer">Wikidata</a></p>{/if}
       <div class="buttons">
         <button class="primary big" disabled={!tracks.length} onclick={() => tracks[0] && play(tracks[0] as unknown as Playing, { list })}><Play size={18} /> Play</button>
         <a class="button big" href={inLibrary}><Library size={16} /> Open in the library</a>

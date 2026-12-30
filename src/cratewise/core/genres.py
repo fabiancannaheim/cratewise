@@ -1102,6 +1102,8 @@ def tree_payload(conn: sqlite3.Connection) -> dict[str, Any]:
 
 
 def genre_detail(conn: sqlite3.Connection, gid: int) -> dict[str, Any]:
+    from cratewise.core import genre_reference
+
     g = _genre(conn, gid)
     tree = load_tree(conn)
     sources = conn.execute(
@@ -1120,6 +1122,7 @@ def genre_detail(conn: sqlite3.Connection, gid: int) -> dict[str, Any]:
         "aliases": [r[0] for r in conn.execute(
             "SELECT alias FROM genre_aliases WHERE genre_id = ? ORDER BY alias", (gid,))],
         "links": _links(conn, gid),
+        "reference": genre_reference.facts([g["name"]]),
         "fits": dict(conn.execute(
             "SELECT tg.fit, COUNT(*) FROM track_genres tg JOIN tracks t ON t.id = tg.track_id"
             " AND t.status = 'present' WHERE tg.genre_id = ? AND tg.fit IS NOT NULL"
@@ -1138,6 +1141,8 @@ def unmapped(
     conn: sqlite3.Connection, source: str = TAG, examples: int = 3
 ) -> list[dict[str, Any]]:
     """Outside names that map to nothing, most tracks first, with suggestions."""
+    from cratewise.core import genre_reference
+
     tree = load_tree(conn)
     mapper = Mapper(conn, tree)
     groups: dict[str, dict[str, Any]] = {}
@@ -1170,6 +1175,11 @@ def unmapped(
             gid = names[close]
             if not any(s["ids"] == [gid] for s in sugg):
                 sugg.append({"kind": "similar", "ids": [gid], "names": [tree.names[gid]]})
+        if not sugg:  # looks like none of them: what is it a kind of? (D-121)
+            whole = genre_reference.wider(grp["raw"], names)
+            each = [genre_reference.wider(p, names) for p in parts] if not whole else []
+            for gid in whole or dict.fromkeys(g for gs in each for g in gs):
+                sugg.append({"kind": "wider", "ids": [gid], "names": [tree.names[gid]]})
         out.append({**grp, "norm": norm, "suggestions": sugg})
     out.sort(key=lambda g: (-g["tracks"], g["raw"].casefold()))
     return out
