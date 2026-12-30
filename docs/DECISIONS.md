@@ -1876,3 +1876,10 @@ Context: step G8. "Only they" listed a friend's songs by artist, thousands of th
 - **Reasons are counts:** "You have 6 by ..., 12 on ...". At most two, only what raises the rank, copies counted once. Tempo and year help to rank but aren't given as a reason. No reason: nothing is said.
 - The label counts half: with full weight it did slight harm in three of four folders.
 - Worked out with the comparison, kept in `friend_matches` (migration 0042), so it follows when a library changes.
+
+## D-126: No second sound model for genres (2026-12-30)
+Context: step G2, docs/BENCHMARK_GENRES.md. MAEST and both sizes of CLAP2 listened to the yardstick.
+- With tempo, artist and words beside the sound, all are within 78 to 80 %. A second model would cost 8 s or more per song and hundreds of megabytes for a gain that can't be told from chance.
+- More of the user's own answers help more than another model: about 58 % right with 14 answers, 79 % with 125.
+- For scales by ear CLAP2 small is probably better (83 against 77 % on "Aggressive"). One scale isn't enough to add it; looked at again with a second one.
+- MERT and MuQ are still to be measured.
