@@ -22,6 +22,7 @@ from cratewise.api.routes import (
     friends,
     games,
     jobs,
+    new_releases,
     online,
     picture,
     playlists,
@@ -218,6 +219,7 @@ def create_app(
     app.include_router(samples.router)
     app.include_router(friends.share_router)
     app.include_router(friends.wish_router)
+    app.include_router(new_releases.router)
 
     ui_dir = STATIC_DIR if static_dir is None else static_dir
     app.state.static_dir = ui_dir

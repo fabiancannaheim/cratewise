@@ -30,7 +30,7 @@ from xml.sax.saxutils import escape
 
 from cratewise import __version__
 from cratewise.analyzers.titles import split_mix
-from cratewise.core import genres, values
+from cratewise.core import genres, new_releases, values
 from cratewise.core.matching import artist_names, fold, normalize_title
 from cratewise.core.online import log_request
 from cratewise.core.playlist_match import durations_agree, version_of
@@ -262,9 +262,9 @@ def _code(text: str | None) -> str:
     return re.sub(r"[\W_]+", "", text or "").casefold()
 
 
-def candidates(text: str, w: Wanted) -> Iterator[str]:
+def candidates(text: str, w: Wanted, low: str | None = None) -> Iterator[str]:
     """The releases in this text that name one of the user's titles and artists."""
-    low = _lower(text)  # same length as `text`, so positions fit both
+    low = low or _lower(text)  # same length as `text`, so positions fit both
     hits = w.titles.intersection(_TITLE.findall(low))
     ends = 0
     for m in _TITLE.finditer(low) if hits else ():
@@ -374,11 +374,14 @@ def run(
     started = time.monotonic()
     log_request(conn, SOURCE, f"monthly data {dump.name}", None, None, 0)
     best: dict[int, Found] = {}
+    fresh = new_releases.Collector(conn, w, int(dump.name[:4]))
     stop = threading.Event()
     total = 0
     try:
         for text, done, total in release_texts(_ahead(download(dump.url), stop)):
-            for release in candidates(text, w):
+            low = _lower(text)
+            fresh.see(text, low)
+            for release in candidates(text, w, low):
                 for t, found in compare(release, w):
                     if t.id not in best or found.rank < best[t.id].rank:
                         best[t.id] = found
@@ -386,10 +389,13 @@ def run(
             checkpoint()
     finally:
         stop.set()
-    save(conn, dump.name, best, w.names)
+    new = fresh.best()
+    with transaction(conn):
+        save(conn, dump.name, best, w.names)
+        new_releases.save(conn, new, fresh.since)
     tracks = sum(len(v) for v in w.tracks.values())
     return {
-        "dump": dump.name, "tracks": tracks, "found": len(best), "bytes": total,
+        "dump": dump.name, "tracks": tracks, "found": len(best), "new": len(new), "bytes": total,
         "seconds": round(time.monotonic() - started),
     }  # fmt: skip
 
@@ -452,6 +458,7 @@ def forget(conn: sqlite3.Connection) -> None:
         ids = [r[0] for r in conn.execute("SELECT track_id FROM discogs_matches")]
         conn.execute("DELETE FROM discogs_matches")
         conn.execute("DELETE FROM settings WHERE key = 'discogs_dump'")
+        new_releases.forget(conn)
         conn.execute(
             "DELETE FROM track_values WHERE source = ? AND status IN ('auto', 'review')", (SOURCE,)
         )

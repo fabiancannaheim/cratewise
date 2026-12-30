@@ -1,4 +1,4 @@
-"""The shopping list: songs to get, for now from friends' libraries (M35 F6)."""
+"""The shopping list: songs to get, from friends' libraries (M35 F6) and new releases (D-132)."""
 
 from __future__ import annotations
 
@@ -60,6 +60,13 @@ def add_from_friend(
         if r is None:
             return None
         rows.append(dict(r))
+    return add(conn, rows, friend["name"])
+
+
+def add(
+    conn: sqlite3.Connection, rows: Sequence[dict[str, Any]], from_name: str | None = None
+) -> list[int]:
+    """Songs with the columns artist to key_camelot, in that order. Those new on the list."""
     new = []
     with transaction(conn):
         _forget(conn)
@@ -73,7 +80,7 @@ def add_from_friend(
                 "INSERT INTO wishlist (item_key, artist, title, mix, album, label, isrc,"
                 " duration_s, bpm, key_camelot, from_name, added_at)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (keys[0], *r.values(), friend["name"], utc_now()),
+                (keys[0], *r.values(), from_name, utc_now()),
             )
             have[keys[0]] = int(cur.lastrowid or 0)
             new.append(have[keys[0]])
