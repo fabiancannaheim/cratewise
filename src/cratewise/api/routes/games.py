@@ -90,6 +90,12 @@ def places(conn: Conn) -> dict[str, Any]:
     return {"places": games.places(conn)}
 
 
+@router.get("/next")
+def helps_most(conn: Conn) -> dict[str, Any]:
+    """The one game that helps most right now, or null."""
+    return {"next": games.helps_most(conn)}
+
+
 @router.post("", status_code=201)
 def begin(body: Begin, conn: Conn) -> dict[str, Any]:
     with _errors():

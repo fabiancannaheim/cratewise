@@ -4,6 +4,13 @@ import type { Playing } from './player.svelte'
 export type Song = Playing & { title: string; start_s: number }
 export type Kind = 'odd' | 'home' | 'check' | 'split' | 'vibe' | 'wander'
 export type Place = { kind: Kind; genre_id: number | null; name: string; songs: number; covers: number[] }
+/** The game that helps most now, in words: what, and why that one. */
+export function invite(p: Place): { title: string; why: string; action: string } {
+  const n = `${p.songs.toLocaleString()} ${p.songs === 1 ? 'song' : 'songs'}`
+  if (p.kind === 'home') return { title: p.genre_id === null ? `${n} without a genre` : `${n} only say “${p.name}”`, why: 'Say for a few of them where they live, and Cratewise suggests a place for others like them. About four minutes.', action: 'Sort them by ear' }
+  if (p.kind === 'odd') return { title: `${n} in ${p.name} sound like something else`, why: 'Three songs at a time: which one doesn’t belong? About four minutes.', action: 'Find the odd ones' }
+  return { title: `${n} sound more like another genre than their own`, why: 'Listen to ten of them: do they fit where they are? About four minutes.', action: 'Wander through them' }
+}
 export type Home = { id: number; name: string; song: Song }
 export type Round = { place: number; songs: Song[]; homes: Home[]; /** check: the two genres to tell apart */ pair?: { id: number; name: string }[]; /** split: the pairs to choose from, then the two chosen */ pairs?: [Song, Song][]; ends?: [Song, Song]; /** wander: the genre the song is in */ in?: { id: number; name: string } }
 export type Game = {

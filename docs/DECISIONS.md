@@ -2080,3 +2080,12 @@ Context: the brief asks for more than five copies in a sensible rotation and a t
 - `tests/test_updates.py` fills every table of each earlier version with rows, updates, and compares all values. No version is left out, because there was no release yet and test installs exist from many states. What a migration changes on purpose is listed there with its reason; a new one that loses something fails.
 - **The lock comes before the update.** Until now a second Cratewise, for example a newer one, brought the database up to date before it noticed that another one was working on it. Now it stops first.
 - `docs/DAILY_USE.md` is the short guide for the real library.
+
+## D-151: One game is suggested, the one that helps most (2026-12-30)
+Context: "Refine" in the A-to-Z way. Until now "Your ear" went down a fixed list and never chose between the games.
+- **One measure for all: songs whose place is open.** A song with only a wide genre or none, or one that sounds more like another genre than like its own (the doubt of "Wander", D-141). What the user confirmed never counts.
+- "Where does it live?" for the first kind. For the second "Odd one out" in the genre with the most such songs, in the finer one if it holds two thirds of them; "Wander" if they are spread out (at least twice as many in the whole library).
+- **Each time a game was played in the last 14 days halves its weight,** so the games change. A game without an answer doesn't count.
+- **Never suggested: "Two things in here?" and "Can you tell them apart?"** No number says whether a genre holds two things; only the user can. They stay on the page of the games.
+- Shown on top of "Your ear" and at the end of every game. From 30 open songs on it comes before the waiting questions, otherwise after them. Bags still come first.
+- The doubt is a guess by the sound: "sound like something else" is a reason to listen, not a mistake found. Whether the order feels right only the user can say (USER_TESTS 86).

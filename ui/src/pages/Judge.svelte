@@ -7,8 +7,7 @@
   import { api, errorText } from '../lib/api'
   import { counts, refreshCounts } from '../lib/counts.svelte'
   import { plural } from '../lib/format'
-  import type { Place } from '../lib/games'
-  import { genreState, loadGenres } from '../lib/genres.svelte'
+  import { invite, type Place } from '../lib/games'
   import { href, navigate } from '../lib/router.svelte'
   import { loadSources, sources } from '../lib/sources.svelte'
   import { toast } from '../lib/toast.svelte'
@@ -19,7 +18,7 @@
   let ears = $state.raw<Scale[] | null>(null)
   let measured = $state.raw<{ total: number; done: number } | null>(null)
   let changed = $state(0) // answers that contradict each other (D-119)
-  let places = $state.raw<Place[]>([])
+  let game = $state.raw<Place | null | undefined>(undefined) // undefined: still looking
   let error = $state<string | null>(null)
   let busy = $state(false)
 
@@ -27,11 +26,11 @@
     error = null
     try {
       ;[ears, measured] = await Promise.all([
-        api.get<Scale[]>('/api/ear'), api.get<{ total: number; done: number }>('/api/yardstick'), loadSources(), refreshCounts(), loadGenres(),
+        api.get<Scale[]>('/api/ear'), api.get<{ total: number; done: number }>('/api/yardstick'), loadSources(), refreshCounts(),
       ])
       if (sources.error) error = sources.error
       // These take a moment, and the page doesn't wait for them.
-      void api.get<{ places: Place[] }>('/api/games').then((r) => (places = r.places), () => {})
+      void api.get<{ next: Place | null }>('/api/games/next').then((r) => (game = r.next), () => (game = null))
       void api.get<{ questions: unknown[] }>('/api/views').then((r) => (changed = r.questions.length), () => {})
     } catch (e) {
       error = errorText(e)
@@ -41,25 +40,26 @@
 
   const answers = $derived(ears?.reduce((n, s) => n + s.answers, 0) ?? 0)
   const taught = $derived(ears?.filter((s) => s.used).length ?? 0)
-  const vague = $derived(sources.bags?.vague ?? null)
-  const vagueName = $derived(genreState.tree?.nodes.find((n) => n.id === vague?.id)?.name ?? '')
 
-  async function sort() {
+  async function play(p: Place) {
     busy = true
     try {
-      const { id } = await api.post<{ id: number }>('/api/games', { kind: 'home', genre_id: vague!.id })
+      const { id } = await api.post<{ id: number }>('/api/games', { kind: p.kind, genre_id: p.genre_id })
       navigate('games', { id: String(id) })
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
     busy = false
   }
-  const covers = $derived((places.find((p) => p.kind === 'home' && p.genre_id === vague?.id) ?? places[0])?.covers ?? [])
+  const covers = $derived(game?.covers ?? [])
+  const MANY = 30 // songs with an open place: then a game comes before single questions
   type Best = { title: string; why: string; action: string; go: () => void }
-  const best = $derived.by((): Best => {
+  const best = $derived.by((): Best | null => {
     const b = sources.bags
     if (b && !b.bags && b.songs - b.none >= 50) return { title: 'Pack your music into bags', why: 'Your own top-level genres. Everything else about genres gets better with them. About ten minutes.', action: 'Pack my music', go: () => navigate('bags') }
-    if (vague && vague.songs >= 30 && vagueName) return { title: `${plural(vague.songs, 'song')} are only “${vagueName}”`, why: 'Say for a few of them where they live, and Cratewise suggests a place for the rest. About four minutes.', action: 'Sort them by ear', go: sort }
+    if (game === undefined) return null
+    const g = game
+    if (g && (g.songs >= MANY || !counts.review)) return { ...invite(g), go: () => play(g) }
     if (counts.review) return { title: `${plural(counts.review, 'question')} about your songs`, why: 'Cratewise found something but isn’t sure. One answer often settles many songs.', action: 'Answer', go: () => navigate('review') }
     return { title: 'Teach Cratewise what you call groovy', why: 'Two songs, which one is groovier? No outside model knows that as well as you.', action: 'Compare songs', go: () => navigate('ear', { for: 'groovy' }) }
   })
@@ -83,9 +83,11 @@
     <section class="best" aria-label="What helps most right now">
       <div>
         <h1>Your ear</h1>
-        <h2>{best.title}</h2>
-        <p>{best.why}</p>
-        <button class="primary big" disabled={busy} onclick={best.go}>{best.action} <ArrowRight size={18} /></button>
+        {#if best}
+          <h2>{best.title}</h2>
+          <p>{best.why}</p>
+          <button class="primary big" disabled={busy} onclick={best.go}>{best.action} <ArrowRight size={18} /></button>
+        {:else}<p role="status">Looking for what helps most…</p>{/if}
       </div>
       <div class="covers" aria-hidden="true">{#if covers.length === 4}{#each covers as c (c)}<Artwork trackId={c} size="fill" radius="var(--radius)" />{/each}{/if}</div>
     </section>

@@ -10,10 +10,12 @@ Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too.
 2. More online sources: looked at and left out (D-137); at most 63 of 810 songs could gain. Look again with the real library.
 3. The design critic has seen Bags, Song info, Setup guide and Your ear (eight points, all fixed), and now the attributes page and the Split lab too and "Collect the vibe" (14 points fixed).
 4. New in the plan (user, 2026-12-30): **M39** beat grids by hand and **M40** import from Rekordbox (`docs/PLAN_REKORDBOX.md`), proposed after "Over time" and before G13.
-5. "Over time" (D-146) is built (pull request 78): with it G6 has all its parts.
-6. **M39, beat grids by hand (D-147), is built on `feat/beat-grids`**: table `track_grids`, `core/grids.py`, `ui/src/lib/grid.ts`, `components/cues/GridEditor.svelte`. Open: the test on the XDJ (USER_TESTS 83), "follow the beats" for live drummers.
-7. **M40, import from Rekordbox (D-148), is built on `feat/rekordbox-import`**: `core/rekordbox_import.py`, `api/routes/rekordbox.py`, `RekordboxImport.svelte`, migration 0050. Open: comparing it with the user's real XML export (USER_TESTS 84).
-8. **G13 has begun (branch `feat/restore`):** rotation of copies and "Restore" (D-149; `core/backup.py`, `api/work.py`, `Backups.svelte`). Pull request 79 holds M39, M40 and this. On `feat/daily-use` (D-150): update test from every database version, two side by side, lock before update, guide `docs/DAILY_USE.md`. The proof of the protection on the installed build runs in the desktop workflow (`scripts/smoke_installed.py`). Left in G13: the release, which needs the user's yes.
+5. "Over time" (D-146) is built and merged (pull request 78): with it G6 has all its parts.
+6. **M39, beat grids by hand (D-147), is built and merged**: table `track_grids`, `core/grids.py`, `ui/src/lib/grid.ts`, `components/cues/GridEditor.svelte`. Open: the test on the XDJ (USER_TESTS 83), "follow the beats" for live drummers.
+7. **M40, import from Rekordbox (D-148), is built and merged**: `core/rekordbox_import.py`, `api/routes/rekordbox.py`, `RekordboxImport.svelte`, migration 0050. Open: comparing it with the user's real XML export (USER_TESTS 84).
+8. **G13, all but the release:** rotation of copies and "Restore" (D-149; `core/backup.py`, `api/work.py`, `Backups.svelte`). Merged into `next` with pull request 80 (which contains 79), as is D-150: update test from every database version, two side by side, lock before update, guide `docs/DAILY_USE.md`. The proof of the protection on the installed build runs in the desktop workflow (`scripts/smoke_installed.py`). Left in G13: the release, which needs the user's yes. Installer for the user's tests: `dist/Cratewise_0.1.0_daily_x64-setup.exe` (without the last map fix: a too slow map jumps to its end).
+9. **"Refine" (D-151), on `feat/next-game`:** one game is suggested, the one that helps most (`games.helps_most`, `/api/games/next`), on top of "Your ear" and after each game. With it all five steps of the A-to-Z way are built. The user's impression is open (USER_TESTS 86).
+10. **Waiting for the user:** Rekordbox XML export (USER_TESTS 84), beat grid on the XDJ (83), "Measure them" for Groovy, Backups (85), and a restart of the laptop before MERT and MuQ run again (they ran out of memory).
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 
