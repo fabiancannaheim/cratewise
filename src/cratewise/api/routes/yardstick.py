@@ -41,8 +41,13 @@ def state(conn: Conn) -> dict[str, Any]:
 
 @router.post("/begin", status_code=201)
 def begin(conn: Conn) -> dict[str, Any]:
-    with _errors():
-        yardstick.begin(conn)
+    """Pressed in a second window, it goes on with the songs that are already drawn."""
+    try:
+        with _errors():
+            yardstick.begin(conn)
+    except HTTPException:
+        if not yardstick.begun(conn):
+            raise
     return yardstick.ask(conn)
 
 
