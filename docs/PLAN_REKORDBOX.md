@@ -53,16 +53,16 @@ Done when:
 
 Choose the file, see what it would bring, decide, done, one undo:
 
-- **Songs** are found by their path, otherwise by file name, length and waveform. What isn't found is listed, never guessed.
-- **Playlists** become own playlists with their folders and order.
+- **Songs** are found by their path, otherwise by file name and length (the file has no waveform). What isn't found is listed, never guessed.
+- **Playlists** become own playlists in their order, with the folders in the name.
 - **Cues and loops** come in where a song has none. Has it some already, both are shown and the user picks.
 - **Grids** come in unless one was set by hand.
 - Importing the same file again adds nothing twice. Nothing is ever written to Rekordbox.
 
 Done when:
 - [ ] Playlists, cues, loops and grids of a real export arrive complete: counts and times compared with the file.
-- [ ] A made-up file with every kind of mark, folders, changing tempo and Unicode paths passes in the tests; damaged and huge files are refused in plain words.
-- [ ] A test proves that the import opens nothing but the chosen file, and only to read.
+- [x] A made-up file with every kind of mark, folders, changing tempo and Unicode paths passes in the tests; damaged and huge files are refused in plain words.
+- [x] A test proves that the import opens nothing but the chosen file, and only to read.
 
 ## 5. Order
 

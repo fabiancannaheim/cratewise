@@ -323,7 +323,7 @@ Later: playlists that fill themselves from a filter, folders of playlists.
 
 Acceptance: section 3 of the plan.
 
-## M40 — Import from Rekordbox (planned, docs/PLAN_REKORDBOX.md section 4, D-145; asked for by the user on 2026-12-30)
+## M40 — Import from Rekordbox (built 2026-12-30, D-148; the comparison with a real export is open; docs/PLAN_REKORDBOX.md section 4, D-145; asked for by the user on 2026-12-30)
 
 Acceptance: section 4 of the plan.
 

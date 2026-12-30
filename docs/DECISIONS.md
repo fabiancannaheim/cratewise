@@ -2053,3 +2053,13 @@ Context: asked for by the user (D-145): move the grid, set the first beat, chang
 - **When a duplicate goes,** its grid follows to the kept file like cues do, moved by how much later the sound starts there.
 - **Not built: "follow the beats"** for live drummers (a suggestion with a tempo for every few bars). Such songs work by hand with several tempos; to be built if the user has enough of them.
 - **The click** goes through another way to the speakers than the song, so it can be some milliseconds off. For exact work the picture counts. Not measured.
+
+## D-148: Import from Rekordbox (2026-12-30, M40)
+Context: asked for by the user (D-145): playlists, cue points, loops and beat grids, read-only.
+- **One file, chosen by the user:** the XML that Rekordbox exports itself. The browser hands Cratewise a copy of it; nothing else of Rekordbox is opened. The copy is deleted after the import, or when another file is chosen. A file with a document type (and so entities) is refused, and it may have 300 MB at most.
+- **First look, then decide.** What the file would bring is shown before anything changes. The database is copied before the import, and one click takes the import back; what the user changed since then stays.
+- **Songs** are found by path, else by file name and length (1.5 s), with the size to tell copies apart. The XML has no waveform, so that part of the plan fell away. Fits more than one file, the song is left out and listed.
+- **Folders** become part of the name ("Sommer / Nacht am See"): own playlists have no folders in Cratewise.
+- **Grids** come in for every song without one set by hand, marked as Rekordbox's (`track_grids.source`, migration 0050). The song's BPM follows. A song in 3/4 keeps its automatic grid, because players count to four.
+- **Times of MP3 files** are moved by what the encoder puts before the music, as for the stick (`mp3_offset_s`). A song whose file can't be opened gets no cues or grid.
+- **Built after the published description of the format, not yet compared with a real export.** The colour of cues isn't described there: Red, Green and Blue are read where they are given, and the nearest of our eight colours is taken.
