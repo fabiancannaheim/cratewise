@@ -17,6 +17,7 @@ export type GenreNode = {
   own: number; // of `tracks`, by my own word
   known: boolean; // others use its name too
   created_by: "seed" | "user";
+  bag: boolean; // the user packed their music into it
 };
 
 export type GenreTree = { nodes: GenreNode[]; total: number; no_genre: number };
@@ -292,12 +293,30 @@ export function seriesColor(i: number): string {
   return i < 8 ? `var(--series-${i + 1})` : "var(--series-other)";
 }
 
+function above(id: number, byId: Map<number, GenreNode>, seen = new Set<number>()): number[] {
+  for (const p of byId.get(id)?.parents ?? [])
+    if (!seen.has(p)) {
+      seen.add(p);
+      above(p, byId, seen);
+    }
+  return [...seen];
+}
+
 /** Colour families for genre maps: normally the top-level genres. A top-level genre
  * holding most of the library (like "Electronic") is an umbrella instead: its children
  * become the families, so the map isn't one colour. The 8 biggest families get the
  * series colours (assigned by id among them, so they don't swap when counts shift a
  * little); the rest share "other". Umbrellas get slot -1 (neutral). */
 export function familySlots(tree: GenreTree, byId: Map<number, GenreNode>): Map<number, number> {
+  // The user's own bags (D-132) are the families. One that others were taken out of is the umbrella.
+  const bags = tree.nodes.filter((n) => n.bag);
+  if (bags.length) {
+    const umbrella = new Set(bags.flatMap((b) => above(b.id, byId)));
+    const own = bags.filter((b) => !umbrella.has(b.id));
+    const top = [...own].sort((a, b) => b.tracks - a.tracks || a.id - b.id).slice(0, 8);
+    const hue = new Map([...top].sort((a, b) => a.id - b.id).map((f, i) => [f.id, i]));
+    return new Map(bags.map((b) => [b.id, umbrella.has(b.id) ? -1 : (hue.get(b.id) ?? 8)]));
+  }
   const withGenre = Math.max(1, tree.total - tree.no_genre);
   const roots = tree.nodes.filter((n) => !n.parents.length && n.tracks > 0);
   const out = new Map<number, number>();

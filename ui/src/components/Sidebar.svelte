@@ -1,7 +1,7 @@
 <script lang="ts">
   // The menu: every page by name, with what waits there. The cleanup pages and the two pages
   // about what Cratewise did fold away until one of them is open.
-  import { Activity, AudioWaveform, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Orbit, Settings, Sparkles, Sun, Usb, Users } from '@lucide/svelte'
+  import { Activity, AudioWaveform, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Orbit, Settings, Sparkles, Sun, Tags, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
   import { counts, refreshCounts } from '../lib/counts.svelte'
@@ -18,6 +18,7 @@
     { page: 'library', label: 'Library', icon: Library },
     { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck, what: 'songs to check' },
     { page: 'usb', label: 'USB stick', icon: Usb },
+    { page: 'info', label: 'Song info', icon: Tags },
     { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review, what: 'questions for you' },
     {
       page: 'duplicates', label: 'Clean up', icon: Sparkles, count: () => counts.duplicates + counts.issues, what: 'duplicates and issues',
@@ -66,7 +67,7 @@
 
 {#snippet link(item: Item)}
   {@const open = inside(item)}
-  {@const at = route.page === 'anatomy' ? 'overview' : ['ear', 'yardstick'].includes(route.page) ? 'review' : ['album', 'cues', 'sound'].includes(route.page) ? 'library' : ['friend', 'share', 'shopping'].includes(route.page) ? 'friends' : ['set', 'flight'].includes(route.page) ? 'playlists' : route.page}
+  {@const at = route.page === 'anatomy' ? 'overview' : ['ear', 'yardstick'].includes(route.page) ? 'review' : ['album', 'cues', 'sound'].includes(route.page) ? 'library' : ['friend', 'share', 'shopping'].includes(route.page) ? 'friends' : ['set', 'flight'].includes(route.page) ? 'playlists' : ['bags', 'games', 'views'].includes(route.page) ? 'genres' : route.page === 'setup' ? 'overview' : route.page}
   {@const here = !item.parts && at === item.page}
   <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
     {#if item === ACTIVITY && job}

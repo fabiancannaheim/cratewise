@@ -10,6 +10,7 @@
   import { href } from '../lib/router.svelte'
   import { EDITED } from '../lib/values'
 
+  let { here = false }: { /** On the page this links to. */ here?: boolean } = $props()
   let rows = $state<FilledRow[] | null>(null)
   let error = $state<string | null>(null)
 
@@ -48,7 +49,7 @@
         <span class="key file"></span> in your files <span class="key added"></span> added by Cratewise or you
         <span class="key none"></span> still missing
       </p>
-      <a href={href('settings', { to: 'discogs' })}>Fill more with Discogs</a>
+      {#if !here}<a href={href('info')}>Fill more</a>{/if}
     </header>
     <table>
       <thead class="sr-only"><tr><th>Detail</th><th>Share</th><th>Now, and before</th><th>Added by</th><th>Missing</th></tr></thead>

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import genre_address, genre_history, genre_space, genres
+from cratewise.core import genre_address, genre_history, genre_space, genres, record_bags
 from cratewise.core.tracks import LIST_COLUMNS
 
 Layer = Literal["shown", "public"]
@@ -84,6 +84,28 @@ class Place(BaseModel):
     track_id: int
     genres: list[int] = Field(min_length=1, max_length=2)
     share: float = Field(0.5, gt=0, lt=1)
+
+
+class Packed(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: int
+    name: str = Field(min_length=1, max_length=80)
+    parents: list[int] = Field(default=[], max_length=20)
+    bag: bool = False
+
+
+class Word(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["tag", "discogs"]
+    raw: str = Field(min_length=1, max_length=200)
+    to: int | None
+
+
+class Plan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    genres: list[Packed] = Field(min_length=1, max_length=1000)
+    words: list[Word] = Field(default=[], max_length=2000)
+    same: list[tuple[int, int]] = Field(default=[], max_length=200)
 
 
 class Link(BaseModel):
@@ -247,6 +269,23 @@ def genre_address_set(gid: int, body: Annotated[Address, Body()], conn: Conn) ->
 @router.delete("/genres/{gid}/address")
 def genre_address_remove(gid: int, conn: Conn) -> dict[str, int]:
     return {"step": _change(conn, lambda: genre_address.remove(conn, gid))[1]}
+
+
+@router.get("/record-bags")
+def record_bags_draft(conn: Conn) -> dict[str, Any]:
+    """A first idea of how the user's music could be packed (D-132). Changes nothing."""
+    return record_bags.draft(conn)
+
+
+@router.get("/record-bags/status")
+def record_bags_status(conn: Conn) -> dict[str, Any]:
+    return record_bags.status(conn)
+
+
+@router.post("/record-bags")
+def record_bags_apply(body: Plan, conn: Conn) -> dict[str, Any]:
+    out, step = _change(conn, lambda: record_bags.apply(conn, body.model_dump()))
+    return {**out, "step": step}
 
 
 @router.get("/genre-map")

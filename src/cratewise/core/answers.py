@@ -297,6 +297,7 @@ def _export(conn: sqlite3.Connection) -> dict[str, Any]:
             {
                 "name": r["name"], "parents": sorted(parents[r["id"]]), "aliases": aliases[r["id"]],
                 "description": r["description"], "own": r["created_by"] == USER,
+                "bag": bool(r["bag"]),
                 "bpm": None if r["bpm_hint_min"] is None or r["bpm_hint_max"] is None
                 else [r["bpm_hint_min"], r["bpm_hint_max"]],
             }
@@ -359,6 +360,7 @@ class _Genre(BaseModel):
     description: Text | None = None
     bpm: tuple[float, float] | None = None
     own: bool = True
+    bag: bool = False
 
 
 class _Link(BaseModel):
@@ -519,11 +521,13 @@ def _load_tree(conn: sqlite3.Connection, file: _File) -> str:
         low, high = g.bpm or (None, None)
         conn.execute(
             "INSERT INTO genres (name, name_norm, description, bpm_hint_min, bpm_hint_max,"
-            " created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (name_norm)"
+            " created_by, created_at, bag) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (name_norm)"
             " DO UPDATE SET name = excluded.name, description = excluded.description,"
-            " bpm_hint_min = excluded.bpm_hint_min, bpm_hint_max = excluded.bpm_hint_max",
-            (g.name, norm(g.name), g.description, low, high, USER if g.own else "seed", now),
-        )
+            " bpm_hint_min = excluded.bpm_hint_min, bpm_hint_max = excluded.bpm_hint_max,"
+            " bag = excluded.bag",
+            (g.name, norm(g.name), g.description, low, high, USER if g.own else "seed", now,
+             g.bag),
+        )  # fmt: skip
     known = genres.load_tree(conn).by_norm
     for g in new:
         gid = known[norm(g.name)]

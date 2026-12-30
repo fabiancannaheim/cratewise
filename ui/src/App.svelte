@@ -10,7 +10,8 @@
   import { paneWidth } from './lib/panes.svelte'
   import Player from './components/Player.svelte'
   import Toaster from './components/Toaster.svelte'
-  import Welcome from './pages/Welcome.svelte'
+  import Info from './pages/Info.svelte'
+  import Setup from './pages/Setup.svelte'
   import Library from './pages/Library.svelte'
   import Overview from './pages/Overview.svelte'
   import Jobs from './pages/Jobs.svelte'
@@ -20,6 +21,7 @@
   import Issues from './pages/Issues.svelte'
   import History from './pages/History.svelte'
   import Playlists from './pages/Playlists.svelte'
+  import Bags from './pages/Bags.svelte'
   import Album from './pages/Album.svelte'
   import Anatomy from './pages/Anatomy.svelte'
   import Ear from './pages/Ear.svelte'
@@ -104,7 +106,11 @@
     {:else if roots === null}
       <div class="page"><Loading rows={8} /></div>
     {:else if roots.length === 0 && !['settings', 'playlists', 'friends', 'friend', 'shopping', 'studio', 'samples'].includes(route.page)}
-      <Welcome onadded={loadRoots} />
+      <Setup first onadded={loadRoots} />
+    {:else if route.page === 'setup'}
+      <Setup onadded={loadRoots} />
+    {:else if route.page === 'info'}
+      <Info />
     {:else if route.page === 'library'}
       <Library />
     {:else if route.page === 'overview'}
@@ -127,6 +133,8 @@
       <History />
     {:else if route.page === 'cues'}
       <Cues />
+    {:else if route.page === 'bags'}
+      <Bags />
     {:else if route.page === 'games'}
       <Games />
     {:else if route.page === 'views'}

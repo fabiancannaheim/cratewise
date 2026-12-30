@@ -1205,7 +1205,7 @@ def tree_payload(conn: sqlite3.Connection, layer: Layer = "shown") -> dict[str, 
             if r["bpm_hint_min"] is not None else None,
             "tracks": below.get(gid, 0), "direct": direct.get(gid, 0),
             "own": own.get(gid, 0),
-            "created_by": r["created_by"],
+            "created_by": r["created_by"], "bag": bool(r["bag"]),
         })  # fmt: skip
     total, none = conn.execute(
         f"""SELECT COUNT(*), SUM(NOT EXISTS (SELECT 1 FROM track_genres tg WHERE

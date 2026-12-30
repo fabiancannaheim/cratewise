@@ -269,11 +269,62 @@ test('change a setting and keep it', async ({ page }) => {
 })
 
 test('a link into Settings opens that part', async ({ page }) => {
-  await page.goto('/#/settings?to=discogs')
-  await expect(page.getByRole('button', { name: 'Look up my songs' })).toBeInViewport()
+  await page.goto('/#/settings?to=online')
+  await expect(page.getByRole('heading', { name: 'Online services' })).toBeInViewport()
   const top = () => page.getByRole('navigation').first().evaluate((el) => Math.round(el.getBoundingClientRect().top))
   await page.waitForTimeout(300)
   expect(await top()).toBe(0)
+})
+
+test('song info: every source in one place, and old links find it', async ({ page }) => {
+  await page.goto('/#/settings?to=discogs')
+  await expect(page).toHaveURL(/#\/info/)
+  const discogs = page.getByRole('main').getByRole('listitem').filter({ hasText: 'catalogue number and year. The best' })
+  await discogs.getByRole('button', { name: 'Details' }).click()
+  await expect(discogs.getByRole('link', { name: 'data.discogs.com' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'How it sounds' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What got filled' })).toBeVisible()
+})
+
+test('bags: pack, move by hand and by menu, make it the tree, undo it all', async ({ page }) => {
+  await page.goto('/#/bags')
+  const bags = page.getByRole('list', { name: 'Your bags' }).locator(':scope > li[aria-label]')
+  await expect(bags.first()).toBeVisible()
+  // More bags with the slider, and back with Z.
+  const some = await bags.count()
+  await page.getByRole('slider', { name: 'How many bags' }).press('Home')
+  await expect.poll(() => bags.count()).not.toBe(some)
+  await page.keyboard.press('z')
+  await expect.poll(() => bags.count()).toBe(some)
+  // A bag with a name of one's own.
+  await page.getByRole('button', { name: /New bag/ }).click()
+  await page.getByLabel('Name of the bag').fill('Sunday morning')
+  await page.keyboard.press('Enter')
+  const mine = page.getByRole('listitem', { name: 'Sunday morning', exact: true })
+  await expect(mine).toBeVisible()
+  // Drag a genre into it, and take that back.
+  const chip = page.locator('.bags .chip').first()
+  const name = (await chip.textContent())!.replace(/\d+$/, '').trim()
+  const from = (await chip.boundingBox())!
+  await mine.scrollIntoViewIfNeeded()
+  const at = (await chip.boundingBox()) ?? from
+  const to = (await mine.boundingBox())!
+  await page.mouse.move(at.x + 10, at.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 150, to.y + 60, { steps: 8 })
+  await page.mouse.up()
+  await expect(mine.getByRole('button', { name: new RegExp(`^${name.replace(/[/&()]/g, '.')}`) })).toBeVisible()
+  await page.getByRole('button', { name: 'These are my bags' }).click()
+  const make = page.getByRole('button', { name: 'Make this my genre tree' })
+  const packed = page.getByRole('heading', { name: 'Your music is packed' })
+  await expect(make.or(packed)).toBeVisible()
+  if (await make.isVisible()) await make.click()
+  await expect(packed).toBeVisible()
+  const tree = async () => (await (await page.request.get('/api/genres')).json()).nodes as { name: string; bag: boolean }[]
+  expect((await tree()).some((n) => n.name === 'Sunday morning' && n.bag)).toBe(true)
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('list', { name: 'Your bags' })).toBeVisible()
+  expect((await tree()).some((n) => n.name === 'Sunday morning')).toBe(false)
 })
 
 test('explore: charts filter each other and the list', async ({ page }) => {

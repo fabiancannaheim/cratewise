@@ -1,22 +1,22 @@
 <script lang="ts">
   // Settings → Online services (M12, PLAN_ENRICH.md 11): each service switched on
   // separately (all off by default), the AcoustID keys (kept in the system's password
-  // store, never shown again), identifying tracks, and the log of what was sent where.
+  // store, never shown again) and the log of what was sent where.
   // A pasted key is saved as soon as the field is left (or Enter, or Save), and when
   // the page is left with a key still typed in: nothing typed is ever lost.
   import { ask } from '../lib/ask.svelte'
   import { onMount } from 'svelte'
-  import { Check, CircleAlert, KeyRound, LoaderCircle, ScanSearch, ShieldCheck, Trash2 } from '@lucide/svelte'
+  import { Check, CircleAlert, KeyRound, LoaderCircle, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { refreshCounts } from '../lib/counts.svelte'
   import { href } from '../lib/router.svelte'
+  import { loadSources } from '../lib/sources.svelte'
   import { toast } from '../lib/toast.svelte'
 
   type Status = {
     services: { name: string; label: string; enabled: boolean }[]
     keys: Record<string, { label: string; set: 'store' | 'env' | null }>
-    identify: Record<string, number>
     requests: Record<string, number>
     user_agent: string
   }
@@ -57,6 +57,7 @@
   async function load() {
     try {
       st = await api.get<Status>('/api/online')
+      void loadSources()
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
@@ -124,15 +125,6 @@
     }
   }
 
-  async function identify(again = false) {
-    try {
-      await api.post('/api/jobs', { kind: 'identify', params: { again } })
-      toast('Identifying runs in the background: progress is shown on the left. You can keep working.')
-    } catch (e) {
-      toast(errorText(e), { tone: 'error' })
-    }
-  }
-
   async function loadLog() {
     try {
       log = await api.get<Req[]>('/api/online/requests', { limit: 100 })
@@ -142,11 +134,7 @@
   }
 
   const on = (name: string) => st?.services.find((s) => s.name === name)?.enabled ?? false
-  const keyMissing = $derived(!!st && on('acoustid') && Object.values(st.keys).some((k) => !k.set))
-  const ready = $derived(!!st && on('musicbrainz') && !keyMissing)
-  const idn = $derived(st?.identify ?? {})
   const sent = $derived(Object.values(st?.requests ?? {}).reduce((a, b) => a + b, 0))
-  const identified = $derived((idn.auto ?? 0) + (idn.accepted ?? 0))
 
   $effect(() => {
     if (st) refreshCounts()
@@ -215,25 +203,6 @@
     {/each}
   </div>
   {/if}
-
-  <h2>Identify songs</h2>
-  <dl class="counts">
-    <div><dd>{identified.toLocaleString()}</dd><dt>identified</dt></div>
-    <div><dd>{(idn.review ?? 0).toLocaleString()}</dd><dt>{#if idn.review}<a href={href('review', { kind: 'recording' })}>to check</a>{:else}to check{/if}</dt></div>
-    <div><dd>{((idn.none ?? 0) + (idn.rejected ?? 0)).toLocaleString()}</dd><dt>not found</dt></div>
-    {#if idn.failed}<div><dd>{idn.failed.toLocaleString()}</dd><dt>failed</dt></div>{/if}
-    <div><dd>{(idn.not_tried ?? 0).toLocaleString()}</dd><dt>not tried yet</dt></div>
-  </dl>
-  <p class="muted">
-    Found details only fill empty or junk tags; your tags and your own edits always win. A different remix or version is never
-    accepted. About 3 seconds per song (the services' speed limits).
-  </p>
-  <div class="btns">
-    <button class="primary" disabled={!ready} onclick={() => identify(false)}><ScanSearch size={15} /> Identify new songs</button>
-    <button disabled={!ready} onclick={() => identify(true)} title="Everything you haven't confirmed or rejected yourself">Look up all again</button>
-    {#if keyMissing}<span class="muted">Paste both AcoustID keys above first (or switch AcoustID off).</span>
-    {:else if !ready}<span class="muted">Switch on MusicBrainz first. AcoustID also finds songs by their sound.</span>{/if}
-  </div>
 
   <details ontoggle={(e) => (e.target as HTMLDetailsElement).open && !log && loadLog()}>
     <summary class="small">What was sent ({sent.toLocaleString()} {sent === 1 ? 'request' : 'requests'})</summary>
