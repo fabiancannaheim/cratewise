@@ -126,7 +126,7 @@
 
 <div class="views">
   <header>
-    <a class="button ghost icon" href={href('games')} aria-label="Back to the genre games" title="Back to the genre games"><ArrowLeft size={18} /></a>
+    <a class="button ghost icon" href={href('review')} aria-label="Back to the questions" title="Back to the questions"><ArrowLeft size={18} /></a>
     <span class="name">Did your view change?</span>
     {#if pair && pairs}<span class="num muted">{at + 1} of {pairs.length}</span>{/if}
   </header>

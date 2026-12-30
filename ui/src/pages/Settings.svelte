@@ -8,9 +8,7 @@
   import Select from '../components/Select.svelte'
   import Assistants from '../components/Assistants.svelte'
   import AiFacts from '../components/AiFacts.svelte'
-  import DiscogsData from '../components/DiscogsData.svelte'
   import LabelLists from '../components/LabelLists.svelte'
-  import SoundModels from '../components/SoundModels.svelte'
   import SwitchFolder from '../components/SwitchFolder.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
   import ValueSources from '../components/ValueSources.svelte'
@@ -22,7 +20,7 @@
   import { ask } from '../lib/ask.svelte'
   import { date } from '../lib/format'
   import { KEY_NOTATIONS, showKey } from '../lib/keys'
-  import { href, route } from '../lib/router.svelte'
+  import { href, navigate, route } from '../lib/router.svelte'
   import { prefs, setKeyNotation } from '../lib/prefs.svelte'
   import { toast } from '../lib/toast.svelte'
   import { DENSITIES, setDensity, toggleTheme, ui } from '../lib/ui.svelte'
@@ -44,13 +42,11 @@
       { id: 'protect', label: 'Protect my files' },
       { id: 'answers', label: 'Your answers' },
       { id: 'copies', label: 'Which copy to keep' },
-      { id: 'sound', label: 'Sound models' },
       { id: 'labels', label: 'Moods and roles' },
       { id: 'edits', label: 'Your edits' },
     ] },
     { name: 'Connections', parts: [
       { id: 'spotify', label: 'Spotify' },
-      { id: 'discogs', label: 'Discogs' },
       { id: 'online', label: 'Online services' },
       { id: 'ai', label: 'AI fact search' },
       { id: 'assistants', label: 'AI assistants' },
@@ -62,6 +58,10 @@
     ] },
   ]
   const PARTS = GROUPS.flatMap((g) => g.parts)
+  // These two live on "Song info" now (D-133); old links still find them.
+  $effect(() => {
+    if (['sound', 'discogs'].includes(route.params.get('to') ?? '')) navigate('info')
+  })
   const here = $derived(PARTS.find((p) => p.id === route.params.get('to'))?.id ?? 'folders')
 
   // Editable copies of config values.
@@ -377,24 +377,14 @@
         <SpotifyConnect />
       </section>{/if}
 
-      {#if here === 'sound'}<section>
-        <h1>Sound models</h1>
-        <SoundModels />
-      </section>{/if}
-
       {#if here === 'labels'}<section>
         <h1>Moods, times and set roles</h1>
         <p class="intro">Your lists. With the sound models, Cratewise guesses the ones it came with; labels you add are for you to set.</p>
         <LabelLists />
       </section>{/if}
 
-      {#if here === 'discogs'}<section>
-        <h1>Discogs</h1>
-        <DiscogsData />
-      </section>{/if}
-
       {#if here === 'online'}<section>
-        <h1>Online services</h1>
+        <header><h1>Online services</h1><a class="button" href={href('info')}>Look songs up</a></header>
         <OnlineServices />
       </section>{/if}
 

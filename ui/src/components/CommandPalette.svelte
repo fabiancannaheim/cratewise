@@ -1,6 +1,6 @@
 <script lang="ts">
   // Ctrl+K: jump to a page, find a track, or run an action (U7).
-  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, ChartNetwork, Copy, Ear, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Mountain, Network, Orbit, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, TriangleAlert, Usb, Users } from '@lucide/svelte'
+  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, ChartNetwork, Copy, Ear, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Mountain, Network, Orbit, Package, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, Tags, TriangleAlert, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
@@ -53,9 +53,13 @@
     { id: 'p-studio', group: 'Go to', label: 'Studio: my track against references', icon: AudioWaveform, words: 'compare producer mix master bounce loudness eq reference', run: go('studio') },
     { id: 'p-shopping', group: 'Go to', label: 'Shopping list', icon: ShoppingBag, words: 'buy get songs beatport bandcamp friends', run: go('shopping') },
     { id: 'p-share', group: 'Go to', label: 'Share your landscape', icon: Share2, words: 'picture image export friends post interactive page 3d', run: go('overview', { share: '1' }) },
-    { id: 'p-yardstick', group: 'Go to', label: 'Yardstick: say the genre by ear', icon: Ear, words: 'measure genre label test accuracy benchmark', run: go('yardstick') },
-    { id: 'p-ear', group: 'Go to', label: 'Your ear: teach Cratewise', icon: Ear, words: 'train learn teach label guess peak warm-up machine learning experiment', run: go('ear') },
+    { id: 'p-yardstick', group: 'Go to', label: 'Test (yardstick): say the genre by ear', icon: Ear, words: 'measure genre label test accuracy benchmark', run: go('yardstick') },
+    { id: 'p-ear', group: 'Go to', label: 'Teach: compare two songs', icon: Ear, words: 'train learn teach label guess peak warm-up machine learning experiment', run: go('ear') },
     { id: 'p-anatomy', group: 'Go to', label: 'Anatomy of your library', icon: ChartNetwork, words: 'attributes ring fingerprint profile correlation together picture', run: go('anatomy') },
+    { id: 'p-judge', group: 'Go to', label: 'Your ear: everything that needs your answer', icon: Ear, words: 'review games teach test judge decide questions', run: go('judge') },
+    { id: 'p-info', group: 'Go to', label: 'Song info: Discogs, MusicBrainz, sound models', icon: Tags, words: 'online internet lookup fill missing pull data genre label year enrich', run: go('info') },
+    { id: 'p-setup', group: 'Go to', label: 'Setup guide', icon: ListChecks, words: 'wizard start first steps begin help', run: go('setup') },
+    { id: 'p-bags', group: 'Go to', label: 'Pack your music into bags', icon: Package, words: 'genres tree start top level main vision organise', run: go('bags') },
     { id: 'p-games', group: 'Go to', label: 'Genre games: odd one out, where does it live', icon: Ear, words: 'play sort listen genre mess wrong', run: go('games') },
     { id: 'p-views', group: 'Go to', label: 'Did your view change?', icon: Ear, words: 'genre answers contradict changed mind opinion', run: go('views') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
@@ -81,7 +85,7 @@
     { id: 'a-identify', group: 'Actions', label: 'Identify new songs online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
     { id: 'a-tidy', group: 'Actions', label: 'Tidy folders', icon: FolderTree, words: 'move gather year organize sort files', run: go('tidy') },
     { id: 'a-usb', group: 'Actions', label: 'Export playlists to USB stick', icon: Usb, words: 'stick cdj xdj pioneer rekordbox player', run: () => exportToUsb() },
-    { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings') },
+    { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings', { to: 'online' }) },
     { id: 'a-issues', group: 'Actions', label: 'Check for issues again', icon: ScanSearch, words: 'problems', run: () => startJob('find_issues', 'Issue check') },
     ...(player.track
       ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle },

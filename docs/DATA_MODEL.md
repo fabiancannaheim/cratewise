@@ -400,5 +400,9 @@ deletes it).
 on Review. `playlist_id`: the playlist made from it. Genre suggestions of assistants are rows of `track_genres`
 with source `assistant` and status `review`.
 
+## Record bags (0047, D-132)
+
+`genres.bag`: 1 for a genre the user packed their music into. Part of the genre history (undo) and of the answers file.
+
 ## Games without a fixed list of kinds (0046, D-131)
 `games.kind` is `odd`, `home` or `check`, checked in `core/games.py`. A round of `check` keeps `songs` (one), `from` (where it lies) and `pair` (the two genres) in `asked`.

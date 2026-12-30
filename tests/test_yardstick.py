@@ -176,3 +176,14 @@ def test_api(tmp_path: Path) -> None:
         assert c.put("/api/yardstick/1", json={"sure": "maybe"}).status_code == 422
         assert c.put("/api/yardstick/1", json={"sure": "unknown"}).status_code == 404
         assert c.delete("/api/yardstick/1").status_code == 404
+
+
+def test_starting_twice_goes_on_with_the_same_songs(conn: sqlite3.Connection) -> None:
+    """Two windows: the second one must not draw again, and not get stuck either."""
+    from cratewise.api.routes.yardstick import begin
+
+    first = begin(conn)
+    drawn = [tuple(r) for r in conn.execute("SELECT * FROM yardstick ORDER BY id")]
+    second = begin(conn)
+    assert second["song"]["id"] == first["song"]["id"] and second["total"] == first["total"]
+    assert [tuple(r) for r in conn.execute("SELECT * FROM yardstick ORDER BY id")] == drawn

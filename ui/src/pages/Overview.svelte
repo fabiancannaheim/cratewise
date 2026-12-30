@@ -1,7 +1,7 @@
 <script lang="ts">
   // The library at a glance: how healthy it is, what to do next, and its shape. The charts
   // are the Library's own; clicking one opens the Library with that filter.
-  import { ArrowRight, ChartColumn, ChartNetwork, Copy, Gauge, Share2, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
+  import { ArrowRight, ChartColumn, ChartNetwork, Copy, Gauge, ListChecks, Package, Share2, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { prefersReducedMotion, Tween } from 'svelte/motion'
@@ -30,6 +30,7 @@
   import { showKey } from '../lib/keys'
   import { labelState, loadLabels } from '../lib/labels.svelte'
   import { fromList, play, player } from '../lib/player.svelte'
+  import { guide, loadSources, sources, stepDone, STEPS } from '../lib/sources.svelte'
   import { href, navigate, replaceParams, route } from '../lib/router.svelte'
 
   let s = $state<Stats | null>(null)
@@ -43,6 +44,7 @@
       const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights'), loadFacets('', true), loadGenres(), loadLabels()])
       s = a
       ins = b
+      void loadSources()
       fresh = (await api.get<TrackPage>('/api/tracks?sort=added&desc=true&limit=16')).items
     } catch (e) {
       error = errorText(e)
@@ -124,7 +126,16 @@
         go: () => navigate('issues'),
       },
     ]
-    return all.filter((x) => x.n > 0)
+    // First the way to one's own genres: everything else gets better with it.
+    const b = sources.bags
+    const start: Step[] = [
+      { n: guide.at === 'on' && !!b && !STEPS.every(stepDone) ? 1 : 0, text: 'Finish setting up', detail: `${STEPS.filter(stepDone).length} of ${STEPS.length} steps done`, action: 'Go on', icon: ListChecks, tone: 'info', go: () => navigate('setup') },
+      { n: guide.at !== 'on' && b && !b.bags && b.songs - b.none >= 50 ? 1 : 0, text: 'Pack your music into bags', detail: 'your own top-level genres, about ten minutes', action: 'Pack', icon: Package, tone: 'info', go: () => navigate('bags') },
+    ]
+    const m = sources.measured
+    const rest = m ? m.songs - m.done : 0
+    if (rest) all.push({ n: rest, text: `${rest.toLocaleString()} without groove, bass and structure`, detail: 'not measured yet, so the maps leave them out', action: 'Measure', icon: Gauge, tone: 'info', go: () => navigate('info') })
+    return [...start, ...all].filter((x) => x.n > 0)
   })
 
   const formats = $derived.by(() => {

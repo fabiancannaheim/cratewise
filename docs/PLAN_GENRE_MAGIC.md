@@ -189,5 +189,5 @@ Artist and label together (both weighed against how much they release). The styl
 - **First: genre magic has to be a joy from A to Z.** The user asked who defines the hierarchy and its top level, and can't see
   the whole way. They are right: the first tree is a fixed list of 68 genres (`core/genre_seed.py`) and nobody is asked about it.
   In the test copy (2,162 songs) 34 of them are used, 478 songs are only "Electronic" and 332 have no genre.
-- **Proposed, not decided:** collect names automatically, then a short start in which the user makes the top level from their
+- **Approved 2026-12-30, record bags and guide built (D-132, D-133):** collect names automatically, then a short start in which the user makes the top level from their
   own songs, then the games on the messiest places, then only new songs. Waits for the user's yes.

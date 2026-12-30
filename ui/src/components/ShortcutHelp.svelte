@@ -39,7 +39,7 @@
       ],
     },
     {
-      title: 'Review',
+      title: 'Your ear: answer',
       keys: [
         [['Y'], 'Yes'],
         [['N'], 'No'],

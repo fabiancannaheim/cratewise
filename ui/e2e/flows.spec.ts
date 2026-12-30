@@ -269,11 +269,62 @@ test('change a setting and keep it', async ({ page }) => {
 })
 
 test('a link into Settings opens that part', async ({ page }) => {
-  await page.goto('/#/settings?to=discogs')
-  await expect(page.getByRole('button', { name: 'Look up my songs' })).toBeInViewport()
+  await page.goto('/#/settings?to=online')
+  await expect(page.getByRole('heading', { name: 'Online services' })).toBeInViewport()
   const top = () => page.getByRole('navigation').first().evaluate((el) => Math.round(el.getBoundingClientRect().top))
   await page.waitForTimeout(300)
   expect(await top()).toBe(0)
+})
+
+test('song info: every source in one place, and old links find it', async ({ page }) => {
+  await page.goto('/#/settings?to=discogs')
+  await expect(page).toHaveURL(/#\/info/)
+  const discogs = page.getByRole('main').getByRole('listitem').filter({ hasText: 'catalogue number and year. The best' })
+  await discogs.getByRole('button', { name: 'Details' }).click()
+  await expect(discogs.getByRole('link', { name: 'data.discogs.com' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'How it sounds' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What got filled' })).toBeVisible()
+})
+
+test('bags: pack, move by hand and by menu, make it the tree, undo it all', async ({ page }) => {
+  await page.goto('/#/bags')
+  const bags = page.getByRole('list', { name: 'Your bags' }).locator(':scope > li[aria-label]')
+  await expect(bags.first()).toBeVisible()
+  // More bags with the slider, and back with Z.
+  const some = await bags.count()
+  await page.getByRole('slider', { name: 'How many bags' }).press('Home')
+  await expect.poll(() => bags.count()).not.toBe(some)
+  await page.keyboard.press('z')
+  await expect.poll(() => bags.count()).toBe(some)
+  // A bag with a name of one's own.
+  await page.getByRole('button', { name: /New bag/ }).click()
+  await page.getByLabel('Name of the bag').fill('Sunday morning')
+  await page.keyboard.press('Enter')
+  const mine = page.getByRole('listitem', { name: 'Sunday morning', exact: true })
+  await expect(mine).toBeVisible()
+  // Drag a genre into it, and take that back.
+  const chip = page.locator('.bags .chip').first()
+  const name = (await chip.textContent())!.replace(/\d+$/, '').trim()
+  const from = (await chip.boundingBox())!
+  await mine.scrollIntoViewIfNeeded()
+  const at = (await chip.boundingBox()) ?? from
+  const to = (await mine.boundingBox())!
+  await page.mouse.move(at.x + 10, at.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 150, to.y + 60, { steps: 8 })
+  await page.mouse.up()
+  await expect(mine.getByRole('button', { name: new RegExp(`^${name.replace(/[/&()]/g, '.')}`) })).toBeVisible()
+  await page.getByRole('button', { name: 'These are my bags' }).click()
+  const make = page.getByRole('button', { name: 'Make this my genre tree' })
+  const packed = page.getByRole('heading', { name: 'Your music is packed' })
+  await expect(make.or(packed)).toBeVisible()
+  if (await make.isVisible()) await make.click()
+  await expect(packed).toBeVisible()
+  const tree = async () => (await (await page.request.get('/api/genres')).json()).nodes as { name: string; bag: boolean }[]
+  expect((await tree()).some((n) => n.name === 'Sunday morning' && n.bag)).toBe(true)
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('list', { name: 'Your bags' })).toBeVisible()
+  expect((await tree()).some((n) => n.name === 'Sunday morning')).toBe(false)
 })
 
 test('explore: charts filter each other and the list', async ({ page }) => {
@@ -1896,8 +1947,9 @@ test('samples: point at a star to hear it, click to choose it', async ({ page })
 
 test('your ear: answer by key, take one back, a result after enough, and use it', async ({ page }) => {
   test.slow()
-  await page.goto('/#/review')
-  await page.getByRole('link', { name: 'Compare songs' }).click()
+  await page.goto('/#/judge')
+  await expect(page.getByRole('region', { name: 'What helps most right now' }).getByRole('button')).toBeVisible()
+  await page.getByRole('link', { name: 'Teach', exact: true }).first().click()
   await page.getByRole('link', { name: /^Peak time/ }).click()
   await expect(page.getByRole('heading', { name: 'Which one is more peak time?' })).toBeVisible()
   const titles = () => page.locator('.pair b').allTextContents()
@@ -2095,42 +2147,6 @@ test('your answers: save them as a file and take the file in again', async ({ pa
   await expect(page.getByText('This is not a file with Cratewise answers.')).toBeVisible({ timeout: 30_000 })
 })
 
-test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, and go on later', async ({ page }) => {
-  await page.goto('/#/yardstick')
-  const start = page.getByRole('button', { name: 'Start listening' })
-  const genre = page.getByLabel('Genre', { exact: true })
-  await start.or(genre).first().waitFor()
-  if (await start.isVisible()) await start.click()
-  const at = async () => Number(await page.getByRole('progressbar', { name: 'Songs' }).getAttribute('aria-valuenow'))
-  await genre.waitFor()
-  const from = await at()
-  const title = page.locator('section[aria-label="Song"] h1')
-  const first = await title.textContent()
-  // Typing, Enter for the first match, Enter for the next song.
-  await page.keyboard.type('techn')
-  await page.keyboard.press('Enter')
-  await expect(page.locator('.chosen')).toContainText('Techn')
-  await page.keyboard.press('ArrowUp')
-  await expect(page.locator('.chosen')).toContainText('borderline')
-  await page.keyboard.press('Enter')
-  await expect.poll(at).toBe(from + 1)
-  // Back to the same song.
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect.poll(at).toBe(from)
-  await expect(title).toHaveText(first!)
-  // By mouse, with a second genre and a word of my own.
-  await page.getByRole('button', { name: 'House', exact: true }).click()
-  await genre.fill('Kitchen Fog')
-  await page.getByRole('button', { name: 'My own word: “Kitchen Fog”' }).click()
-  await expect(page.locator('.chosen')).toHaveText('House, also Kitchen Fog')
-  await page.getByRole('button', { name: /^Next/ }).click()
-  await expect.poll(at).toBe(from + 1)
-  await page.keyboard.press('ArrowDown')
-  await expect.poll(at).toBe(from + 2)
-  await page.reload()
-  await expect.poll(at).toBe(from + 2)
-})
-
 test('genre games: play, undo an answer, decide, and take it all back', async ({ page }) => {
   await page.goto('/#/games')
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Odd one out' }) }).getByRole('button', { name: /^House / }).click()
@@ -2266,7 +2282,7 @@ test('genre games: a second genre further away moves next to the first', async (
 })
 
 test('did your view change: answer, skip, undo, and the last word is kept', async ({ page }) => {
-  await page.goto('/#/games')
+  await page.goto('/#/review')
   const link = page.getByRole('link', { name: /^\d+ pairs to look at$/ })
   await link.click()
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
@@ -2413,4 +2429,41 @@ test('leaving Spotify: what goes is said first, and my own playlists can stay', 
   await expect(page.getByText('One playlist is now your own.')).toBeVisible()
   expect(sent).toEqual([{ keep: true }])
   await expect(page.getByRole('button', { name: 'Connect Spotify' })).toBeVisible()
+})
+
+// Last: its songs are taken out of the games from then on, and it draws them by chance.
+test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, and go on later', async ({ page }) => {
+  await page.goto('/#/yardstick')
+  const start = page.getByRole('button', { name: 'Start listening' })
+  const genre = page.getByLabel('Genre', { exact: true })
+  await start.or(genre).first().waitFor()
+  if (await start.isVisible()) await start.click()
+  const at = async () => Number(await page.getByRole('progressbar', { name: 'Songs' }).getAttribute('aria-valuenow'))
+  await genre.waitFor()
+  const from = await at()
+  const title = page.locator('section[aria-label="Song"] h1')
+  const first = await title.textContent()
+  // Typing, Enter for the first match, Enter for the next song.
+  await page.keyboard.type('techn')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.chosen')).toContainText('Techn')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('.chosen')).toContainText('borderline')
+  await page.keyboard.press('Enter')
+  await expect.poll(at).toBe(from + 1)
+  // Back to the same song.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(at).toBe(from)
+  await expect(title).toHaveText(first!)
+  // By mouse, with a second genre and a word of my own.
+  await page.getByRole('button', { name: 'House', exact: true }).click()
+  await genre.fill('Kitchen Fog')
+  await page.getByRole('button', { name: 'My own word: “Kitchen Fog”' }).click()
+  await expect(page.locator('.chosen')).toHaveText('House, also Kitchen Fog')
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await expect.poll(at).toBe(from + 1)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(at).toBe(from + 2)
+  await page.reload()
+  await expect.poll(at).toBe(from + 2)
 })

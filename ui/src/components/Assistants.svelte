@@ -71,7 +71,7 @@
     <div>
       <h2>What it can do</h2>
       <p>
-        Suggest. Genres and playlists wait on <a href={href('review')}>Review</a> until you decide, and you can undo that.
+        Suggest. Genres and playlists wait on <a href={href('review')}>Your ear</a> until you decide, and you can undo that.
         It can't delete or move files, or answer for you.
       </p>
     </div>

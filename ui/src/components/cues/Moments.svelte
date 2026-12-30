@@ -104,7 +104,7 @@
       <div class="ask">
         {#if known && !known.models}
           <p>This needs the sound models: a free download, once. Everything stays on this computer.</p>
-          <a class="button primary" href={href('settings', { to: 'sound' })}>Set up sound models</a>
+          <a class="button primary" href={href('info')}>Set up sound models</a>
         {:else if known && !known.done}
           <p>Your songs have to be read once more for this. It runs in the background and can take as long as the first analysis.</p>
           <button class="primary" disabled={reading} onclick={() => readSongs(null)}><AudioWaveform size={16} /> {reading ? 'Reading…' : 'Read my songs'}</button>

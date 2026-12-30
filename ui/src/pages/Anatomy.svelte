@@ -111,6 +111,7 @@
           <section>
             <h2><i style:background={GROUP_COLOR[about.group]}></i>{about.name}</h2>
             <p class="muted">From {about.low} to {about.high}{#if about.models}. Guessed by a sound model, not measured{/if}</p>
+            {#if about.known < found.total}<p class={{ gap: about.known < found.total * 0.9 }}>Known for {about.known.toLocaleString()} of {found.total.toLocaleString()} songs.{#if about.known < found.total * 0.9} A genre without values isn’t “zero” here. <a href="#/info">Measure the rest</a>{/if}</p>{/if}
             {#if subject !== 'all' && fresh}<p>{who}: {here.at === null ? 'not known' : standing(here.at)}</p>{/if}
             <div class="buttons">
               <button onclick={() => hear(true)}><Play size={16} /> Hear the {about.high} end</button>
@@ -156,6 +157,7 @@
 </div>
 
 <style>
+  .gap { color: var(--warn); }
   .anatomy {
     display: flex;
     flex-direction: column;

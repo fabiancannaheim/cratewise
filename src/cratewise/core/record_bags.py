@@ -1,0 +1,347 @@
+"""The user's base vision of their music (D-132): which few bags would they pack it into?
+
+A first draft is made from three things: the tree as it is, what is commonly known about genres
+(core/genre_facts.py), and every name in the files and on Discogs. Nothing changes until the user
+applies it, and then it is one step that can be taken back. The user's own tree always wins over
+what is known."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from cratewise.core import ear, genre_facts, genres
+from cratewise.core.genre_steps import step
+from cratewise.db import utc_now
+
+FEW = 5  # songs that make a name from outside a genre of its own; fewer count for the wider one
+PART = 0.015  # of all songs with a genre: smaller than this is no bag in a draft
+SAME = 0.85
+MOST_BAGS = 16
+USUAL_BAGS = 8
+EXAMPLES = 6
+
+
+class _World:
+    """The tree with the names it doesn't know yet added, below what they are a kind of. New
+    genres have negative numbers."""
+
+    def __init__(self, conn: sqlite3.Connection):
+        self.tree = genres.load_tree(conn)
+        self.mapper = genres.Mapper(conn, self.tree)
+        self.own = set(self.tree.names)
+        self.songs = genres._evidence(
+            conn, [r[0] for r in conn.execute("SELECT id FROM tracks WHERE status = 'present'")]
+        )
+        said: dict[tuple[str, str], set[int]] = defaultdict(set)
+        for t in self.songs:
+            for source, raw in self._names(t):
+                said[(source, raw)].add(t["id"])
+        # The same genre in all its spellings, from whichever source.
+        self.new: dict[str, dict[tuple[str, str], set[int]]] = defaultdict(dict)
+        self.no: Counter[str] = Counter()
+        for (source, raw), ids in said.items():
+            if self.mapper.resolve(source, raw).kind != "unmapped":
+                continue
+            if genre_facts.no_genre(raw):
+                self.no[raw] += len(ids)
+            else:
+                name = genre_facts.written(raw) or genre_facts.part_of(raw) or raw
+                self.new[name][(source, raw)] = ids
+        self.small: list[dict[str, Any]] = []
+        self.unknown: list[dict[str, Any]] = []
+        self.spelled: dict[int, list[tuple[str, str]]] = {}
+        self._add()
+
+    def _names(self, t: sqlite3.Row) -> list[tuple[str, str]]:
+        styles = json.loads(t["discogs"] or "[]")
+        return [(genres.TAG, r) for r in genres.split_values(t["genre_tag"])] + [
+            (genres.DISCOGS, r) for r in (styles if len(styles) <= genres.MAX_STYLES else [])
+        ]
+
+    def _add(self) -> None:
+        # The wider ones first, so that the finer ones find them.
+        waiting = {
+            n: len(set().union(*ids.values()))
+            for n, ids in self.new.items()
+        }  # fmt: skip
+        many = [n for n, k in waiting.items() if k >= FEW]
+
+        def deep(name: str) -> int:
+            return sum(genre_facts.is_kind_of(name, o) for o in many if o != name)
+
+        for name in sorted(many, key=lambda n: (deep(n), -waiting[n], n)):
+            above = genre_facts.above(name, self.tree.by_norm)
+            top = genre_facts.wider(name)
+            if not above and not top and genre_facts.written(name) is None:
+                self.unknown.append(self._word(name, waiting[name], None))
+                continue
+            if not above and top:  # its wider genre isn't there either: that comes along
+                above = [self._genre(top[0], ())]
+            gid = self._genre(name, above)
+            self.spelled[gid] = list(self.new[name])
+            for source, raw in self.new[name]:
+                self.mapper.cache[(source, genres.normalize(raw))] = genres.Resolved([gid], "name")
+        for name, n in sorted(waiting.items(), key=lambda w: (-w[1], w[0])):
+            if n >= FEW:
+                continue
+            above = genre_facts.above(name, self.tree.by_norm)
+            if above:
+                self.small.append(self._word(name, n, above[0]))
+                for source, raw in self.new[name]:
+                    self.mapper.cache[(source, genres.normalize(raw))] = genres.Resolved(
+                        above[:1], "name"
+                    )
+            else:
+                self.unknown.append(self._word(name, n, None))
+
+    def _word(self, name: str, songs: int, to: int | None) -> dict[str, Any]:
+        return {
+            "name": name, "songs": songs, "to": to,
+            "said": [{"source": s, "raw": r} for s, r in self.new[name]],
+        }  # fmt: skip
+
+    def _genre(self, name: str, above: Sequence[int]) -> int:
+        t = self.tree
+        gid = min(0, *t.names) - 1 if t.names else -1
+        t.names[gid] = name
+        t.by_norm.setdefault(genres.normalize(name), gid)
+        for p in above:
+            t.parents[gid].add(p)
+            t.children[p].add(gid)
+        t.ancestors[gid] = {gid}.union(*(t.ancestors.get(p, {p}) for p in above))
+        return gid
+
+
+def _levels(tree: genres.Tree, below: Mapping[int, set[int]], total: int) -> list[list[int]]:
+    """Which genres could be the bags, from few to many: the biggest genre in the fullest bag gets
+    a bag of its own, again and again. What is left stays in the wider one ("the rest of House")."""
+    least = max(FEW, PART * total)
+    bags = {g for g in tree.names if not tree.parents.get(g) and len(below.get(g, ())) >= least}
+    out = [sorted(bags)]
+
+    def rest(g: int) -> set[int]:
+        return below[g].difference(*(below[b] for b in bags if b != g and tree.is_ancestor(g, b)))
+
+    def next_(g: int) -> int | None:
+        # A genre that is nearly all of its bag would be the same bag again.
+        kids = {
+            c: len(below[c]) for c in tree.children.get(g, ())
+            if c not in bags and least <= len(below.get(c, ())) < SAME * len(below[g])
+        }  # fmt: skip
+        return max(kids, key=lambda c: (kids[c], -c), default=None)
+
+    while len(bags) < MOST_BAGS:
+        for g in sorted(bags, key=lambda b: (-len(rest(b)), b)):
+            if (kid := next_(g)) is not None:
+                bags.add(kid)
+                if len(rest(g)) < least:
+                    bags.discard(g)
+                out.append(sorted(bags))
+                break
+        else:
+            break
+    return out
+
+
+def _wider(w: _World, name: str) -> list[int]:
+    gid = w.tree.by_norm.get(genres.normalize(name))
+    if gid is not None and w.tree.parents.get(gid):
+        return sorted(w.tree.parents[gid])
+    return genre_facts.above(name, w.tree.by_norm)
+
+
+def _doubtful(w: _World) -> list[dict[str, Any]]:
+    """Words with two meanings that occur in the user's songs."""
+    out = []
+    for word, choices in genre_facts.MEANINGS.items():
+        ids: set[int] = set()
+        said = []
+        for t in w.songs:
+            for source, raw in w._names(t):
+                if genres.normalize(raw) == genres.normalize(word):
+                    ids.add(t["id"])
+                    if (source, raw) not in said:
+                        said.append((source, raw))
+        if len(ids) < FEW:
+            continue
+        now = sorted({g for s, r in said for g in w.mapper.resolve(s, r).genres})
+        out.append({
+            "word": word, "songs": len(ids), "examples": sorted(ids)[:EXAMPLES], "now": now,
+            "said": [{"source": s, "raw": r} for s, r in said],
+            "choices": [
+                {"name": n, "what": what, "key": w.tree.by_norm.get(genres.normalize(n)),
+                 "in": _wider(w, n)}
+                for n, what in choices
+            ],
+        })  # fmt: skip
+    return sorted(out, key=lambda q: -int(q["songs"]))
+
+
+def draft(conn: sqlite3.Connection) -> dict[str, Any]:
+    """What to start from. Genres have their number, new ones a negative one."""
+    w = _World(conn)
+    tree = w.tree
+    mine: dict[int, set[int]] = defaultdict(set)
+    for tid, gid in conn.execute(
+        "SELECT track_id, genre_id FROM track_genres WHERE source = 'user' AND status = 'accepted'"
+    ):
+        mine[tid].add(gid)
+    direct: dict[int, set[int]] = defaultdict(set)
+    sources: dict[int, Counter[str]] = defaultdict(Counter)
+    sure: dict[int, list[int]] = defaultdict(list)  # songs both sources agree on
+    for t in w.songs:
+        found = genres._found(
+            tree, w.mapper, t["genre_tag"], json.loads(t["discogs"] or "[]"), set()
+        )
+        for g in genres._finest(tree, mine.get(t["id"]) or found):
+            direct[g].add(t["id"])
+            if g in found:
+                sources[g][found[g][0]] += 1
+        said = {g for s, r in w._names(t) for g in w.mapper.resolve(s, r).genres}
+        if len(said) == 1:
+            sure[min(said)].append(t["id"])
+    below: dict[int, set[int]] = defaultdict(set)
+    for g, ids in direct.items():
+        for a in tree.ancestors.get(g, {g}):
+            below[a] |= ids
+    placed = set().union(*direct.values()) if direct else set()
+    bags = {r[0] for r in conn.execute("SELECT id FROM genres WHERE bag = 1")}
+    shown = {g for g in tree.names if below.get(g)} | bags
+    levels = _levels(tree, below, len(placed))
+    usual = min(range(len(levels)), key=lambda i: (abs(len(levels[i]) - USUAL_BAGS), i))
+    created = dict(conn.execute("SELECT id, created_by FROM genres").fetchall())
+    nodes = []
+    for g in sorted(shown, key=lambda g: (-len(below.get(g, ())), tree.names[g])):
+        few = list(dict.fromkeys([*sure.get(g, []), *sorted(direct.get(g) or below[g])]))
+        nodes.append({
+            "key": g, "name": tree.names[g], "new": g < 0, "songs": len(below.get(g, ())),
+            "direct": sorted(direct.get(g, ())), "sources": dict(sources.get(g, {})),
+            "examples": few[:EXAMPLES],
+            "parents": sorted(tree.parents.get(g, ()), key=lambda p: tree.names[p]),
+            "usual": list(genre_facts.wider(tree.names[g])),  # what most people would say
+            "own": created.get(g) == genres.USER,
+        })  # fmt: skip
+    doubtful = _doubtful(w)
+    ids = {i for x in (*nodes, *doubtful) for i in x["examples"]}
+    about = {d["id"]: d for d in ear._described(conn, sorted(ids))}
+    for x in (*nodes, *doubtful):
+        x["examples"] = [about[i] for i in x["examples"] if i in about]
+    there = {genres.normalize(tree.names[g]) for g in shown}
+    return {
+        "nodes": nodes, "levels": levels, "level": usual,
+        "bags": sorted(bags), "total": len(w.songs), "without": len(w.songs) - len(placed),
+        "small": w.small, "unknown": w.unknown,
+        "left_out": [{"name": n, "songs": k} for n, k in w.no.most_common()],
+        "questions": doubtful,
+        "names": [
+            {"name": n, "in": [p for p in _wider(w, n) if p in shown]}
+            for n in sorted(
+                {n for n in (*genre_facts.names(), *(tree.names[g] for g in w.own))
+                 if genres.normalize(n) not in there},
+                key=str.casefold,
+            )
+        ],
+    }  # fmt: skip
+
+
+# ------------------------------------------------------------------------ applying
+
+
+def apply(conn: sqlite3.Connection, plan: Mapping[str, Any]) -> dict[str, Any]:
+    """Make the plan the tree. One step in the history, whatever it holds.
+
+    genres: key, name, parents (keys), bag; a negative key is new, unless there is a genre of that
+    name already. words: source, raw, to (a key, or None: not a genre). same: key -> key."""
+    now = utc_now()
+    count = sum(bool(g["bag"]) for g in plan["genres"])
+    with step(conn, f"Packed the music into {count} {'bag' if count == 1 else 'bags'}"):
+        tree = genres.load_tree(conn)
+        ids: dict[int, int] = {}
+        for g in plan["genres"]:
+            text = genres._clean_name(g["name"])
+            norm = genres.normalize(text)
+            if (key := g["key"]) > 0:
+                if key not in tree.names:
+                    raise LookupError("Your genres changed meanwhile. Start again.")
+                ids[key] = key
+                if norm != genres.normalize(tree.names[key]) or text != tree.names[key]:
+                    genres.update(conn, key, name=text)
+                continue
+            there = genres.load_tree(conn).by_norm.get(norm)
+            if there is None:
+                cur = conn.execute(
+                    "INSERT INTO genres (name, name_norm, created_at) VALUES (?, ?, ?)",
+                    (text, norm, now),
+                )
+                there = int(cur.lastrowid or 0)
+                genres.rebuild_closure(conn)
+            ids[key] = there
+        if len(set(ids.values())) != len(ids):
+            raise genres.GenreError("Two genres have the same name.")
+
+        def of(key: int) -> int:
+            if key not in ids and key in tree.names:
+                return key  # not in the plan because no song is in it
+            if key not in ids:
+                raise genres.GenreError("The plan names a genre it doesn't hold.")
+            return ids[key]
+
+        # All old parents first: moved both ways, a genre could stand in a circle on the way.
+        conn.executemany(
+            "DELETE FROM genre_parents WHERE child_id = ?", [(i,) for i in ids.values()]
+        )
+        genres.rebuild_closure(conn)
+        for g in plan["genres"]:
+            for p in g["parents"]:
+                genres._add_parent(conn, of(g["key"]), of(p))
+                genres.rebuild_closure(conn)
+        conn.execute("UPDATE genres SET bag = 0 WHERE bag = 1")
+        conn.executemany(
+            "UPDATE genres SET bag = 1 WHERE id = ?",
+            [(of(g["key"]),) for g in plan["genres"] if g["bag"]],
+        )
+        for m in plan["words"]:
+            norm = genres.normalize(m["raw"])
+            conn.execute(
+                "DELETE FROM genre_map WHERE source = ? AND raw_norm = ?", (m["source"], norm)
+            )
+            target = None if m["to"] is None else of(m["to"])
+            conn.execute(
+                "INSERT INTO genre_map (source, raw_norm, raw_example, target_kind, target_id,"
+                " created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (m["source"], norm, m["raw"], "ignore" if target is None else "genre", target, now),
+            )
+        for a, b in plan["same"]:
+            genres.merge(conn, of(a), of(b))
+        genres.recompute(conn)
+    return {"bags": count, "genres": len(ids) - len(plan["same"])}
+
+
+def status(conn: sqlite3.Connection) -> dict[str, Any]:
+    """How far the way through the genres is, for the start of the genre page."""
+    songs, none, own = conn.execute(
+        "SELECT count(*), sum(genre_names IS NULL), sum(genre_own = 1) FROM tracks"
+        " WHERE status = 'present'"
+    ).fetchone()
+    # A top-level genre with others below it, like "Electronic", says next to nothing by itself.
+    wide = conn.execute(
+        "SELECT x.genre_id AS id, count(DISTINCT x.track_id) AS songs FROM track_genres x"
+        " JOIN tracks t ON t.id = x.track_id AND t.status = 'present' WHERE x.shown = 1"
+        " AND x.genre_id NOT IN (SELECT child_id FROM genre_parents)"
+        " AND x.genre_id IN (SELECT parent_id FROM genre_parents)"
+        " GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1"
+    ).fetchone()
+    return {
+        "songs": songs, "none": none or 0, "own": own or 0,
+        "vague": dict(wide) if wide else None,
+        "bags": conn.execute("SELECT count(*) FROM genres WHERE bag = 1").fetchone()[0],
+        "listened": conn.execute(
+            "SELECT count(*) FROM tracks WHERE status = 'present' AND bpm IS NOT NULL"
+        ).fetchone()[0],
+        "discogs": conn.execute(
+            "SELECT 1 FROM settings WHERE key = 'discogs_dump'").fetchone() is not None,
+    }  # fmt: skip

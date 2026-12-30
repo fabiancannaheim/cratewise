@@ -6,10 +6,10 @@ width. Keyboard friendly.
 
 ## Navigation
 
-A menu on the left (U8, D-063): Library, Playlists, USB stick, Review, **Clean up** (Duplicates, Issues,
-Folders), Overview, Genres · **Activity** (Jobs, History), Settings, Find (command palette), theme. Clean up
-and Activity unfold when one of their pages is open. Numbers show what waits; Review counts questions, not
-songs. A running job shows its progress at Activity.
+A menu on the left (U8, D-063): Library, Playlists, USB stick, **Your ear** (Answer, Shape, Teach, Test), **Clean up** (Duplicates, Issues,
+Folders), Overview, Genres · **Activity** (Jobs, History), Settings, Find (command palette), theme. Your ear,
+Clean up and Activity unfold when one of their pages is open. Numbers show what waits; Your ear counts the
+questions under Answer, not songs, and nothing else there is ever owed (D-135). A running job shows its progress at Activity.
 
 Look, tokens and rules: `ui/src/app.css` and D-044. **Seven text sizes** (13 to 52 px) and **three densities**
 (Settings → Text and spacing: Comfortable, Cozy, Compact; also in the palette). They set text, rows
@@ -23,6 +23,16 @@ Library's song panel shows the same song. Keys: Space play / pause, ← / → 10
 If no library root is configured: a welcome screen → "Add music folder" (path text field
 with a server-side folder browser, since browsers can't pick folders by absolute path) →
 "Start scan". Explain in two sentences that nothing in the folder will be changed.
+
+The first screen is the setup guide (D-133): folder, then five steps that can all be skipped. "Start without the guide" goes straight to the library.
+
+## Song info (`#/info`, D-133)
+
+Every source of facts about the songs as a row: what it gives, how far it is, one button, details on demand. Internet first, then listening. Below: what got filled. Keys and switches stay in Settings.
+
+## Pack your music (`#/bags`, D-132)
+
+Bags as cards with covers, songs and the genres inside; "Fewer bags / More bags"; drag a genre or use its menu; "New bag" offers names from the own songs first, then known genres, then a free name. Then the words with two meanings, by ear. Then "Make this my genre tree", with "Undo it all".
 
 ## Library
 

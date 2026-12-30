@@ -3,8 +3,10 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { openPage, PAGES, THEMES } from './pages.mjs'
 
-for (const theme of THEMES)
-  for (const name of Object.keys(PAGES))
+// The yardstick last: it draws songs by chance, and the games can't use them from then on.
+const pages = THEMES.flatMap((theme) => Object.keys(PAGES).map((name) => ({ theme, name })))
+for (const last of [false, true])
+  for (const { theme, name } of pages.filter((p) => (p.name === 'yardstick') === last))
     test(`${name} (${theme})`, async ({ page }) => {
       test.setTimeout(120_000) // whole songs are read for some pages, slow on GitHub's machines
       const errors: string[] = []

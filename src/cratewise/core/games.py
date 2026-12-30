@@ -20,7 +20,8 @@ import sqlite3
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal
+from itertools import combinations
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from cratewise.core import ear, genre_check, genre_history, genres, yardstick
 from cratewise.core.genre_steps import step
@@ -103,6 +104,27 @@ class _Sounds:
         return np.asarray(said / whole, np.float32)
 
 
+def _heard(conn: sqlite3.Connection) -> set[int]:
+    """Songs the sound model has listened to, without loading what it heard."""
+    return {r[0] for r in conn.execute("SELECT track_id FROM track_blobs WHERE name = 'sound'")}
+
+
+def _playable(conn: sqlite3.Connection) -> set[int]:
+    """Songs a game may ask about: not those of the yardstick, it measures with them."""
+    measured = {
+        r[0] for r in conn.execute("SELECT k.track_id FROM yardstick y JOIN kept_songs k"
+                                   " ON k.id = y.song_id WHERE k.track_id IS NOT NULL")
+    }  # fmt: skip
+    return set(ear._songs(conn)) & _heard(conn) - measured
+
+
+def _names(conn: sqlite3.Connection) -> dict[int, str]:
+    return {
+        r["id"]: r["match_key"] or f"#{r['id']}"
+        for r in conn.execute("SELECT id, match_key FROM tracks WHERE status = 'present'")
+    }
+
+
 def _sounds(conn: sqlite3.Connection) -> _Sounds:
     import numpy as np
 
@@ -126,19 +148,11 @@ def _sounds(conn: sqlite3.Connection) -> _Sounds:
         (USER,),
     ):
         no[s].add(g)
-    measured = {
-        r[0] for r in conn.execute("SELECT k.track_id FROM yardstick y JOIN kept_songs k"
-                                   " ON k.id = y.song_id WHERE k.track_id IS NOT NULL")
-    }  # fmt: skip
-    names = {
-        r["id"]: r["match_key"] or f"#{r['id']}"
-        for r in conn.execute("SELECT id, match_key FROM tracks WHERE status = 'present'")
-    }
     middle = vectors.mean(0) if ids else vectors.sum(0)
     length = np.sqrt(np.maximum(1 - 2 * (vectors @ middle) + middle @ middle, 1e-9))
     return _Sounds(
         tree, ids, at, vectors, middle, length, real, votes, no,
-        set(ear._songs(conn)) & set(ids) - measured, names,
+        _playable(conn) & set(ids), _names(conn),
     )  # fmt: skip
 
 
@@ -163,7 +177,22 @@ def _members(conn: sqlite3.Connection, genre: int | None, kind: Kind) -> list[in
     ]
 
 
-def _once(s: _Sounds, songs: Iterable[int], used: set[str]) -> list[int]:
+class _Heard(Protocol):
+    """What tells which songs can be asked about."""
+
+    @property
+    def playable(self) -> set[int]: ...
+    @property
+    def names(self) -> dict[int, str]: ...
+
+
+@dataclass(frozen=True)
+class _Can:
+    playable: set[int]
+    names: dict[int, str]
+
+
+def _once(s: _Heard, songs: Iterable[int], used: set[str]) -> list[int]:
     """Songs that can be played, one file per recording, none of those `used`."""
     out, seen = [], set(used)
     for i in songs:
@@ -284,11 +313,29 @@ def _home_rounds(
 
 
 def places(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Where a game is worth it: what says next to nothing first, then the biggest genres."""
+    """Where a game is worth it: what says next to nothing first, then the biggest genres. Only
+    what can start: the songs of the yardstick aren't asked about, and may leave too few."""
     tree = genres.load_tree(conn)
+    can = _Can(_playable(conn), _names(conn))
+
+    known = {
+        g
+        for t, g in conn.execute("SELECT track_id, genre_id FROM track_genres WHERE shown = 1")
+        if t in can.playable and not genres.too_general(tree, [g])
+    }
+    # "Where does it live?" needs two genres to choose from, and not one inside the other.
+    choice = any(
+        not tree.is_ancestor(a, b) and not tree.is_ancestor(b, a) for a, b in combinations(known, 2)
+    )
+
+    def enough(genre: int | None, kind: Kind) -> bool:
+        if kind == "home" and not choice:
+            return False
+        return len(_once(can, _members(conn, genre, kind), set())) >= FEWEST[kind]
+
     out: list[dict[str, Any]] = []
     nothing = len(_members(conn, None, "home"))
-    if nothing >= FEWEST["home"]:
+    if enough(None, "home"):
         out.append({"kind": "home", "genre_id": None, "name": "No genre yet", "songs": nothing})
     counts = {
         g: (n, only)
@@ -301,13 +348,13 @@ def places(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     }
     for g, (n, only) in counts.items():
         if genres.too_general(tree, [g]):
-            if only >= FEWEST["home"]:
+            if only >= FEWEST["home"] and enough(g, "home"):
                 out.append({"kind": "home", "genre_id": g, "name": tree.names[g], "songs": only})
-        elif n >= FEWEST["odd"]:
-            out += [
-                {"kind": k, "genre_id": g, "name": tree.names[g], "songs": n}
-                for k in ("odd", "check")
-            ]
+        elif n >= FEWEST["odd"] and enough(g, "odd"):
+            out.append({"kind": "odd", "genre_id": g, "name": tree.names[g], "songs": n})
+            big = sorted(counts, key=lambda o: -counts[o][0])
+            if next(genre_check.opponents(conn, can, tree, g, big), None):
+                out.append({"kind": "check", "genre_id": g, "name": tree.names[g], "songs": n})
     out.sort(key=lambda p: (list(TITLES).index(p["kind"]), -int(p["songs"] or 0), str(p["name"])))
     kinds: tuple[Kind, ...] = ("home", "odd", "check")
     for kind in kinds:

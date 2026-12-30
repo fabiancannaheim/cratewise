@@ -37,6 +37,7 @@ def lib(conn: sqlite3.Connection, music: Path, monkeypatch: pytest.MonkeyPatch) 
     v = np.eye(2, 16)[where] + 0.5 + rng.normal(0, 0.05, (len(ids), 16))
     v = (v / np.linalg.norm(v, axis=1, keepdims=True)).astype(np.float32)
     monkeypatch.setattr(games, "embeddings", lambda _c: (np.array(ids), v))
+    monkeypatch.setattr(games, "_heard", lambda _c: set(ids))
     monkeypatch.setattr(ear, "_songs", lambda _c: list(ids))
     return out
 
@@ -211,6 +212,22 @@ def test_places_and_too_little(conn: sqlite3.Connection, lib: Songs) -> None:  #
     for kind, name in (("odd", "Electronic"), ("odd", "Ambient"), ("home", "Ambient")):
         with pytest.raises(games.GameError):
             games.begin(conn, kind, gid(conn, name))  # type: ignore[arg-type]
+
+
+def test_only_what_can_start_is_offered(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    """The yardstick keeps its songs for itself: without the techno ones there is no opponent."""
+    offered = [(p["kind"], p["genre_id"]) for p in games.places(conn)]
+    assert ("check", gid(conn, "Deep House")) in offered
+    for kind, genre in offered:
+        games.begin(conn, kind, genre)
+    for n, i in enumerate(lib["techno"]):
+        conn.execute("INSERT INTO yardstick (song_id, place, why) VALUES (?, ?, 'random')",
+                     (yardstick._keep(conn, i), n))  # fmt: skip
+    offered = [(p["kind"], p["genre_id"]) for p in games.places(conn)]
+    assert ("odd", gid(conn, "Deep House")) in offered
+    assert not any(kind == "check" for kind, _ in offered)
+    for kind, genre in offered:
+        games.begin(conn, kind, genre)
 
 
 def test_api(client: tuple[TestClient, int]) -> None:  # noqa: F811

@@ -20,7 +20,6 @@
   import Proposal from '../components/games/Proposal.svelte'
 
   let places = $state.raw<Place[] | null>(null)
-  let changed = $state(0) // answers that contradict each other (D-119)
   let game = $state.raw<Game | null>(null)
   let error = $state<string | null>(null)
   let busy = $state(false)
@@ -40,8 +39,6 @@
       else {
         game = null
         places = (await api.get<{ places: Place[] }>('/api/games')).places
-        // Takes a moment with many answers, and the games don't wait for it.
-        void api.get<{ questions: unknown[] }>('/api/views').then((r) => (changed = r.questions.length), () => (changed = 0))
       }
     } catch (e) {
       error = errorText(e)
@@ -57,6 +54,8 @@
   })
   onMount(() => () => (ui.deck = null))
 
+  const FIRST = 6 // the biggest genres; the others on request
+  let all_ = $state<Record<string, boolean>>({})
   const round = $derived(early ? null : (game?.round ?? null))
   const all = $derived(round ? [...round.songs, ...round.homes.map((h) => h.song)] : [])
   // The waveforms on this page are the player: no second one below.
@@ -185,7 +184,14 @@
         <a class="button" href="#/jobs">Go to Activity</a>
       </EmptyState>
     {:else}
-      <h1>Sort by ear</h1>
+      <h1>Shape your genres</h1>
+      <section class="bags">
+        <div>
+          <h2>Pack your music into bags</h2>
+          <p class="muted">Your top-level genres, all at once: which few record bags would you pack? About ten minutes.</p>
+        </div>
+        <a class="button" href={href('bags')}>Pack</a>
+      </section>
       <div class="panels">
         {#each panels as p (p.kind)}
           <section>
@@ -193,20 +199,12 @@
             <h2>{p.title}</h2>
             <p class="muted">{p.text} About four minutes.</p>
             <div class="places">
-              {#each p.places as x (x.genre_id)}<button class="place" disabled={busy} onclick={() => start(x)}><b>{x.name}</b> <span class="muted num">{x.songs.toLocaleString()} songs</span></button>{/each}
+              {#each all_[p.kind] ? p.places : p.places.slice(0, FIRST) as x (x.genre_id)}<button class="place" disabled={busy} onclick={() => start(x)}><b>{x.name}</b> <span class="muted num">{x.songs.toLocaleString()} songs</span></button>{/each}
+              {#if p.places.length > FIRST}<button class="ghost" aria-expanded={!!all_[p.kind]} onclick={() => (all_[p.kind] = !all_[p.kind])}>{all_[p.kind] ? 'Fewer genres' : `${p.places.length - FIRST} more genres`}</button>{/if}
             </div>
           </section>
         {/each}
       </div>
-      {#if changed}
-        <section class="changed">
-          <div>
-            <h2>Did your view change?</h2>
-            <p class="muted">Songs that sound alike, but you answered differently, weeks apart. Which answer holds?</p>
-          </div>
-          <a class="button" href={href('views')}>{changed} {changed === 1 ? 'pair' : 'pairs'} to look at</a>
-        </section>
-      {/if}
     {/if}
   {:else if !game}
     <Loading />
@@ -323,16 +321,19 @@
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
-  .changed {
+  /* The one with the many genres stands beside the other two. */
+  .panels section:nth-child(2):not(:last-child) { grid-row: span 2; }
+  .bags {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--s-6);
+    margin-bottom: var(--s-6);
     padding: var(--s-6);
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
-  .changed p {
+  .bags p {
     margin: var(--s-3) 0 0;
   }
   .covers {

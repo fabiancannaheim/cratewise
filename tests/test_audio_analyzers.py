@@ -1,6 +1,7 @@
 """Audio analyzers on the generated fixtures (M4 "done when": BPM ±0.5, keys, fake lossless
 detected, real lossless not flagged)."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from cratewise.analyzers.fileinfo import FileInfo
 from cratewise.analyzers.fingerprint import Fingerprint, from_blob
 from cratewise.analyzers.loudness import Loudness, clipping_ratio
 from cratewise.analyzers.quality import Quality, find_cliff, verdict
-from cratewise.analyzers.tempo_key import TempoKey, fold_ratio
+from cratewise.analyzers.tempo_key import TempoKey, fold_ratio, slower
 from cratewise.core.audio import decode, excerpts, resample
 from cratewise.core.plugins import AnalysisContext, AnalyzerError, TrackInfo
 from tests.conftest import long_path
@@ -72,6 +73,39 @@ def test_tag_comparisons_are_recorded(fx: Path) -> None:
     assert res.extra["tag_key_camelot"] == "8A"
     assert "energy_raw" in res.extra
     assert res.fields["energy"] is None  # filled in later, library-wide
+
+
+def _drums(bpm: float, places: Mapping[Any, float], seconds: float = 40) -> np.ndarray:
+    """The kick at 86 frames a second; places in beats of a bar -> how loud."""
+    fps, beat = 86.13, 60 / bpm
+    env = np.zeros(int(seconds * fps))
+    for bar in range(int(seconds / beat / 4)):
+        for at, loud in places.items():
+            i = round((bar * 4 + at) * beat * fps)
+            if i < len(env):
+                env[i] += loud
+    return np.convolve(env, [0.3, 1, 0.3], "same")
+
+
+HIPHOP = {0: 1.0, 1.75: 0.6, 2.5: 0.9}  # the kick; the snare is on 1 and 3
+
+
+@pytest.mark.parametrize(
+    ("genre", "tag", "halved"),
+    [(None, None, True), ("Hip-Hop", None, True), ("Hip-Hop", 88.0, True),
+     ("Hip-Hop", 176.0, False),
+     ("Drum & Bass", None, False), ("Drum'n'Bass", None, False), ("DnB", None, False)],
+)  # fmt: skip
+def test_a_slow_song_isnt_shown_at_double_tempo(
+    genre: str | None, tag: float | None, halved: bool
+) -> None:
+    assert slower(176.0, _drums(88, HIPHOP), 86.13, genre, tag) is halved
+
+
+def test_fast_and_straight_stays_fast() -> None:
+    kick = dict.fromkeys(range(4), 1.0)
+    assert not slower(176.0, _drums(176, kick), 86.13, None, None)
+    assert not slower(124.0, _drums(124, kick), 86.13, None, None)
 
 
 def test_fold_ratio() -> None:

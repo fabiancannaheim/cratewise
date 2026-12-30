@@ -89,15 +89,21 @@ def _draw(songs: list[tuple[int, tuple[int, ...]]], rng: random.Random) -> list[
     return [(t, why) for _, t, why in sorted(at)]
 
 
+def begun(conn: sqlite3.Connection) -> bool:
+    return conn.execute("SELECT 1 FROM yardstick LIMIT 1").fetchone() is not None
+
+
 def begin(conn: sqlite3.Connection, rng: random.Random | None = None) -> None:
     """Draw the songs, once and for all."""
-    if conn.execute("SELECT 1 FROM yardstick LIMIT 1").fetchone():
+    if begun(conn):
         raise YardstickError("The songs are already chosen.")
     songs = _candidates(conn)
     if len(songs) < FEWEST:
         raise YardstickError(f"This needs at least {FEWEST} analyzed songs.")
     drawn = _draw(songs, rng or random.Random())
     with transaction(conn):
+        if begun(conn):  # by another window, in the meantime
+            raise YardstickError("The songs are already chosen.")
         kept: dict[int, int] = {}
         for place, (track, why) in enumerate(drawn):
             if track not in kept:

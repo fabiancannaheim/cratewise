@@ -42,7 +42,7 @@
 </script>
 
 {#if loaded && !rows.length}
-  <p class="muted small">Nothing yet. Change a detail beside a song in the Library, or accept suggestions on Review.</p>
+  <p class="muted small">Nothing yet. Change a detail beside a song in the Library, or accept suggestions under Your ear.</p>
 {:else}
   <table class="plain">
     <thead>

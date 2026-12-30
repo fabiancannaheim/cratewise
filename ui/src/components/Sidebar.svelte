@@ -1,7 +1,7 @@
 <script lang="ts">
   // The menu: every page by name, with what waits there. The cleanup pages and the two pages
   // about what Cratewise did fold away until one of them is open.
-  import { Activity, AudioWaveform, Command, Download, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Network, Orbit, Settings, Sparkles, Sun, Usb, Users } from '@lucide/svelte'
+  import { Activity, AudioWaveform, Command, Download, Ear, LayoutDashboard, Library, ListMusic, Moon, Network, Orbit, Settings, Sparkles, Sun, Tags, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
   import { counts, refreshCounts } from '../lib/counts.svelte'
@@ -18,7 +18,16 @@
     { page: 'library', label: 'Library', icon: Library },
     { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck, what: 'songs to check' },
     { page: 'usb', label: 'USB stick', icon: Usb },
-    { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review, what: 'questions for you' },
+    { page: 'info', label: 'Song info', icon: Tags },
+    {
+      page: 'judge', label: 'Your ear', icon: Ear, count: () => counts.review, what: 'questions for you',
+      parts: [
+        { page: 'review', label: 'Answer', count: () => counts.review, what: 'questions for you' },
+        { page: 'games', label: 'Shape' },
+        { page: 'ear', label: 'Teach' },
+        { page: 'yardstick', label: 'Test' },
+      ],
+    },
     {
       page: 'duplicates', label: 'Clean up', icon: Sparkles, count: () => counts.duplicates + counts.issues, what: 'duplicates and issues',
       parts: [
@@ -37,7 +46,13 @@
     page: 'jobs', label: 'Activity', icon: Activity,
     parts: [{ page: 'jobs', label: 'Jobs' }, { page: 'history', label: 'History' }],
   }
-  const inside = (item: Item) => !!item.parts?.some((p) => p.page === route.page)
+  // Pages without a line of their own belong to one of these.
+  const HOME: Record<string, string> = {
+    anatomy: 'overview', setup: 'overview', album: 'library', cues: 'library', sound: 'library', friend: 'friends', share: 'friends', shopping: 'friends',
+    set: 'playlists', flight: 'playlists', bags: 'games', views: 'review',
+  }
+  const at = $derived(HOME[route.page] ?? route.page)
+  const inside = (item: Item) => !!item.parts && (item.page === at || item.parts.some((p) => p.page === at))
 
   const job = $derived(activeJob())
   const pct = $derived(job && job.total ? Math.min(100, (100 * job.done) / job.total) : 0)
@@ -66,8 +81,7 @@
 
 {#snippet link(item: Item)}
   {@const open = inside(item)}
-  {@const at = route.page === 'anatomy' ? 'overview' : ['ear', 'yardstick'].includes(route.page) ? 'review' : ['album', 'cues', 'sound'].includes(route.page) ? 'library' : ['friend', 'share', 'shopping'].includes(route.page) ? 'friends' : ['set', 'flight'].includes(route.page) ? 'playlists' : route.page}
-  {@const here = !item.parts && at === item.page}
+  {@const here = at === item.page && !item.parts?.some((p) => p.page === at)}
   <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
     {#if item === ACTIVITY && job}
       <svg viewBox="0 0 20 20" width="20" height="20" class={['ring', { wait: !job.total }]} aria-hidden="true">
@@ -81,7 +95,7 @@
   {#if open}
     <div class="parts" role="group" aria-label={item.label}>
       {#each item.parts! as p (p.page)}
-        <a href="#/{p.page}" class={{ on: route.page === p.page }} aria-current={route.page === p.page ? 'page' : undefined}><span class="clip">{p.label}</span>{@render count(p)}</a>
+        <a href="#/{p.page}" class={{ on: at === p.page }} aria-current={at === p.page ? 'page' : undefined}><span class="clip">{p.label}</span>{@render count(p)}</a>
       {/each}
     </div>
   {/if}
@@ -95,8 +109,7 @@
     </svg>
     Cratewise
   </a>
-  {#each PAGES as item (item.page)}{@render link(item)}{/each}
-  <span class="space"></span>
+  <div class="pages">{#each PAGES as item (item.page)}{@render link(item)}{/each}</div>
   {#if updates.info?.version}
     <button class="update" onclick={() => (updates.open = true)} title="Cratewise {updates.info.version} is available"><Download size={20} strokeWidth={1.7} /> Update</button>
   {/if}
@@ -118,8 +131,19 @@
     gap: var(--s-1);
     padding: var(--s-5) var(--s-4) var(--s-4);
     background: var(--surface);
+    overflow: hidden;
+  }
+  /* In a low window only the pages scroll: Settings and Find stay in reach. */
+  .pages {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    min-height: 0;
+    margin: 0 calc(-1 * var(--s-4)) var(--s-3);
+    padding: var(--s-1) var(--s-4);
     overflow: hidden auto;
-    scrollbar-width: none;
+    scrollbar-width: thin;
   }
   a,
   .update {
@@ -186,10 +210,6 @@
     stroke: var(--surface);
     stroke-width: 2;
     stroke-linecap: round;
-  }
-  .space {
-    flex: 1;
-    min-height: var(--s-6);
   }
   .ring circle {
     fill: none;

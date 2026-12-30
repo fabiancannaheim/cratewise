@@ -82,7 +82,7 @@
 <div>
   <p class="muted">
     For songs the free databases don’t know: an AI searches the web for the label, catalogue number and year. It only
-    runs for songs you select in the library (right-click → Ask AI), and every answer waits for your yes on Review.
+    runs for songs you select in the library (right-click → Ask AI), and every answer waits for your yes under Your ear.
   </p>
   {#if st}
     <label class="service">
