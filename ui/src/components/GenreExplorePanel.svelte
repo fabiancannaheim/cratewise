@@ -2,6 +2,7 @@
   // Beside the genre universe: the song you picked (cover, play, details) and the
   // profile of the genre you're in: tempo, keys, decades, artists. Everything links on
   // to the Library with that filter.
+  import type { Snippet } from 'svelte'
   import { ArrowRight, Shuffle } from '@lucide/svelte'
   import { api, type Counted } from '../lib/api'
 
@@ -13,6 +14,7 @@
   import KeyChip from './KeyChip.svelte'
   import KeyWheel from './KeyWheel.svelte'
   import PlayCover from './PlayCover.svelte'
+  import SomethingOff from './SomethingOff.svelte'
   import RangeBars from './charts/RangeBars.svelte'
   import { bins } from '../lib/facets.svelte'
   import type { Star } from './charts/GenreUniverse.svelte'
@@ -34,6 +36,7 @@
     byId,
     onplay,
     onshuffle,
+    children,
   }: {
     focus: number | null
     star: Star | null
@@ -43,6 +46,8 @@
     byId?: Map<number, GenreNode>
     onplay: (s: Star) => void
     onshuffle: () => void
+    /** The way on: what is inside. Before the charts, so it is never below the picture. */
+    children?: Snippet
   } = $props()
 
   const g = $derived(focus ? (byId ?? genreState.byId).get(focus) : undefined)
@@ -98,6 +103,7 @@
         </span>
         <EnergyMeter value={star.energy} />
         <a href={href('library', { track: star.id })}>Show in the library</a>
+        {#if !byId}{#key star.id}<SomethingOff song={star.id} />{/key}{/if}
       </div>
     </section>
   {/if}
@@ -111,7 +117,10 @@
       <div class="btns">
         <a class="button primary" href={href('genres', { g: g.id })}>Open {g.name} <ArrowRight size={15} /></a>
         <button onclick={onshuffle}><Shuffle size={15} /> Surprise me</button>
+        {#if !byId && g.tracks}{#key g.id}<SomethingOff big genres={[g]} />{/key}{/if}
       </div>
+
+      {@render children?.()}
 
       {#if stats && statsFor === g.id && stats.tracks}
         {#if stats.bpm.length}
@@ -170,6 +179,7 @@
       <div class="btns"><button class="primary" onclick={onshuffle}><Shuffle size={15} /> Surprise me</button></div>
     </section>
   {/if}
+  {#if !g}{@render children?.()}{/if}
 </div>
 
 <style>

@@ -1978,6 +1978,12 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
   const result = page.getByRole('region', { name: 'Result' })
   await page.reload()
   await expect(result.getByText('Learned from your answers')).toBeVisible()
+  // Songs whose rhythm was never measured: measured from here, and the hint goes.
+  const measure = page.getByRole('button', { name: /^Measur(e|ing)/ })
+  if (await measure.isVisible()) {
+    await measure.click()
+    await expect(measure).toBeHidden({ timeout: 60_000 })
+  }
   await result.getByRole('button', { name: 'Use it for all my songs' }).click()
   await result.getByRole('button', { name: 'Show the top tenth in the Library' }).click()
   await expect(page).toHaveURL(/library\?dims=peak_time/)
@@ -2135,7 +2141,8 @@ test('protect my files: nothing can be moved, and the pages say why', async ({ p
 })
 
 test('your answers: save them as a file and take the file in again', async ({ page }) => {
-  await page.goto('/#/settings?to=answers')
+  await page.goto('/#/ear')
+  await page.getByRole('link', { name: 'Save my answers…' }).click()
   await expect(page.getByRole('heading', { name: 'Your answers' })).toBeVisible()
   const saving = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save as a file' }).click()
@@ -2279,6 +2286,30 @@ test('genre games: collect a feeling without a word, and make it a genre', async
   await expect(page.getByRole('link', { name: 'Night Bus' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
+
+test('surprise me: clicked before the songs have arrived, it still plays one', async ({ page }) => {
+  await page.route('**/api/genre-universe*', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000))
+    await route.continue()
+  })
+  await page.goto('/#/genres?view=space')
+  await page.getByRole('button', { name: 'Surprise me' }).click()
+  await expect(page.getByRole('region', { name: 'Picked song' })).toBeVisible()
+})
+
+test('something’s off: from what is selected on the map', async ({ page }) => {
+  await page.goto('/#/genres?view=space')
+  await page.getByRole('navigation', { name: 'Top-level genres' }).getByRole('button').first().click()
+  await page.getByRole('button', { name: 'Something’s off' }).click()
+  await page.getByRole('menuitem', { name: 'I can’t say what it is' }).click()
+  await expect(page.getByRole('heading', { name: /^Does it fit in/ })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('button', { name: 'Surprise me' }).click()
+  const song = page.getByRole('region', { name: 'Picked song' })
+  await song.getByRole('button', { name: 'Something’s off' }).click()
+  await expect(page.getByRole('menuitem', { name: /^It (isn’t|has no genre)/ }).first()).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'There is no word for this feeling' })).toBeVisible()
 })
 
 test('genre games: wander through doubtful songs, and on to the game that finds out', async ({ page }) => {
@@ -2609,4 +2640,29 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
   await expect.poll(at).toBe(from + 2)
   await page.reload()
   await expect.poll(at).toBe(from + 2)
+})
+
+test('genres over time: watch what changed, go back, and undo that', async ({ page }) => {
+  await page.request.post('/api/genres', { data: { name: 'Night Bus' }, headers: { 'X-Cratewise': '1' } })
+  await page.goto('/#/genres?view=glow')
+  await page.getByRole('button', { name: 'Over time' }).click()
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  await expect(slider).toHaveAttribute('aria-valuetext', /Night Bus/)
+  await expect(page.getByRole('button', { name: 'Restore these genres' })).toBeHidden() // it is today
+  await page.getByRole('button', { name: 'One change back' }).click()
+  await expect(slider).not.toHaveAttribute('aria-valuetext', /Night Bus/)
+  await slider.press('Home')
+  await expect(slider).toHaveAttribute('aria-valuetext', /As your songs came/)
+  await expect(page.getByRole('heading', { name: 'Your genres then' })).toBeVisible()
+  await page.getByRole('button', { name: 'Watch it grow' }).click()
+  await expect.poll(() => slider.inputValue()).not.toBe('0')
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await slider.press('End')
+  await page.getByRole('button', { name: 'One change back' }).click()
+  await page.getByRole('button', { name: 'Restore these genres' }).click()
+  await expect(page.getByText('Your genres are as they were then.')).toBeVisible()
+  const names = async () => ((await (await page.request.get('/api/genres')).json()).nodes as { name: string }[]).map((n) => n.name)
+  expect(await names()).not.toContain('Night Bus')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(names).toContain('Night Bus')
 })

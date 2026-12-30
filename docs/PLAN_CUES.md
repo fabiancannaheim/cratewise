@@ -43,7 +43,7 @@ Review:
 - Works without a mouse and without a keyboard, with undo, in both themes.
 
 Later, not in the first version: suggested cues (intro end, break, drop, outro), always as
-suggestions; importing cues from Rekordbox.
+suggestions; importing cues from Rekordbox (now M40, docs/PLAN_REKORDBOX.md).
 
 ## 4. How it is stored
 

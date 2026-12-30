@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from cratewise.core import genres
@@ -121,8 +121,14 @@ def _same_answer(conn: sqlite3.Connection, before: Row, after: Row | None) -> bo
     return bool(r and (r["genre_id"], r["second_id"]) == ids and r["said_at"] == before["said_at"])
 
 
-def _undo(conn: sqlite3.Connection, steps: Sequence[sqlite3.Row], what: str) -> dict[str, Any]:
-    """Take `steps` (newest first) back, as one new step."""
+def _undo(
+    conn: sqlite3.Connection,
+    steps: Sequence[sqlite3.Row],
+    what: str,
+    also: Callable[[], None] | None = None,
+) -> dict[str, Any]:
+    """Take `steps` (newest first) back, as one new step. `also`: done before the songs' genres
+    are worked out again."""
     now = utc_now()
     was = {r[0]: r[1] for r in conn.execute("SELECT id, undone_at FROM genre_steps")}
     is_now = dict(was)
@@ -148,6 +154,8 @@ def _undo(conn: sqlite3.Connection, steps: Sequence[sqlite3.Row], what: str) -> 
         conn.executemany(
             "UPDATE genre_steps SET undone_at = ? WHERE id = ?", [(a, n) for n, _b, a in flags]
         )
+        if also:
+            also()
         genres.recompute(conn)
     return {"step": latest(conn), "what": what}
 
@@ -165,7 +173,9 @@ def undo(conn: sqlite3.Connection, number: int) -> dict[str, Any]:
         return _undo(conn, [s], f"{'Again' if again else 'Undone'}: {plain}")
 
 
-def back_to(conn: sqlite3.Connection, number: int) -> dict[str, Any]:
+def back_to(
+    conn: sqlite3.Connection, number: int, also: Callable[[], None] | None = None
+) -> dict[str, Any]:
     """The tree as it was right after step `number` (0: before the first one), as one step.
     Everything since is reversed one by one, what was undone meanwhile included."""
     with transaction(conn):
@@ -179,7 +189,7 @@ def back_to(conn: sqlite3.Connection, number: int) -> dict[str, Any]:
         ).fetchall()
         if not steps:
             return {"step": latest(conn), "what": ""}
-        return _undo(conn, steps, f"Undone: everything after step {number}")
+        return _undo(conn, steps, f"Undone: everything after step {number}", also)
 
 
 def latest(conn: sqlite3.Connection) -> int:

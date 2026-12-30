@@ -1985,7 +1985,7 @@ Context: step G6. The brief wants one button that leads from a feeling to the ri
 - **On a genre** (its page): "Some songs don't belong here" (Odd one out), "It sounds the same as another genre" (Can you tell them apart), "Its songs belong somewhere finer" (Where does it live), "Its name or its place is wrong" (edit). Only games that can start are offered.
 - Usually only genres found around the song are offered. For 17 % of the songs there were fewer than two (around hip-hop there is only hip-hop), so the next closest genres follow: now four for each of 200 songs tried.
 - A song that isn't analyzed, or belongs to the yardstick, can't be asked about by ear; the message says to choose by hand.
-- "Two things in here" came with D-139. Not yet: the same on a selection in the map, "no word for it" (Collect the vibe), "no idea what" (Wander).
+- "Two things in here" came with D-139, "no word for it" with D-140, "no idea what" with D-141. The button is also beside every genre map, for the genre or song selected there (not in the world's view: that isn't the user's to correct).
 
 ## D-139: Split lab, "Two things in here?" (2026-12-30)
 Context: step G6. The first idea was that Cratewise finds hidden groups in a genre and shows them.
@@ -2012,3 +2012,33 @@ Context: step G6, for "something is off, but no idea what".
 Context: PROGRESS listed "the games' answers in the export" as open. The real library starts with an empty database and gets the answers from that file.
 - **Everything a game decided is in it already**, because games write ordinary answers: yes, no, place between two genres, new genres with their place in the tree (`tests/test_games_travel.py`).
 - **Left out: the single clicks** (rounds, "can't tell", undecided games). Nothing in Cratewise reads them after a game is decided, and they hang on songs of one library. They stay in that library's database. If learning from them is ever wanted, they can be added as a new optional part of the file.
+
+## D-143: "Space" lies side by side (2026-12-30)
+Context: the design critic found that Space hides songs behind others (D-130).
+- Genres are packed next to each other as in the flat maps; depth only moves some forward and some back. The picture sways gently instead of turning all the way, because every full turn puts genres behind each other. Turning by hand still goes all the way.
+- Beside the maps, what is inside a genre comes before its charts; it used to start below the picture.
+- "Teach" links to the page that saves the answers as a file: the user looked for it there.
+
+## D-144: "Teach" can point at a single measured attribute (2026-12-30)
+Context: the user's first 45 comparisons for "Groovy" (34 clear). Learned the old way (D-112), about 62 % of unseen answers came out right; the outside model's guess 15 of 32.
+- **One attribute stands out: "Chopped tones"** (short stabs in sixteenths). Chosen each time without the answer that is tested, it agrees with 82 % of 34; with shuffled answers that happens in about 1 of 100 tries. Without the hip-hop songs it is 22 to 3, so it doesn't just tell the two kinds of music apart. Melodic songs with many chord changes are the less groovy ones to this user. Syncopation and sixteenth hats, which looked promising on 52 songs, don't hold (19 to 13 each).
+- **A third way to learn:** the one attribute that agrees with most answers. Few answers can't settle a hundred weights, but they can point at one thing. As before the answers decide which way is used, and that choice is tested too: 69 % for "Groovy" over 12 shuffles (59 to 75 %), "Aggressive" stays at 77 %.
+- **Songs without that attribute get no place** instead of one in the middle. "Teach" says how many of the compared songs were never measured and measures just those.
+- Not built: a fixed groove value for everybody. This is one person and 34 answers; more of them can still change the picture.
+
+## D-145: Beat grids by hand (M39), then the import from Rekordbox (M40) (2026-12-30)
+Asked for by the user. Plan: `docs/PLAN_REKORDBOX.md`.
+- **Grids get stored,** as sections with their own tempo: set by hand before Rekordbox's before found. Until now every grid was found anew and had one tempo.
+- **The import reads the XML file Rekordbox exports itself,** not the encrypted `master.db`. In the copy of the user's data the analysis files hold grids but no cues (0 of 929 songs).
+- **Order (proposed):** after "Over time", before G13; M39 first, because M40 needs a place for grids.
+
+## D-146: The genres over time (2026-12-30)
+Context: the last part of G6 ("snapshots over time") and step 4 of the user's way: watch it become yours.
+- **No snapshots are stored.** Every change is kept exactly (D-116), so an earlier moment is worked out by going back from today. That happens in memory, with the database attached read-only; tests compare every moment with what was really there, and that the file stays the same.
+- **Moments** are the changes that still count, at most 40. An answer about a single song is no step; it appears by its date. "As your songs came" is without any answer.
+- **Songs are today's.** One added last week is in the picture of last month too: when a song came isn't told apart, or the genres would seem to grow by new files alone.
+- **The maps that can flow show it** (Glow, Space, Islands): from moment to moment every song travels to its next place. Universe and Rings can't, so "Over time" opens in Glow. Beside the map: what changed at this moment.
+- **Genres keep their place** from one moment to the next as far as there is room, and what the change was about is ringed and named, however small (design review).
+- **"Restore these genres"** makes a moment today's (as in "Changes"), with undo. Single answers stay.
+- **Speed:** below half a second per moment with 2,162 songs. With 52,000 it takes seconds; the page says "Going back…" and stays usable, and the next moment is fetched ahead.
+- **Too slow is noticed while the songs only float too**, not just while the map flies: close up, with all the covers, that is the slowest part. It then holds still.

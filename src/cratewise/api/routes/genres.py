@@ -7,11 +7,18 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from cratewise.api.deps import db
-from cratewise.core import genre_address, genre_history, genre_space, genres, record_bags
+from cratewise.api.deps import app_paths, db
+from cratewise.core import (
+    genre_address,
+    genre_history,
+    genre_space,
+    genre_time,
+    genres,
+    record_bags,
+)
 from cratewise.core.tracks import LIST_COLUMNS
 
 Layer = Literal["shown", "public"]
@@ -169,6 +176,17 @@ def genre_suggestion_groups(conn: Conn) -> list[dict[str, Any]]:
 @router.get("/genres/history")
 def genre_steps(conn: Conn) -> list[dict[str, Any]]:
     return genre_history.history(conn)
+
+
+@router.get("/genres/moments")
+def genre_moments(conn: Conn) -> list[dict[str, Any]]:
+    return genre_time.moments(conn)
+
+
+@router.get("/genres/moments/{number}")
+def genre_moment(number: int, request: Request) -> dict[str, Any]:
+    """The genres as they were right after this step; 0: before the first one."""
+    return _run(lambda: genre_time.at(app_paths(request).db_file, number))  # type: ignore[no-any-return]
 
 
 @router.post("/genres/history/{number}/undo")

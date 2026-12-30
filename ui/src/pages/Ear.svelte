@@ -5,9 +5,11 @@
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { api, errorText } from '../lib/api'
-  import { duration } from '../lib/format'
+  import { duration, plural } from '../lib/format'
+  import { whenJobFinishes } from '../lib/jobs.svelte'
   import { currentTime, play, player, seek, toggle, type Playing } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
+  import { startJob } from '../lib/sources.svelte'
   import { dim, limitChange, loadDims } from '../lib/space/dims.svelte'
   import { toast } from '../lib/toast.svelte'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
@@ -28,6 +30,7 @@
     answers: number; same: number; clear: number; enough: number; used: boolean; ready: boolean
     learned: Share; today: Share; bpm: Share; energy: Share; you: Share
     better: 'yes' | 'no' | 'maybe' | 'unknown'
+    unmeasured: number[]
     because: { key: string; r: number }[]
     high: Song[]; low: Song[]
   }
@@ -62,7 +65,14 @@
   }
   onMount(() => {
     if (scale) void load()
-    return () => (ui.deck = null)
+    const off = whenJobFinishes(() => {
+      measuring = false
+      if (scale && result) void look()
+    })
+    return () => {
+      off()
+      ui.deck = null
+    }
   })
 
   const pair = $derived(asked?.pair ?? null)
@@ -104,6 +114,12 @@
     } finally {
       busy = false
     }
+  }
+  let measuring = $state(false)
+  async function measure() {
+    if (!result) return
+    measuring = true
+    if (!(await startJob('analyze', { parts: true, track_ids: result.unmeasured }))) measuring = false
   }
   async function use(on: boolean) {
     busy = true
@@ -177,6 +193,7 @@
       <div class="bar" role="progressbar" aria-label="Answers" aria-valuemin={0} aria-valuemax={Math.max(goal, asked.answers)} aria-valuenow={asked.answers}><i style:width="{Math.min(100, (100 * asked.answers) / goal)}%"></i></div>
       <span class="num muted">{left <= 0 ? `${asked.answers} answers` : goal === STEADY ? `${left} more until it’s steady` : `${left} more until the first result`}</span>
     {/if}
+    <a class="keep" href={href('settings', { to: 'answers' })}>Save my answers…</a>
   </header>
 
   {#if !scale}
@@ -216,6 +233,12 @@
       <button class="big ghost" disabled={busy || !history.length} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
     </div>
 
+    {#if result?.unmeasured.length}
+      <p class="gap">
+        <span>For {plural(result.unmeasured.length, 'song')} you compared, the rhythm was never measured. Cratewise learns more from your answers once it is.</span>
+        <button disabled={measuring} onclick={measure}>{measuring ? 'Measuring…' : result.unmeasured.length === 1 ? 'Measure it' : 'Measure them'}</button>
+      </p>
+    {/if}
     {#if result?.ready}
       <section class="result" aria-label="Result">
         <div>
@@ -243,17 +266,24 @@
           {#if result.because.length}
             <h2>“{about.name}”, to you, means</h2>
             <ul class="why">
-              {#each result.because as w (w.key)}<li><b>{dim(w.key).name}:</b> {w.r > 0 ? dim(w.key).high : dim(w.key).low}<span class="muted">, {Math.abs(w.r) > 0.6 ? 'strongly' : Math.abs(w.r) > 0.4 ? 'clearly' : 'a little'}</span></li>{/each}
+              {#each result.because as w (w.key)}{@const end = w.r > 0 ? dim(w.key).high : dim(w.key).low}<li><b>{dim(w.key).name}</b>{end.toLowerCase() === dim(w.key).name.toLowerCase() ? '' : `: ${end}`}<span class="muted">, {Math.abs(w.r) > 0.6 ? 'strongly' : Math.abs(w.r) > 0.4 ? 'clearly' : 'a little'}</span></li>{/each}
             </ul>
           {/if}
           {#each [[about.high, result.high], [about.low, result.low]] as [name, songs], i (i)}
             <h3><span class="muted">{i ? 'Least' : 'Most'}:</span> {name}</h3>
             <div class="covers">
-              {#each songs as Song[] as s (s.id)}<PlayCover trackId={s.id} seed={s.artist} size={56} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />{/each}
+              {#each songs as Song[] as s (s.id)}
+                <div class="one">
+                  <PlayCover trackId={s.id} seed={s.artist} size={40} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />
+                  <span><b class="clip" title={s.title}>{s.title}</b><span class="muted clip">{s.artist ?? 'Unknown artist'}</span></span>
+                </div>
+              {/each}
             </div>
           {/each}
         </div>{/if}
       </section>
+    {:else if !result && asked.answers >= asked.enough}
+      <p class="how" role="status">Looking at what your answers say…</p>
     {:else}
       <p class="how">
         Go by feel, not by what the song is called. After {asked.enough} answers you see whether Cratewise can learn it from you{#if !about.own}, and how often its guess today agrees with you{/if}.
@@ -264,6 +294,10 @@
 </div>
 
 <style>
+  .keep {
+    margin-left: auto;
+    white-space: nowrap;
+  }
   .ear {
     height: 100%;
     overflow-y: auto;
@@ -381,6 +415,14 @@
     color: var(--muted);
     text-align: center;
   }
+  .gap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s-5);
+    margin: var(--s-6) 0;
+    color: var(--muted);
+  }
   .result {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -457,8 +499,23 @@
     gap: var(--s-3);
   }
   .covers {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-4);
+  }
+  .one {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    min-width: 0;
+    font-size: var(--t-2);
+  }
+  .one > span {
+    display: grid;
+    min-width: 0;
+  }
+  /* Two lines in both cards, or the buttons don't line up. */
+  .pair .text > b {
+    min-height: 2lh;
   }
 </style>

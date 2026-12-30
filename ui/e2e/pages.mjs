@@ -73,6 +73,7 @@ export const PAGES = {
   genrecompare: { hash: 'genres?ears=compare', ready: async (page) => { await page.getByRole('button', { name: /^I say / }).first().click(); await page.getByRole('region', { name: 'Songs of this ribbon' }).getByRole('listitem').first().waitFor() } },
   genreglow: { hash: 'genres?view=glow' },
   genrespace: { hash: 'genres?view=space' },
+  genretime: { hash: 'genres?view=glow&over=1' },
   genreislands: { hash: 'genres?view=islands' },
   genretree: { hash: 'genres?tab=tree' },
   genre: { hash: 'genres?g=2' },

@@ -117,12 +117,50 @@ def test_the_way_that_understands_the_answers_is_chosen() -> None:
         return np.asarray(np.where(up[:, None], pairs, pairs[:, ::-1]))
 
     by_sound, by_facts = heard(sound @ rng.normal(size=8)), heard(facts[:, 0])
-    assert ear._best([every, sound], by_sound) is sound
-    assert ear._best([every, sound], by_facts) is every
-    assert (ear._unseen([every, sound], by_sound) > 0).mean() > 0.8
+    ways = [ear._Way(every), ear._Way(sound)]
+    assert ear._best(ways, by_sound) is ways[1]
+    assert ear._best(ways, by_facts) is ways[0]
+    assert (ear._unseen(ways, by_sound) > 0).mean() > 0.8
     # Chosen between many ways that know nothing, the result still doesn't flatter itself.
-    nothing = [rng.normal(size=(300, 8)) for _ in range(8)]
+    nothing = [ear._Way(rng.normal(size=(300, 8)), one=k % 2 == 0) for k in range(8)]
     assert (ear._unseen(nothing, by_facts) > 0).mean() < 0.65
+
+
+def test_few_answers_can_point_at_one_attribute() -> None:
+    """Somebody who goes by a single thing, right four times in five, asked 34 times (D-144)."""
+    rng = np.random.default_rng(11)
+    facts = rng.uniform(-0.5, 0.5, (300, 60))
+    old, new = [], []
+    for k in range(12):
+        pairs = rng.integers(0, 300, (34, 2))
+        pairs = pairs[pairs[:, 0] != pairs[:, 1]]
+        up = (facts[pairs[:, 0], k] < facts[pairs[:, 1], k]) ^ (rng.random(len(pairs)) > 0.8)
+        heard = np.where(up[:, None], pairs, pairs[:, ::-1])
+        every, one = ear._Way(facts), ear._Way(facts, one=True)
+        old.append((ear._unseen([every], heard) > 0).mean())
+        new.append((ear._unseen([every, one], heard) > 0).mean())
+    assert np.mean(new) > np.mean(old) + 0.03
+
+
+def test_songs_without_the_attribute_have_no_place() -> None:
+    known = np.array([[0.1, 0.5], [0.9, 0.4], [np.nan, 0.5], [0.6, 0.5]])
+    way = ear._Way(np.nan_to_num(known - 0.5), one=True)
+    score = way.score(np.array([[1, 0], [3, 0], [1, 3]]), known)
+    assert np.isnan(score[2]) and score[1] > score[3] > score[0]
+
+
+def test_says_which_compared_songs_were_never_measured(conn: sqlite3.Connection) -> None:
+    songs(conn)
+    a, b = (s["id"] for s in ear.ask(conn, "groovy", random.Random(1))["pair"])
+    ear.answer(conn, "groovy", a, b, "left")
+    assert ear.result(conn, "groovy")["unmeasured"] == sorted((a, b))
+    conn.execute(
+        "INSERT INTO analysis_runs (track_id, analyzer, version, status)"
+        " VALUES (?, 'character', 1, 'ok')",
+        (a,),
+    )
+    assert ear.result(conn, "groovy")["unmeasured"] == [b]
+    assert ear.result(conn, "peak")["unmeasured"] == []
 
 
 def test_an_answer_is_never_tested_on_what_it_taught() -> None:
@@ -133,7 +171,7 @@ def test_an_answer_is_never_tested_on_what_it_taught() -> None:
     pairs = pairs[pairs[:, 0] != pairs[:, 1]]
     w = ear.fit(x[pairs[:, 0]], x[pairs[:, 1]], 0.1)
     assert (((x[pairs[:, 0]] - x[pairs[:, 1]]) @ w) > 0).mean() > 0.6
-    assert (ear._unseen([x], pairs) > 0).mean() < 0.62
+    assert (ear._unseen([ear._Way(x)], pairs) > 0).mean() < 0.62
 
 
 def test_too_few_answers_and_taking_back(conn: sqlite3.Connection) -> None:

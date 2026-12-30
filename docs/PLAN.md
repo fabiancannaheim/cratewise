@@ -67,6 +67,7 @@ Spotify. Not necessarily a programmer.
 | 3d | Cues (planned, docs/PLAN_CUES.md, D-065) | M34: set hot cues, memory points and loops on a large waveform, by ear and snapped to the beat; the export writes them, so the player's buttons A to H work without Rekordbox |
 | 3e | Friends (proposed, docs/PLAN_SHARE.md, D-070) | M35: share the facts about my songs, never audio, as a file or through a synced folder; browse and compare friends' libraries |
 | 3f | Sets (planned, docs/PLAN_SETS.md, D-073) | M36 choose and order songs for a set; M37 hear the transitions; M38 a page for sets, with what the player's history says was played |
+| 3g | Beat grids and Rekordbox import (planned, docs/PLAN_REKORDBOX.md, D-145) | M39: correct beat grids by hand (move, first beat, tempo, changing tempo), also on the USB stick; M40: import playlists, cues, loops and grids from Rekordbox, read-only |
 | 4 | Flow | Inbox folder workflow (rename, tag, dedupe, file), tag writing, Rekordbox XML playlist export (smart playlists by genre/mood/BPM) |
 | 5 | Connect | Beatport/Bandcamp shopping list, further integrations (Discogs/MusicBrainz moved to version 3; writing the repaired tags is version 4) |
 | 6 | Play | Set builder (M32 suggests an order for a playlist, D-061; next-track suggestions open), backup/USB sync helper |

@@ -350,10 +350,33 @@ def _features(conn: sqlite3.Connection) -> _Known:
     return _Known(ids, keys, known, sounds)
 
 
-def _ways(songs: _Known, guess: Floats) -> list[Floats]:
-    """Two ways to look at the songs, for `_best` to choose from: everything that is known, and
-    the sound alone. Many attributes at once hide what the sound says, but somebody who goes by
-    tempo or energy can't be understood without them (D-112)."""
+@dataclass(frozen=True)
+class _Way:
+    """How to look at the songs, and how to learn from pairs of them."""
+
+    x: Floats
+    one: bool = False  # by a single column instead of a sum of all
+
+    def learn(self, pairs: NDArray[np.int64]) -> Floats:
+        better, worse = self.x[pairs[:, 0]], self.x[pairs[:, 1]]
+        return pick(better, worse) if self.one else fit(better, worse)
+
+    def score(self, pairs: NDArray[np.int64], known: Floats) -> Floats:
+        """Every song on the learned scale. By one attribute, songs without it have no place."""
+        import numpy as np
+
+        w = self.learn(pairs)
+        out = np.asarray(self.x @ w, dtype=np.float64)
+        if self.one:
+            out[np.isnan(known[:, int(np.argmax(np.abs(w)))])] = np.nan
+        return out
+
+
+def _ways(songs: _Known, guess: Floats) -> list[_Way]:
+    """The ways to look at the songs, for `_best` to choose from: everything that is known, the
+    sound alone, and the one attribute that fits best. Many attributes at once hide what the sound
+    says, but somebody who goes by tempo or energy can't be understood without them (D-112); and
+    few answers can't tell a hundred weights, but they can point at one attribute (D-144)."""
     import numpy as np
 
     known = np.nan_to_num(songs.values - 0.5)  # unknown: in the middle, speaks for nothing
@@ -362,7 +385,19 @@ def _ways(songs: _Known, guess: Floats) -> list[Floats]:
         wide = 0.29 / max(1e-9, float(np.nanstd(guess)))
         columns.append((np.nan_to_num(guess - np.nanmean(guess)) * wide)[:, None])
     every = np.column_stack(columns)
-    return [every, songs.sounds] if songs.sounds.shape[1] else [every]
+    sound = [_Way(songs.sounds)] if songs.sounds.shape[1] else []
+    return [_Way(every), *sound, _Way(known, one=True)]
+
+
+def pick(better: Floats, worse: Floats) -> Floats:
+    """The single column that agrees with most answers, as weights; the first one if equal."""
+    import numpy as np
+
+    agrees = np.sign(better - worse).sum(axis=0)
+    w = np.zeros(better.shape[1])
+    best = int(np.argmax(np.abs(agrees)))
+    w[best] = np.sign(agrees[best])
+    return w
 
 
 def fit(better: Floats, worse: Floats, ridge: float = RIDGE) -> Floats:
@@ -382,7 +417,7 @@ def fit(better: Floats, worse: Floats, ridge: float = RIDGE) -> Floats:
     return np.asarray(w, dtype=np.float64)
 
 
-def _right(x: Floats, pairs: NDArray[np.int64], parts: int) -> Floats:
+def _right(way: _Way, pairs: NDArray[np.int64], parts: int) -> Floats:
     """For every answer (better, worse): how clearly the scale learned from the others agrees.
     Answers about the same songs are never learned from."""
     import numpy as np
@@ -393,19 +428,19 @@ def _right(x: Floats, pairs: NDArray[np.int64], parts: int) -> Floats:
         test = fold == k
         rest = ~test & ~np.isin(pairs, pairs[test]).any(axis=1)
         if test.any() and rest.any():
-            w = fit(x[pairs[rest, 0]], x[pairs[rest, 1]])
-            out[test] = (x[pairs[test, 0]] - x[pairs[test, 1]]) @ w
+            w = way.learn(pairs[rest])
+            out[test] = (way.x[pairs[test, 0]] - way.x[pairs[test, 1]]) @ w
     return out
 
 
-def _best(ways: Sequence[Floats], pairs: NDArray[np.int64]) -> Floats:
+def _best(ways: Sequence[_Way], pairs: NDArray[np.int64]) -> _Way:
     """The way that understands these answers best; the first one if they are equal."""
     if len(ways) == 1:
         return ways[0]
-    return max(ways, key=lambda x: int((_right(x, pairs, TRIES) > 0).sum()))
+    return max(ways, key=lambda way: int((_right(way, pairs, TRIES) > 0).sum()))
 
 
-def _unseen(ways: Sequence[Floats], pairs: NDArray[np.int64]) -> Floats:
+def _unseen(ways: Sequence[_Way], pairs: NDArray[np.int64]) -> Floats:
     """As `_right`, with the way chosen anew each time: the answers that are tested have no say
     in that either, or the result would flatter itself."""
     import numpy as np
@@ -416,9 +451,8 @@ def _unseen(ways: Sequence[Floats], pairs: NDArray[np.int64]) -> Floats:
         test = fold == k
         rest = pairs[~test & ~np.isin(pairs, pairs[test]).any(axis=1)]
         if test.any() and len(rest):
-            x = _best(ways, rest)
-            w = fit(x[rest[:, 0]], x[rest[:, 1]])
-            out[test] = (x[pairs[test, 0]] - x[pairs[test, 1]]) @ w
+            way = _best(ways, rest)
+            out[test] = (way.x[pairs[test, 0]] - way.x[pairs[test, 1]]) @ way.learn(rest)
     return out
 
 
@@ -461,6 +495,21 @@ def _guess(
     return out
 
 
+def _unmeasured(conn: sqlite3.Connection, scale: Scale) -> list[int]:
+    """Compared songs whose rhythm, bass and tones were never measured: their answers teach less."""
+    return [
+        r[0]
+        for r in conn.execute(
+            "SELECT t.id FROM tracks t WHERE t.status = 'present' AND t.id IN"
+            " (SELECT left_id FROM comparisons WHERE scale = ?1"
+            "  UNION SELECT right_id FROM comparisons WHERE scale = ?1)"
+            " AND NOT EXISTS (SELECT 1 FROM analysis_runs r"
+            "  WHERE r.track_id = t.id AND r.analyzer = 'character') ORDER BY t.id",
+            (scale.key,),
+        )
+    ]
+
+
 def _steady(conn: sqlite3.Connection, scale: Scale) -> dict[str, int] | None:
     """How often the user gave the same answer when a pair came back."""
     first: dict[frozenset[int], int] = {}
@@ -491,7 +540,7 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
     ).fetchone()
     out: dict[str, Any] = {
         "answers": counts[0], "same": counts[1] or 0, "enough": ENOUGH, "used": in_use(conn, key),
-        "ready": False,
+        "ready": False, "unmeasured": _unmeasured(conn, scale),
     }  # fmt: skip
     songs = _features(conn)
     ids, keys, known = songs.ids, songs.keys, songs.values
@@ -509,8 +558,8 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
     learned = _unseen(ways, pairs)
     today = guess[pairs[:, 0]] - guess[pairs[:, 1]]
     bpm, energy = (known[pairs[:, 0], k] - known[pairs[:, 1], k] for k in (0, 1))
-    x = _best(ways, pairs)
-    score = x @ fit(x[pairs[:, 0]], x[pairs[:, 1]])
+    way = _best(ways, pairs)
+    score = way.score(pairs, known)
     at = places(np.column_stack([known, score]))
     weights: list[dict[str, Any]] = []
     names = {t.key: t for t in traits.TRAITS}
@@ -523,7 +572,7 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
             weights.append({"key": k, "r": round(float(np.corrcoef(a, b)[0, 1]), 2)})
     weights = [v for v in weights if abs(v["r"]) >= 0.25]
     weights.sort(key=lambda v: -abs(v["r"]))
-    playable = np.isin(ids, _songs(conn))
+    playable = np.isin(ids, _songs(conn)) & np.isfinite(score)
     order = np.flatnonzero(playable)[np.argsort(-score[playable], kind="stable")]
     return {
         **out,
@@ -597,10 +646,11 @@ def update(conn: sqlite3.Connection, some: Sequence[Scale] | None = None) -> Non
             pairs = _answers(conn, s, ids)
             if len(pairs) >= ENOUGH and heard.any():
                 mine = _best(_ways(songs, _guess(conn, s, ids, keys, known)), pairs)
-                score = mine[heard] @ fit(mine[pairs[:, 0]], mine[pairs[:, 1]])
-                at = places(score[:, None])[:, 0]
+                score = mine.score(pairs, known)
+                there = heard & np.isfinite(score)
+                at = places(score[there][:, None])[:, 0]
                 placed[s.key] = [
-                    (s.key, int(i), round(float(p), 4)) for i, p in zip(ids[heard], at, strict=True)
+                    (s.key, int(i), round(float(p), 4)) for i, p in zip(ids[there], at, strict=True)
                 ]
     with transaction(conn):
         for key, rows in placed.items():
