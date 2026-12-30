@@ -2206,7 +2206,6 @@ test('genre games: a second genre further away moves next to the first', async (
 test('did your view change: answer, skip, undo, and the last word is kept', async ({ page }) => {
   await page.goto('/#/games')
   const link = page.getByRole('link', { name: /^\d+ pairs to look at$/ })
-  const pairs = parseInt((await link.textContent())!)
   await link.click()
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
   await expect(ask).toBeVisible()
@@ -2217,14 +2216,19 @@ test('did your view change: answer, skip, undo, and the last word is kept', asyn
   await expect(both).not.toHaveText(first, { useInnerText: true })
   await page.keyboard.press('z')
   await expect(both).toHaveText(first, { useInnerText: true })
-  // Both are: one question less, also for the next visit.
+  // Both are: this pair is settled, also for the next visit. One of its songs may now be in another pair, so the number
+  // of questions can stay the same.
   await page.keyboard.press('y')
   await expect(both).not.toHaveText(first, { useInnerText: true })
   await page.reload()
-  await expect(page.getByText(`1 of ${pairs - 1}`)).toBeVisible()
-  for (let n = 2; n < pairs; n++) {
+  const place = page.getByText(/^1 of \d+$/)
+  await expect(place).toBeVisible()
+  const left = parseInt((await place.textContent())!.split(' of ')[1])
+  await expect(both).not.toHaveText(first, { useInnerText: true })
+  for (let n = 2; n <= left; n++) {
     await page.getByRole('button', { name: /^Skip/ }).click()
-    await expect(page.getByText(`${n} of ${pairs - 1}`)).toBeVisible()
+    await expect(page.getByText(`${n} of ${left}`)).toBeVisible()
+    await expect(both).not.toHaveText(first, { useInnerText: true })
   }
   await page.getByRole('button', { name: /^Both answers are right/ }).click()
   await expect(page.getByRole('heading', { name: 'That’s all' })).toBeVisible()

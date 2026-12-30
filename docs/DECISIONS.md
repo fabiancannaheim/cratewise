@@ -1892,5 +1892,6 @@ Context: the user prefers *Field* because it "allows to decide the position betw
 - **Any two of the genres offered:** a second genre that lies further away moves next to the first. By mouse: drag, or click and use the slider. By keys: Shift and digits, then left and right.
 - **When it ends:** a new word about one of the two genres clears the place, and so does a merge of the two (Undo brings it back). A third genre leaves it alone. It counts only while exactly two genres of the song have a share.
 - Kept through a forgotten folder, in the answers file and in every undo.
+- "Did your view change?" counts it as a yes only for the genre it is more of, or in the middle.
 - "Only just" stays for one genre. "Odd one out" has nothing in between.
 - **Not yet:** the map doesn't use it, and nothing learns from it. Whether it improves suggestions has to be measured first.
