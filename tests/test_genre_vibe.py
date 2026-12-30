@@ -62,6 +62,20 @@ def test_taking_back_changes_the_next_six(
     assert (p["taken"], p["offered"], p["more"]) == (0, 6, [])  # one song is no feeling yet
 
 
+def test_the_same_recording_is_not_offered_again(
+    conn: sqlite3.Connection,  # noqa: F811
+    two: dict[int, int],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids, v = vars(games)["embeddings"](conn)
+    v = v.copy()
+    v[2] = v[0]  # another file of the first song, with another title
+    monkeypatch.setattr(games, "embeddings", lambda _c: (ids, v))
+    game = games.begin(conn, "vibe", None, song=int(ids[0]))
+    six = [x["id"] for x in games.state(conn, game)["round"]["songs"]]
+    assert int(ids[2]) not in six and len(six) == genre_vibe.EACH
+
+
 def test_an_existing_genre_takes_them_and_no_name_changes_nothing(
     conn: sqlite3.Connection,  # noqa: F811
     two: dict[int, int],  # noqa: F811

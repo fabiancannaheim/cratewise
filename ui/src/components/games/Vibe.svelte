@@ -20,7 +20,7 @@
     <li class={{ took }}>
       <PlayCover trackId={s.id} seed={s.artist} size="fill" always name={titleOf(s)} on={on(s)} onclick={() => hear(s)} />
       <div class="who"><b title={titleOf(s)}>{titleOf(s)}</b><span class="muted small">{s.artist ?? 'Unknown artist'}</span></div>
-      <button aria-pressed={took} class={{ chosen: took }} aria-label="Same feeling: {titleOf(s)}" onclick={() => flip(s.id)}>{#if took}<Check size={16} />{:else}<Plus size={16} />{/if} Same feeling <kbd>⇧{i + 1}</kbd></button>
+      <button aria-pressed={took} class={{ chosen: took }} onclick={() => flip(s.id)}>{#if took}<Check size={16} />{:else}<Plus size={16} />{/if} Same feeling<span class="sr-only">: {titleOf(s)}</span> <kbd>⇧{i + 1}</kbd></button>
     </li>
   {/each}
 </ul>
@@ -47,9 +47,17 @@
     gap: var(--s-3);
     min-width: 0;
   }
-  li button {
+  li > button {
     justify-content: center;
     width: 100%;
+  }
+  .took > .chosen {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .took > :global(button:first-child) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
   }
   .who {
     display: grid;

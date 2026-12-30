@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 ROUNDS = 5
 EACH = 6
 MORE = 18  # offered at the end
+COPY = 0.95  # so alike is only the same recording (test library: 24 of 24 other pairs were)
 AGAINST = 0.5  # what a song passed over weighs, beside one taken (1)
 
 
@@ -43,7 +44,16 @@ def closest(s: _Sounds, yes: Sequence[int], no: Sequence[int], most: int) -> lis
     if no:
         score = score - AGAINST * like(no)
     used = {s.names.get(i, "") for i in (*yes, *no)}
-    return _once(s, (s.ids[int(n)] for n in np.argsort(-score)), used)[:most]
+    heard = [*yes, *no]
+    out: list[int] = []
+    for i in _once(s, (s.ids[int(n)] for n in np.argsort(-score)), used):
+        if len(out) == most:
+            break
+        near = s.alike([i])[0]
+        # The same song once more, under another title or without its artist.
+        if all(near[s.at[x]] < COPY for x in (*heard, *out)):
+            out.append(i)
+    return out
 
 
 def sorted_out(seed: int, asked: Sequence[dict[str, Any]]) -> tuple[list[int], list[int]]:
