@@ -466,7 +466,8 @@ def helps_most(conn: sqlite3.Connection) -> dict[str, Any] | None:
     }
 
     def worth(p: dict[str, Any]) -> float:
-        return float(p["songs"]) * 0.5 ** float(played.get((p["kind"], p["genre_id"]), 0))
+        half: float = 0.5 ** played.get((p["kind"], p["genre_id"]), 0)
+        return int(p["songs"]) * half
 
     homes = [p for p in offered if p["kind"] == "home"]
     odd = []
