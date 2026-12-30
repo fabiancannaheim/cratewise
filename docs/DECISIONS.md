@@ -2038,5 +2038,7 @@ Context: the last part of G6 ("snapshots over time") and step 4 of the user's wa
 - **Moments** are the changes that still count, at most 40. An answer about a single song is no step; it appears by its date. "As your songs came" is without any answer.
 - **Songs are today's.** One added last week is in the picture of last month too: when a song came isn't told apart, or the genres would seem to grow by new files alone.
 - **The maps that can flow show it** (Glow, Space, Islands): from moment to moment every song travels to its next place. Universe and Rings can't, so "Over time" opens in Glow. Beside the map: what changed at this moment.
-- **"Back to here"** makes a moment today's (as in "Changes"), with undo. Single answers stay.
+- **Genres keep their place** from one moment to the next as far as there is room, and what the change was about is ringed and named, however small (design review).
+- **"Restore these genres"** makes a moment today's (as in "Changes"), with undo. Single answers stay.
 - **Speed:** below half a second per moment with 2,162 songs. With 52,000 it takes seconds; the page says "Going back…" and stays usable, and the next moment is fetched ahead.
+- **Too slow is noticed while the songs only float too**, not just while the map flies: close up, with all the covers, that is the slowest part. It then holds still.
