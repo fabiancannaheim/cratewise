@@ -10,7 +10,7 @@
   import Loading from './Loading.svelte'
   import PlayCover from './PlayCover.svelte'
 
-  let { title, start, only, onpick, onclose }: { title: string; start: 'library' | 'file'; only?: 'file'; onpick: (s: Song) => void; onclose: () => void } = $props()
+  let { title, start, only, library = false, onpick, onclose }: { title: string; start: 'library' | 'file'; only?: 'file'; /** no files */ library?: boolean; onpick: (s: Song) => void; onclose: () => void } = $props()
 
   let from = $state(untrack(() => start))
   let query = $state('')
@@ -46,7 +46,7 @@
 </script>
 
 <Dialog {title} width="42rem" {onclose}>
-  {#if !only}<div class="seg" role="group" aria-label="Where the song is">
+  {#if !only && !library}<div class="seg" role="group" aria-label="Where the song is">
     <button aria-pressed={from === 'file'} onclick={() => (from = 'file')}>A file</button>
     <button aria-pressed={from === 'library'} onclick={() => (from = 'library')}>My library</button>
   </div>{/if}

@@ -1994,3 +1994,9 @@ Context: step G6. The first idea was that Cratewise finds hidden groups in a gen
 - **Cratewise tests itself before it suggests.** Would it have sorted each of the user's songs the same way, knowing only the others? From 80 % on it suggests the third of the other songs it is surest about, at most 40 per side, none ticked. Otherwise it says that it doesn't hear the border.
 - Tried with made-up answers: random ones pass in 0-5 % of the games. After a passed test the surest third was right for 91-100 % where the border is easy to hear, 60-85 % where it is fine (there the test is rarely passed). Real ears haven't tried it yet (USER_TESTS 78).
 - Needs 30 songs that are only in this genre, nothing finer.
+
+## D-140: "Collect the vibe" (2026-12-30)
+Context: step G6, for a feeling without a word.
+- **How it goes.** Start from one song that has the feeling (Shape, or "Something's off" on a song). Five rounds of six songs; tap those that have it too. What was taken and what was passed over steer the next six. At the end the songs become a genre (new, or an existing one of that name), a playlist, or nothing.
+- **Measured before building**, with songs of a known genre standing for the feeling: 12 questions from one song hit a rare genre 2 to 15 times as often as chance, but only about every fourth song was right (hip-hop: all). One song at a time would have meant mostly "no", hence six at once. A real feeling isn't a shop genre, so the true rate is open (USER_TESTS 79).
+- **No promise:** the end shows how many of the offered songs were taken, and that the share among the further suggestions will be about the same. None of those is ticked.

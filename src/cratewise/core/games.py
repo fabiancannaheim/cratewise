@@ -8,6 +8,7 @@ user's decision, stored as one step (core/genre_steps.py).
   each with a song that stands for it.
 - `check`, "Can you tell them apart?": core/genre_check.py.
 - `split`, "Two things in here?": core/genre_split.py.
+- `vibe`, "Collect the vibe": core/genre_vibe.py. Its rounds follow from the answers before.
 
 The sound only chooses what to ask and what to propose. Nothing changes before the user decides,
 and a genre they once said no to is never offered for that song again.
@@ -24,7 +25,15 @@ from dataclasses import dataclass
 from itertools import combinations
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
-from cratewise.core import ear, genre_check, genre_history, genre_split, genres, yardstick
+from cratewise.core import (
+    ear,
+    genre_check,
+    genre_history,
+    genre_split,
+    genre_vibe,
+    genres,
+    yardstick,
+)
 from cratewise.core.genre_steps import step
 from cratewise.core.sound_map import embeddings
 from cratewise.core.values import USER
@@ -36,7 +45,7 @@ if TYPE_CHECKING:
 
     Floats = NDArray[np.float32]
 
-Kind = Literal["odd", "home", "check", "split"]
+Kind = Literal["odd", "home", "check", "split", "vibe"]
 ROUNDS = {"odd": 7, "home": 8}
 FEWEST = {
     "odd": 12,
@@ -49,6 +58,7 @@ TITLES = {  # in the order they are offered
     "odd": "Odd one out",
     "check": "Can you tell them apart?",
     "split": "Two things in here?",
+    "vibe": "Collect the vibe",
 }
 CALM = 4  # in "odd" one round in so many has no doubtful song: "all fit" must be a real answer
 NEAR = 15
@@ -442,13 +452,26 @@ def begin(
     rng = rng or random.Random()
     if genre is not None:
         genres._genre(conn, genre)
-    if kind != "home" and (genre is None or genres.too_general(genres.load_tree(conn), [genre])):
+    if kind == "vibe" and song is None:
+        raise GameError("Choose a song to start from.")
+    if kind not in ("home", "vibe") and (
+        genre is None or genres.too_general(genres.load_tree(conn), [genre])
+    ):
         raise GameError("This genre is too wide for this game. Try “Where does it live?”.")
     s = _sounds(conn)
     if song is not None:
-        if kind != "home":
+        if kind not in ("home", "vibe"):
             raise GameError("This game is not about a single song.")
-        rounds = _elsewhere(s, song, genre, rng)
+        if kind == "vibe":
+            genre = None
+            first = genre_vibe.closest(s, [song], [], genre_vibe.EACH) if song in s.playable else []
+            if len(first) < genre_vibe.EACH:
+                raise GameError("Cratewise cannot start from this song: it is not analyzed yet,"
+                                " or it is one of the songs of the test.")  # fmt: skip
+            rounds = [{"songs": first, "seed": song}]
+            rounds += [{"songs": [], "seed": song} for _ in range(genre_vibe.ROUNDS - 1)]
+        else:
+            rounds = _elsewhere(s, song, genre, rng)
     elif kind == "check" and genre is not None:
         rounds = genre_check.rounds(conn, s, genre, rng)
         if not rounds:
@@ -500,7 +523,11 @@ def state(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
         "total": len(rounds), "done": sum(r["said"] is not None for r in rounds),
         "settled": g["settled_at"] is not None, "round": None,
         "single": any("wrong" in r for r in rounds),
+        "seed": None,
     }  # fmt: skip
+    if g["kind"] == "vibe":
+        out["name"] = "Collect the vibe"
+        out["seed"] = next(iter(ear._described(conn, [rounds[0]["seed"]])), None)
     chosen = genre_split.ends(rounds) if g["kind"] == "split" else None
     for r in rounds:
         if g["kind"] == "split" and rounds[0]["said"] and chosen is None:
@@ -508,9 +535,13 @@ def state(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
         # A genre deleted or a file gone since: that round is no longer a question.
         pair = r.get("pair", [])
         homes = [(h, a) for h, a in r.get("homes", []) if h in tree.names and a in here]
-        whole = here.issuperset(r["songs"]) and (
-            {"odd": True, "split": True, "home": len(homes) > 1}.get(
-                g["kind"], tree.names.keys() >= set(pair)
+        whole = (
+            bool(r["songs"])
+            and here.issuperset(r["songs"])
+            and (
+                {"odd": True, "split": True, "vibe": True, "home": len(homes) > 1}.get(
+                    g["kind"], tree.names.keys() >= set(pair)
+                )
             )
         )
         if r["said"] is None and whole and not g["settled_at"]:
@@ -555,6 +586,8 @@ def answer(conn: sqlite3.Connection, game: int, place: int, said: dict[str, Any]
     clean: dict[str, Any] = {"what": what}
     fits = {"odd": ("odd", "all", "unsure"), "split": ("side", "both", "none", "unsure")}
     allowed = fits.get(g["kind"], ("home", "none", "unsure"))
+    if g["kind"] == "vibe":
+        allowed = ("some",)
     if "pairs" in r:
         allowed = ("pair", "none")
     if what not in allowed:
@@ -564,6 +597,11 @@ def answer(conn: sqlite3.Connection, game: int, place: int, said: dict[str, Any]
         if n is None or not 0 <= n < (len(r["pairs"]) if what == "pair" else 2):
             raise GameError("This answer doesn't fit the question.")
         clean[what] = n
+    if what == "some":
+        took = [i for i in r["songs"] if i in set(said.get("songs") or [])]
+        if not r["songs"] or len(took) != len(set(said.get("songs") or [])):
+            raise GameError("This song isn't part of the round.")
+        clean["songs"] = took
     if what == "odd":
         if said.get("song") not in r["songs"]:
             raise GameError("This song isn't part of the round.")
@@ -590,6 +628,17 @@ def answer(conn: sqlite3.Connection, game: int, place: int, said: dict[str, Any]
             "UPDATE game_rounds SET said = ?, said_at = ? WHERE game_id = ? AND place = ?",
             (json.dumps(clean), utc_now(), game, place),
         )
+        if g["kind"] == "vibe":
+            rounds = _rounds(conn, game)
+            after = next((x for x in rounds if x["place"] == place + 1), None)
+            if after is not None and after["said"] is None:
+                seed = after["seed"]
+                yes, no = genre_vibe.sorted_out(seed, rounds)
+                six = genre_vibe.closest(_sounds(conn), yes, no, genre_vibe.EACH)
+                conn.execute(
+                    "UPDATE game_rounds SET asked = ? WHERE game_id = ? AND place = ?",
+                    (json.dumps({"songs": six, "seed": seed}), game, place + 1),
+                )
 
 
 def take_back(conn: sqlite3.Connection, game: int) -> None:
@@ -629,6 +678,8 @@ def proposal(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
     s = _sounds(conn)
     if g["kind"] == "split":
         return genre_split.report(conn, s, g["genre_id"], _rounds(conn, game))
+    if g["kind"] == "vibe":
+        return genre_vibe.report(conn, s, _rounds(conn, game))
     rounds = [r for r in _rounds(conn, game) if r["said"] and r["said"]["what"] != "unsure"]
     items: list[dict[str, Any]] = []
     if g["kind"] == "odd":
@@ -780,5 +831,29 @@ def settle_split(conn: sqlite3.Connection, game: int, sides: Sequence[dict[str, 
         conn.execute(
             "UPDATE games SET settled_at = ?, decided = ? WHERE id = ?",
             (utc_now(), json.dumps(list(sides)), game),
+        )
+    return after
+
+
+def settle_vibe(
+    conn: sqlite3.Connection, game: int, name: str | None, parent: int | None, songs: Sequence[int]
+) -> int:
+    """The collected songs as a genre; without a name only the answers are kept."""
+    g = _game(conn, game)
+    if g["settled_at"]:
+        raise GameError("This game is already decided.")
+    if g["kind"] != "vibe":
+        raise GameError("This decision doesn't exist.")
+    here = {r[0] for r in conn.execute("SELECT id FROM tracks WHERE status = 'present'")}
+    if not here.issuperset(songs):
+        raise GameError("One of these songs is no longer there.")
+    if parent is not None:
+        genres._genre(conn, parent)
+    text = (name or "").strip()
+    with transaction(conn):
+        after = genre_vibe.keep(conn, text, parent, list(dict.fromkeys(songs))) if text else 0
+        conn.execute(
+            "UPDATE games SET settled_at = ?, decided = ? WHERE id = ?",
+            (utc_now(), json.dumps({"name": text, "songs": list(songs)}), game),
         )
     return after

@@ -16,6 +16,9 @@
   import CheckResult from '../components/games/CheckResult.svelte'
   import Pairs from '../components/games/Pairs.svelte'
   import SplitResult from '../components/games/SplitResult.svelte'
+  import SongPicker from '../components/SongPicker.svelte'
+  import Vibe from '../components/games/Vibe.svelte'
+  import VibeResult from '../components/games/VibeResult.svelte'
   import Field from '../components/games/Field.svelte'
   import Loading from '../components/Loading.svelte'
   import PlayCover from '../components/PlayCover.svelte'
@@ -60,18 +63,19 @@
   const FIRST = 6 // the biggest genres; the others on request
   let all_ = $state<Record<string, boolean>>({})
   const round = $derived(early ? null : (game?.round ?? null))
-  const all = $derived(round ? [...round.songs, ...(round.pairs ?? []).flat(), ...(round.ends ?? []), ...round.homes.map((h) => h.song)] : [])
+  const all = $derived(round ? [...round.songs, ...(round.pairs ?? []).flat(), ...(round.ends ?? []), ...(game?.seed ? [game.seed] : []), ...round.homes.map((h) => h.song)] : [])
   // The waveforms on this page are the player: no second one below.
   $effect(() => {
     ui.deck = all.some((s) => s.id === player.track?.id) ? (player.track?.id ?? null) : null
   })
   const hear = (s: Song) => (player.track?.id === s.id ? toggle() : play(s, { startAt: s.start_s, list: () => undefined }))
 
-  async function start(p: Place) {
+  let choosing = $state(false) // vibe: the song to start from
+  async function start(p: { kind: Place['kind']; genre_id: number | null; song_id?: number }) {
     if (busy) return
     busy = true
     try {
-      const g = await api.post<Game>('/api/games', { kind: p.kind, genre_id: p.genre_id })
+      const g = await api.post<Game>('/api/games', p.song_id ? { kind: p.kind, song_id: p.song_id } : { kind: p.kind, genre_id: p.genre_id })
       game = g
       done = null
       early = false
@@ -104,6 +108,7 @@
   const say = (body: object) => game && round && go(() => api.put<Game>(`/api/games/${game!.id}/rounds/${round.place}`, body))
   const odd = $derived(game?.kind === 'odd')
   const check = $derived(game?.kind === 'check')
+  const vibe = $derived(game?.kind === 'vibe')
   const split = $derived(game?.kind === 'split')
   let gone = $state<number | null>(null) // the genre or the side the song is flying to
   async function put(side: number) {
@@ -145,6 +150,20 @@
     if (k.startsWith('arrow') && on.closest('[role="slider"]')) return
     if (check && round.pair && ['arrowleft', 'arrowright', 'b'].includes(k)) {
       void tell(k === 'b' ? round.pair.map((g) => g.id) : [round.pair[k === 'arrowleft' ? 0 : 1].id])
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
+    if (vibe) {
+      const n = /^Digit([1-6])$/.exec(e.code)
+      const s = n && round.songs[Number(n[1]) - 1]
+      if (s && e.shiftKey) picked = picked.includes(s.id) ? picked.filter((x) => x !== s.id) : [...picked, s.id]
+      else if (s) hear(s)
+      else if (k === '0' && game?.seed) hear(game.seed)
+      else if (k === 'enter') void say({ what: 'some', songs: picked })
+      else if (k === 'z') void undo()
+      else if (k === ' ') hear(all.find((x) => x.id === player.track?.id) ?? round.songs[0])
+      else return
       e.preventDefault()
       e.stopPropagation()
       return
@@ -225,6 +244,13 @@
         </div>
         <a class="button" href={href('bags')}>Pack</a>
       </section>
+      <section class="bags">
+        <div>
+          <h2>Collect the vibe</h2>
+          <p class="muted">A feeling you have no word for. Start from one song that has it, and collect others. About five minutes.</p>
+        </div>
+        <button disabled={busy} onclick={() => (choosing = true)}>Choose a song</button>
+      </section>
       <div class="panels">
         {#each panels as p (p.kind)}
           <section>
@@ -265,6 +291,14 @@
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
       </div>
     </section>
+  {:else if vibe && round && game.seed}
+    <h1 class="ask">Which of these have the same feeling?</h1>
+    <Vibe seed={game.seed} {round} {picked} {hear} onpick={(ids) => (picked = ids)} />
+    {#if player.error}<p class="error">{player.error}</p>{/if}
+    <div class="acts">
+      <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
+      <button class="primary big" disabled={busy} onclick={() => say({ what: 'some', songs: picked })}>{picked.length ? `Take ${picked.length}, next six` : 'None of these'} <kbd>↵</kbd></button>
+    </div>
   {:else if round?.pairs}
     <h1 class="ask">Do these two differ in the way you mean?</h1>
     <Pairs {round} {which} {hear} />
@@ -308,9 +342,11 @@
       <button class="primary big" disabled={busy || !picked.length} onclick={next}>{game.single ? 'It lives here' : 'Next'} <kbd>↵</kbd></button>
     </div>
   {:else}
-    {#key game.id}{#if split}<SplitResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}
+    {#key game.id}{#if vibe}<VibeResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if split}<SplitResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}
   {/if}
 </div>
+
+{#if choosing}<SongPicker title="Which song has the feeling?" start="library" library onpick={(s) => { choosing = false; if ('track_id' in s.source) void start({ kind: 'vibe', genre_id: null, song_id: s.source.track_id }) }} onclose={() => (choosing = false)} />{/if}
 
 <style>
   .games {

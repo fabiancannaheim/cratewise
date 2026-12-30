@@ -1,6 +1,6 @@
 <script lang="ts">
   // "Something's off" (D-138): from the feeling that a song or a genre isn't right to the game that finds out.
-  import { AudioLines, CircleHelp, House, Pencil, Shuffle, Split } from '@lucide/svelte'
+  import { AudioLines, CircleHelp, House, Pencil, Shuffle, Sparkles, Split } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import type { Game, Kind, Place } from '../lib/games'
   import { play } from '../lib/player.svelte'
@@ -44,8 +44,8 @@
   async function open(e: MouseEvent) {
     const at = below(e)
     if (song !== null) {
-      if (genres.length < 2) return start('home', genres[0]?.id ?? null)
-      menu = { ...at, items: genres.map((g) => ({ label: `It isn’t ${g.name}`, icon: House, onclick: () => start('home', g.id) })) }
+      const not = genres.map((g) => ({ label: `It isn’t ${g.name}`, icon: House, onclick: () => start('home', g.id) }))
+      menu = { ...at, items: [...(not.length ? not : [{ label: 'It has no genre yet', icon: House, onclick: () => start('home', null) }]), { label: 'There is no word for this feeling', icon: Sparkles, onclick: () => start('vibe', null) }] }
       return
     }
     if (busy) return
