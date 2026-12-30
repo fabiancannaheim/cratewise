@@ -4,11 +4,11 @@ Update at the end of every work session.
 
 ## Now (2026-12-30)
 
-Branch `feat/record-bags`: record bags (D-132), "Song info" and setup guide (D-133), "missing is not zero". Next, in this order:
+Branch `feat/your-ear` (on top of `feat/record-bags`, one pull request, #73): record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
 
-1. **Can the attributes be trusted?** The user found "groove" at zero for house: those songs were never measured (fixed). Once measured, syncopation and sixteenths fit (Slow, Organic and Afro House highest, 52 songs). The model's "Groovy" doesn't (Organic House 7 of 100, hip-hop 86): replace it. Then show for every attribute where it comes from, for how many songs it is known, songs from both ends, and how often it agrees with the user's ear.
-2. **One place for everything that needs the user's judgement** ("Your ear": Answer, Shape, Teach, Test). Proposed, waits for the user's yes.
-3. More online sources, only if they fill gaps measurably (songs without genre, only "Electronic").
+1. **Can the attributes be trusted?** For every attribute: where it comes from, for how many songs it is known, songs from both ends, and how often it agrees with the user's ear. A groove value of our own is tried against the user's answers under Teach -> Groovy (about 60 needed). Syncopation and sixteenths fit already once measured (52 songs).
+2. More online sources, only if they fill gaps measurably (songs without genre, only "Electronic").
+3. The design critic hasn't seen Bags, Song info, Setup guide and Your ear yet.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 

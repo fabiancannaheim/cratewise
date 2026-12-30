@@ -187,3 +187,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 71. **Pack your music.** Genres → find "Pack your music" (Ctrl+K): is the first guess sensible? What did you have to change, and was anything placed wrongly that everybody would place differently? Was it done in ten minutes?
 72. **The setup guide.** Ctrl+K → "Setup guide": is it clear what each step is for? Would a friend understand it?
 73. **Groove for all songs.** Song info → "Groove, bass and structure" → Measure (about 5 seconds per song, best overnight). Then Overview → Groove: do Slow House and Afro House lie where you hear them?
+74. **Your ear.** The new item in the menu: is it clear at once what Answer, Shape, Teach and Test are for? Is the suggestion on top one you'd follow?
+75. **Slow songs.** After "Analyze" once: Library, sort by BPM, fastest first. Is anything still shown at double tempo? Is anything now at half tempo that you play fast?
