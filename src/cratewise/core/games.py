@@ -22,6 +22,7 @@ import sqlite3
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from itertools import combinations
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -67,6 +68,7 @@ NEAR = 15
 CONFIRMED = 3.0  # the user's own word counts for so many shop genres
 HOMES = 4
 MORE = 8  # songs proposed that were not played in the game
+RESTS = 14  # days in which a game that was just played counts for less, so that it changes
 AT_MOST = 1000  # songs of a genre looked at; more would take long and change nothing
 
 
@@ -438,6 +440,59 @@ def places(conn: sqlite3.Connection) -> list[dict[str, Any]]:
             cut = 4 if kind in ("check", "split") and len(first["covers"]) == 8 else 0
             first["covers"] = first["covers"][cut : cut + 4]
     return [{"covers": [], **p} for p in out]
+
+
+def helps_most(conn: sqlite3.Connection) -> dict[str, Any] | None:
+    """The one game to play next (D-151): where the most songs have an open place. That is a song
+    with only a wide genre or none, or one that sounds more like another genre than like its own.
+    `songs`: how many. Each time it was played lately halves its weight, so the games change.
+
+    "Two things in here?" and "Can you tell them apart?" are never suggested: no number says
+    whether a genre holds two things, only the user can."""
+    offered = places(conn)
+    if not offered:
+        return None
+    s = _sounds(conn)
+    doubts = [(i, g) for d, i, g in genre_wander.doubtful(conn, s, None) if d > 0]
+    since = (datetime.now(UTC) - timedelta(days=RESTS)).isoformat()
+    played: dict[tuple[str, int | None], int] = {
+        (kind, genre): n
+        for kind, genre, n in conn.execute(
+            "SELECT kind, genre_id, count(*) FROM games g WHERE created_at >= ? AND EXISTS"
+            " (SELECT 1 FROM game_rounds r WHERE r.game_id = g.id AND r.said IS NOT NULL)"
+            " GROUP BY 1, 2",
+            (since,),
+        )
+    }
+
+    def worth(p: dict[str, Any]) -> float:
+        return float(p["songs"]) * 0.5 ** float(played.get((p["kind"], p["genre_id"]), 0))
+
+    homes = [p for p in offered if p["kind"] == "home"]
+    odd = []
+    for p in offered:
+        if p["kind"] == "odd":
+            n = sum(s.tree.is_ancestor(p["genre_id"], g) for _, g in doubts)
+            if n >= genre_wander.FEWEST:
+                odd.append({**p, "songs": n})
+    # Its parent holds the same songs and more: the finer genre is the better question, if most
+    # of the doubtful ones are in there.
+    odd.sort(key=lambda p: (-worth(p), p["name"]))
+    if odd:
+        best = odd[0]
+        for p in odd[1:]:
+            inside = s.tree.is_ancestor(best["genre_id"], p["genre_id"])
+            if inside and worth(p) * 3 >= worth(best) * 2:
+                best = p
+        odd = [best]
+    several = len({g for _, g in doubts})
+    wander: list[dict[str, Any]] = []
+    if several > 1 and len(doubts) >= genre_wander.FEWEST:
+        # All of them at once is less to the point than one genre, so that needs twice as many.
+        wander = [{"kind": "wander", "genre_id": None, "name": "The whole library",
+                   "songs": len(doubts), "covers": []}]  # fmt: skip
+    all_ = [(worth(p), p) for p in homes + odd] + [(worth(p) / 2, p) for p in wander]
+    return max(all_, key=lambda x: x[0], default=(0.0, None))[1]
 
 
 # ------------------------------------------------------------------------ playing

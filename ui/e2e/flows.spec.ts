@@ -2228,6 +2228,11 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await expect(page.getByText('No longer here')).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+  // What helps most now is one click away, and starts a new game.
+  const was = page.url()
+  await page.getByRole('region', { name: 'What helps most now' }).getByRole('button').click()
+  await expect(page).not.toHaveURL(was)
+  await expect(at).toHaveAttribute('aria-valuenow', '0')
 })
 
 test('something’s off: from a genre and from a song to the right game', async ({ page }) => {

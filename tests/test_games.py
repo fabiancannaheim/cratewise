@@ -214,6 +214,40 @@ def test_places_and_too_little(conn: sqlite3.Connection, lib: Songs) -> None:  #
             games.begin(conn, kind, gid(conn, name))  # type: ignore[arg-type]
 
 
+def test_the_one_game_that_helps_most(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    def best() -> tuple[str, str, int]:
+        p = games.helps_most(conn)
+        assert p is not None
+        return p["kind"], p["name"], p["songs"]
+
+    electronic, deep = gid(conn, "Electronic"), gid(conn, "Deep House")
+    # 12 songs only say "Electronic"; 4 in Deep House sound like Techno.
+    assert best() == ("home", "Electronic", 12)
+    # Only begun: that is no answer yet.
+    game = games.begin(conn, "home", electronic, random.Random(1))
+    assert best() == ("home", "Electronic", 12)
+    # Played twice lately (12 / 4 = 3): now the 4 come first, in the genre itself, not in House.
+    for n in range(2):
+        game = games.begin(conn, "home", electronic, random.Random(n))
+        r = games.state(conn, game)["round"]
+        games.answer(conn, game, r["place"], {"what": "unsure"})
+    assert best() == ("odd", "Deep House", 4)
+    # Weeks later it counts in full again.
+    conn.execute("UPDATE games SET created_at = '2020-01-01T00:00:00Z'")
+    assert best() == ("home", "Electronic", 12)
+    # What is sorted out is no longer a reason to play.
+    genres.set_track_genre(conn, lib["bare_deep"], deep, "accepted")
+    genres.set_track_genre(conn, lib["bare_techno"], gid(conn, "Techno"), "accepted")
+    assert best() == ("odd", "Deep House", 4)
+    genres.set_track_genre(conn, lib["wrong"], deep, "accepted")  # "they do belong here"
+    assert games.helps_most(conn) is None
+
+
+def test_no_song_no_suggestion(client: tuple[TestClient, int]) -> None:  # noqa: F811
+    api, _ = client
+    assert api.get("/api/games/next").json() == {"next": None}
+
+
 def test_only_what_can_start_is_offered(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
     """The yardstick keeps its songs for itself: without the techno ones there is no opponent."""
     offered = [(p["kind"], p["genre_id"]) for p in games.places(conn)]

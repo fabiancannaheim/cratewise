@@ -9,7 +9,7 @@
   import { href, navigate, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
-  import type { Game, Moved, Place, Song } from '../lib/games'
+  import { invite, type Game, type Moved, type Place, type Song } from '../lib/games'
   import Artwork from '../components/Artwork.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import Check from '../components/games/Check.svelte'
@@ -35,6 +35,7 @@
   let share = $state(0.5) // of the first of two genres
   let early = $state(false)
   let which = $state(0) // split: the pair on show
+  let after = $state.raw<Place | null>(null) // what helps most after this game
   let done = $state.raw<{ step: number; moved: Moved[] } | null>(null)
 
   const id = $derived(route.params.get('id'))
@@ -61,6 +62,15 @@
     }
   })
   onMount(() => () => (ui.deck = null))
+  const over = $derived(!!game && !game.single && (!!done || game.settled))
+  $effect(() => {
+    void done // after "Undo it all" it can be another one
+    after = null
+    if (!over) return
+    let gone = false
+    api.get<{ next: Place | null }>('/api/games/next').then((r) => { if (!gone) after = r.next }, () => undefined)
+    return () => (gone = true)
+  })
 
   const FIRST = 6 // the biggest genres; the others on request
   let all_ = $state<Record<string, boolean>>({})
@@ -230,6 +240,16 @@
   )
 </script>
 
+{#snippet on(p: Place)}
+  <section class="on" aria-label="What helps most now">
+    <div>
+      <h2>{invite(p).title}</h2>
+      <p class="muted">{invite(p).why}</p>
+    </div>
+    <button disabled={busy} onclick={() => start(p)}>{invite(p).action}</button>
+  </section>
+{/snippet}
+
 <svelte:window onkeydowncapture={keydown} />
 
 <div class="games">
@@ -316,6 +336,9 @@
         <a class="button big" href={href('genres')}>See the map</a>
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
       </div>
+      {#if after}
+        {@render on(after)}
+      {/if}
     </section>
   {:else if vibe && round && game.seed}
     <h1 class="ask">Which of these have the same feeling?</h1>
@@ -467,6 +490,22 @@
     padding: var(--s-6);
     border-radius: var(--radius-lg);
     background: var(--surface);
+  }
+  .on {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-6);
+    margin-top: var(--s-6);
+    padding: var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .on p {
+    margin: var(--s-3) 0 0;
+  }
+  .on button {
+    flex: none;
   }
   .bags p {
     margin: var(--s-3) 0 0;
