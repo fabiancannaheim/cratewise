@@ -1,6 +1,7 @@
 <script lang="ts">
   // The end of "Wander" (D-141): every song that felt off leads to the game that finds out why. What fits can stay for good.
   import { onMount } from 'svelte'
+  import { Check } from '@lucide/svelte'
   import { api, errorText } from '../../lib/api'
   import { genreChange } from '../../lib/genres.svelte'
   import { player } from '../../lib/player.svelte'
@@ -24,6 +25,7 @@
     }
   }
   onMount(load)
+  const open = $derived(report?.off.filter((d) => !d.moved).length ?? 0)
 
   async function settle(songs: number[]) {
     if (busy) return
@@ -41,7 +43,7 @@
 {:else}
   <header>
     <h1>{report.off.length ? `${report.off.length} of ${report.answers} felt off` : 'Nothing felt off'}</h1>
-    <p>{report.off.length ? 'Find out by ear where they belong. You can come back here after each one.' : 'These were the songs Cratewise had the most doubts about.'}</p>
+    <p>{report.off.length ? open ? 'Find out by ear where they belong. You can come back here after each one.' : 'You have found a place for all of them.' : 'These were the songs Cratewise had the most doubts about.'}</p>
   </header>
   {#if report.often.length}
     <section class="often" aria-label="Perhaps it is the genre">
@@ -55,10 +57,10 @@
   </div>
   <div class="decide">
     {#if report.fits.length}
-      <button class={['big', { primary: !report.off.length }]} disabled={busy} onclick={() => settle(report!.fits.map((x) => x.song.id))}>{report.fits.length === 1 ? 'Finish and keep the one that fits' : `Finish and keep the ${report.fits.length} that fit`}</button>
+      <button class={['big', { primary: !open }]} disabled={busy} onclick={() => settle(report!.fits.map((x) => x.song.id))}>{report.fits.length === 1 ? 'Finish and keep the one that fits' : `Finish and keep the ${report.fits.length} that fit`}</button>
       <button class="big ghost" disabled={busy} onclick={() => settle([])}>Just finish</button>
       <span class="muted">Kept songs stay in their genre and aren’t doubted again.</span>
-    {:else}<button class="big" disabled={busy} onclick={() => settle([])}>Finish</button>{/if}
+    {:else}<button class={['big', { primary: !open }]} disabled={busy} onclick={() => settle([])}>Finish</button>{/if}
   </div>
 {/if}
 
@@ -69,8 +71,8 @@
       {#each some as d, i (d.song.id)}
         <li>
           <PlayCover trackId={d.song.id} seed={d.song.artist} size={48} always name={titleOf(d.song)} on={player.track?.id === d.song.id && player.playing} onclick={() => hear(d.song)} />
-          <div class="who"><b title={titleOf(d.song)}>{titleOf(d.song)}</b><span>{d.song.artist ?? 'Unknown artist'}</span><span class="muted small">In {d.genre.name}{off && d.close.length ? `. Sounds like ${d.close.slice(0, 2).map((g) => g.name).join(' or ')}` : ''}</span></div>
-          {#if off}<SomethingOff ask={titleOf(d.song)} main={i === 0} song={d.song.id} genres={[d.genre]} />{/if}
+          <div class="who"><b title={titleOf(d.song)}>{titleOf(d.song)}</b><span>{d.song.artist ?? 'Unknown artist'}</span><span class="muted small">{#if d.moved}Now in {d.moved.join(' and ') || 'no genre'}{:else}In {d.genre.name}{off && d.close.length ? `. Sounds like ${d.close.slice(0, 2).map((g) => g.name).join(' or ')}` : ''}{/if}</span></div>
+          {#if d.moved}<span class="sorted"><Check size={16} /> Sorted out</span>{:else if off}<SomethingOff ask={titleOf(d.song)} main={i === 0} song={d.song.id} genres={[d.genre]} />{/if}
         </li>
       {/each}
     </ul>
@@ -91,6 +93,12 @@
   }
   .small {
     font-size: var(--t-2);
+  }
+  .sorted {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    color: var(--ok);
   }
   .often div {
     display: flex;

@@ -102,16 +102,24 @@ def report(conn: sqlite3.Connection, s: _Sounds, asked: Sequence[dict[str, Any]]
     about = {d["id"]: d for d in ear._described(conn, [i for i, _, _ in said])}
     names = s.tree.names
 
+    now: dict[int, set[int]] = defaultdict(set)
+    for i, g in conn.execute("SELECT track_id, genre_id FROM track_genres WHERE shown = 1"):
+        if i in about:
+            now[i].add(g)
+
     def one(i: int, g: int) -> dict[str, Any]:
         close = _closest(s, i, {g}) if i in s.at else []
         return {
             "song": about[i],
             "genre": {"id": g, "name": names[g]},
             "close": [{"id": x, "name": names[x]} for x in close],
+            # Sorted out since, in another game: where it is now.
+            "moved": None if g in now[i] else [names[x] for x in sorted(now[i]) if x in names],
         }
 
     off = [one(i, g) for i, g, w in said if w == "off" and i in about]
-    often = Counter(x["genre"]["id"] for x in off)
+    off.sort(key=lambda x: x["moved"] is not None)  # what is still open comes first
+    often = Counter(x["genre"]["id"] for x in off if x["moved"] is None)
     return {
         "fits": [one(i, g) for i, g, w in said if w == "fits" and i in about],
         "off": off,

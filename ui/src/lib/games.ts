@@ -43,7 +43,7 @@ export type SplitReport = {
 /** "Collect the vibe": the songs taken, others like them, and the genres they are in now. */
 export type VibeReport = { songs: Song[]; more: Song[]; taken: number; offered: number; live: { id: number; name: string; songs: number }[] }
 /** "Wander": what fits where it is, what doesn't, and the genres where more than one song was off. */
-export type Doubt = { song: Song; genre: { id: number; name: string }; close: { id: number; name: string }[] }
+export type Doubt = { song: Song; genre: { id: number; name: string }; close: { id: number; name: string }[]; /** sorted out since: the genres it is in now */ moved: string[] | null }
 export type WanderReport = { fits: Doubt[]; off: Doubt[]; often: { id: number; name: string; songs: number }[]; answers: number }
 export type Item = { song: Song; do: Do; genres: { id: number; name: string }[]; heard: boolean; like?: number; share?: number | null }
 
