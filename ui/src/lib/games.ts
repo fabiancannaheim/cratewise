@@ -18,15 +18,23 @@ export type Game = {
 /** A genre a decision touched: how many songs it had and has, and which ones went and came. */
 export type Moved = { id: number; name: string; was: number; now: number; gone: Song[]; came: Song[] }
 export type Do = 'out' | 'borderline' | 'stay' | 'live'
-export type Item = { song: Song; do: Do; genres: { id: number; name: string }[]; heard: boolean; like?: number }
+export type Item = { song: Song; do: Do; genres: { id: number; name: string }[]; heard: boolean; like?: number; share?: number | null }
 
-/** What both looks of a round are given. `picked`: songs (odd) or genres (home). */
+/** What a round is given. `picked`: songs (odd) or genres (home); `share`: how much of the song is the first of two genres. */
 export type RoundProps = {
   game: Game
   round: Round
   picked: number[]
   borderline: boolean
-  onpick: (ids: number[], borderline: boolean) => void
+  share: number
+  onpick: (ids: number[], borderline: boolean, share?: number) => void
   hear: (s: Song) => void
+}
+/** A place between two genres in words. Nobody hears the difference between 63 and 67 percent. */
+export function between(a: string, b: string, share: number): string {
+  if (share < 0.5) return between(b, a, 1 - share)
+  if (share === 0.5) return `${a} and ${b}, equally`
+  if (share < 0.65) return `A little more ${a} than ${b}`
+  return share < 0.82 ? `Mostly ${a}, some ${b}` : `${a}, with a touch of ${b}`
 }
 export const titleOf = (s: Song) => `${s.title}${s.mix ? ` (${s.mix})` : ''}`

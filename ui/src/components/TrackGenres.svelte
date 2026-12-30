@@ -4,6 +4,7 @@
   import { Check, ChevronDown, CircleDashed, Plus, Star, Undo2, X } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import { genreChange, SOURCE_NAMES, whyGenre, type GenreFit, type TrackGenreInfo } from '../lib/genres.svelte'
+  import { between } from '../lib/games'
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import GenrePicker from './GenrePicker.svelte'
@@ -37,6 +38,12 @@
     await load(trackId)
   }
 
+  const part = (share: number) => (share === 0.5 ? 'half' : share > 0.5 ? 'mostly' : share > 0.18 ? 'some' : 'a touch')
+  const place = $derived.by(() => {
+    const two = info?.genres.filter((g) => g.share) ?? []
+    return two.length === 2 ? between(two[0].name, two[1].name, two[0].share!) : ''
+  })
+
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   const openMenu = (e: MouseEvent, id: number, name: string) =>
     (menu = {
@@ -63,7 +70,7 @@
       <span class="chip" title={`${g.path.join(' › ')} · from ${g.sources.map(from).join(', ')}`}>
         <a href={href('genres', { g: g.id })}>{g.name}</a>
         {#if g.sources.some((s) => s.source === 'user')}<span class="you">You</span>{/if}
-        {#if g.fit === 'core'}<span class="you" title="You called it a typical example">typical</span>{:else if g.fit === 'borderline'}<span class="you" title="You called it borderline">borderline</span>{/if}
+        {#if g.fit === 'core'}<span class="you" title="You called it a typical example">typical</span>{:else if g.fit === 'borderline'}<span class="you" title="You called it borderline">borderline</span>{:else if g.share}<span class="you" title="You put it between two genres: {place}">{part(g.share)}</span>{/if}
         <button class="icon tiny" aria-label={`How well it fits ${g.name}`} title="How well does it fit?" onclick={(e) => openMenu(e, g.id, g.name)}><ChevronDown size={11} /></button>
         <button class="icon tiny" aria-label={`Not ${g.name}`} title="Not this genre" onclick={() => verdict(g.id, 'rejected', g.name)}><X size={11} /></button>
       </span>

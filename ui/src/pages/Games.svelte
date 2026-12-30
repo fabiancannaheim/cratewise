@@ -1,17 +1,16 @@
 <script lang="ts">
-  // The genre games (D-120): pick a place, a few rounds by ear, a proposal, a decision, and what it changed. Two looks to
-  // compare for now (?look=field). Titles are shown, what Cratewise believes is not.
+  // The genre games (D-120): pick a place, a few rounds by ear, a proposal, a decision, and what it changed.
+  // Titles are shown, what Cratewise believes is not.
   import { ArrowLeft, CircleHelp, Undo2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { loadGenres, undoGenreStep } from '../lib/genres.svelte'
   import { play, player, toggle } from '../lib/player.svelte'
-  import { href, navigate, replaceParams, route } from '../lib/router.svelte'
+  import { href, navigate, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
   import type { Game, Moved, Place, Song } from '../lib/games'
   import Artwork from '../components/Artwork.svelte'
-  import Cards from '../components/games/Cards.svelte'
   import EmptyState from '../components/EmptyState.svelte'
   import Field from '../components/games/Field.svelte'
   import Loading from '../components/Loading.svelte'
@@ -25,18 +24,11 @@
   let busy = $state(false)
   let picked = $state<number[]>([])
   let borderline = $state(false)
+  let share = $state(0.5) // of the first of two genres
   let early = $state(false)
   let done = $state.raw<{ step: number; moved: Moved[] } | null>(null)
 
   const id = $derived(route.params.get('id'))
-  const look = $derived(route.params.get('look') === 'field' ? 'field' : 'cards')
-  function setLook(v: string) {
-    const p = new URLSearchParams(route.params)
-    if (v === 'field') p.set('look', v)
-    else p.delete('look')
-    replaceParams(p)
-  }
-  const keep = (): Record<string, string> => (look === 'field' ? { look } : {})
 
   async function load() {
     error = null
@@ -80,7 +72,7 @@
       done = null
       early = false
       picked = []
-      navigate('games', { id: String(g.id), ...keep() })
+      navigate('games', { id: String(g.id) })
       if (g.round) play(g.round.songs[0], { startAt: g.round.songs[0].start_s, list: () => undefined })
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
@@ -108,11 +100,12 @@
   const say = (body: object) => game && round && go(() => api.put<Game>(`/api/games/${game!.id}/rounds/${round.place}`, body))
   const odd = $derived(game?.kind === 'odd')
   const next = () =>
-    picked.length && say(odd ? { what: 'odd', song: picked[0] } : { what: 'home', genres: picked, fit: borderline ? 'borderline' : null })
+    picked.length && say(odd ? { what: 'odd', song: picked[0] } : { what: 'home', genres: picked, fit: borderline ? 'borderline' : null, share: picked.length === 2 ? share : null })
   const undo = () => game?.done && !game.settled && go(() => api.del<Game>(`/api/games/${game!.id}/rounds/last`))
-  function pick(ids: number[], edge: boolean) {
+  function pick(ids: number[], edge: boolean, part = 0.5) {
     picked = ids
-    borderline = edge && ids.length > 0
+    borderline = edge && ids.length === 1
+    share = part
   }
 
   function keydown(e: KeyboardEvent) {
@@ -132,7 +125,7 @@
       else pick(odd ? [target.id] : [...picked, target.id].slice(-2), borderline)
     } else if (k === 'z') void undo()
     else if (k === 'enter') void next()
-    else if (k === 'b' && !odd && picked.length) borderline = !borderline
+    else if (k === 'b' && !odd && picked.length === 1) borderline = !borderline
     else if (k === 'arrowup') void say({ what: odd ? 'all' : 'none' })
     else if (k === 'arrowdown') void say({ what: 'unsure' })
     else if (k === ' ') hear(all.find((s) => s.id === player.track?.id) ?? round.songs[0])
@@ -153,17 +146,13 @@
 
 <div class="games">
   <header>
-    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id ? navigate('games', keep()) : window.history.back())}><ArrowLeft size={18} /></button>
+    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
     <span class="name">{game ? (odd ? `Odd one out: ${game.name}` : game.name) : 'Genre games'}</span>
     {#if game && round}
       <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
       <button disabled={!game.done} onclick={() => (early = true)}>That’s enough</button>
     {/if}
-    <div class="seg" role="group" aria-label="Look">
-      <button aria-pressed={look === 'cards'} onclick={() => setLook('cards')}>Cards</button>
-      <button aria-pressed={look === 'field'} onclick={() => setLook('field')}>Field</button>
-    </div>
   </header>
 
   {#if error}
@@ -219,7 +208,7 @@
         </ul>
       {:else}<p class="muted">Your answers are kept.</p>{/if}
       <div class="acts">
-        <button class="primary big" onclick={() => navigate('games', keep())}>Another game</button>
+        <button class="primary big" onclick={() => navigate('games')}>Another game</button>
         <a class="button big" href={href('genres')}>See the map</a>
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
       </div>
@@ -227,13 +216,13 @@
   {:else if round}
     <h1 class="ask">{odd ? `Which one isn’t ${game.name}?` : 'Where does it live?'}</h1>
     {#key round.place}
-      {#if look === 'field'}<Field {game} {round} {picked} {borderline} onpick={pick} {hear} />{:else}<Cards {game} {round} {picked} {borderline} onpick={pick} {hear} />{/if}
+      <Field {game} {round} {picked} {borderline} {share} onpick={pick} {hear} />
     {/key}
     {#if player.error}<p class="error">{player.error}</p>{/if}
     <div class="acts">
       <button class="big" disabled={busy} onclick={() => say({ what: odd ? 'all' : 'none' })}>{odd ? 'They all belong' : 'None of these'} <kbd>↑</kbd></button>
       <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
-      {#if !odd && look === 'field'}<button class={['big', { chosen: borderline }]} aria-pressed={borderline} disabled={busy || !picked.length} onclick={() => (borderline = !borderline)}>Only just <kbd>B</kbd></button>{/if}
+      {#if !odd}<button class={['big', { chosen: borderline }]} aria-pressed={borderline} disabled={busy || picked.length !== 1} onclick={() => (borderline = !borderline)}>Only just <kbd>B</kbd></button>{/if}
       <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
       <button class="primary big" disabled={busy || !picked.length} onclick={next}>Next <kbd>↵</kbd></button>
     </div>
@@ -264,9 +253,6 @@
   }
   .name {
     font-weight: 600;
-  }
-  .seg {
-    margin-left: auto;
   }
   .bar {
     flex: 1;

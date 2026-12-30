@@ -113,7 +113,7 @@ def _said(conn: sqlite3.Connection, song: int) -> Rows:
         dict(r)
         for r in conn.execute(
             "SELECT track_id, genre_id, source, raw_name, confidence, status, created_at,"
-            " inherited_from, fit FROM track_genres WHERE track_id = ? AND source = ?"
+            " inherited_from, fit, share FROM track_genres WHERE track_id = ? AND source = ?"
             " ORDER BY genre_id",
             (song, USER),
         )

@@ -150,7 +150,8 @@ def _track(
     t = conn.execute("SELECT * FROM tracks WHERE id = ?", (track_id,)).fetchone()
     genre = conn.execute(
         "SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
-        " WHERE tg.track_id = ? AND tg.shown = 1 ORDER BY tg.confidence DESC, g.name LIMIT 1",
+        " WHERE tg.track_id = ? AND tg.shown = 1 ORDER BY tg.confidence DESC,"
+        " tg.share DESC, g.name LIMIT 1",
         (track_id,),
     ).fetchone()
     source = Path(t["path"])

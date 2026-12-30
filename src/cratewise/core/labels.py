@@ -403,7 +403,7 @@ def inherit(conn: sqlite3.Connection, group_id: int, keeper: int) -> None:
     from cratewise.core import genres
 
     for table, what in (("track_labels", "label_id"), ("track_genres", "genre_id")):
-        extra = ", raw_name, fit" if table == "track_genres" else ""
+        extra = ", raw_name, fit, share" if table == "track_genres" else ""
         # "Not House" on the kept file also rules out Deep House from a copy, and the reverse.
         related = (
             " AND NOT EXISTS (SELECT 1 FROM track_genres k JOIN genre_closure c ON"
@@ -418,7 +418,7 @@ def inherit(conn: sqlite3.Connection, group_id: int, keeper: int) -> None:
             f"INSERT OR IGNORE INTO {table} (track_id, {what}, source, confidence, status,"
             f" created_at, inherited_from{extra})"
             f" SELECT ?, x.{what}, x.source, x.confidence, x.status, x.created_at, x.track_id"
-            f"{', x.raw_name, x.fit' if extra else ''} FROM {table} x"
+            f"{', x.raw_name, x.fit, x.share' if extra else ''} FROM {table} x"
             " JOIN duplicate_members m ON m.track_id = x.track_id AND m.group_id = ?"
             " JOIN tracks t ON t.id = x.track_id AND t.status = 'quarantined'"
             f" WHERE x.source = 'user' AND x.track_id != ? AND NOT EXISTS (SELECT 1 FROM {table} k"

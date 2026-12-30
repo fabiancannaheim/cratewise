@@ -455,14 +455,14 @@ def _move_user_rows(conn: sqlite3.Connection, source: int, into: int) -> None:
     )
     conn.execute(
         "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, raw_name, confidence,"
-        " status, created_at, inherited_from, fit) SELECT track_id, ?, source, raw_name,"
-        " confidence, status, created_at, inherited_from, fit FROM track_genres"
+        " status, created_at, inherited_from, fit, share) SELECT track_id, ?, source, raw_name,"
+        " confidence, status, created_at, inherited_from, fit, share FROM track_genres"
         " WHERE genre_id = ? AND source = ?",
         (into, source, USER),
     )
     conn.execute(  # answers waiting for their song
-        "INSERT OR IGNORE INTO kept_answers (song_id, genre_id, value, created_at, fit)"
-        " SELECT song_id, ?, value, created_at, fit FROM kept_answers WHERE genre_id = ?",
+        "INSERT OR IGNORE INTO kept_answers (song_id, genre_id, value, created_at, fit, share)"
+        " SELECT song_id, ?, value, created_at, fit, share FROM kept_answers WHERE genre_id = ?",
         (into, source),
     )
 
@@ -937,7 +937,12 @@ def recompute(conn: sqlite3.Connection, track_ids: Iterable[int] | None = None) 
             dirty = True
         order = sorted(
             shown,
-            key=lambda g: (g not in user_ok, -(found[g][2] if g in found else 1.0), tree.names[g]),
+            key=lambda g: (
+                g not in user_ok,
+                -(old[(g, USER)]["share"] or 0) if g in user_ok else 0,
+                -(found[g][2] if g in found else 1.0),
+                tree.names[g],
+            ),
         )
         names = ", ".join(tree.names[g] for g in order) or None
         if names != names_now.get(tid):
@@ -959,10 +964,12 @@ def set_track_genre(
     genre_id: int,
     verdict: str | None,
     fit: str | None = None,
+    share: float | None = None,
 ) -> int:
     """The user says a track is (accepted) / isn't (rejected) this genre, or takes their
     word back (None). `fit`: a typical example ('core') or just about ('borderline') of it,
-    or close but not it ('near'). Returns how many tracks changed."""
+    or close but not it ('near'). `share`: only from `set_between`. Returns how many tracks
+    changed."""
     if fit is not None and FITS.get(fit) != verdict:
         raise GenreError(f"{fit!r} doesn't go with this answer.")
     if verdict not in ("accepted", "rejected", None):
@@ -972,6 +979,13 @@ def set_track_genre(
         _genre(conn, genre_id)
         now = utc_now()
         for tid in ids:
+            if share is None:  # a new word about one of two genres: the place between them is old
+                conn.execute(
+                    "UPDATE track_genres SET share = NULL WHERE track_id = ?1 AND source = ?3"
+                    " AND EXISTS (SELECT 1 FROM track_genres x WHERE x.track_id = ?1"
+                    " AND x.genre_id = ?2 AND x.source = ?3 AND x.share IS NOT NULL)",
+                    (tid, genre_id, USER),
+                )
             conn.execute(
                 "DELETE FROM track_genres WHERE track_id = ? AND genre_id = ? AND source = ?",
                 (tid, genre_id, USER),
@@ -995,17 +1009,40 @@ def set_track_genre(
             if verdict is not None:
                 conn.execute(
                     "INSERT INTO track_genres (track_id, genre_id, source, confidence, status,"
-                    " created_at, fit) SELECT id, ?, ?, 1.0, ?, ?, ? FROM tracks WHERE id = ?",
-                    (genre_id, USER, verdict, now, fit, tid),
+                    " created_at, fit, share) SELECT id, ?, ?, 1.0, ?, ?, ?, ? FROM tracks"
+                    " WHERE id = ?",
+                    (genre_id, USER, verdict, now, fit, share, tid),
                 )
         return recompute(conn, ids)
+
+
+def set_between(
+    conn: sqlite3.Connection, track_ids: Iterable[int], genre: int, other: int, share: float
+) -> int:
+    """The user puts a track between two genres: `share` of it (above 0, below 1) is `genre`, the
+    rest is `other`. Returns how many tracks changed."""
+    if genre == other or not 0 < share < 1:
+        raise GenreError("A place between two genres needs two genres.")
+    ids = sorted(set(track_ids))
+    with transaction(conn):
+        for tid in ids:
+            conn.execute(
+                "UPDATE track_genres SET share = NULL WHERE track_id = ? AND source = ?",
+                (tid, USER),
+            )
+        changed = set_track_genre(conn, ids, genre, "accepted", share=round(share, 3))
+        return max(
+            changed, set_track_genre(conn, ids, other, "accepted", share=round(1 - share, 3))
+        )
 
 
 def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
     rows = conn.execute(
         """SELECT tg.genre_id, g.name, tg.source, tg.raw_name, tg.confidence, tg.status,
-                  tg.shown, tg.fit FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
-           WHERE tg.track_id = ? ORDER BY tg.shown DESC, tg.confidence DESC, g.name""",
+                  tg.shown, tg.fit, tg.share
+           FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
+           WHERE tg.track_id = ?
+           ORDER BY tg.shown DESC, tg.confidence DESC, tg.share DESC, g.name""",
         (track_id,),
     ).fetchall()
     tree = load_tree(conn)
@@ -1022,7 +1059,11 @@ def track_genres(conn: sqlite3.Connection, track_id: int) -> dict[str, Any]:
                 {k: r[k] for k in ("source", "raw_name", "confidence", "status")}
             )
             if r["source"] == USER:
-                entry["fit"] = r["fit"]
+                entry |= {"fit": r["fit"], "share": r["share"]}
+    between = [e for e in shown.values() if e.get("share")]
+    if len(between) != 2:  # one of the two went another way
+        for entry in between:
+            entry["share"] = None
     return {
         "genres": list(shown.values()),
         "suggestions": [

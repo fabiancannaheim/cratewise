@@ -4,7 +4,7 @@
   import { api, errorText } from '../../lib/api'
   import { genreChange, genreState } from '../../lib/genres.svelte'
   import { player } from '../../lib/player.svelte'
-  import { titleOf, type Do, type Game, type Item, type Moved, type Song } from '../../lib/games'
+  import { between, titleOf, type Do, type Game, type Item, type Moved, type Song } from '../../lib/games'
   import GenrePicker from '../GenrePicker.svelte'
   import Loading from '../Loading.svelte'
   import PlayCover from '../PlayCover.svelte'
@@ -67,6 +67,9 @@
     }
   }
 
+  /** Still the two genres it was put between: the place between them counts. */
+  const place = (r: Row) => (!odd && r.share && r.to.length === 2 && r.genres.slice(0, 2).every((g) => r.to.includes(g.id)) ? r.share : null)
+
   async function settle(songs: Row[]) {
     if (busy) return
     busy = true
@@ -74,7 +77,7 @@
     const about = new Set([...(game.genre_id === null ? [] : [game.genre_id]), ...songs.flatMap((r) => r.to)])
     const r = await genreChange(() =>
       api.post<{ step: number }>(`/api/games/${game.id}/settle`, {
-        songs: songs.map((s) => ({ song: s.song.id, do: s.choice ?? s.do, genres: s.to })),
+        songs: songs.map((s) => ({ song: s.song.id, do: s.choice ?? s.do, genres: place(s) ? s.genres.slice(0, 2).map((g) => g.id) : s.to, share: place(s) })),
       }),
     )
     busy = false
@@ -123,6 +126,7 @@
                 {:else}<button class="ghost" onclick={() => (asking = r.song.id)}>Other…</button>{/if}
               {/if}
               {#if !odd && r.do === 'borderline'}<span class="muted">only just</span>{/if}
+              {#if place(r)}<span class="muted">{between(r.genres[0].name, r.genres[1].name, r.share!)}</span>{/if}
             </div>
           </li>
         {/each}
@@ -188,6 +192,7 @@
   .to {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--s-3);
     width: 40%;
   }

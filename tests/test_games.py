@@ -138,6 +138,30 @@ def test_both_and_borderline(conn: sqlite3.Connection, lib: Songs) -> None:  # n
     assert fits == {"borderline"}
 
 
+def test_between_two_genres(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    game = games.begin(conn, "home", gid(conn, "Electronic"), random.Random(1))
+    r = games.state(conn, game)["round"]
+    deep, techno = gid(conn, "Deep House"), gid(conn, "Techno")
+    for bad in ({"genres": [deep], "share": 0.4}, {"genres": [deep, techno], "share": 1}):
+        with pytest.raises(games.GameError, match="two genres"):
+            games.answer(conn, game, r["place"], {"what": "home", **bad})
+    said = {"what": "home", "genres": [deep, techno], "share": 0.27}
+    games.answer(conn, game, r["place"], said)
+    item = games.proposal(conn, game)["items"][0]
+    assert [g["id"] for g in item["genres"]] == [techno, deep] and item["share"] == 0.73
+    song = item["song"]["id"]
+    step = games.settle(
+        conn, game, [{"song": song, "do": "live", "genres": [techno, deep], "share": 0.73}]
+    )
+    names = "SELECT genre_names FROM tracks WHERE id = ?"
+    # The one it is more of comes first, though the other is first in the alphabet.
+    assert conn.execute(names, (song,)).fetchone()[0] == "Techno, Deep House"
+    seen = genres.track_genres(conn, song)["genres"]
+    assert [(g["name"], g["share"]) for g in seen] == [("Techno", 0.73), ("Deep House", 0.27)]
+    genre_history.undo(conn, step)
+    assert shown(conn, song) == {"Electronic"}
+
+
 def test_a_no_is_never_offered_again(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
     for i in lib["bare_techno"]:
         genres.set_track_genre(conn, [i], gid(conn, "Techno"), "rejected")

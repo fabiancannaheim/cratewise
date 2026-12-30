@@ -29,6 +29,8 @@ export type TrackGenreInfo = {
     path: string[];
     /** Only for the user's own answer. */
     fit?: GenreFit | null;
+    /** The song lies between two genres: how much of it is this one. */
+    share?: number | null;
     sources: {
       source: string;
       raw_name: string | null;
