@@ -4,11 +4,11 @@ Update at the end of every work session.
 
 ## Now (2026-12-30)
 
-Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. Open: #75 `feat/something-off` ("Something's off" D-138, Split lab "Two things in here?" D-139) and on top of it `feat/vibe` ("Collect the vibe" D-140), a pull request once #75 is merged. Left of G6: Wander, the button on a selection in the map, the games' answers in the export. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
+Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. #75 is merged too ("Something's off" D-138, Split lab "Two things in here?" D-139). Open: `feat/vibe` ("Collect the vibe" D-140). Left of G6: Wander, the button on a selection in the map, the games' answers in the export. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
 
 1. **Can the attributes be trusted?** The page for it is built (D-136, `#/trust`). Open: a groove value of our own is tried against the user's answers under Teach -> Groovy (about 60 needed). Syncopation and sixteenths fit already once measured (52 songs).
 2. More online sources: looked at and left out (D-137); at most 63 of 810 songs could gain. Look again with the real library.
-3. The design critic has seen Bags, Song info, Setup guide and Your ear (eight points, all fixed), and now the attributes page and the Split lab too (seven points, all fixed); not yet "Collect the vibe".
+3. The design critic has seen Bags, Song info, Setup guide and Your ear (eight points, all fixed), and now the attributes page and the Split lab too and "Collect the vibe" (14 points fixed).
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 
