@@ -8,6 +8,7 @@
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
   import GenrePicker from './GenrePicker.svelte'
+  import SomethingOff from './SomethingOff.svelte'
   import Menu, { below, type MenuItem } from './Menu.svelte'
 
   let { trackId, copies = [] }: { trackId: number; copies?: number[] } = $props()
@@ -87,6 +88,7 @@
       </div>
     {:else}
       <button class="small add" onclick={() => (adding = true)}><Plus size={12} /> Genre</button>
+      <SomethingOff song={trackId} genres={info.genres} />
     {/if}
   </div>
   {#each info.suggestions as s (s.id + s.source)}

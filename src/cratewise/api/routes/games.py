@@ -30,13 +30,16 @@ def _errors() -> Iterator[None]:
 
 class Begin(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["odd", "home", "check"]
+    kind: Literal["odd", "home", "check", "split"]
     genre_id: int | None = None
+    song_id: int | None = None  # home: only this song, which is wrong in that genre
 
 
 class Said(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    what: Literal["odd", "all", "home", "none", "unsure"]
+    what: Literal["odd", "all", "home", "none", "unsure", "pair", "side", "both"]
+    pair: int | None = None
+    side: int | None = None
     song: int | None = None
     genres: list[int] = Field(default_factory=list, max_length=4)
     fit: Literal["borderline"] | None = None
@@ -49,6 +52,17 @@ class Decision(BaseModel):
     do: Literal["out", "borderline", "stay", "live"]
     genres: list[int] = Field(default_factory=list, max_length=4)
     share: float | None = Field(default=None, gt=0, lt=1)
+
+
+class Side(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, max_length=100)  # empty: no new genre
+    songs: list[int] = Field(max_length=100)
+
+
+class Split(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sides: list[Side] = Field(min_length=2, max_length=2)
 
 
 class Decided(BaseModel):
@@ -64,7 +78,7 @@ def places(conn: Conn) -> dict[str, Any]:
 @router.post("", status_code=201)
 def begin(body: Begin, conn: Conn) -> dict[str, Any]:
     with _errors():
-        return games.state(conn, games.begin(conn, body.kind, body.genre_id))
+        return games.state(conn, games.begin(conn, body.kind, body.genre_id, song=body.song_id))
 
 
 @router.get("/{game}")
@@ -99,3 +113,10 @@ def settle(game: int, body: Decided, conn: Conn) -> dict[str, Any]:
     """`step`: what /api/genres/history/{step}/undo takes back; 0 when nothing changed."""
     with _errors():
         return {"step": games.settle(conn, game, [d.model_dump() for d in body.songs])}
+
+
+@router.post("/{game}/split")
+def split(game: int, body: Split, conn: Conn) -> dict[str, Any]:
+    """Two things in one genre: new genres inside it. `step` as in settle."""
+    with _errors():
+        return {"step": games.settle_split(conn, game, [x.model_dump() for x in body.sides])}

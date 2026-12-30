@@ -12,6 +12,7 @@
     trackId = null,
     seed = '',
     size = 40,
+    always = false,
     children,
   }: {
     /** What sounds: "Listen to <name>". */
@@ -21,13 +22,15 @@
     trackId?: number | null
     seed?: string | null
     size?: number | 'fill'
+    /** The button shows all the time: where listening is the point of the page. */
+    always?: boolean
     children?: Snippet
   } = $props()
 
   const big = $derived(size === 'fill' || size > 100)
 </script>
 
-<button class={{ on, big, fill: size === 'fill' }} aria-label="{on ? 'Pause' : 'Listen to'} {name}" {onclick}>
+<button class={{ on, big, always, fill: size === 'fill' }} aria-label="{on ? 'Pause' : 'Listen to'} {name}" {onclick}>
   {#if children}{@render children()}{:else}<Artwork {trackId} {size} {seed} radius={big ? 'var(--radius-lg)' : 'var(--radius-sm)'} />{/if}
   <span class="disc"><PlayIcon playing={on} size={big ? 20 : 14} /></span>
 </button>
@@ -65,6 +68,7 @@
   }
   button:hover .disc,
   button:focus-visible .disc,
+  .always .disc,
   .on .disc {
     opacity: 0.92;
   }

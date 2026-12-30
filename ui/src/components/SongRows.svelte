@@ -27,8 +27,8 @@
       {#if lead}<span class="num muted">{lead(t)}</span>{/if}
       <PlayCover trackId={t.has_artwork ? t.id : null} seed={t.artist} size={thumb} name={t.title ?? t.filename} on={player.track?.id === t.id && player.playing} onclick={() => play(t as unknown as Playing, { list })} />
       <div class="what">
-        <div class="title"><a href={href('library', { track: t.id })}>{t.title ?? t.filename}</a>{#if t.mix}{' '}<span class="muted">{t.mix}</span>{/if}</div>
-        <div class="muted artist">{t.artist ?? 'Unknown artist'}</div>
+        <div class="title"><a href={href('library', { track: t.id })}>{t.title ?? t.filename}</a></div>
+        <div class="muted artist"><span class="by">{t.artist ?? 'Unknown artist'}</span>{#if t.mix}<span class="mix">· {t.mix}</span>{/if}</div>
       </div>
       <span class="muted note" title={note?.(t)}>{note?.(t) ?? ''}</span>
       <span class="num">{t.bpm ? f.bpm(t.bpm) : ''}</span>
@@ -63,6 +63,8 @@
     background: var(--surface-2);
   }
   .what > div,
+  .by,
+  .mix,
   .note {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -78,8 +80,14 @@
   .title a:hover {
     text-decoration: underline;
   }
-  .title .muted {
-    font-weight: 400;
+  /* Which version it is stays readable; a long list of artists gives way. */
+  .artist {
+    display: flex;
+    gap: var(--s-2);
+  }
+  .mix {
+    flex: none;
+    max-width: 70%;
   }
   .sounds .title a {
     color: var(--accent);

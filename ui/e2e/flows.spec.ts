@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utime
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, playCheck } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, openSplit, playCheck, sortSplit, undoSplit } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -2172,6 +2172,32 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
 })
 
+test('something’s off: from a genre and from a song to the right game', async ({ page }) => {
+  await page.goto('/#/genres')
+  const tree = await (await page.request.get('/api/genres')).json()
+  const house = tree.nodes.find((n: { name: string }) => n.name === 'House').id
+  await page.goto(`/#/genres?g=${house}`)
+  await page.getByRole('button', { name: 'Something’s off' }).click()
+  await page.getByRole('menuitem', { name: 'Some songs don’t belong here' }).click()
+  await expect(page.getByRole('heading', { name: 'Which one isn’t House?' })).toBeVisible()
+  // One song of this game, asked about on its own.
+  const id = Number(new URL(page.url().replace('#/', '')).searchParams.get('id'))
+  const song = (await (await page.request.get(`/api/games/${id}`)).json()).round.songs[0]
+  await page.goto(`/#/library?track=${song.id}`)
+  await page.getByRole('button', { name: 'Something’s off' }).click()
+  const which = page.getByRole('menuitem', { name: /^It isn’t/ })
+  const ask = page.getByRole('heading', { name: 'Where does it live?' })
+  await expect(which.first().or(ask)).toBeVisible()
+  if (await which.count()) await which.first().click()
+  await expect(ask).toBeVisible()
+  await page.keyboard.press('Shift+Digit1')
+  await page.getByRole('button', { name: /^It lives here/ }).click()
+  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await page.getByRole('button', { name: 'Back to the song' }).click()
+  await expect(page).toHaveURL(new RegExp(`track=${song.id}`))
+})
+
 test('genre games: can you tell them apart, blind, and what follows', async ({ page }) => {
   await page.goto('/#/games')
   await openGame(page, 'check')
@@ -2194,6 +2220,26 @@ test('genre games: can you tell them apart, blind, and what follows', async ({ p
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
+
+test('genre games: two things in here, sorted by keys, named and taken back', async ({ page }) => {
+  await page.goto('/#/games')
+  await openSplit(page)
+  await page.getByRole('button', { name: /^Another pair/ }).click()
+  await expect(page.getByText('2 of 4')).toBeVisible()
+  await sortSplit(page)
+  const make = page.getByRole('button', { name: /^Make / })
+  await expect(make).toBeDisabled()
+  await page.getByLabel('What would you call this?').first().fill('Night Bus')
+  await page.getByRole('button', { name: /^No word yet/ }).click()
+  await page.getByRole('button', { name: /^Make both genres inside/ }).click()
+  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Night Bus' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+  const names = (await (await page.request.get('/api/genres')).json()).nodes.map((n: { name: string }) => n.name)
+  expect(names).not.toContain('Night Bus')
+  await undoSplit(page)
 })
 
 test('genre games: drag a song to where it lives', async ({ page }) => {
@@ -2443,7 +2489,7 @@ test('attributes: hear both ends, and check one by ear', async ({ page }) => {
   await expect(row.getByRole('button', { name: /^Pause/ })).toBeVisible()
   await button.click()
   await expect(row.getByText('Towards “light”')).toBeHidden()
-  await row.getByRole('link', { name: 'Check it by ear' }).click()
+  await row.getByRole('link', { name: 'Test it by ear: Dark' }).click()
   await expect(page.getByRole('heading', { name: 'Which one is darker?' })).toBeVisible()
 })
 

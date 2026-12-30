@@ -14,6 +14,8 @@
   import EmptyState from '../components/EmptyState.svelte'
   import Check from '../components/games/Check.svelte'
   import CheckResult from '../components/games/CheckResult.svelte'
+  import Pairs from '../components/games/Pairs.svelte'
+  import SplitResult from '../components/games/SplitResult.svelte'
   import Field from '../components/games/Field.svelte'
   import Loading from '../components/Loading.svelte'
   import PlayCover from '../components/PlayCover.svelte'
@@ -27,6 +29,7 @@
   let borderline = $state(false)
   let share = $state(0.5) // of the first of two genres
   let early = $state(false)
+  let which = $state(0) // split: the pair on show
   let done = $state.raw<{ step: number; moved: Moved[] } | null>(null)
 
   const id = $derived(route.params.get('id'))
@@ -57,7 +60,7 @@
   const FIRST = 6 // the biggest genres; the others on request
   let all_ = $state<Record<string, boolean>>({})
   const round = $derived(early ? null : (game?.round ?? null))
-  const all = $derived(round ? [...round.songs, ...round.homes.map((h) => h.song)] : [])
+  const all = $derived(round ? [...round.songs, ...(round.pairs ?? []).flat(), ...(round.ends ?? []), ...round.homes.map((h) => h.song)] : [])
   // The waveforms on this page are the player: no second one below.
   $effect(() => {
     ui.deck = all.some((s) => s.id === player.track?.id) ? (player.track?.id ?? null) : null
@@ -101,7 +104,20 @@
   const say = (body: object) => game && round && go(() => api.put<Game>(`/api/games/${game!.id}/rounds/${round.place}`, body))
   const odd = $derived(game?.kind === 'odd')
   const check = $derived(game?.kind === 'check')
-  let gone = $state<number | null>(null) // the genre the song is flying to
+  const split = $derived(game?.kind === 'split')
+  let gone = $state<number | null>(null) // the genre or the side the song is flying to
+  async function put(side: number) {
+    if (busy || gone !== null) return
+    gone = side
+    await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200))
+    await say({ what: 'side', side })
+    gone = null
+  }
+  function another() {
+    if (!round?.pairs) return
+    which = (which + 1) % round.pairs.length
+    if (player.playing || player.loading) hear(round.pairs[which][0])
+  }
   async function tell(genres: number[]) {
     if (busy || gone !== null) return
     if (genres.length === 1) {
@@ -133,6 +149,22 @@
       e.stopPropagation()
       return
     }
+    if (split) {
+      const turn = k === 'arrowleft' ? 0 : k === 'arrowright' ? 1 : null
+      if (turn !== null) round.pairs ? hear(round.pairs[which][turn]) : void put(turn)
+      else if (round.pairs && k === 'enter') void say({ what: 'pair', pair: which })
+      else if (round.pairs && k === 'n') another()
+      else if (!round.pairs && k === 'b') void say({ what: 'both' })
+      else if (!round.pairs && k === 'arrowdown') void say({ what: 'unsure' })
+      else if (!round.pairs && (k === '1' || k === '2')) hear(round.ends![Number(k) - 1])
+      else if (k === 'arrowup') void say({ what: 'none' })
+      else if (k === 'z') void undo()
+      else if (k === ' ') hear(all.find((s) => s.id === player.track?.id) ?? round.songs[0])
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     const digit = /^Digit([1-4])$/.exec(e.code)
     if (digit && !check) {
       const n = Number(digit[1]) - 1
@@ -157,6 +189,7 @@
       { kind: 'home', title: 'Where does it live?', text: 'A song without a real genre, and a few genres it sounds close to. You decide where it belongs.' },
       { kind: 'odd', title: 'Odd one out', text: 'Three songs of one genre. Which one doesn’t belong, or do they all?' },
       { kind: 'check', title: 'Can you tell them apart?', text: 'Ten songs without their names, from a genre and the one closest to it. Do you hear the border?' },
+      { kind: 'split', title: 'Two things in here?', text: 'A genre that holds more than one feeling. Choose two songs that differ, and sort ten more between them.' },
     ].map((p) => ({ ...p, places: (places ?? []).filter((x) => x.kind === p.kind) })).filter((p) => p.places.length),
   )
 </script>
@@ -165,9 +198,9 @@
 
 <div class="games">
   <header>
-    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
-    <span class="name">{game ? (odd ? `Odd one out: ${game.name}` : check ? `Can you tell them apart: ${game.name}` : game.name) : 'Genre games'}</span>
-    {#if game && round}
+    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id && !game?.single ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
+    <span class="name">{game ? (game.single ? (game.genre_id === null ? 'One song' : `One song, now ${game.name}`) : odd ? `Odd one out: ${game.name}` : check ? `Can you tell them apart: ${game.name}` : split ? `Two things in ${game.name}?` : game.name) : 'Genre games'}</span>
+    {#if game && round && !game.single}
       <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
       <button disabled={!game.done} onclick={() => (early = true)}>That’s enough</button>
@@ -226,11 +259,31 @@
         </ul>
       {:else}<p class="muted">Your answers are kept.</p>{/if}
       <div class="acts">
-        <button class="primary big" onclick={() => navigate('games')}>Another game</button>
+        {#if game.single}<button class="primary big" onclick={() => window.history.back()}>Back to the song</button>
+        {:else}<button class="primary big" onclick={() => navigate('games')}>Another game</button>{/if}
         <a class="button big" href={href('genres')}>See the map</a>
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
       </div>
     </section>
+  {:else if round?.pairs}
+    <h1 class="ask">Do these two differ in the way you mean?</h1>
+    <Pairs {round} {which} {hear} />
+    {#if player.error}<p class="error">{player.error}</p>{/if}
+    <div class="acts">
+      <button class="big" disabled={busy} onclick={another}>Another pair <span class="num muted">{which + 1} of {round.pairs.length}</span> <kbd>N</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'none' })}>No pair does <kbd>↑</kbd></button>
+      <button class="primary big" disabled={busy} onclick={() => say({ what: 'pair', pair: which })}>Yes, sort by this <kbd>↵</kbd></button>
+    </div>
+  {:else if round?.ends}
+    <h1 class="ask">Which one is it more like?</h1>
+    {#key round.place}<Check {round} {gone} {busy} {hear} onchoose={put} />{/key}
+    {#if player.error}<p class="error">{player.error}</p>{/if}
+    <div class="acts">
+      <button class="big" disabled={busy} onclick={() => say({ what: 'both' })}>Both <kbd>B</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'none' })}>Neither <kbd>↑</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
+      <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
+    </div>
   {:else if round?.pair}
     <h1 class="ask">{round.pair[0].name} or {round.pair[1].name}?</h1>
     {#key round.place}<Check {round} {gone} {busy} {hear} onchoose={(id) => tell([id])} />{/key}
@@ -252,10 +305,10 @@
       <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
       {#if !odd}<button class={['big', { chosen: borderline }]} aria-pressed={borderline} disabled={busy || picked.length !== 1} onclick={() => (borderline = !borderline)}>Only just <kbd>B</kbd></button>{/if}
       <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
-      <button class="primary big" disabled={busy || !picked.length} onclick={next}>Next <kbd>↵</kbd></button>
+      <button class="primary big" disabled={busy || !picked.length} onclick={next}>{game.single ? 'It lives here' : 'Next'} <kbd>↵</kbd></button>
     </div>
   {:else}
-    {#key game.id}{#if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}
+    {#key game.id}{#if split}<SplitResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}
   {/if}
 </div>
 
@@ -321,8 +374,8 @@
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
-  /* The one with the many genres stands beside the other two. */
-  .panels section:nth-child(2):not(:last-child) { grid-row: span 2; }
+  /* Of three, the one with the many genres stands beside the other two. */
+  .panels section:nth-child(2):nth-last-child(2) { grid-row: span 2; }
   .bags {
     display: flex;
     align-items: center;

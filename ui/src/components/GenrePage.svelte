@@ -14,6 +14,7 @@
   import RankedBars from './charts/RankedBars.svelte'
   import KeyWheel from './KeyWheel.svelte'
   import Mosaic from './Mosaic.svelte'
+  import SomethingOff from './SomethingOff.svelte'
   import SongRows from './SongRows.svelte'
   import { bins } from '../lib/facets.svelte'
 
@@ -145,6 +146,7 @@
         <button class="primary big" disabled={!tracks.length} onclick={() => tracks[0] && play(tracks[0] as unknown as Playing, { list })}><Play size={18} /> Play</button>
         <a class="button big" href={inLibrary}><Library size={16} /> Open in the library</a>
         {#if onedit}<button class="ghost big" onclick={onedit}><Pencil size={15} /> Edit</button>{/if}
+        {#key id}<SomethingOff big genres={[{ id, name: detail.name }]} {onedit} />{/key}
       </div>
     </div>
   </header>
@@ -174,7 +176,7 @@
         {/if}
       </div>
       {#if tracks.length}
-        <SongRows songs={tracks} label="Songs" note={(t) => t.genre_names ?? ''} />
+        <SongRows songs={tracks} label="Songs" note={(t) => (t.genre_names ?? '').split(', ').filter((n) => n !== detail?.name).join(', ')} />
         {#if total > tracks.length}<button class="more" onclick={more}>Show more ({(total - tracks.length).toLocaleString()} left)</button>{/if}
       {:else}
         <p class="muted">No songs {only ? 'directly in this genre' : 'here'} yet. Accept suggestions on <a href={href('review', { kind: 'genre' })}>Your ear</a>.</p>

@@ -2,10 +2,10 @@
 import type { Playing } from './player.svelte'
 
 export type Song = Playing & { title: string; start_s: number }
-export type Kind = 'odd' | 'home' | 'check'
+export type Kind = 'odd' | 'home' | 'check' | 'split'
 export type Place = { kind: Kind; genre_id: number | null; name: string; songs: number; covers: number[] }
 export type Home = { id: number; name: string; song: Song }
-export type Round = { place: number; songs: Song[]; homes: Home[]; /** check: the two genres to tell apart */ pair?: { id: number; name: string }[] }
+export type Round = { place: number; songs: Song[]; homes: Home[]; /** check: the two genres to tell apart */ pair?: { id: number; name: string }[]; /** split: the pairs to choose from, then the two chosen */ pairs?: [Song, Song][]; ends?: [Song, Song] }
 export type Game = {
   id: number
   kind: Kind
@@ -14,6 +14,8 @@ export type Game = {
   total: number
   done: number
   settled: boolean
+  /** about one song that is in the wrong place */
+  single: boolean
   round: Round | null
 }
 /** A genre a decision touched: how many songs it had and has, and which ones went and came. */
@@ -27,6 +29,14 @@ export type CheckReport = {
   answers: number
   sides: { id: number; name: string; heard: number; right: number }[]
   items: CheckItem[]
+}
+/** "Two things in here?": what was sorted, and what more would go there. */
+export type SplitReport = {
+  verdict: 'same' | 'few' | 'heard' | 'unheard'
+  right: number
+  answers: number
+  sides: { songs: Song[]; more: Song[] }[]
+  both: Song[]
 }
 export type Item = { song: Song; do: Do; genres: { id: number; name: string }[]; heard: boolean; like?: number; share?: number | null }
 

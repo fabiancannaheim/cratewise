@@ -290,7 +290,8 @@ export function whyGenre(s: { source: string; raw_name?: string | null }): strin
 
 /** Categorical slot for the i-th child of the current centre (fixed by entity order). */
 export function seriesColor(i: number): string {
-  return i < 8 ? `var(--series-${i + 1})` : "var(--series-other)";
+  // Below 0: right under the umbrella, in no family of its own.
+  return i >= 0 && i < 8 ? `var(--series-${i + 1})` : "var(--series-other)";
 }
 
 function above(id: number, byId: Map<number, GenreNode>, seen = new Set<number>()): number[] {

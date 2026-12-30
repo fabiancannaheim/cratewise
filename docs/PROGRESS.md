@@ -4,10 +4,10 @@ Update at the end of every work session.
 
 ## Now (2026-12-30)
 
-Branch `feat/your-ear` (on top of `feat/record-bags`, one pull request, #73): record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
+Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. Open: `feat/something-off` ("Something's off" D-138, Split lab "Two things in here?" D-139). Left of G6: Collect the vibe, Wander, the button on a selection in the map, the games' answers in the export. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
 
 1. **Can the attributes be trusted?** The page for it is built (D-136, `#/trust`). Open: a groove value of our own is tried against the user's answers under Teach -> Groovy (about 60 needed). Syncopation and sixteenths fit already once measured (52 songs).
-2. More online sources, only if they fill gaps measurably (songs without genre, only "Electronic").
+2. More online sources: looked at and left out (D-137); at most 63 of 810 songs could gain. Look again with the real library.
 3. The design critic has seen Bags, Song info, Setup guide and Your ear (eight points, all fixed), not yet the attributes page.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
