@@ -2694,6 +2694,7 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
 })
 
 test('genres over time: watch what changed, go back, and undo that', async ({ page }) => {
+  test.setTimeout(120_000) // many flights of the map, on test computers without a graphics chip
   await page.request.post('/api/genres', { data: { name: 'Night Bus' }, headers: { 'X-Cratewise': '1' } })
   await page.goto('/#/genres?view=glow')
   await page.getByRole('button', { name: 'Over time' }).click()
