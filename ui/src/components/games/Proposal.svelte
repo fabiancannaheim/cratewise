@@ -20,6 +20,7 @@
   let rows = $state<Row[] | null>(null)
   let error = $state<string | null>(null)
   let busy = $state(false)
+  let ready = $state(false)
   const odd = $derived(game.kind === 'odd')
 
   async function load() {
@@ -37,7 +38,12 @@
       error = errorText(e)
     }
   }
-  onMount(load)
+  // About a single song the answer is the decision. Only "none of these" still has something to choose.
+  onMount(async () => {
+    await load()
+    if (game.single && rows?.length && rows.every((r) => r.to.length)) await settle(rows)
+    ready = true
+  })
 
   const groups = $derived.by(() => {
     const all = rows ?? []
@@ -93,7 +99,7 @@
 
 {#if error}
   <Loading {error} onretry={load} />
-{:else if !rows}
+{:else if !rows || (game.single && !ready)}
   <Loading rows={5} />
 {:else if !rows.length}
   <section class="none">

@@ -1981,7 +1981,7 @@ Context: the user asked for more sources like Discogs and AcoustID, "but only in
 
 ## D-138: "Something's off" (2026-12-30)
 Context: step G6. The brief wants one button that leads from a feeling to the right game.
-- **On a song** (its panel): straight to one question, "Where does it live?", only about this song. With several genres it first asks which one isn't right. The answer moves the song; the wrong genre goes for good (undo brings it back), except when the new one is a finer kind of it. "None of these" takes only the wrong one away.
+- **On a song** (its panel): straight to one question, "Where does it live?", only about this song. With several genres it first asks which one isn't right. The answer moves the song at once (with undo); the wrong genre goes for good (undo brings it back), except when the new one is a finer kind of it. "None of these" takes only the wrong one away.
 - **On a genre** (its page): "Some songs don't belong here" (Odd one out), "It sounds the same as another genre" (Can you tell them apart), "Its songs belong somewhere finer" (Where does it live), "Its name or its place is wrong" (edit). Only games that can start are offered.
 - Usually only genres found around the song are offered. For 17 % of the songs there were fewer than two (around hip-hop there is only hip-hop), so the next closest genres follow: now four for each of 200 songs tried.
 - A song that isn't analyzed, or belongs to the yardstick, can't be asked about by ear; the message says to choose by hand.
