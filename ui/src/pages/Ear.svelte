@@ -277,6 +277,8 @@
           {/each}
         </div>{/if}
       </section>
+    {:else if !result && asked.answers >= asked.enough}
+      <p class="how" role="status">Looking at what your answers say…</p>
     {:else}
       <p class="how">
         Go by feel, not by what the song is called. After {asked.enough} answers you see whether Cratewise can learn it from you{#if !about.own}, and how often its guess today agrees with you{/if}.
