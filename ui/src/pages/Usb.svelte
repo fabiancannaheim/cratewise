@@ -119,6 +119,7 @@
     ['Copied', r.copied],
     ['Already there', r.already_there],
     ['Removed', r.removed],
+    ['Beat grids set by you', r.grids_hand ?? 0],
     ['Beat grids from Rekordbox', r.grids_rekordbox],
     ['Beat grids by Cratewise', r.grids_own],
   ]

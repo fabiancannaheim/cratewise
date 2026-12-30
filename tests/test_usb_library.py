@@ -302,10 +302,10 @@ def test_long_songs_have_beats_up_to_the_end(
     song = write(tmp_path / "long.wav", beat())
     row = {"path": str(song), "bpm": 125.0, "tag_bpm": None, "duration_s": 40.0}
     monkeypatch.setattr(library, "MAX_DECODE_SECONDS", 20)
-    a = library._make_analyser(rekordbox.Library())(row)()  # type: ignore[arg-type]
+    a = library._make_analyser(rekordbox.Library())(row, None)()  # type: ignore[arg-type]
     assert len(a.samples) / a.rate == pytest.approx(40, abs=0.1)
     assert a.grid == "own" and 39.4 < a.beats[-1].time_s <= 40
     monkeypatch.setattr(library, "WHOLE_SECONDS", 30)  # even longer: only the grid goes on
-    b = library._make_analyser(rekordbox.Library())(row)()  # type: ignore[arg-type]
+    b = library._make_analyser(rekordbox.Library())(row, None)()  # type: ignore[arg-type]
     assert len(b.samples) / b.rate == pytest.approx(30, abs=0.1)
     assert [x.time_s for x in b.beats] == [x.time_s for x in a.beats]

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from multiprocessing import connection, get_context, parent_process
 from typing import Any, Protocol
 
-from cratewise.core import genres, values
+from cratewise.core import genres, grids, values
 from cratewise.core.plugins import (
     AnalysisContext,
     Analyzer,
@@ -174,9 +174,12 @@ def plan(
                 r["version"], r["status"], r["file_mtime_ns"]
             )
 
+    by_hand = grids.of_all(conn)
     work: list[_Work] = []
     for row in rows:
         fields = dict(row)
+        if row["id"] in by_hand:
+            fields["beat_grid"] = by_hand[row["id"]]
         track = TrackInfo(
             id=row["id"],
             path=row["path"],
@@ -279,6 +282,15 @@ class _ResultWriter:
                     genre_input.append(item.track.id)
             # New tags -> recompute the shown values (user values stay on top, D-035).
             values.refresh_shown(self.conn, tagged)
+            # A tempo set by hand stays (M39).
+            grids.keep_bpm(
+                self.conn,
+                [
+                    item.track.id
+                    for item, outcomes in self.pending
+                    if any(o.status == "ok" and "bpm" in o.analyzer.columns for o in outcomes)
+                ],
+            )
             # New genre tags or BPM -> the track's own genres (M15).
             genres.recompute(self.conn, genre_input)
         self.pending = []

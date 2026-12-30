@@ -85,7 +85,7 @@ export function finishIfDone(): void {
       const n = r.done ?? 0
       quarantine.stage = 'closed'
       quarantine.plan = null
-      toast(`Moved ${count(n)} file${n === 1 ? '' : 's'} (${bytes(r.bytes ?? 0)}) to quarantine.${r.cues_left ? ` The cues of ${count(r.cues_left)} song${r.cues_left === 1 ? '' : 's'} could not move to the kept file: the two don’t line up.` : ''}`, {
+      toast(`Moved ${count(n)} file${n === 1 ? '' : 's'} (${bytes(r.bytes ?? 0)}) to quarantine.${r.cues_left ? ` The cues or beat grid of ${count(r.cues_left)} song${r.cues_left === 1 ? '' : 's'} could not move to the kept file: the two don’t line up.` : ''}`, {
         action: { label: 'Undo', run: () => void undoBatch(batch) },
         timeout: 12000,
       })
