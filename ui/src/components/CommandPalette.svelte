@@ -57,6 +57,7 @@
     { id: 'p-ear', group: 'Go to', label: 'Teach: compare two songs', icon: Ear, words: 'train learn teach label guess peak warm-up machine learning experiment', run: go('ear') },
     { id: 'p-anatomy', group: 'Go to', label: 'Anatomy of your library', icon: ChartNetwork, words: 'attributes ring fingerprint profile correlation together picture', run: go('anatomy') },
     { id: 'p-judge', group: 'Go to', label: 'Your ear: everything that needs your answer', icon: Ear, words: 'review games teach test judge decide questions', run: go('judge') },
+    { id: 'p-trust', group: 'Go to', label: 'How good are the attributes?', icon: Ear, words: 'trust quality dark groove accuracy model measured', run: go('trust') },
     { id: 'p-info', group: 'Go to', label: 'Song info: Discogs, MusicBrainz, sound models', icon: Tags, words: 'online internet lookup fill missing pull data genre label year enrich', run: go('info') },
     { id: 'p-setup', group: 'Go to', label: 'Setup guide', icon: ListChecks, words: 'wizard start first steps begin help', run: go('setup') },
     { id: 'p-bags', group: 'Go to', label: 'Pack your music into bags', icon: Package, words: 'genres tree start top level main vision organise', run: go('bags') },

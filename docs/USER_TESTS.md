@@ -189,3 +189,4 @@ is built and tested. Tick them off or just tell Claude what happened.
 73. **Groove for all songs.** Song info → "Groove, bass and structure" → Measure (about 5 seconds per song, best overnight). Then Overview → Groove: do Slow House and Afro House lie where you hear them?
 74. **Your ear.** The new item in the menu: is it clear at once what Answer, Shape, Teach and Test are for? Is the suggestion on top one you'd follow?
 75. **Slow songs.** After "Analyze" once: Library, sort by BPM, fastest first. Is anything still shown at double tempo? Is anything now at half tempo that you play fast?
+76. **How good are the attributes?** Song info → "Look and listen": open "Dark", "Melodic" and "Syncopation" and hear both ends. Which attributes are clearly wrong for you?

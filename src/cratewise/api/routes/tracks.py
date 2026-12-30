@@ -246,6 +246,25 @@ def tracks_dimensions(conn: Conn) -> list[dict[str, Any]]:
     return dimensions.known(conn)
 
 
+@router.get("/tracks/attributes")
+def tracks_attributes(conn: Conn) -> dict[str, Any]:
+    """How far each attribute can be trusted."""
+    from cratewise.core import attribute_trust  # NumPy: not needed to start the program
+
+    return attribute_trust.report(conn)
+
+
+@router.get("/tracks/attributes/{key}")
+def tracks_attribute_ends(key: str, conn: Conn) -> dict[str, Any]:
+    """Songs from both ends of one attribute."""
+    from cratewise.core import attribute_trust
+
+    try:
+        return attribute_trust.ends(conn, key)
+    except QueryError as e:
+        raise HTTPException(404, str(e)) from e
+
+
 @router.get("/tracks/anatomy")
 def tracks_anatomy(conn: Conn, query: Filters) -> dict[str, Any]:
     """Which attributes go together, and where the matching songs stand in each."""

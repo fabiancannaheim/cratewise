@@ -1965,3 +1965,9 @@ Context: comparing songs and the yardstick lay under Review, the genre games und
 - **Pages show things, one place asks.** `#/judge`, sorted by why one answers: Answer (questions about songs, "Did your view change?"), Shape (genre games, bags), Teach (compare two songs), Test (yardstick). On top the one thing that helps most now: bags, then the songs in only a wide genre, then waiting questions, then "Groovy".
 - Only Answer has a number in the menu: the rest is never owed.
 - Clean up stays apart: those decisions move files. Genres keeps its buttons, they open the same games.
+
+## D-136: Every attribute says how good it is (2026-12-30)
+Context: the user wants the attributes to capture what they expect from them.
+- `#/trust` shows for each: origin (measured, guessed by a model, tags, learned), coverage, songs from both ends, agreement with the user's comparisons, and whether another attribute puts the songs in nearly the same order (from 0.75 on).
+- **No grade without answers.** Agreement appears from 30 clear answers on, with the reminder that chance gets half. What was learned from the answers is not checked with the same answers.
+- Seen on the test library: "Aggressive" agrees in 109 of 158 pairs (69 %). "Dreamy" and "Emotional" are nearly the same (0.81), so are "Loudness" and "Punch" reversed. Nothing was removed for that.
