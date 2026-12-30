@@ -2666,3 +2666,75 @@ test('genres over time: watch what changed, go back, and undo that', async ({ pa
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect.poll(names).toContain('Night Bus')
 })
+
+test('beat grid: two moments set the tempo, a second tempo, cues move along, undo', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.goto('/#/library')
+  await page.getByRole('row').nth(2).click()
+  await openCues(page)
+  const id = Number(new URL(page.url()).hash.match(/of=(\d+)/)![1])
+  type Beats = { sections: number[][]; beats: number[][]; grid: string; bpm: number; seconds: number }
+  const read = async (): Promise<Beats> => (await page.request.get(`/api/tracks/${id}/beats`)).json()
+  const head = { 'X-Cratewise': '1' }
+  const found = await read()
+  const put = (data: object) => page.request.put(`/api/tracks/${id}/grid`, { headers: head, data })
+  await put({ sections: [[100, 120, 1]], was: null })
+  // A cue on a beat of that grid.
+  await page.request.put(`/api/tracks/${id}/cues`, { headers: head, data: { cues: [{ kind: 'hot', slot: 0, time_ms: 2100, end_ms: null, beats: null, color: 'green', name: '' }] } })
+  await page.reload()
+  await page.getByRole('button', { name: 'Beat grid' }).click()
+  const editor = page.getByRole('region', { name: 'Beat grid' })
+  await expect(editor.getByText('Set by you')).toBeVisible()
+  const tempo = editor.getByRole('textbox', { name: 'Tempo in BPM' })
+  await expect(tempo).toHaveValue('120')
+
+  // The one a little later, with the mouse; then by keyboard back and forth.
+  await editor.getByRole('button', { name: '+10 ms', exact: true }).click()
+  await page.keyboard.press('.')
+  await page.keyboard.press(',')
+  await expect.poll(async () => (await read()).sections[0][0]).toBe(110)
+  await editor.getByRole('button', { name: 'Double' }).click()
+  await expect(tempo).toHaveValue('240')
+  await page.keyboard.press('z')
+  await expect(tempo).toHaveValue('120')
+  await tempo.fill('5')
+  await tempo.press('Enter')
+  await expect(page.getByText('The tempo has to be between 20 and 400 BPM.')).toBeVisible()
+  await expect(tempo).toHaveValue('120')
+
+  // Start and end: the tempo follows.
+  await editor.getByRole('button', { name: 'near the start' }).click()
+  await page.keyboard.press('o')
+  await editor.getByRole('button', { name: /A beat is here too/ }).click()
+  await expect(page.getByText(/Go further away first/)).toBeVisible()
+  await editor.getByRole('button', { name: 'near the end' }).click()
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight')
+  await page.keyboard.press('f')
+  await expect.poll(async () => Number(await tempo.inputValue())).toBeLessThan(120)
+  await expect.poll(async () => Number(await tempo.inputValue())).toBeGreaterThan(117)
+
+  // A second tempo from the middle on, and away again.
+  await page.getByRole('slider').first().press('Home')
+  for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowRight')
+  await editor.getByRole('button', { name: /New tempo from here/ }).click()
+  await expect(editor.getByText('Tempo 2 of 2')).toBeVisible()
+  await tempo.fill('90,5')
+  await tempo.press('Enter')
+  await expect.poll(async () => (await read()).sections.map((s) => s[1])[1]).toBe(90.5)
+  const now = await read()
+  expect(now.grid).toBe('hand')
+  await editor.getByRole('button', { name: /Remove the change/ }).click()
+  await expect(editor.getByText(/Tempo \d of 2/)).toBeHidden()
+
+  await editor.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Move it to the new ones' }).click()
+  const cue = async () => (await (await page.request.get(`/api/tracks/${id}/cues`)).json()).cues[0].time_ms as number
+  await expect.poll(async () => { const c = await cue(); return (await read()).beats.some((b) => b[0] === c) }).toBe(true)
+  expect(await cue()).not.toBe(2100)
+
+  // Back to what Cratewise found.
+  await page.keyboard.press('g')
+  await editor.getByRole('button', { name: 'Back to the found grid' }).click()
+  await expect(editor.getByText('Found by Cratewise')).toBeVisible({ timeout: 60_000 })
+  expect((await read()).beats).toEqual(found.beats)
+})

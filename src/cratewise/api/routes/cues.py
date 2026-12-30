@@ -150,6 +150,7 @@ def grid_put(track_id: int, body: Grid, conn: Conn) -> dict[str, Any]:
     return {
         "sections": grids.as_lists(saved) if saved else None,
         "bpm": float(_track(conn, track_id)["bpm"]),
+        "again": grids.to_measure(conn, track_id),
     }
 
 

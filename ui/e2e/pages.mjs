@@ -93,6 +93,7 @@ export const PAGES = {
   reviewdetail: { hash: 'review?kind=detail' },
   album: { hash: 'library', ready: (page) => openAlbum(page) },
   cues: { hash: 'library', ready: (page) => openCues(page) },
+  beatgrid: { hash: 'library', ready: async (page) => { await openCues(page); await page.getByRole('button', { name: 'Beat grid' }).click(); await page.getByRole('region', { name: 'Beat grid' }).waitFor() } },
   earstart: { hash: 'ear' },
   yardstart: { hash: 'yardstick' },
   games: { hash: 'games', ready: (page) => page.getByRole('heading', { name: 'Odd one out' }).waitFor() },

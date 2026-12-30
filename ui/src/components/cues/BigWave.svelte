@@ -4,7 +4,7 @@
   import { onMount } from 'svelte'
   import { LETTERS, type Beats, type Cue } from '../../lib/cues.svelte'
 
-  let { data, cues, chosen, position, getPosition, running, seconds = $bindable(), onseek, height = 220 }: {
+  let { data, cues, chosen, position, getPosition, running, seconds = $bindable(), onseek, onshift, height = 220 }: {
     data: Beats
     cues: Cue[]
     chosen: Cue | null
@@ -14,6 +14,8 @@
     /** How many seconds fit. */
     seconds: number
     onseek: (s: number) => void
+    /** The beat grid is being corrected: its lines are in front, and Shift and dragging moves it, by so many ms. */
+    onshift?: (ms: number) => void
     height?: number
   } = $props()
 
@@ -22,6 +24,7 @@
   let box: HTMLDivElement
   let width = $state(0)
   let from: { x: number; at: number } | null = null
+  let shifting: { x: number; ms: number } | null = $state.raw(null)
 
   function draw(at: number) {
     if (!canvas || !width) return
@@ -56,7 +59,8 @@
       ctx.globalAlpha = 1
     }
 
-    // Beats as thin lines, the first of a bar stronger.
+    // Beats as thin lines, the first of a bar stronger. While they are corrected they stand in front of the wave.
+    const beats = () => {
     const every = (60 / (data.bpm || 120)) / perPx < 7 * dpr ? 4 : 1
     ctx.font = `600 ${12 * dpr}px ${style.fontFamily}`
     ctx.textBaseline = 'middle'
@@ -65,9 +69,21 @@
       if (px < 0) continue
       if (px > W) break
       if (every > 1 && n !== 1) continue
-      ctx.fillStyle = v(n === 1 ? '--muted' : '--border-strong')
+      ctx.fillStyle = v(n === 1 ? (onshift ? '--text' : '--muted') : onshift ? '--muted' : '--border-strong')
       ctx.fillRect(Math.round(px), top, n === 1 ? Math.max(1, dpr) : 1, H - top)
+      if (onshift && n === 1) ctx.fillText('1', px + 4 * dpr, top + 8 * dpr)
     }
+    // Where another tempo starts.
+    if (onshift && data.sections.length > 1)
+      for (const [i, [ms, bpm]] of data.sections.entries()) {
+        const px = i ? x(ms / 1000) : 0
+        if (!i || px < -120 * dpr || px > W) continue
+        ctx.fillStyle = v('--accent')
+        ctx.fillRect(px - dpr, top, 2 * dpr, H - top)
+        ctx.fillText(`${Math.round(bpm * 100) / 100} BPM`, px + 6 * dpr, H - 10 * dpr)
+      }
+    }
+    if (!onshift) beats()
 
     const layers: [Uint8Array, string, number][] = [
       [w.peak, v('--surface-4'), 1],
@@ -87,6 +103,8 @@
         ctx.fillRect(px, mid - h, 1, 2 * h)
       }
     }
+
+    if (onshift) beats()
 
     // Cues: a line and a flag with the letter.
     for (const c of cues) {
@@ -110,7 +128,7 @@
   }
 
   $effect(() => {
-    void [data, cues, chosen, width, height, seconds]
+    void [data, cues, chosen, width, height, seconds, onshift]
     const at = position
     if (!running) {
       draw(at)
@@ -146,11 +164,17 @@
 
   function down(e: PointerEvent) {
     if (e.button !== 0) return
-    from = { x: e.clientX, at: getPosition() }
+    if (onshift && e.shiftKey) shifting = { x: e.clientX, ms: 0 }
+    else from = { x: e.clientX, at: getPosition() }
     box.setPointerCapture(e.pointerId)
   }
   function move(e: PointerEvent) {
     if (from) onseek(from.at - ((e.clientX - from.x) / width) * seconds)
+    else if (shifting && onshift) {
+      const ms = Math.round(((e.clientX - shifting.x) / width) * seconds * 1000)
+      if (ms !== shifting.ms) onshift(ms - shifting.ms)
+      shifting = { ...shifting, ms }
+    }
   }
 </script>
 
@@ -162,8 +186,8 @@
   aria-label="The song around the line in the middle, with beats and cues"
   onpointerdown={down}
   onpointermove={move}
-  onpointerup={() => (from = null)}
-  onpointercancel={() => (from = null)}
+  onpointerup={() => (from = shifting = null)}
+  onpointercancel={() => (from = shifting = null)}
   title="Drag to move, wheel to zoom"
 >
   <canvas bind:this={canvas} style:height="{height}px"></canvas>

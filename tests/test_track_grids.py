@@ -217,7 +217,7 @@ def test_api(paths: AppPaths, conn: sqlite3.Connection, tmp_path: Path) -> None:
         assert ms(first["sections"], first["seconds"]) == [tuple(b) for b in first["beats"]]
         r = web.put(f"{url}/grid", json={"sections": THREE, "was": None})
         kept = [[0, 120, 4], *THREE[1:]]  # the same beats, counted from the start of the song
-        assert r.status_code == 200 and r.json() == {"sections": kept, "bpm": 120}
+        assert r.status_code == 200 and r.json() == {"sections": kept, "bpm": 120, "again": False}
         now = web.get(f"{url}/beats").json()
         assert now["grid"] == "hand" and now["sure"] and now["sections"] == kept
         assert [tuple(b) for b in now["beats"]] == ms(THREE, now["seconds"])
@@ -226,5 +226,5 @@ def test_api(paths: AppPaths, conn: sqlite3.Connection, tmp_path: Path) -> None:
         assert bad.status_code == 400 and "tempo" in bad.json()["detail"]
         assert web.put("/api/tracks/999/grid", json={"sections": None}).status_code == 404
         r = web.put(f"{url}/grid", json={"sections": None, "was": THREE})
-        assert r.json() == {"sections": None, "bpm": 125}
+        assert r.json() == {"sections": None, "bpm": 125, "again": False}
         assert web.get(f"{url}/beats").json()["beats"] == first["beats"]

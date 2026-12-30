@@ -214,6 +214,12 @@ def save(
     return new
 
 
+def to_measure(conn: sqlite3.Connection, track_id: int) -> bool:
+    """Something was measured with an earlier grid and isn't up to date."""
+    sql = "SELECT 1 FROM analysis_runs WHERE track_id = ? AND version = 0 LIMIT 1"
+    return conn.execute(sql, (track_id,)).fetchone() is not None
+
+
 def keep_bpm(conn: sqlite3.Connection, track_ids: Sequence[int]) -> None:
     """After an analysis wrote its own tempo: remember it, and show the one set by hand."""
     for tid in track_ids:
