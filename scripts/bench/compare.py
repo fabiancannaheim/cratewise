@@ -19,13 +19,14 @@ from __future__ import annotations
 import argparse
 import sqlite3
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from cratewise.core import ear, genres, sound_map, yardstick
+from cratewise.core import ear, genre_learner, genres, sound_map, yardstick
 from cratewise.db import connect
 
 Floats = NDArray[np.floating[Any]]
@@ -119,34 +120,6 @@ def _neighbours(
     np.add.at(votes, (np.arange(len(test))[:, None], labels[near]), 1)
     share = np.bincount(labels, minlength=classes)
     return np.asarray((votes / np.sqrt(share + 1)).argmax(1), np.int64)
-
-
-def hints(conn: sqlite3.Connection, ids: NDArray[np.int64]) -> dict[str, Floats]:
-    """What is known beside the sound, one row per song: tempo, artist, the words of the file
-    and of Discogs. Each block has length 0.7 at most (the sound has 1); set once, not tuned."""
-    tempo = np.zeros((len(ids), 1), np.float32)
-    said: dict[str, list[set[str]]] = {"artist": [], "words": []}
-    for i, t in enumerate(ids.tolist()):
-        row = conn.execute("SELECT artist, bpm FROM tracks WHERE id = ?", (t,)).fetchone()
-        tempo[i] = row[1] or 0
-        said["artist"].append({row[0].casefold()} if row[0] else set())
-        words = conn.execute(
-            "SELECT source, raw_name FROM track_genres WHERE track_id = ?"
-            " AND source IN ('tag', 'discogs') AND raw_name IS NOT NULL",
-            (t,),
-        )
-        said["words"].append({f"{s}:{w.casefold()}" for s, w in words})
-    centres = np.arange(60, 200, 6, dtype=np.float32)
-    x = np.exp(-(((tempo - centres) / 6) ** 2) / 2) * (tempo > 0)
-    out = {"tempo": x}
-    for name, sets in said.items():
-        number = {w: n for n, w in enumerate(sorted(set().union(*sets)))}
-        x = np.zeros((len(ids), len(number)), np.float32)
-        for i, ws in enumerate(sets):
-            x[i, [number[w] for w in ws]] = 1
-        out[name] = x
-    return {n: 0.7 * x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
-            for n, x in out.items()}  # fmt: skip
 
 
 METHODS = {"rule": _balanced, "neighbours": _neighbours}
@@ -257,14 +230,20 @@ def main() -> None:
     good = np.array([[g in (r[1], r[2]) for g in own] for r in mine])
     rows = {}
 
-    def learned(name: str, x: Floats) -> None:
+    known = genre_learner.facts(conn)
+    mine_ids = [r[0] for r in mine]
+    said_of = np.eye(len(own))[main_genre]
+
+    def learned(name: str, x: Floats, hints: Sequence[str] = ()) -> None:
+        """What the app itself would learn (core/genre_learner.py)."""
+        about = genre_learner.about(known, mine_ids, x[here])
         right = np.zeros(len(mine))
         for seed in range(5):
             part = np.random.default_rng(seed).permutation(len(mine)) % FOLDS
             for p in range(FOLDS):
-                out = part == p
-                got = _balanced(x[here[~out]], main_genre[~out], len(own), x[here[out]])
-                right[out] += good[out, got] / 5
+                learn, test = np.flatnonzero(part != p), np.flatnonzero(part == p)
+                taught = genre_learner.learn(about.take(learn), said_of[learn], hints)
+                right[test] += good[test, taught.scores(about.take(test)).argmax(1)] / 5
         rows[name] = right
 
     for name, x in spc.items():
@@ -273,17 +252,14 @@ def main() -> None:
             [float(names[g] in (r[1], r[2])) for g, r in zip(got, mine, strict=True)]
         )
         learned(name, x)
-    beside = hints(conn, ids)
-    everything = np.hstack(list(beside.values()))
-    for name, block in {**beside, "all hints": everything}.items():
-        learned(f"only {name}", block)
-        learned(f"{TODAY} + {name}", np.hstack([spc[TODAY], block]))
-    for name, x in spc.items():
+        learned(f"{name} + hints", x, genre_learner.HINTS)
         if name != TODAY:
             both = np.hstack([spc[TODAY], x])
             learned(f"{TODAY} + {name}", both)
-            learned(f"{name} + all hints", np.hstack([x, everything]))
-            learned(f"{TODAY} + {name} + all hints", np.hstack([both, everything]))
+            learned(f"{TODAY} + {name} + hints", both, genre_learner.HINTS)
+    for hint in genre_learner.HINTS:
+        learned(f"{TODAY} + {hint}", spc[TODAY], (hint,))
+    learned("only hints", np.zeros_like(spc[TODAY]), genre_learner.HINTS)
     report(rows, f"OWN ANSWERS as teacher, {len(own)} genres")
 
 

@@ -3,8 +3,10 @@
 A track that is only "Electronic", or has no genre, is compared with tracks whose genre is
 known: another copy of the song, its album, the artist, the label, and the tracks that sound
 most like it. The first of these with a clear majority becomes a question on Review, never an
-answer. Measured on 466 known tracks of the test copy: exactly right for 96 % (album), 64 %
-(label), 53 % (artist) and 66 % (sound), and in the right family for 95 % or more.
+answer. Once the user has confirmed some songs, what those teach (`genre_learner.py`)
+goes before artist, label and sound. Measured on 466 known tracks of the test copy: exactly
+right for 96 % (album), 64 % (label), 53 % (artist) and 66 % (sound), and in the right family
+for 95 % or more.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from cratewise.core import genres, sound_map, yardstick
+from cratewise.core import genre_learner, genres, sound_map, yardstick
 from cratewise.core.genres import LIBRARY, normalize
 from cratewise.core.values import is_junk
 from cratewise.db import transaction, utc_now
@@ -160,6 +162,15 @@ def suggest(conn: sqlite3.Connection, checkpoint: Callable[[], None] | None = No
             if g is not None and fits(t, g):
                 found[t.id] = (g, why, sure)
                 break
+    # What the user's own answers teach comes after the copy and the album (D-123).
+    by_id = {t.id: t for t in ask}
+    open_ = [t.id for t in ask if t.id not in found or found[t.id][1] not in ("copy", "album")]
+    taught = genre_learner.guess(
+        conn, open_, unseen, lambda g: genres.too_general(tree, [g]), checkpoint
+    )
+    for tid, g in taught.items():
+        if fits(by_id[tid], g):
+            found[tid] = (g, "answers", genre_learner.SURE)
     left = [t for t in ask if t.id not in found]
     for tid, g in _by_sound(conn, left, known, fits, checkpoint).items():
         found[tid] = (g, "sound", SOUND_SURE)
