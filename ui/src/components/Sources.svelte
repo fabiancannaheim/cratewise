@@ -55,7 +55,7 @@
 {#snippet listenDo()}{#if left > 0}<button class="primary" onclick={() => startJob('analyze')}>Listen to {plural(left, 'song')}</button>{/if}{/snippet}
 {#snippet measuredDo()}{#if s.measured && unmeasured > 0}<button class={{ primary: left <= 0 }} onclick={() => startJob('analyze', { parts: true })}>Measure {plural(unmeasured, 'song')}</button>{/if}{/snippet}
 {#snippet soundDo()}
-  {#if s.sound && !s.sound.installed}<button onclick={() => (open = 'sound')}>Set up</button>
+  {#if s.sound && !s.sound.installed}<button onclick={() => (open = 'sound')}>{s.sound.tracks_heard ? 'Get the models again' : 'Set up'}</button>
   {:else if s.sound && s.sound.tracks > s.sound.tracks_heard}<button onclick={() => startJob('analyze')}>Listen to {plural(s.sound.tracks - s.sound.tracks_heard, 'song')}</button>{/if}
 {/snippet}
 {#snippet soundMore()}<SoundModels />{/snippet}
@@ -83,11 +83,11 @@
     {#if show === 'listen'}
       {@render row(AudioWaveform, 'Tempo, key and quality', 'BPM, key, energy, loudness, waveform, and whether a file sounds as good as it claims.', s.bags.listened, songs, ['analyze', 'scan'], `${s.bags.listened.toLocaleString()} of ${plural(songs, 'song')}`, listenDo, 'listen', null)}
       {#if s.measured}{@render row(Drum, 'Groove, bass and structure', 'Swing, percussion, syncopation, bass line, kick, and where breaks and drops are.', s.measured.done, s.measured.songs, ['analyze'], `${s.measured.done.toLocaleString()} of ${plural(s.measured.songs, 'song')}${unmeasured > 0 ? '. The others have no values yet. It takes about 5 seconds per song' : ''}`, measuredDo, 'measured', null)}{/if}
-      {@render row(AudioLines, 'How it sounds', 'Moods, voice, songs that sound alike, and better genre suggestions.', s.sound.tracks_heard, s.sound.tracks, ['sound_models'], s.sound.installed || s.sound.tracks_heard ? `${s.sound.tracks_heard.toLocaleString()} of ${plural(s.sound.tracks, 'song')}${s.sound.installed ? '' : '. For new songs the models are needed again'}` : `Needs a free download of ${bytes(s.sound.size_bytes)}`, soundDo, 'sound', soundMore)}
+      {@render row(AudioLines, 'How it sounds', 'Moods, voice, songs that sound alike, and better genre suggestions.', s.sound.tracks_heard, s.sound.tracks, ['sound_models'], s.sound.installed || s.sound.tracks_heard ? `${s.sound.tracks_heard.toLocaleString()} of ${plural(s.sound.tracks, 'song')}${s.sound.installed ? '' : '. New songs need the models, which aren’t on this computer'}` : `Needs a free download of ${bytes(s.sound.size_bytes)}`, soundDo, 'sound', soundMore)}
     {:else}
       {@render row(Disc3, 'Discogs', 'Genre, label, catalogue number and year. The best source for genres of electronic music.', s.discogs.dump ? s.discogs.found : 0, s.discogs.tracks, ['discogs'], s.discogs.dump ? `${s.discogs.found.toLocaleString()} of ${plural(s.discogs.tracks, 'song')} found, data of ${month}` : 'No account needed. About 11 GB to download, half an hour or more', discogsDo, 'discogs', discogsMore)}
-      {@render row(Globe, bySound() ? 'MusicBrainz and AcoustID' : 'MusicBrainz', 'Artist, title, mix, label, year and missing covers.', found, songs, ['identify'], lookupNeeds() === 'switch' ? 'Off. It asks musicbrainz.org about your songs, without an account' : lookupNeeds() === 'keys' ? 'AcoustID needs its two free keys' : `${found.toLocaleString()} of ${plural(songs, 'song')} recognised${fresh ? `, ${fresh.toLocaleString()} not tried yet` : ''}`, lookupDo, 'lookup', lookupMore)}
-      {#if !keys}{@render row(Sparkles, 'AI web search', 'Label, catalogue number and year for the few songs no database knows. You pick the songs in the library.', 0, 0, ['ai_facts'], 'About 2 cents per song, from your own Anthropic account', aiDo, 'ai', null)}{/if}
+      {@render row(Globe, bySound() ? 'MusicBrainz and AcoustID' : 'MusicBrainz', 'Artist, title, mix, label, year and missing covers.', lookupNeeds() === 'switch' ? 0 : found, songs, ['identify'], lookupNeeds() === 'switch' ? `Off. It asks musicbrainz.org about your songs, without an account${found ? `. ${plural(found, 'song')} found earlier` : ''}` : lookupNeeds() === 'keys' ? 'AcoustID needs its two free keys' : `${found.toLocaleString()} of ${plural(songs, 'song')} recognised${fresh ? `, ${fresh.toLocaleString()} not tried yet` : ''}`, lookupDo, 'lookup', lookupMore)}
+      {#if !keys}{@render row(Sparkles, 'AI web search', 'Label, catalogue number and year for the few songs no database knows. You pick the songs in the library.', 0, 0, ['ai_facts'], 'About 2 cents per song, paid through your own AI account', aiDo, 'ai', null)}{/if}
     {/if}
   </ul>
 {/if}

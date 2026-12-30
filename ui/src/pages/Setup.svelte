@@ -58,6 +58,8 @@
     navigate(page)
   }
   const working = $derived(['scan', 'analyze', 'discogs', 'identify'].some((k) => running(k)))
+  // Nothing left to do here: on. Otherwise the step itself is the main thing, and going on is skipping.
+  const onward = $derived(at !== 'end' && (stepDone(at) || !!running('analyze') || (at === 'lookup' && working)))
   const bars = Array.from({ length: 60 }, (_, n) => 6 + 60 * Math.abs(Math.sin(n * 0.9) * Math.sin(n / 19.1)))
 </script>
 
@@ -111,7 +113,7 @@
       {:else if at === 'playlists'}
         <h1 bind:this={heading} tabindex="-1">Your playlists</h1>
         <p class="lead">Do you collect songs on Spotify? Cratewise shows which of them you own and rebuilds the playlist from your files. If not, go on.</p>
-        <SpotifyConnect />
+        <SpotifyConnect guided />
         {#if s.spotify?.connected}<p><a class="button" href={href('playlists', { import: '1' })}>Choose playlists</a></p>{/if}
       {:else if at === 'genres'}
         <h1 bind:this={heading} tabindex="-1">Your genres</h1>
@@ -138,7 +140,7 @@
         <div class="foot">
           <button onclick={() => go(i - 1)}><ArrowLeft size={16} /> Back</button>
           {#if at === 'end'}<button class="primary" onclick={() => leave()}>Go to the Overview</button>
-          {:else}<button class={{ primary: at !== 'genres' }} onclick={() => go(i + 1)}>{stepDone(at) || running('analyze') || (at === 'lookup' && working) ? 'Next' : 'Skip for now'} <ArrowRight size={16} /></button>{/if}
+          {:else}<button class={onward ? { primary: at !== 'genres' } : 'ghost'} onclick={() => go(i + 1)}>{onward ? 'Next' : 'Skip for now'} <ArrowRight size={16} /></button>{/if}
         </div>
       {/if}
     </section>

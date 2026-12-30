@@ -68,6 +68,8 @@
     plan = before.at(-1)!
     before = before.slice(0, -1)
   }
+  /** As the bag is called on this page. */
+  const shownAs = (k: number) => (view?.bags.find((b) => b.key === k)?.split.length ? `Other ${nameOf(k)}` : nameOf(k))
   const nameOf = (k: number) => plan!.genres.get(k)?.name ?? ''
   /** What most people would say, if this place is another one. */
   function others(g: Genre): string | null {
@@ -268,7 +270,7 @@
             <button class="icon ghost more" aria-label="Change the bag {b.name}" title="Change this bag" onclick={(e) => forBag(e, b)}><Ellipsis size={18} /></button>
           </div>
           {#if b.inside.length}
-            <div class="chips">{#each b.inside as g (g.key)}{@render chip(g)}{/each}</div>
+            <div class="chips">{#each b.inside as g (g.key)}{@render chip(g, b.key)}{/each}</div>
           {/if}
         </li>
       {/each}
@@ -337,8 +339,9 @@
   {/if}
 </div>
 
-{#snippet chip(g: Genre)}
-  <button class={['chip', { held: held?.key === g.key }]} aria-haspopup="menu" title="{g.name}: {plural(g.direct.length, 'song')}. Drag it, or click for more." onpointerdown={(e) => down(e, g.key, g.name)} onclick={(e) => forGenre(e, g)}>{g.name} {#if g.direct.length}<span class="num">{g.direct.length.toLocaleString()}</span>{:else}<Pencil size={13} />{/if}</button>
+{#snippet chip(g: Genre, here?: number)}
+  {@const also = plan && here !== undefined ? bagsOf(plan, g.key).filter((k) => k !== here).map(shownAs) : []}
+  <button class={['chip', { held: held?.key === g.key }]} aria-haspopup="menu" title="{g.name}: {plural(g.direct.length, 'song')}. Drag it, or click for more." onpointerdown={(e) => down(e, g.key, g.name)} onclick={(e) => forGenre(e, g)}>{g.name} {#if g.direct.length}<span class="num">{g.direct.length.toLocaleString()}</span>{:else}<Pencil size={13} />{/if}{#if also.length}<span class="also">also in {also.join(' and ')}</span>{/if}</button>
 {/snippet}
 {#snippet listen(songs: Song[])}
   <div class="row">{#each songs.slice(0, 4) as s (s.id)}<PlayCover trackId={s.has_artwork ? s.id : null} seed={s.artist} size={64} name={s.title} on={player.track?.id === s.id && player.playing} onclick={() => hear(songs, s)} />{/each}</div>
@@ -442,6 +445,7 @@
     cursor: grab;
     touch-action: none;
   }
+  .chip .also { color: var(--muted); font-size: var(--t-2); font-weight: 400; }
   .chip .num { color: var(--muted); font-size: var(--t-2); }
   .bags .new { padding: 0; cursor: default; box-shadow: none; background: none; border: 1px dashed var(--border-strong); }
   .new button {

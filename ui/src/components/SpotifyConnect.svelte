@@ -1,13 +1,14 @@
 <script lang="ts">
   // Spotify setup: Client ID, the redirect URI to register, connect / disconnect.
   // Used on the Playlists page and in Settings. docs/PLAN_V2.md.
+  import { ArrowRight } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import { onDestroy, onMount } from 'svelte'
   import { api, errorText, type SpotifyStatus } from '../lib/api'
   import { toast } from '../lib/toast.svelte'
   import { inDesktopApp } from '../lib/desktop'
 
-  let { onchange, onleft }: { onchange?: (s: SpotifyStatus) => void; onleft?: () => void } = $props()
+  let { onchange, onleft, guided = false }: { /** In the setup guide: one button first, then the steps, then the field. */ guided?: boolean; onchange?: (s: SpotifyStatus) => void; onleft?: () => void } = $props()
 
   let status = $state<SpotifyStatus | null>(null)
   let clientId = $state('')
@@ -111,6 +112,23 @@
       <button class="small" onclick={disconnect}>Disconnect</button>
     {:else}
       {#if status.needs_reconnect}<p class="tone-warn">The Client ID changed: connect again.</p>{/if}
+      {#if guided && !showSteps && !clientId}
+        <button class="primary big" onclick={() => (showSteps = true)}>Set up Spotify <ArrowRight size={18} /></button>
+        <p class="muted">Takes a few minutes, once. Spotify asks for a Premium account.</p>
+      {:else if guided}
+        {#if showSteps}{@render steps()}{/if}
+        {@render field()}
+      {:else}
+        {@render field()}
+        <button class="link small" onclick={() => (showSteps = !showSteps)}>{showSteps ? 'Hide the steps' : 'How do I get a Client ID?'}</button>
+        {#if showSteps}{@render steps()}{/if}
+      {/if}
+    {/if}
+    {#if error}<p class="error">{error}</p>{/if}
+  </div>
+{/if}
+
+{#snippet field()}
       <div class="row">
         <label for="spotify-client">Spotify Client ID</label>
         <input id="spotify-client" class="mono" bind:value={clientId} placeholder="32 letters and digits" spellcheck="false" />
@@ -119,10 +137,10 @@
         </button>
         {#if waiting}<button onclick={stopWaiting}>Cancel</button>{/if}
       </div>
-      <button class="link small" onclick={() => (showSteps = !showSteps)}
-        >{showSteps ? 'Hide the steps' : 'How do I get a Client ID?'}</button
-      >
-      {#if showSteps}
+{/snippet}
+
+{#snippet steps()}
+  {#if status}
         <ol class="small steps">
           <li>
             Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer"
@@ -140,17 +158,14 @@
             Under <strong>User Management</strong>, add your own name and the e-mail address of your Spotify
             account.
           </li>
-          <li>In the app's <strong>Settings</strong>, copy the <strong>Client ID</strong> and paste it above.</li>
+          <li>In the app's <strong>Settings</strong>, copy the <strong>Client ID</strong> and paste it {guided ? 'below' : 'above'}.</li>
         </ol>
         <p class="muted small">
           No password or secret is needed. If you ever start Cratewise on another port, add that redirect URI in
           the dashboard too.
         </p>
-      {/if}
-    {/if}
-    {#if error}<p class="error">{error}</p>{/if}
-  </div>
-{/if}
+  {/if}
+{/snippet}
 
 <style>
   .row {

@@ -54,6 +54,8 @@
   })
   onMount(() => () => (ui.deck = null))
 
+  const FIRST = 6 // the biggest genres; the others on request
+  let all_ = $state<Record<string, boolean>>({})
   const round = $derived(early ? null : (game?.round ?? null))
   const all = $derived(round ? [...round.songs, ...round.homes.map((h) => h.song)] : [])
   // The waveforms on this page are the player: no second one below.
@@ -197,7 +199,8 @@
             <h2>{p.title}</h2>
             <p class="muted">{p.text} About four minutes.</p>
             <div class="places">
-              {#each p.places as x (x.genre_id)}<button class="place" disabled={busy} onclick={() => start(x)}><b>{x.name}</b> <span class="muted num">{x.songs.toLocaleString()} songs</span></button>{/each}
+              {#each all_[p.kind] ? p.places : p.places.slice(0, FIRST) as x (x.genre_id)}<button class="place" disabled={busy} onclick={() => start(x)}><b>{x.name}</b> <span class="muted num">{x.songs.toLocaleString()} songs</span></button>{/each}
+              {#if p.places.length > FIRST}<button class="ghost" aria-expanded={!!all_[p.kind]} onclick={() => (all_[p.kind] = !all_[p.kind])}>{all_[p.kind] ? 'Fewer genres' : `${p.places.length - FIRST} more genres`}</button>{/if}
             </div>
           </section>
         {/each}

@@ -109,8 +109,7 @@
     </svg>
     Cratewise
   </a>
-  {#each PAGES as item (item.page)}{@render link(item)}{/each}
-  <span class="space"></span>
+  <div class="pages">{#each PAGES as item (item.page)}{@render link(item)}{/each}</div>
   {#if updates.info?.version}
     <button class="update" onclick={() => (updates.open = true)} title="Cratewise {updates.info.version} is available"><Download size={20} strokeWidth={1.7} /> Update</button>
   {/if}
@@ -132,8 +131,19 @@
     gap: var(--s-1);
     padding: var(--s-5) var(--s-4) var(--s-4);
     background: var(--surface);
+    overflow: hidden;
+  }
+  /* In a low window only the pages scroll: Settings and Find stay in reach. */
+  .pages {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    min-height: 0;
+    margin: 0 calc(-1 * var(--s-4)) var(--s-3);
+    padding: var(--s-1) var(--s-4);
     overflow: hidden auto;
-    scrollbar-width: none;
+    scrollbar-width: thin;
   }
   a,
   .update {
@@ -200,10 +210,6 @@
     stroke: var(--surface);
     stroke-width: 2;
     stroke-linecap: round;
-  }
-  .space {
-    flex: 1;
-    min-height: var(--s-6);
   }
   .ring circle {
     fill: none;

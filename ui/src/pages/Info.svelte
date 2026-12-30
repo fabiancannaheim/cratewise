@@ -9,7 +9,7 @@
 
 <div class="page">
   <PageHeader title="Song info" subtitle="Where the facts about your songs come from. What is found stays in Cratewise; your files aren’t changed.">
-    <a class="button" href={href('settings', { to: 'online' })}><Settings size={16} /> Keys and switches</a>
+    <a class="button" href={href('settings', { to: 'online' })}><Settings size={16} /> Accounts and settings</a>
   </PageHeader>
   <section>
     <h2>From the internet</h2>

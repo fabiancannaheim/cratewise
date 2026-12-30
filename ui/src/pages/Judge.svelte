@@ -90,10 +90,10 @@
       <div class="covers" aria-hidden="true">{#if covers.length === 4}{#each covers as c (c)}<Artwork trackId={c} size="fill" radius="var(--radius)" />{/each}{/if}</div>
     </section>
     <ul>
-      {@render part(ListChecks, 'Answer', 'Cratewise isn’t sure about certain songs and asks you.', counts.review ? `${plural(counts.review, 'question')} waiting` : 'Nothing waiting', href('review'), changed ? [{ label: `Did your view change? ${plural(changed, 'pair')} to look at`, to: href('views') }] : [])}
+      {@render part(ListChecks, 'Answer', 'Cratewise isn’t sure about certain songs and asks you.', counts.review ? `${plural(counts.review, 'question')} waiting` : 'Nothing waiting', href('review'), [...(changed ? [{ label: `${plural(changed, 'pair')}: did your view change?`, to: href('views') }] : []), { label: counts.review ? 'Start answering' : 'Look at the page', to: href('review') }])}
       {@render part(Shapes, 'Shape', 'You decide what your genres are, with a few minutes of listening.', sources.bags?.bags ? `Packed into ${plural(sources.bags.bags, 'bag')}` : 'Not packed yet', href('games'), [{ label: sources.bags?.bags ? 'Pack again' : 'Pack your music', to: href('bags') }])}
       {@render part(Ear, 'Teach', 'Two songs: which is darker, groovier, more peak time? Cratewise learns your taste.', answers ? `${plural(answers, 'answer')}${taught ? `, ${taught} in use` : ''}` : 'Not started', href('ear'), [{ label: 'Start with “Groovy”', to: href('ear', { for: 'groovy' }) }])}
-      {@render part(Ruler, 'Test', 'Say the genre of 200 songs by ear, and see how well Cratewise does. Only if you’re curious.', measured.total && measured.done >= measured.total ? 'Done' : measured.done ? `${measured.done} of ${measured.total} songs` : 'Not started', href('yardstick'), [])}
+      {@render part(Ruler, 'Test', 'Say the genre of 200 songs by ear, and see how well Cratewise does. Only if you’re curious.', measured.total && measured.done >= measured.total ? 'Done' : measured.done ? `${measured.done} of ${measured.total} songs` : 'Not started', href('yardstick'), [{ label: measured.total && measured.done >= measured.total ? 'See your result' : measured.done ? 'Go on' : 'Take the test', to: href('yardstick') }])}
     </ul>
     <p class="muted">Every answer is saved at once and can be undone. Your music files stay as they are.</p>
   {/if}
@@ -140,6 +140,7 @@
     list-style: none;
   }
   li {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -161,15 +162,24 @@
     align-items: center;
     min-height: var(--control);
     color: var(--text);
+    text-decoration: none;
   }
+  /* The whole card leads there; its own links lie on top. */
+  li h2 a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-lg); }
+  li:hover { background: var(--surface-2); }
   li p { margin: 0; color: var(--muted); }
   li .state { margin-top: auto; padding-top: var(--s-4); color: var(--text); }
   .more {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: var(--s-3);
     min-height: var(--control);
+    text-decoration: none;
+    font-weight: 600;
+    color: var(--accent);
   }
+  .more:hover { text-decoration: underline; }
   @media (max-width: 1200px) {
     ul { grid-template-columns: 1fr 1fr; }
   }
