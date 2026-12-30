@@ -4,11 +4,9 @@
 /** The page as it is when the database can't be opened. The server is fine; its answers are changed here.
  *  @param {Page} page */
 export async function brokenDatabase(page) {
+  const got = await (await page.request.get('/api/backups')).json()
   await page.route('**/api/**', (r) => r.fulfill({ status: 503, json: { detail: 'The database is damaged.', code: 'resting' } }))
-  await page.route('**/api/backups', async (r) => {
-    const got = await (await r.fetch()).json()
-    await r.fulfill({ json: { ...got, damaged: true, closed: true } })
-  })
+  await page.route('**/api/backups', (r) => r.fulfill({ json: { ...got, damaged: true, closed: true } }))
   await page.reload()
   await page.getByText('They are in').waitFor()
 }

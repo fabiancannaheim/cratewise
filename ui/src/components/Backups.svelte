@@ -86,7 +86,7 @@
           <b>{day(c.at)}</b>
           <span class="muted">{time(c.at)}{#if WHY[c.why]}, {WHY[c.why].toLowerCase()}{/if}</span>
         </div>
-        <span class="muted facts">{#if c.songs !== null}{count(c.songs)} {c.songs === 1 ? 'song' : 'songs'}, {/if}{bytes(c.bytes)}</span>
+        <span class="muted facts">{c.songs === null ? '' : `${count(c.songs)} ${c.songs === 1 ? 'song' : 'songs'}, `}{bytes(c.bytes)}</span>
         <button class={{ primary: closed && !i }} disabled={!!going} onclick={() => restore(c)} aria-label="Restore {day(c.at)}, {time(c.at)}">{going === c.name ? 'Restoring…' : 'Restore…'}</button>
       </li>
     {/each}

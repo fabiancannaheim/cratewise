@@ -2063,3 +2063,14 @@ Context: asked for by the user (D-145): playlists, cue points, loops and beat gr
 - **Grids** come in for every song without one set by hand, marked as Rekordbox's (`track_grids.source`, migration 0050). The song's BPM follows. A song in 3/4 keeps its automatic grid, because players count to four.
 - **Times of MP3 files** are moved by what the encoder puts before the music, as for the stick (`mp3_offset_s`). A song whose file can't be opened gets no cues or grid.
 - **Built after the published description of the format, not yet compared with a real export.** The colour of cues isn't described there: Red, Green and Blue are read where they are given, and the nearest of our eight colours is taken.
+
+## D-149: Backups for a year, and "Restore" in the app (2026-12-30, G13)
+Context: the brief asks for more than five copies in a sensible rotation and a tested "Restore". Until now there were five daily copies and no way back but by hand.
+- **Kept:** the last 7 days, the first copy of each of the last 5 weeks and 12 months (at most about 24), and 5 copies made before updates. At 60 MB for 2,000 songs with everything measured, that is about 1.5 GB; a copy is skipped when less than 1 GB would stay free.
+- **Every daily copy is checked** (`quick_check`). If it is damaged, so is the database: no older copy is cleared away, and the Backups page says so.
+- **Restore** prepares everything in a file beside the database, including the update to today's version, then copies today's state aside ("Before you went back"), then replaces. So going back can be undone.
+- **Moves of music files are not turned back.** The list of moves, where those songs are now, and "Protect my files" always come from today's database, so files in quarantine can still be put back. If today's database can't be read, that list is lost with it, and the protection is switched on.
+- **What was under way when the copy was made is cancelled,** never continued: an old job could otherwise move files again.
+- **A damaged database no longer stops the start.** Cratewise opens with one page, the copies. The damaged file is kept in the folder with the copies.
+- **Restoring doesn't go through the jobs,** because the jobs themselves have to rest meanwhile. The page waits for it (2 seconds for 2,000 songs).
+- Not covered: a deleted database file. Cratewise then starts empty; the copies are still listed under Settings → Backups.

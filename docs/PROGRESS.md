@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Now (2026-12-30)
 
-Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. #75 is merged too ("Something's off" D-138, Split lab "Two things in here?" D-139). #76 "Collect the vibe" (D-140) too. #77 "Wander" (D-141) too. Open: `feat/map-polish` (the button beside the maps, "Space" side by side D-143, "Teach" learns from a single attribute D-144); PR #78. With it G6 is complete: the button is beside the maps too. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
+Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. #75 is merged too ("Something's off" D-138, Split lab "Two things in here?" D-139). #76 "Collect the vibe" (D-140) too. #77 "Wander" (D-141) too. Open: `feat/map-polish` (the button beside the maps, "Space" side by side D-143, "Teach" learns from a single attribute D-144); PR #78 (merged 2026-12-30). With it G6 is complete: the button is beside the maps too. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
 
 1. **Can the attributes be trusted?** The page for it is built (D-136, `#/trust`). Groove: "Teach" now learns it from the user's answers (D-144); more answers would make it steadier, and the installed app has to measure the compared songs first ("Measure them" on the page).
 2. More online sources: looked at and left out (D-137); at most 63 of 810 songs could gain. Look again with the real library.
@@ -12,7 +12,8 @@ Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too.
 4. New in the plan (user, 2026-12-30): **M39** beat grids by hand and **M40** import from Rekordbox (`docs/PLAN_REKORDBOX.md`), proposed after "Over time" and before G13.
 5. "Over time" (D-146) is built (pull request 78): with it G6 has all its parts.
 6. **M39, beat grids by hand (D-147), is built on `feat/beat-grids`**: table `track_grids`, `core/grids.py`, `ui/src/lib/grid.ts`, `components/cues/GridEditor.svelte`. Open: the test on the XDJ (USER_TESTS 83), "follow the beats" for live drummers.
-7. **M40, import from Rekordbox (D-148), is built on `feat/rekordbox-import`**: `core/rekordbox_import.py`, `api/routes/rekordbox.py`, `RekordboxImport.svelte`, migration 0050. Open: comparing it with the user's real XML export (USER_TESTS 84). Next: G13.
+7. **M40, import from Rekordbox (D-148), is built on `feat/rekordbox-import`**: `core/rekordbox_import.py`, `api/routes/rekordbox.py`, `RekordboxImport.svelte`, migration 0050. Open: comparing it with the user's real XML export (USER_TESTS 84).
+8. **G13 has begun (branch `feat/restore`):** rotation of copies and "Restore" (D-149; `core/backup.py`, `api/work.py`, `Backups.svelte`). Next in G13: update test from every released database version, two instances side by side, the guide. The release needs the user's yes.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 
