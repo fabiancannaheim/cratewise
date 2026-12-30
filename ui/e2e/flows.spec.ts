@@ -2489,7 +2489,7 @@ test('attributes: hear both ends, and check one by ear', async ({ page }) => {
   await expect(row.getByRole('button', { name: /^Pause/ })).toBeVisible()
   await button.click()
   await expect(row.getByText('Towards “light”')).toBeHidden()
-  await row.getByRole('link', { name: 'Test Dark by ear' }).click()
+  await row.getByRole('link', { name: 'Test it by ear: Dark' }).click()
   await expect(page.getByRole('heading', { name: 'Which one is darker?' })).toBeVisible()
 })
 

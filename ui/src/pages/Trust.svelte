@@ -106,7 +106,7 @@
                   {/if}
                   {#if a.follows}<span class="muted">Nearly the same as {a.follows.name}{a.follows.r < 0 ? ', the other way round' : ''}</span>{/if}
                 </div>
-                {#if a.scale && a.origin !== 'ear'}<a class="button" href={href('ear', { for: a.scale })} aria-label="Test {a.name} by ear"><Ear size={15} /> Test it by ear</a>{:else}<span></span>{/if}
+                {#if a.scale && a.origin !== 'ear'}<a class="button" href={href('ear', { for: a.scale })} aria-label="Test it by ear: {a.name}"><Ear size={15} /> Test it by ear</a>{:else}<span></span>{/if}
                 <button aria-expanded={open === a.key} aria-label="Hear both ends of {a.name}" disabled={a.known < 2} onclick={() => toggleEnds(a)}>Hear both ends <ChevronDown size={16} /></button>
               </div>
               {#if open === a.key}
