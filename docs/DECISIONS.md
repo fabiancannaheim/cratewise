@@ -1985,4 +1985,12 @@ Context: step G6. The brief wants one button that leads from a feeling to the ri
 - **On a genre** (its page): "Some songs don't belong here" (Odd one out), "It sounds the same as another genre" (Can you tell them apart), "Its songs belong somewhere finer" (Where does it live), "Its name or its place is wrong" (edit). Only games that can start are offered.
 - Usually only genres found around the song are offered. For 17 % of the songs there were fewer than two (around hip-hop there is only hip-hop), so the next closest genres follow: now four for each of 200 songs tried.
 - A song that isn't analyzed, or belongs to the yardstick, can't be asked about by ear; the message says to choose by hand.
-- Not yet: the same on a selection in the map, "two things in here" (Split lab), "no word for it" (Collect the vibe), "no idea what" (Wander).
+- "Two things in here" came with D-139. Not yet: the same on a selection in the map, "no word for it" (Collect the vibe), "no idea what" (Wander).
+
+## D-139: Split lab, "Two things in here?" (2026-12-30)
+Context: step G6. The first idea was that Cratewise finds hidden groups in a genre and shows them.
+- **Measured first, on the test library.** Two known genres thrown together: with hip-hop the sound finds the border for 98-100 % of the songs, Deep House and Tech House only for 53 % (a coin gives 50). So Cratewise must not claim "I found two groups".
+- **The ear leads.** Four pairs of songs that sound far apart; the user chooses the one that differs in the way they mean, then sorts ten songs. Names come last; without a name nothing new is made.
+- **Cratewise tests itself before it suggests.** Would it have sorted each of the user's songs the same way, knowing only the others? From 80 % on it suggests the third of the other songs it is surest about, at most 40 per side, none ticked. Otherwise it says that it doesn't hear the border.
+- Tried with made-up answers: random ones pass in 0-5 % of the games. After a passed test the surest third was right for 91-100 % where the border is easy to hear, 60-85 % where it is fine (there the test is rarely passed). Real ears haven't tried it yet (USER_TESTS 78).
+- Needs 30 songs that are only in this genre, nothing finer.

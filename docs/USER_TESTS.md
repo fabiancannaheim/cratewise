@@ -191,3 +191,4 @@ is built and tested. Tick them off or just tell Claude what happened.
 75. **Slow songs.** After "Analyze" once: Library, sort by BPM, fastest first. Is anything still shown at double tempo? Is anything now at half tempo that you play fast?
 76. **How good are the attributes?** Song info → "Look and listen": open "Dark", "Melodic" and "Syncopation" and hear both ends. Which attributes are clearly wrong for you?
 77. **Something's off.** Open a song whose genre feels wrong (Library, panel on the right) → "Something's off": were the genres offered sensible, and was it quick enough to do in passing? The same button is on every genre's page.
+78. **Two things in here?** Your ear → Shape → "Two things in here?" with Tech House or Deep House: did one of the four pairs differ in a way you know? After ten songs: did Cratewise hear the border too, and are its suggestions right?
