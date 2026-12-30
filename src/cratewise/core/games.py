@@ -319,10 +319,13 @@ def places(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                 r[0]
                 for r in conn.execute(
                     f"SELECT min(id) FROM tracks WHERE id IN ({marks}) AND has_artwork = 1"
-                    " GROUP BY coalesce(album, id) ORDER BY 1 LIMIT 4",
+                    " GROUP BY coalesce(album, id) ORDER BY 1 LIMIT 8",
                     some[:500],
                 )
             ]
+            # The same genre may lead two games: other covers, if there are enough.
+            cut = 4 if kind == "check" and len(first["covers"]) == 8 else 0
+            first["covers"] = first["covers"][cut : cut + 4]
     return [{"covers": [], **p} for p in out]
 
 

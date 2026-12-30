@@ -325,3 +325,5 @@ One song at a time: cover, waveform and "30 seconds on"; below, all genres as bu
 
 ## Genre games (D-120)
 `#/games`, reached from the Genres page and the command palette. Choose a genre, a few rounds by ear, a proposal, a decision, what it changed. A round is a field (D-127): the genres are circles that overlap, and the place of the song is the answer. Well inside is yes, near the rim only just, in the overlap anywhere between the two, said in words and also set by a slider. In "Odd one out" the odd song is pulled out of its circle. Keys: digits listen, Shift and digit chooses, 0 the song itself, Enter goes on, ↑ they all belong / none of these, ↓ can't tell, B only just, ← → between two genres, Z back.
+
+"Can you tell them apart?" (D-131) hides name and cover: a song between two circles, ← → for one of the two, B both, ↑ neither, ↓ can't tell. The end says how many were right, which song was which, and what could follow.

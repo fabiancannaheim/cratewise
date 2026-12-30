@@ -211,7 +211,10 @@ test('move a column by dragging its name', async ({ page }) => {
   await drag('Genre', 'BPM')
   await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
   await expect(page.getByRole('columnheader', { name: 'Genre' })).toHaveAttribute('aria-sort', 'none') // moved, not sorted
-  const kept = async () => ((await (await page.request.get('/api/ui-settings')).json()).library_columns?.visible as string[])?.indexOf('genre')
+  const kept = async () => {
+    const order: string[] = (await (await page.request.get('/api/ui-settings')).json()).library_columns?.visible ?? []
+    return order.indexOf('bpm') - order.indexOf('genre')
+  }
   await expect.poll(kept).toBe(1) // the reload may not overtake the saving
   await page.reload()
   await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
@@ -2163,6 +2166,7 @@ test('genre games: can you tell them apart, blind, and what follows', async ({ p
   await expect(page.getByText('5 of 10 right.')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Make it one genre/ })).toHaveCount(2)
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(5)
+  await expect(page.getByText(/^Song \d+$/)).toHaveCount(0) // the player names it again
   await page.getByRole('checkbox', { checked: false }).first().check()
   await page.getByRole('button', { name: 'Use 6 answers' }).click()
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()

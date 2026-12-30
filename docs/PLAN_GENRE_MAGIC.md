@@ -167,7 +167,7 @@ Artist and label together (both weighed against how much they release). The styl
 
 ## 7. Two layers, and a map for songs with several genres (2026-12-30)
 
-**The user said yes to two layers** ("yes that sounds amazing"). Built with D-128, except the health check:
+**The user said yes to two layers** ("yes that sounds amazing"). Built with D-128, the health check with D-131:
 
 - **Public** (file tags, Discogs): always kept, marked as borrowed, fills the gap where the user said nothing. Never teaches the learner.
 - **Own:** what the user confirms, in games or by hand. Shown first and written to the stick. Cratewise only suggests.

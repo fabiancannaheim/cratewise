@@ -1925,3 +1925,13 @@ Context: PLAN_GENRE_MAGIC section 7. A song can be Deep House and Tech House; a 
 - Measured on the development laptop with 50,000 songs (the test library repeated): 60 pictures a second in all three.
 - The design critic finds Glow the strongest: Space hides some songs behind others, Islands blur the borders between genres.
 - **Not yet:** splitting and merging on the map, a place between two genres that share no song so far.
+
+## D-131: The health check of a genre is a blind game: "Can you tell them apart?" (2026-12-30)
+Context: PLAN_GENRE_MAGIC section 7. An own tree stays useful only while its borders can be heard.
+- **Ten songs without names or covers,** five from the genre and five from the one it sounds closest to (outside its own branch), drawn at random. Answers: one of the two, both, neither, can't tell.
+- **What it says:** 80 % right or more: you can tell them apart. 60 % or less: much the same to you (guessing gets about half). Between: a blurry border. Under six answers: nothing. The limits are chosen, not measured, and the page calls ten songs a hint.
+- **What can follow, only by a click:** the answers count for the songs (right ones ticked, the others not, because a blind answer may be a slip), one genre out of two, or a note that the two are easily confused. All can be undone.
+- A song recognised as House that lies in Deep House stays Deep House, now by the user's word.
+- Migration 0046 takes the list of game kinds out of the database; the code checks it.
+- **Not yet:** a suggestion to split a genre. That needs the search for hidden groups (G6).
+- **Beside it:** a change is now saved even when the page closes right after it (`keepalive`). A test on GitHub had lost a moved column that way.

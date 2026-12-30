@@ -25,6 +25,9 @@
       report = await api.get<CheckReport>(`/api/games/${game.id}/proposal`)
       // A song told right is confirmed. One put on the other side may be a slip of the ear: it waits for a yes.
       use = report.items.filter((i) => i.do === 'stay').map((i) => i.song.id)
+      // It is over: the song that still plays gets its name back.
+      const now = report.items.find((i) => i.song.id === player.track?.id)
+      if (now && player.track) player.track = { ...player.track, ...now.song }
     } catch (e) {
       error = errorText(e)
     }
@@ -80,6 +83,18 @@
     <h1>{WORDS[report.verdict][0]}</h1>
     <p>{#if report.answers}<b class="num">{report.right} of {report.answers} right.</b>{/if} {WORDS[report.verdict][1]} <span class="muted">Ten songs are a hint, not a proof.</span></p>
   </header>
+  {#if report.verdict === 'same' || report.verdict === 'partly'}
+    <section class="next">
+      <h2>What you could do</h2>
+      <div class="acts">
+        {#if report.verdict === 'same'}
+          <button disabled={busy} onclick={() => merge(a.id, b.id)}>Make it one genre: {b.name}</button>
+          <button disabled={busy} onclick={() => merge(b.id, a.id)}>Make it one genre: {a.name}</button>
+        {/if}
+        <button disabled={busy || noted} onclick={note}>{noted ? 'Noted' : 'Keep both, note that they are easily confused'}</button>
+      </div>
+    </section>
+  {/if}
   <div class="sides">
     {#each report.sides as s (s.id)}
       <section aria-label="Songs from {s.name}">
@@ -97,18 +112,6 @@
       </section>
     {/each}
   </div>
-  {#if report.verdict === 'same' || report.verdict === 'partly'}
-    <section class="next">
-      <h2>What you could do</h2>
-      <div class="acts">
-        {#if report.verdict === 'same'}
-          <button disabled={busy} onclick={() => merge(a.id, b.id)}>Make it one genre: {b.name}</button>
-          <button disabled={busy} onclick={() => merge(b.id, a.id)}>Make it one genre: {a.name}</button>
-        {/if}
-        <button disabled={busy || noted} onclick={note}>{noted ? 'Noted' : 'Keep both, note that they are easily confused'}</button>
-      </div>
-    </section>
-  {/if}
   <div class="decide">
     <button class="primary big" disabled={busy || !use.length} onclick={() => settle(use)}>Use {use.length} {use.length === 1 ? 'answer' : 'answers'}</button>
     <button class="big ghost" disabled={busy} onclick={() => settle([])}>Leave everything as it is</button>
