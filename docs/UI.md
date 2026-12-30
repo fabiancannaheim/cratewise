@@ -243,6 +243,9 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   the tag again.
 - **Review:** see the next section.
 - **Settings → Your edits and found details:** values per source, Forget / Remove all.
+- **Settings → AI assistants (D-124):** the switch, what an assistant receives and can do, and the lines to
+  connect one (only while it is on). Its playlist drafts stand on Review's start page: Listen, Make it a
+  playlist, Drop it, each with Undo. Its genre suggestions are ordinary questions there.
 - **Settings → Music folders → "Switch…":** other folders take the place of one; says what comes along
   before it starts, and how many tracks kept their answers afterwards (D-057).
 

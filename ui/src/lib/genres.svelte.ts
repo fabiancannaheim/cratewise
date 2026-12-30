@@ -241,12 +241,14 @@ export const SOURCE_NAMES: Record<string, string> = {
   musicbrainz: "MusicBrainz",
   model: "Sound model",
   library: "Your library",
+  assistant: "Your AI assistant",
 };
 
 /** Why a genre is suggested, in a few words. */
 export function whyGenre(s: { source: string; raw_name?: string | null }): string {
   if (s.source === "tempo") return "the tempo fits";
   if (s.source === "model") return "sounds like it";
+  if (s.source === "assistant") return "your AI assistant thinks so";
   const why: Record<string, string> = {
     copy: "your other copy is",
     album: "the album is",

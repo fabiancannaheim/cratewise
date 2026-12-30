@@ -20,6 +20,8 @@ export const PAGES = {
   moodfilter: { hash: 'library', ready: (page) => openFilter(page, 'Any mood') },
   askai: { hash: 'library', view: 'list', ready: (page) => openAskAi(page) },
   ai: { hash: 'settings?to=ai' },
+  assistants: { hash: 'settings?to=assistants', ready: (page) => page.getByLabel('Let assistants in').check() },
+  assistantsoff: { hash: 'settings?to=assistants', ready: (page) => page.getByLabel('Let assistants in').uncheck() },
   drawer: { hash: 'library', ready: (page) => openDeck(page) },
   deck: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true) },
   details: { hash: 'library', view: 'list', ready: (page) => openDeck(page, true, 'Details') },

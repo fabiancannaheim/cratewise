@@ -6,6 +6,7 @@
   import FolderPicker from '../components/FolderPicker.svelte'
   import OnlineServices from '../components/OnlineServices.svelte'
   import Select from '../components/Select.svelte'
+  import Assistants from '../components/Assistants.svelte'
   import AiFacts from '../components/AiFacts.svelte'
   import DiscogsData from '../components/DiscogsData.svelte'
   import LabelLists from '../components/LabelLists.svelte'
@@ -52,6 +53,7 @@
       { id: 'discogs', label: 'Discogs' },
       { id: 'online', label: 'Online services' },
       { id: 'ai', label: 'AI fact search' },
+      { id: 'assistants', label: 'AI assistants' },
     ] },
     { name: 'The program', parts: [
       { id: 'display', label: 'Display' },
@@ -337,6 +339,8 @@
       {@render row('Add a folder', 'A folder on this computer, a cloud folder or a network drive.', addFolder)}
       {@render row('Club check', 'Looks for dropouts, long silences and bass that disappears in mono. It reads songs once more that were analyzed before this check existed, so it can take as long as the first analysis.', club)}
     </section>{/if}
+
+    {#if here === 'assistants'}<section><Assistants /></section>{/if}
 
     {#if here === 'answers'}<section><YourAnswers /></section>{/if}
 
