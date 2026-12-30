@@ -7,6 +7,7 @@
   import PageHeader from '../components/PageHeader.svelte'
   import ChartCard from '../components/charts/ChartCard.svelte'
   import Sunburst from '../components/charts/Sunburst.svelte'
+  import GenreSpace from '../components/charts/GenreSpace.svelte'
   import GenreUniverse, { type Star, type Universe } from '../components/charts/GenreUniverse.svelte'
   import GenreExplorePanel from '../components/GenreExplorePanel.svelte'
   import { fromList, play, type Playing } from '../lib/player.svelte'
@@ -20,6 +21,7 @@
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { familySlots, genreState, loadGenres, pathOf, seriesColor, slotOf, type Ears, type GenreNode, type GenreTree } from '../lib/genres.svelte'
   import { href, navigate, replaceParams, route } from '../lib/router.svelte'
+  import { toast } from '../lib/toast.svelte'
   import { pct } from '../lib/charts'
 
   const TABS = [
@@ -112,8 +114,12 @@
     }
   })
 
-  const view = $derived(params.get('view') === 'rings' ? 'rings' : 'universe')
-  function setView(v: 'universe' | 'rings') {
+  // Glow, Space and Islands are to try out: the user picks one, or none (G5).
+  const VIEWS = ['universe', 'rings', 'glow', 'space', 'islands'] as const
+  type Style = (typeof VIEWS)[number]
+  const view = $derived(VIEWS.find((v) => v === params.get('view')) ?? 'universe')
+  const trying = $derived(view === 'glow' || view === 'space' || view === 'islands' ? view : null)
+  function setView(v: Style) {
     const p = new URLSearchParams(params)
     if (v === 'universe') p.delete('view')
     else p.set('view', v)
@@ -129,6 +135,12 @@
   function playStar(s: Star, siblings: Star[] = [s]) {
     star = s
     play(asPlaying(s), { list: fromList(siblings.map(asPlaying)) })
+  }
+
+  function playIds(ids: number[]) {
+    const of = new Map((universe?.stars ?? []).map((s) => [s.id, s]))
+    const those = ids.map((i) => of.get(i)).filter((s) => !!s)
+    if (those.length) playStar(those[0], those)
   }
 
   /** Genre ids in or below the focus (null: everything, 0: no genre). */
@@ -262,11 +274,12 @@
           {#if ears !== 'compare'}<div class="seg" role="group" aria-label="Map style">
             <button class={{ on: view === 'universe' }} aria-pressed={view === 'universe'} onclick={() => setView('universe')}><Orbit size={14} /> Universe</button>
             <button class={{ on: view === 'rings' }} aria-pressed={view === 'rings'} onclick={() => setView('rings')}><CircleDot size={14} /> Rings</button>
+            {#each [['glow', 'Glow'], ['space', 'Space'], ['islands', 'Islands']] as const as [id, label] (id)}<button aria-pressed={view === id} title="New, to try out" onclick={() => setView(id)}>{label}</button>{/each}
           </div>{/if}
         </div>
         {#if ears === 'compare'}
           <GenreCompare colour={swatch} />
-        {:else if view === 'universe'}
+        {:else if view !== 'rings'}
           <!-- Escape / Backspace anywhere in the map: one level up -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
@@ -281,7 +294,8 @@
           >
             <div class="stage">
               <div class="canvasbox">
-                <GenreUniverse
+                {#if trying}<GenreSpace tree={shownTree!} look={trying} layer={ears === 'world' ? 'public' : 'shown'} mine={ears === 'mine'} focus={centre} colour={swatch} onfocus={(id) => zoom(id)} onsongs={playIds}
+                  onflat={() => { setView('universe'); toast('This computer can’t draw that one smoothly. Here is the bubble map.') }} />{:else}<GenreUniverse
                   tree={shownTree!}
                   {universe}
                   mine={ears === 'mine'}
@@ -290,12 +304,15 @@
                   focusPath={path}
                   onfocus={zoom}
                   onplay={(s, sibs) => playStar(s, sibs)}
-                />
+                />{/if}
               </div>
               {#if ears === 'mine' && tree.nodes.every((n) => !n.own)}
                 <p class="muted">Everything is borrowed so far. Each song you answer for starts to shine. <a href={href('games')}>Play with your genres</a></p>
               {/if}
-              {#if universe?.sampled}
+              {#if trying}
+                <p class="small muted">New, to try out. A song in two genres lies between them. {ears === 'world' ? '' : 'Pull a song into another genre to move it. '}{trying === 'space' ? 'Drag to turn, scroll to fly.' : 'Drag to move, scroll to zoom.'}</p>
+              {/if}
+              {#if universe?.sampled && !trying}
                 <p class="small muted">Showing {universe.stars.length.toLocaleString()} of {universe.total.toLocaleString()} songs as dots; bubble sizes count all.</p>
               {/if}
             </div>
