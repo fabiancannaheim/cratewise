@@ -45,6 +45,13 @@
   const now = () => (player.track?.id === of ? currentTime() : 0)
   const hot = $derived(Array.from({ length: 8 }, (_, i) => cues.find((c) => c.slot === i) ?? null))
   const ideas = $derived(data ? suggest(data, cues) : [])
+  /** One tempo, or from the slowest to the fastest. */
+  const tempos = $derived.by(() => {
+    const all = data?.sections.map((s) => s[1]) ?? []
+    const show = (n: number) => n.toFixed(Math.round(n * 100) % 100 ? 2 : 0)
+    const [a, b] = [show(Math.min(...all)), show(Math.max(...all))]
+    return all.length < 2 || a === b ? show(data?.bpm ?? 0) : `${a} to ${b}`
+  })
   const points = $derived(cues.filter((c) => c.kind === 'memory'))
 
   // ------------------------------------------------------------------ loading
@@ -136,6 +143,7 @@
   /** While the grid is being corrected: how it was before. */
   let editing = $state.raw<{ id: number; sections: Section[] | null; beats: Beats['beats'] } | null>(null)
   let finding = $state(false)
+  let wide = 8
   let editor = $state<GridEditor>()
   /** Cues that stood on the old beats, and where they would be on the new ones. */
   let stale = $state.raw<{ old: Cue; next: Cue }[]>([])
@@ -149,6 +157,9 @@
     const hand = data.grid === 'hand' ? data.sections : null
     saved = { sections: hand, failed: 0, again: false }
     editing = { id: of, sections: hand, beats: data.beats }
+    // Close enough to see where a kick starts.
+    wide = zoom
+    zoom = Math.min(zoom, 4)
     // Nothing found: something to start from, saved with the first change.
     if (!data.sections.length) {
       const first: Section[] = [[0, data.bpm || 120, 1]]
@@ -197,6 +208,7 @@
     const was = editing
     if (!was || !data) return
     editing = null
+    zoom = Math.max(zoom, wide)
     const beats = data.beats
     await last
     if (JSON.stringify(saved.sections) === JSON.stringify(was.sections)) return
@@ -428,7 +440,7 @@
         <h1>{song.title ?? song.filename}{#if song.mix}{' '}<span>{song.mix}</span>{/if}</h1>
         <p class="muted">{song.artist ?? 'Unknown artist'}</p>
       </div>
-      {#if data?.bpm}<strong class="num">{data.bpm.toFixed(data.bpm % 1 ? 2 : 0)} BPM</strong>{/if}
+      {#if data?.bpm}<strong class="num">{tempos} BPM</strong>{/if}
       <KeyChip code={song.key_camelot} />
     {:else}<div class="who"><h1>Set cues</h1></div>{/if}
     {#if at >= 0}
@@ -456,6 +468,9 @@
       {#each cues as c (`${c.kind}${c.slot}${c.time_ms}`)}
         <i style:left="{(c.time_ms / 10 / data.seconds).toFixed(3)}%" style:background={css(c.color)}></i>
       {/each}
+      {#if editing}
+        {#each data.sections.slice(1) as s (s[0])}<i class="tempo" style:left="{(s[0] / 10 / data.seconds).toFixed(3)}%"></i>{/each}
+      {/if}
       {#if data.parts.length > 1}<PartsStrip parts={data.parts} seconds={data.seconds} {position} onplay={playFrom} />{/if}
     </div>
 
@@ -464,6 +479,7 @@
       <div class="time"><strong class="num">{clock(position * 1000)}</strong><span class="muted">{beat}</span></div>
       <button class={{ on: snap }} aria-pressed={snap} disabled={!data.beats.length} title="S" onclick={() => (snap = !snap)}><Magnet size={16} /> On the beat</button>
       <div class="zoom" role="group" aria-label="Zoom">
+        <span class="muted">Zoom</span>
         <button class="icon" aria-label="Zoom out" title="-" onclick={() => (zoom = Math.min(64, zoom * 1.5))}><Minus size={16} /></button>
         <button class="icon" aria-label="Zoom in" title="+" onclick={() => (zoom = Math.max(2, zoom / 1.5))}><Plus size={16} /></button>
       </div>
@@ -619,6 +635,9 @@
     border-radius: var(--radius-sm);
     pointer-events: none;
   }
+  .whole > .tempo {
+    background: var(--cue-pink);
+  }
   .play {
     width: 52px;
     height: 52px;
@@ -642,6 +661,7 @@
   }
   .zoom {
     display: flex;
+    align-items: center;
     gap: var(--s-2);
   }
   .undo {

@@ -2703,11 +2703,11 @@ test('beat grid: two moments set the tempo, a second tempo, cues move along, und
   await expect(tempo).toHaveValue('120')
 
   // Start and end: the tempo follows.
-  await editor.getByRole('button', { name: 'near the start' }).click()
+  await editor.getByRole('button', { name: 'Go to the start' }).click()
   await page.keyboard.press('o')
-  await editor.getByRole('button', { name: /A beat is here too/ }).click()
+  await editor.getByRole('button', { name: /Fit the tempo to this beat/ }).click()
   await expect(page.getByText(/Go further away first/)).toBeVisible()
-  await editor.getByRole('button', { name: 'near the end' }).click()
+  await editor.getByRole('button', { name: 'Go to the end' }).click()
   for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight')
   await page.keyboard.press('f')
   await expect.poll(async () => Number(await tempo.inputValue())).toBeLessThan(120)
@@ -2734,7 +2734,7 @@ test('beat grid: two moments set the tempo, a second tempo, cues move along, und
 
   // Back to what Cratewise found.
   await page.keyboard.press('g')
-  await editor.getByRole('button', { name: 'Back to the found grid' }).click()
+  await editor.getByRole('button', { name: 'Back to the automatic grid' }).click()
   await expect(editor.getByText('Found by Cratewise')).toBeVisible({ timeout: 60_000 })
   expect((await read()).beats).toEqual(found.beats)
 })

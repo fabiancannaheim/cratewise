@@ -1,6 +1,6 @@
 # Plan: correct beat grids by hand (M39) and import from Rekordbox (M40)
 
-Status: **planned** (2026-12-30, D-145). Asked for by the user on 2026-12-30.
+Status: **M39 built** (2026-12-30, D-147), without "follow the beats"; M40 planned (D-145). Asked for by the user on 2026-12-30.
 
 > (1) import from Rekordbox: playlists, cue points, loops and beatgrids, read-only, tested on the copy of my Rekordbox data, never the live
 > folder. (2) Correcting beatgrids by hand in the waveform: move the grid, set the first beat, change or double/halve the BPM, and handle
@@ -44,9 +44,9 @@ song's grid?" for the cue page, the stick, parts, kick, groove and transitions.
 them along. Parts and groove of that song are measured again. The next export writes its analysis again without copying the song.
 
 Done when:
-- [ ] A corrected grid is on the stick to the millisecond, read back from the files; a song with three tempos too.
-- [ ] Nothing but the user changes a grid set by hand: tested with a new analysis, a moved file, a duplicate that goes, a new export.
-- [ ] Everything works by mouse alone and by keyboard alone.
+- [x] A corrected grid is on the stick to the millisecond, read back from the files; a song with three tempos too.
+- [x] Nothing but the user changes a grid set by hand: tested with a new analysis, a moved file, a duplicate that goes, a new export.
+- [x] Everything works by mouse alone and by keyboard alone.
 - [ ] The user: a song with a moved grid and one with changing tempo run right on the XDJ-1000MK2 (quantize, beat sync, loops).
 
 ## 4. M40: import from Rekordbox

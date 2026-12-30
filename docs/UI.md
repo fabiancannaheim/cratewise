@@ -299,6 +299,10 @@ or all at once (one undo step); nothing is set before a click. No parts: no stri
 Under the bar, "Similar moments" (F, D-095): `components/cues/Moments.svelte`. Songs played there replace the page's song in the player; closing the
 dialog brings it back to where it was looked for.
 
+"Beat grid" (G, D-147): `components/cues/GridEditor.svelte` takes the place of the pads, the waveform comes closer and its beats are pink lines in front of the
+wave, with the number of the bar at every "1". The line in the middle is where things are set. `lib/grid.ts` counts the beats as `core/grids.py` does.
+Everything is saved at once; "Done" leads back, with Undo in the message and an offer to move cues that stood on the old beats.
+
 ## Friends and sharing (M35, D-074)
 
 - **Friends** (`#/friends`): one row per friend (name, songs, playlists, last update), rename, remove; "Open a

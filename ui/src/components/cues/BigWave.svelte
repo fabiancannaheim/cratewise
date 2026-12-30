@@ -64,23 +64,35 @@
     const every = (60 / (data.bpm || 120)) / perPx < 7 * dpr ? 4 : 1
     ctx.font = `600 ${12 * dpr}px ${style.fontFamily}`
     ctx.textBaseline = 'middle'
+    let bars = 0
     for (const [ms, n] of data.beats) {
+      if (n === 1) bars++
       const px = x(ms / 1000)
       if (px < 0) continue
       if (px > W) break
       if (every > 1 && n !== 1) continue
-      ctx.fillStyle = v(n === 1 ? (onshift ? '--text' : '--muted') : onshift ? '--muted' : '--border-strong')
+      if (onshift) {
+        // In a colour the wave never has; a "1" is thicker, taller, and has the number of its bar.
+        ctx.fillStyle = v('--cue-pink')
+        if (n === 1) {
+          ctx.fillRect(Math.round(px - 1.5 * dpr), 0, 3 * dpr, H)
+          ctx.fillText(String(bars), px + 5 * dpr, (HEAD / 2) * dpr)
+        } else ctx.fillRect(Math.round(px - dpr), top, 2 * dpr, H - top)
+        continue
+      }
+      ctx.fillStyle = v(n === 1 ? '--muted' : '--border-strong')
       ctx.fillRect(Math.round(px), top, n === 1 ? Math.max(1, dpr) : 1, H - top)
-      if (onshift && n === 1) ctx.fillText('1', px + 4 * dpr, top + 8 * dpr)
     }
     // Where another tempo starts.
     if (onshift && data.sections.length > 1)
       for (const [i, [ms, bpm]] of data.sections.entries()) {
         const px = i ? x(ms / 1000) : 0
         if (!i || px < -120 * dpr || px > W) continue
-        ctx.fillStyle = v('--accent')
-        ctx.fillRect(px - dpr, top, 2 * dpr, H - top)
-        ctx.fillText(`${Math.round(bpm * 100) / 100} BPM`, px + 6 * dpr, H - 10 * dpr)
+        const text = `${Math.round(bpm * 100) / 100} BPM`
+        ctx.fillStyle = v('--cue-pink')
+        ctx.fillRect(px, H - 20 * dpr, ctx.measureText(text).width + 12 * dpr, 20 * dpr)
+        ctx.fillStyle = v('--on-cue')
+        ctx.fillText(text, px + 6 * dpr, H - 10 * dpr)
       }
     }
     if (!onshift) beats()
@@ -106,8 +118,8 @@
 
     if (onshift) beats()
 
-    // Cues: a line and a flag with the letter.
-    for (const c of cues) {
+    // Cues: a line and a flag with the letter. Not over the numbers of the bars.
+    for (const c of onshift ? [] : cues) {
       const px = x(c.time_ms / 1000)
       if (px < -160 * dpr || px > W) continue
       const text = [c.slot === null ? '' : LETTERS[c.slot], c.name].filter(Boolean).join(' ')
@@ -123,8 +135,15 @@
         ctx.strokeRect(px - dpr, dpr, wide, (HEAD - 5) * dpr)
       }
     }
-    ctx.fillStyle = v('--text')
-    ctx.fillRect(W / 2 - dpr, top - 4 * dpr, 2 * dpr, H)
+    ctx.fillStyle = v(onshift ? '--accent' : '--text')
+    ctx.fillRect(W / 2 - dpr, onshift ? 0 : top - 4 * dpr, 2 * dpr, H)
+    if (onshift) {
+      ctx.beginPath()
+      ctx.moveTo(W / 2 - 8 * dpr, 0)
+      ctx.lineTo(W / 2 + 8 * dpr, 0)
+      ctx.lineTo(W / 2, 12 * dpr)
+      ctx.fill()
+    }
   }
 
   $effect(() => {

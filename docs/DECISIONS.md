@@ -2042,3 +2042,14 @@ Context: the last part of G6 ("snapshots over time") and step 4 of the user's wa
 - **"Restore these genres"** makes a moment today's (as in "Changes"), with undo. Single answers stay.
 - **Speed:** below half a second per moment with 2,162 songs. With 52,000 it takes seconds; the page says "Going back…" and stays usable, and the next moment is fetched ahead.
 - **Too slow is noticed while the songs only float too**, not just while the map flies: close up, with all the covers, that is the slowest part. It then holds still.
+
+## D-147: Beat grids by hand (2026-12-30, M39)
+Context: asked for by the user (D-145): move the grid, set the first beat, change, double or halve the BPM, changing tempo, and all of it on the stick.
+- **A grid is a list of sections**: a beat, the tempo from there, its place in the bar. Table `track_grids` (migration 0049) holds only grids set by hand; Rekordbox's and found ones are worked out as before. The order: by hand, Rekordbox's, found.
+- **Two moments are enough.** "Set the 1 here" near the start, "Fit the tempo to this beat" near the end, and the tempo follows. That is more exact than typing a tempo, and needs no numbers.
+- **The song's BPM follows** the tempo that most of the song has. What the analysis found is kept beside it and comes back with "Back to the automatic grid". A new analysis never replaces a grid or a BPM set by hand.
+- **On the stick** the grid is part of the song's mark, so only the analysis files are written again, not the music.
+- **Cues stay** where they are; if they stood on the old beats, Cratewise offers to move them. Parts, kick and groove of the song are measured again when one is done.
+- **When a duplicate goes,** its grid follows to the kept file like cues do, moved by how much later the sound starts there.
+- **Not built: "follow the beats"** for live drummers (a suggestion with a tempo for every few bars). Such songs work by hand with several tempos; to be built if the user has enough of them.
+- **The click** goes through another way to the speakers than the song, so it can be some milliseconds off. For exact work the picture counts. Not measured.

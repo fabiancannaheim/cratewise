@@ -406,3 +406,6 @@ with source `assistant` and status `review`.
 
 ## Games without a fixed list of kinds (0046, D-131)
 `games.kind` is `odd`, `home` or `check`, checked in `core/games.py`. A round of `check` keeps `songs` (one), `from` (where it lies) and `pair` (the two genres) in `asked`.
+
+## Beat grids set by hand (0049, D-147)
+`track_grids`: one row per song whose grid the user set. `sections` is a JSON list of [a beat in ms, BPM from there, its place in the bar]; the first one also counts back to the start. `found_bpm`: what the analysis says, for when the grid goes. `inherited_from`: as for cues.

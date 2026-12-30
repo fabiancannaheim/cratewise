@@ -128,22 +128,24 @@
 <section class="grid" aria-label="Beat grid">
   <header>
     <h2>Beat grid</h2>
-    {#if many}<span>Tempo {i + 1} of {list.length}</span>{/if}
-    <span class="muted" role="status">{busy ? 'Finding the beats…' : byHand ? 'Set by you' : data.grid === 'rekordbox' ? 'From Rekordbox' : list.length ? 'Found by Cratewise' : 'No beats found'}</span>
+    <span class="badge" role="status">{busy ? 'Finding the beats…' : byHand ? 'Set by you' : data.grid === 'rekordbox' ? 'From Rekordbox' : list.length ? 'Found by Cratewise' : 'No beats found'}</span>
+    {#if many}<span class="muted">Tempo {i + 1} of {list.length}</span>{/if}
     <button class={['end', { on: click }]} aria-pressed={click} onclick={() => (click = !click)}><Metronome size={16} /> Click <kbd>C</kbd></button>
     <button class="ghost" disabled={!past.length} onclick={undo}><Undo2 size={16} /> Undo <kbd>Z</kbd></button>
+    {#if byHand}<button class="ghost" disabled={busy} onclick={() => { past = [...past, list]; anchor = null; onfound() }}>Back to the automatic grid</button>{/if}
     <button class="primary" onclick={ondone}><Check size={16} /> Done</button>
   </header>
 
   <ol>
     <li>
-      <p>Put the line on a clear first beat <button class="link" onclick={() => seek(clear.first / 1000)}>near the start</button>.</p>
-      <button class="one" onclick={one}>The one is here <kbd>O</kbd></button>
+      <button class="link" onclick={() => seek(clear.first / 1000)}>Go to the start</button>
+      <button class="one" title="What is at the line is the first beat of a bar" onclick={one}>Set the “1” here <kbd>O</kbd></button>
     </li>
     <li>
-      <p>Go to a clear beat <button class="link" onclick={() => seek(clear.last / 1000)}>near the end</button>. If the grid is off there, put the line on the beat: the tempo follows.</p>
-      <button onclick={too}>A beat is here too <kbd>F</kbd></button>
+      <button class="link" onclick={() => seek(clear.last / 1000)}>Go to the end</button>
+      <button title="Put the line on a beat: the tempo changes so that the grid meets it. What you set before stays." onclick={too}>Fit the tempo to this beat <kbd>F</kbd></button>
     </li>
+    <li class="muted">The lines fit at both ends? Then they fit in between.</li>
   </ol>
 
   <div class="row">
@@ -178,7 +180,6 @@
         </span>
       {/each}
     {/if}
-    {#if byHand}<button class="ghost end" disabled={busy} onclick={() => { past = [...past, list]; anchor = null; onfound() }}>Back to the found grid</button>{/if}
   </div>
 </section>
 
@@ -209,29 +210,23 @@
     box-shadow: inset 0 0 0 1px var(--accent);
   }
   ol {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s-5);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4) var(--s-7);
     margin: 0;
     padding: 0;
     list-style: none;
     counter-reset: step;
   }
   li {
-    display: grid;
-    grid-template-rows: 1fr auto;
-    justify-items: start;
+    display: flex;
+    align-items: center;
     gap: var(--s-4);
-    padding: var(--s-5);
-    border-radius: var(--radius);
-    background: var(--surface-2);
     counter-increment: step;
   }
-  li p {
-    margin: 0;
-  }
-  li p::before {
-    content: counter(step) '. ';
+  li:not(.muted)::before {
+    content: counter(step) '.';
     font-weight: 600;
   }
   .label {
@@ -247,9 +242,11 @@
   }
   .part {
     display: flex;
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius);
   }
   .here {
     background: var(--accent-soft);
+    border-color: var(--accent);
   }
 </style>
