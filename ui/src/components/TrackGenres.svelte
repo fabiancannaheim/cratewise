@@ -10,7 +10,7 @@
   import GenrePicker from './GenrePicker.svelte'
   import Menu, { below, type MenuItem } from './Menu.svelte'
 
-  let { trackId, copies = [], tag = true }: { trackId: number; copies?: number[]; tag?: boolean } = $props()
+  let { trackId, copies = [] }: { trackId: number; copies?: number[] } = $props()
 
   let info = $state<TrackGenreInfo | null>(null)
   let adding = $state(false)
@@ -105,11 +105,11 @@
       {/each}
     </div>
   {/if}
-  {#if tag && world.length}
+  {#if own && world.length}
     <div class="faint small rej">
       The world says:
       {#each world as w (w.source)}
-        <span>{#each w.words as p, i (p.raw)}{i ? ', ' : ''}{p.raw}{#each p.genres.filter((x) => own && !info!.genres.some((y) => y.id === x.id)) as x (x.id)}{' '}<button class="icon tiny" aria-label={`Call it ${x.name} too`} title={`Call it ${x.name} too`} onclick={() => verdict(x.id, 'accepted', x.name)}><Plus size={11} /></button>{/each}{/each} ({SOURCE_NAMES[w.source] ?? w.source})</span>
+        <span>{#each w.words as p, i (p.raw)}{i ? ', ' : ''}{p.raw}{#each p.genres.filter((x) => !info!.genres.some((y) => y.id === x.id)) as x (x.id)}{' '}<button class="icon tiny" aria-label={`Call it ${x.name} too`} title={`Call it ${x.name} too`} onclick={() => verdict(x.id, 'accepted', x.name)}><Plus size={11} /></button>{/each}{/each} ({SOURCE_NAMES[w.source] ?? w.source})</span>
       {/each}
     </div>
   {/if}
