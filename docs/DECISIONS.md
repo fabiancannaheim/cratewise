@@ -2061,6 +2061,7 @@ Context: asked for by the user (D-145): playlists, cue points, loops and beat gr
 - **Songs** are found by path, else by file name and length (1.5 s), with the size to tell copies apart. The XML has no waveform, so that part of the plan fell away. Fits more than one file, the song is left out and listed.
 - **Folders** become part of the name ("Sommer / Nacht am See"): own playlists have no folders in Cratewise.
 - **Grids** come in for every song without one set by hand, marked as Rekordbox's (`track_grids.source`, migration 0050). The song's BPM follows. A song in 3/4 keeps its automatic grid, because players count to four.
+- **Song parts, kick and groove** belong to the beats they were measured with. After the import one click measures them again for the songs that got a grid; it doesn't start by itself, because with thousands of songs it takes hours. The undo makes the old values valid again.
 - **Times of MP3 files** are moved by what the encoder puts before the music, as for the stick (`mp3_offset_s`). A song whose file can't be opened gets no cues or grid.
 - **Built after the published description of the format, not yet compared with a real export.** The colour of cues isn't described there: Red, Green and Blue are read where they are given, and the nearest of our eight colours is taken.
 

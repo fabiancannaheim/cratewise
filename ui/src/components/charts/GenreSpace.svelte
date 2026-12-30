@@ -222,8 +222,9 @@
       const moving = now - flight.start < flight.ms || now - morph.from < morph.ms || now - born < 1500
       const live = !quiet && !pace.tired
       if (!dirty && !moving && !(live && now - before > 30)) return
+      // Floating is worth less load than flying, so it stops from 50 ms per picture on.
       // Also while the songs only float: close up, with all the covers, that can be the slowest part.
-      if ((moving || live) && before && pace.tick(now - before)) return onflat()
+      if ((moving || live) && before && pace.tick((now - before) * (moving ? 1 : 1.6))) return onflat()
       if (live) clock += Math.min(60, now - before)
       before = now
       dirty = false

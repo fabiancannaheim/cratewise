@@ -79,7 +79,8 @@
     if (bpm) setTempo(bpm, taps.length === 4) // one step to undo, however long one taps
   }
   function begin() {
-    const made = split(list, line())
+    // The beat nearest to the end could lie behind it.
+    const made = split(list, Math.min(line(), data.seconds * 1000 - 60000 / data.bpm))
     if (!made) return void toast('A tempo of its own starts here already.', { tone: 'info' })
     if (change(made.list)) {
       anchor = made.at
