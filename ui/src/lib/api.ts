@@ -29,10 +29,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (method !== 'GET') headers['X-Cratewise'] = '1'
   const raw = body instanceof Blob
   if (body !== undefined) headers['Content-Type'] = raw ? 'application/octet-stream' : 'application/json'
+  const text = body === undefined || raw ? undefined : JSON.stringify(body)
   const resp = await fetch(path, {
     method,
     headers,
-    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+    body: raw ? body : text,
+    // A change is still saved when the page closes right after it. Browsers allow that up to 64 KB.
+    keepalive: method !== 'GET' && !raw && (text?.length ?? 0) < 20_000,
   })
   if (!resp.ok) {
     let msg = `${resp.status} ${resp.statusText}`

@@ -201,12 +201,13 @@ def test_leaving_early_and_taking_back(conn: sqlite3.Connection, lib: Songs) -> 
 
 
 def test_places_and_too_little(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
-    places = {p["name"]: p for p in games.places(conn)}
-    assert places["Electronic"] == {
+    places = {(p["kind"], p["name"]): p for p in games.places(conn)}
+    assert places["home", "Electronic"] == {
         "kind": "home", "genre_id": gid(conn, "Electronic"), "name": "Electronic", "songs": 12,
         "covers": [],
     }  # fmt: skip
-    assert places["Deep House"]["kind"] == "odd" and places["Deep House"]["songs"] == 24
+    assert places["odd", "Deep House"]["songs"] == places["check", "Deep House"]["songs"] == 24
+    assert ("odd", "Electronic") not in places and ("home", "Deep House") not in places
     for kind, name in (("odd", "Electronic"), ("odd", "Ambient"), ("home", "Ambient")):
         with pytest.raises(games.GameError):
             games.begin(conn, kind, gid(conn, name))  # type: ignore[arg-type]
@@ -219,3 +220,80 @@ def test_api(client: tuple[TestClient, int]) -> None:  # noqa: F811
     r = api.post("/api/games", json={"kind": "home"}, headers={"X-Cratewise": "1"})
     assert r.status_code == 400 and "analyzed" in r.json()["detail"]
     assert api.get("/api/games/99").status_code == 404
+
+
+def test_can_you_tell_them_apart(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    deep, techno = gid(conn, "Deep House"), gid(conn, "Techno")
+    of = {i: g for k, g in (("deep", deep), ("wrong", deep), ("techno", techno)) for i in lib[k]}
+    game = games.begin(conn, "check", deep, random.Random(1))
+
+    def ear_of_gold(r: dict[str, Any]) -> dict[str, Any]:
+        assert "from" not in r and {p["id"] for p in r["pair"]} == {deep, techno}
+        song = r["songs"][0]
+        assert song["title"].startswith("Song ") and not song["artist"]
+        return {"what": "home", "genres": [of[song["id"]]]}
+
+    asked = play(conn, game, ear_of_gold)
+    assert len(asked) == 10
+    found = games.proposal(conn, game)
+    assert (found["verdict"], found["right"]) == ("clear", 10)
+    assert {i["do"] for i in found["items"]} == {"stay"}
+
+    # Everything the wrong way round: no border, and the songs would move.
+    game = games.begin(conn, "check", deep, random.Random(2))
+    play(conn, game, lambda r: {
+        "what": "home", "genres": [techno if of[r["songs"][0]["id"]] == deep else deep]
+    })  # fmt: skip
+    found = games.proposal(conn, game)
+    assert (found["verdict"], found["right"]) == ("same", 0)
+    before = {i: shown(conn, i) for i in of}
+    song = next(i["song"]["id"] for i in found["items"] if i["from"] == deep)
+    step = games.settle(conn, game, [{"song": song, "do": "live"}])
+    assert shown(conn, song) == {"Techno"}
+    assert all(shown(conn, i) == before[i] for i in of if i != song)
+    genre_history.undo(conn, step)
+    assert {i: shown(conn, i) for i in of} == before
+
+
+def test_check_says_little_after_few_answers(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    game = games.begin(conn, "check", gid(conn, "Deep House"), random.Random(1))
+    r = games.state(conn, game)["round"]
+    with pytest.raises(games.GameError):
+        games.answer(conn, game, 0, {"what": "home", "genres": [gid(conn, "House")]})
+    games.answer(conn, game, r["place"], {"what": "none"})
+    found = games.proposal(conn, game)
+    assert found["verdict"] == "few" and found["items"][0]["do"] == "out"
+    with pytest.raises(games.GameError):
+        games.begin(conn, "check", gid(conn, "Electronic"))
+
+
+def test_a_yes_keeps_the_finer_genre(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    """A Deep House song recognised as House stays Deep House, now as the user's own word."""
+    house, techno = gid(conn, "House"), gid(conn, "Techno")
+    game = games.begin(conn, "check", house, random.Random(1))
+    here = set(lib["deep"] + lib["wrong"])
+    play(conn, game, lambda r: {
+        "what": "home", "genres": [house if r["songs"][0]["id"] in here else techno]
+    })  # fmt: skip
+    songs = [i["song"]["id"] for i in games.proposal(conn, game)["items"] if i["from"] == house]
+    assert games.settle(conn, game, [{"song": i, "do": "stay"} for i in songs])
+    assert all(shown(conn, i) == {"Deep House"} for i in songs)
+
+
+def test_older_games_survive_the_new_tables(tmp_path: Path) -> None:
+    from cratewise.db.connection import connect
+    from cratewise.db.migrate import builtin_migrations, migrate
+
+    c = connect(tmp_path / "old.sqlite3")
+    every = builtin_migrations()
+    migrate(c, [m for m in every if m.version <= 45])
+    c.execute("INSERT INTO games (id, kind, created_at) VALUES (7, 'home', 'then')")
+    c.execute("INSERT INTO game_rounds (game_id, place, asked, said) VALUES (7, 0, '{}', '{}')")
+    migrate(c, every)
+    assert [tuple(r) for r in c.execute("SELECT game_id, place, said FROM game_rounds")] == [
+        (7, 0, "{}")
+    ]
+    assert not c.execute("PRAGMA foreign_key_check").fetchall()
+    c.execute("DELETE FROM games")
+    assert not c.execute("SELECT 1 FROM game_rounds").fetchall()
+    c.close()

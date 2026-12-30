@@ -12,6 +12,8 @@
   import type { Game, Moved, Place, Song } from '../lib/games'
   import Artwork from '../components/Artwork.svelte'
   import EmptyState from '../components/EmptyState.svelte'
+  import Check from '../components/games/Check.svelte'
+  import CheckResult from '../components/games/CheckResult.svelte'
   import Field from '../components/games/Field.svelte'
   import Loading from '../components/Loading.svelte'
   import PlayCover from '../components/PlayCover.svelte'
@@ -99,6 +101,17 @@
   }
   const say = (body: object) => game && round && go(() => api.put<Game>(`/api/games/${game!.id}/rounds/${round.place}`, body))
   const odd = $derived(game?.kind === 'odd')
+  const check = $derived(game?.kind === 'check')
+  let gone = $state<number | null>(null) // the genre the song is flying to
+  async function tell(genres: number[]) {
+    if (busy || gone !== null) return
+    if (genres.length === 1) {
+      gone = genres[0]
+      await new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200))
+    }
+    await say({ what: 'home', genres })
+    gone = null
+  }
   const next = () =>
     picked.length && say(odd ? { what: 'odd', song: picked[0] } : { what: 'home', genres: picked, fit: borderline ? 'borderline' : null, share: picked.length === 2 ? share : null })
   const undo = () => game?.done && !game.settled && go(() => api.del<Game>(`/api/games/${game!.id}/rounds/last`))
@@ -115,8 +128,14 @@
     if ((e.ctrlKey || e.metaKey) && k !== 'z') return
     if ((k === ' ' || k === 'enter') && on.closest('button, a, [role="slider"]')) return
     if (k.startsWith('arrow') && on.closest('[role="slider"]')) return
+    if (check && round.pair && ['arrowleft', 'arrowright', 'b'].includes(k)) {
+      void tell(k === 'b' ? round.pair.map((g) => g.id) : [round.pair[k === 'arrowleft' ? 0 : 1].id])
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     const digit = /^Digit([1-4])$/.exec(e.code)
-    if (digit) {
+    if (digit && !check) {
       const n = Number(digit[1]) - 1
       const target = odd ? round.songs[n] : round.homes[n]
       if (!target) return
@@ -124,12 +143,12 @@
       else if (picked.includes(target.id)) pick(picked.filter((p) => p !== target.id), borderline)
       else pick(odd ? [target.id] : [...picked, target.id].slice(-2), borderline)
     } else if (k === 'z') void undo()
-    else if (k === 'enter') void next()
-    else if (k === 'b' && !odd && picked.length === 1) borderline = !borderline
+    else if (k === 'enter' && !check) void next()
+    else if (k === 'b' && !odd && !check && picked.length === 1) borderline = !borderline
     else if (k === 'arrowup') void say({ what: odd ? 'all' : 'none' })
     else if (k === 'arrowdown') void say({ what: 'unsure' })
     else if (k === ' ') hear(all.find((s) => s.id === player.track?.id) ?? round.songs[0])
-    else if (k === '0' && !odd) hear(round.songs[0])
+    else if (k === '0' && !odd && !check) hear(round.songs[0])
     else return
     e.preventDefault()
     e.stopPropagation() // the player bar listens for the same keys
@@ -138,6 +157,7 @@
     [
       { kind: 'home', title: 'Where does it live?', text: 'A song without a real genre, and a few genres it sounds close to. You decide where it belongs.' },
       { kind: 'odd', title: 'Odd one out', text: 'Three songs of one genre. Which one doesn’t belong, or do they all?' },
+      { kind: 'check', title: 'Can you tell them apart?', text: 'Ten songs without their names, from a genre and the one closest to it. Do you hear the border?' },
     ].map((p) => ({ ...p, places: (places ?? []).filter((x) => x.kind === p.kind) })).filter((p) => p.places.length),
   )
 </script>
@@ -147,7 +167,7 @@
 <div class="games">
   <header>
     <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
-    <span class="name">{game ? (odd ? `Odd one out: ${game.name}` : game.name) : 'Genre games'}</span>
+    <span class="name">{game ? (odd ? `Odd one out: ${game.name}` : check ? `Can you tell them apart: ${game.name}` : game.name) : 'Genre games'}</span>
     {#if game && round}
       <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
@@ -213,6 +233,16 @@
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
       </div>
     </section>
+  {:else if round?.pair}
+    <h1 class="ask">{round.pair[0].name} or {round.pair[1].name}?</h1>
+    {#key round.place}<Check {round} {gone} {busy} {hear} onchoose={(id) => tell([id])} />{/key}
+    {#if player.error}<p class="error">{player.error}</p>{/if}
+    <div class="acts">
+      <button class="big" disabled={busy} onclick={() => tell(round.pair!.map((g) => g.id))}>Both <kbd>B</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'none' })}>Neither <kbd>↑</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
+      <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
+    </div>
   {:else if round}
     <h1 class="ask">{odd ? `Which one isn’t ${game.name}?` : 'Where does it live?'}</h1>
     {#key round.place}
@@ -227,7 +257,7 @@
       <button class="primary big" disabled={busy || !picked.length} onclick={next}>Next <kbd>↵</kbd></button>
     </div>
   {:else}
-    {#key game.id}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/key}
+    {#key game.id}{#if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}
   {/if}
 </div>
 
