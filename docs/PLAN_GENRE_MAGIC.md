@@ -147,3 +147,20 @@ Could Cratewise have named what was added later? Dates of the files in the test 
 - **After that month, 181 songs came to 1,944.** 34 % are by an artist (or remixer) who was there already, 41 % on a label that was there (of 174 with a label), 54 % one or the other. So known artists and labels can reach about half at best; the rest can't be found this way.
 - **With a small library it hardly works:** 507 songs before, 8 % of the later ones reachable.
 - **Still open, and the real test:** whether the right songs come first among everything else those 842 labels released. That needs their catalogues: one pass through Discogs' monthly file (public domain, about 11 GB, read while it downloads, not stored). Not started; it needs the user's yes because of the size.
+
+## 7. Two layers, and a map for songs with several genres (2026-12-30)
+
+**The user said yes to two layers** ("yes that sounds amazing"):
+
+- **Public** (file tags, Discogs): always kept, marked as borrowed, fills the gap where the user said nothing. Never teaches the learner.
+- **Own:** what the user confirms, in games or by hand. Shown first and written to the stick. Cratewise only suggests.
+- **A public address for every own genre:** the same as, a kind of, a mix of two, or only mine. Suggested, confirmed with a click.
+- **A switch for the pictures:** My ears (borrowed ones paler), The world, Compare (where the two disagree).
+- **Afterwards:** a health check per genre as a game (recognised blind? typical songs? told apart from its neighbour?).
+
+**The map (G5).** The user asks how a hierarchy can show a song that is Deep House and Tech House; it must be at least as beautiful as today's bubbles, which stay as they are. The idea to try in prototypes:
+
+- **Genres form the tree, songs don't.** Circles in circles stay the picture of the tree. A song is one light, once, placed by its `share` between its genres.
+- **Counting:** the shares of a song add up to one song. 70 % Deep House and 30 % Tech House count once in House.
+- **Neighbours by shared songs:** genres with many songs between them lie side by side and grow a bridge. Genres in different families get a thread; the song stays with its main genre.
+- A genre with two parents works the same way: it lies in the main one, with a thread to the other.
