@@ -477,7 +477,7 @@ export async function playGame(page) {
   const at = page.getByRole('progressbar', { name: 'Rounds' })
   for (let n = 0; n < 20 && (await at.isVisible()); n++) {
     await page.keyboard.press('Shift+Digit1')
-    await page.getByRole('button', { name: /^Next/ }).click()
+    await page.getByRole('button', { name: /^Next ↵/ }).click()
     await page.waitForFunction((was) => document.querySelector('[role=progressbar][aria-label=Rounds]')?.getAttribute('aria-valuenow') !== was, String(n))
   }
   await page.getByRole('heading', { name: 'What your answers come to' }).waitFor()

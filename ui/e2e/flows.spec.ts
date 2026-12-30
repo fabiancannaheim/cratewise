@@ -2210,7 +2210,7 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Odd one out' }) }).getByRole('button', { name: /^House / }).click()
   const at = page.getByRole('progressbar', { name: 'Rounds' })
   await expect(at).toHaveAttribute('aria-valuenow', '0')
-  await expect(page.getByRole('button', { name: /^Next/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Next ↵/ })).toBeDisabled()
   // By keys: they all belong, and back again.
   await page.keyboard.press('ArrowUp')
   await expect(at).toHaveAttribute('aria-valuenow', '1')
@@ -2218,7 +2218,7 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await expect(at).toHaveAttribute('aria-valuenow', '0')
   // By mouse: one doesn't belong.
   await page.getByRole('button', { name: /^Take out ⇧2$/ }).click()
-  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: /^Next ↵/ }).click()
   await expect(at).toHaveAttribute('aria-valuenow', '1')
   await page.getByRole('button', { name: 'That’s enough' }).click()
   await expect(page.getByRole('heading', { name: 'What your answers come to' })).toBeVisible()
@@ -2418,7 +2418,7 @@ test('genre games: drag a song to where it lives', async ({ page }) => {
   await page.mouse.move(to.x + to.width / 2, to.y - 20, { steps: 8 })
   await page.mouse.up()
   await expect(name).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: /^Next/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^Next ↵/ })).toBeEnabled()
   await expect(page.getByRole('button', { name: /^Only just/ })).toHaveAttribute('aria-pressed', 'false')
   // Near the rim: only just.
   const rim = (await page.locator('circle.halo').first().boundingBox())!
@@ -2464,7 +2464,7 @@ test('genre games: a place between two genres, by drag, keys and slider', async 
   await slider.fill('0.7')
   // What is kept, and what is proposed from it.
   const sent = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/rounds/'))
-  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: /^Next ↵/ }).click()
   expect(await (await sent).postDataJSON()).toMatchObject({ what: 'home', share: 0.3, fit: null })
   await page.getByRole('button', { name: 'That’s enough' }).click()
   await expect(page.getByText(`Mostly ${b}, some ${a}`)).toBeVisible()
@@ -2685,7 +2685,7 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
   await genre.fill('Kitchen Fog')
   await page.getByRole('button', { name: 'My own word: “Kitchen Fog”' }).click()
   await expect(page.locator('.chosen')).toHaveText('House, also Kitchen Fog')
-  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.getByRole('button', { name: /^Next ↵/ }).click()
   await expect.poll(at).toBe(from + 1)
   await page.keyboard.press('ArrowDown')
   await expect.poll(at).toBe(from + 2)
