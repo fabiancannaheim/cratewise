@@ -1,4 +1,4 @@
-"""/api/games: "Odd one out" and "Where does it live?" (D-120)."""
+"""/api/games: "Odd one out", "Where does it live?" (D-120), "Can you tell them apart?" (D-131)."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def _errors() -> Iterator[None]:
 
 class Begin(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["odd", "home"]
+    kind: Literal["odd", "home", "check"]
     genre_id: int | None = None
 
 

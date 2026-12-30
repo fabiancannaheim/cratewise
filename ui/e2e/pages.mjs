@@ -88,6 +88,8 @@ export const PAGES = {
   gamebetween: { hash: 'games', ready: async (page) => { await openGame(page, 'home'); await page.keyboard.press('Shift+Digit1'); await page.keyboard.press('Shift+Digit2'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft') } },
   gameproposal: { hash: 'games', ready: (page) => playGame(page) },
   gamedone: { hash: 'games', ready: async (page) => { await playGame(page); await page.getByRole('button', { name: /^Change \d+ songs?$/ }).click(); await page.getByRole('link', { name: 'See the map' }).waitFor(); await undoGame(page) } },
+  gamecheck: { hash: 'games', ready: (page) => openGame(page, 'check') },
+  gamechecked: { hash: 'games', ready: async (page) => { await openGame(page, 'check'); await playCheck(page) } },
   views: { hash: 'views', ready: (page) => page.getByRole('heading', { name: /^Are these both/ }).waitFor() },
   yardstick: { hash: 'yardstick', ready: async (page) => { const start = page.getByRole('button', { name: 'Start listening' }); await start.or(page.getByLabel('Genre', { exact: true })).first().waitFor(); if (await start.isVisible()) await start.click(); await page.getByLabel('Genre', { exact: true }).waitFor() } },
   ear: { hash: 'ear?for=peak' },
@@ -412,8 +414,8 @@ async function openStudio(page) {
 /** A genre game: "Where does it live?" (home) or "Odd one out" with a genre.
  * @param {Page} page @param {string} which */
 export async function openGame(page, which) {
-  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: which === 'home' ? 'Where does it live?' : 'Odd one out' }) })
-  const place = which === 'home' ? section.getByRole('button').first() : section.getByRole('button', { name: new RegExp(`^${which} `) })
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: { home: 'Where does it live?', check: 'Can you tell them apart?' }[which] ?? 'Odd one out' }) })
+  const place = which === 'home' || which === 'check' ? section.getByRole('button').first() : section.getByRole('button', { name: new RegExp(`^${which} `) })
   await place.click()
   await page.getByRole('progressbar', { name: 'Rounds' }).waitFor()
 }
@@ -429,6 +431,18 @@ export async function playGame(page) {
     await page.waitForFunction((was) => document.querySelector('[role=progressbar][aria-label=Rounds]')?.getAttribute('aria-valuenow') !== was, String(n))
   }
   await page.getByRole('heading', { name: 'What your answers come to' }).waitFor()
+}
+
+/** Every song is said to be from the genre on the left.
+ * @param {Page} page */
+export async function playCheck(page) {
+  const at = page.getByRole('progressbar', { name: 'Rounds' })
+  for (let n = 0; n < 10; n++) {
+    await page.waitForFunction((was) => document.querySelector('[role=progressbar][aria-label=Rounds]')?.getAttribute('aria-valuenow') === was, String(n))
+    await page.keyboard.press('ArrowLeft')
+  }
+  await at.waitFor({ state: 'detached' })
+  await page.getByRole('heading', { name: 'What you could do' }).waitFor()
 }
 
 /** Take the game back behind the page's back: the picture stays, and the next page finds the same library.

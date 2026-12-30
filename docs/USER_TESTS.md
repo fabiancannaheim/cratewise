@@ -183,3 +183,4 @@ is built and tested. Tick them off or just tell Claude what happened.
     in it, open it and look at "In the world's words": is the suggestion right?
 69. **Three new genre maps.** Genres → Map → Glow, Space, Islands, next to Universe and Rings. Fly into House, click songs in the overlap of Deep House and Tech House: do they really sound like both? Drag a song into another genre, then "Undo".
     Which one do you want to keep: one, several or none? Universe stays in any case. Does it run smoothly?
+70. **Can you tell them apart?** Genres → "Play with your genres" → "Can you tell them apart?" with Deep House. Was the second genre a sensible one? Does the result match your feeling? Did you miss an answer?

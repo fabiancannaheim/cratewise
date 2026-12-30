@@ -399,3 +399,6 @@ deletes it).
 `playlist_drafts`: playlists an AI assistant proposes (name, note, track ids in order). `settled_at` empty: waits
 on Review. `playlist_id`: the playlist made from it. Genre suggestions of assistants are rows of `track_genres`
 with source `assistant` and status `review`.
+
+## Games without a fixed list of kinds (0046, D-131)
+`games.kind` is `odd`, `home` or `check`, checked in `core/games.py`. A round of `check` keeps `songs` (one), `from` (where it lies) and `pair` (the two genres) in `asked`.

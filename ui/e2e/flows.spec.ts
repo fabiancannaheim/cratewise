@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utime
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openFlight, openPart, openSound } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, playCheck } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -211,6 +211,11 @@ test('move a column by dragging its name', async ({ page }) => {
   await drag('Genre', 'BPM')
   await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
   await expect(page.getByRole('columnheader', { name: 'Genre' })).toHaveAttribute('aria-sort', 'none') // moved, not sorted
+  const kept = async () => {
+    const order: string[] = (await (await page.request.get('/api/ui-settings')).json()).library_columns?.visible ?? []
+    return order.indexOf('bpm') - order.indexOf('genre')
+  }
+  await expect.poll(kept).toBe(1) // the reload may not overtake the saving
   await page.reload()
   await expect.poll(names).toEqual([before[0], 'Genre', 'BPM', 'Key', 'Energy', 'Length'])
   await drag('Genre', 'Length', false) // Escape: stays
@@ -2141,6 +2146,30 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await expect(page.getByText(/^\d+ → \d+ songs$/)).toBeVisible()
   await expect(page.getByText('No longer here')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
+
+test('genre games: can you tell them apart, blind, and what follows', async ({ page }) => {
+  await page.goto('/#/games')
+  await openGame(page, 'check')
+  // No name anywhere while it is asked.
+  await expect(page.getByRole('button', { name: /^Song 1: (play|pause)$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^.+ or .+\?$/)
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByText('2 of 10')).toBeVisible()
+  await page.keyboard.press('z')
+  await expect(page.getByText('1 of 10')).toBeVisible()
+  await playCheck(page)
+  // Always the same side: half of it is right.
+  await expect(page.getByRole('heading', { name: 'They sound much the same to you' })).toBeVisible()
+  await expect(page.getByText('5 of 10 right.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Make it one genre/ })).toHaveCount(2)
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(5)
+  await expect(page.getByText(/^Song \d+$/)).toHaveCount(0) // the player names it again
+  await page.getByRole('checkbox', { checked: false }).first().check()
+  await page.getByRole('button', { name: 'Use 6 answers' }).click()
+  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
 })
