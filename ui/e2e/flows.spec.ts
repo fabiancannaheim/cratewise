@@ -1893,6 +1893,7 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
 })
 
 test('share the landscape: a page that works without Cratewise and without the internet, and an image', async ({ page, browser }, info) => {
+  test.slow() // two pages draw the landscape; without a graphics card that alone takes 15 s
   await page.goto('/#/overview')
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Share your landscape' })
