@@ -196,6 +196,7 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
 ## Genres (M15, D-037)
 
 - **Genres page** (sidebar): **Map**, two styles (D-040):
+  - **Glow, Space, Islands** (to try out, D-130): every song is one light, between its genres where it has two; drag it to move it.
   - **Universe** (default): the tree as nested bubbles on a canvas (night sky / paper),
     every song a dot in its most specific genre. Bubble area = songs; colour = genre
     family (top-level genres; an umbrella genre with most of the library, like

@@ -1,0 +1,490 @@
+<script lang="ts">
+  // The new genre maps to try (PLAN_GENRE_MAGIC 7), beside the bubble map that stays: circles of light, a space to fly
+  // through, islands. Every song is one light, once; between two genres it lies between them. Click a genre to go in, a
+  // song to hear it, a bridge to hear what lies on it. The list beside the picture does the same for the keyboard.
+  import { Pause, Play } from '@lucide/svelte'
+  import { onMount, untrack } from 'svelte'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { api, errorText } from '../../lib/api'
+  import { genreChange, type GenreTree } from '../../lib/genres.svelte'
+  import { look as see, onScreen, Painter, type Eye, type Look, type View } from '../../lib/genrespace/gl'
+  import { lay, LOOSE, type Ball, type Bridge, type Map3, type Song } from '../../lib/genrespace/layout'
+  import { player } from '../../lib/player.svelte'
+  import { forget, paint } from '../../lib/space/paint'
+  import { Pace } from '../../lib/space/pace'
+  import { ui } from '../../lib/ui.svelte'
+  import Loading from '../Loading.svelte'
+  import ChartTip from './ChartTip.svelte'
+
+  let { tree, look, layer, mine = false, focus = null, colour, onfocus, onsongs, onflat }: {
+    tree: GenreTree
+    look: Look
+    layer: 'shown' | 'public'
+    mine?: boolean
+    focus?: number | null
+    colour: (genre: number) => string
+    onfocus: (id: number | null) => void
+    /** Play these, the first one now. */
+    onsongs: (ids: number[]) => void
+    /** This computer can't draw it. */
+    onflat: () => void
+  } = $props()
+
+  type Row = [number, number[], number[], boolean, number | null, number | null, number | null, string, string, boolean]
+  let songs = $state.raw<Song[] | null>(null)
+  let error = $state<string | null>(null)
+  let W = $state(0)
+  let H = $state(0)
+  let canvas = $state<HTMLCanvasElement>()
+  let still = $state(false)
+  const quiet = $derived(still || prefersReducedMotion.current)
+  let tip = $state<{ x: number; y: number; name: string; text: string } | null>(null)
+  type Label = { id: number; name: string; songs: number; x: number; y: number; big: number; dim: number }
+  let labels = $state.raw<Label[]>([])
+  let rings = $state.raw<({ x: number; y: number } | null)[]>([])
+
+  async function load() {
+    error = null
+    try {
+      const r = await api.get<{ songs: Row[] }>('/api/genre-space', { layer })
+      songs = r.songs.map(([id, genres, shares, own, energy, sx, sy, artist, title, art]) => ({ id, genres, shares, own, energy, sx, sy, artist, title, art }))
+    } catch (e) {
+      error = errorText(e)
+    }
+  }
+  $effect(() => {
+    void [layer, tree]
+    untrack(load)
+  })
+  onMount(() => {
+    const again = () => void load()
+    window.addEventListener('cratewise:values-edited', again)
+    return () => window.removeEventListener('cratewise:values-edited', again)
+  })
+
+  // ---- what is where
+  const map = $derived<Map3 | null>(songs && lay(tree, songs, look === 'space'))
+  let painter: Painter | null = null
+  let was = new Map<number, Ball>()
+  let wasAt = new Map<number, [number, number, number]>()
+  let morph = { from: -1e9, ms: 1 }
+  let born = 0
+  let dirty = true
+  const at = (m: number) => { const x = Math.min(1, Math.max(0, m)); return x * x * (3 - 2 * x) }
+  const hueOf = (g: number) => (g === LOOSE ? paint('var(--series-other)') : paint(colour(Math.abs(g))))
+
+  function upload(m: Map3, list: Song[]) {
+    if (!painter) return
+    const balls = [...m.balls.values()].filter((b) => b.id >= 0).sort((a, b) => a.depth - b.depth)
+    const [a, b, more] = [new Float32Array(balls.length * 4), new Float32Array(balls.length * 4), new Float32Array(balls.length * 4)]
+    balls.forEach((x, i) => {
+      const o = was.get(x.id) ?? x
+      a.set([...o.at, o.r], i * 4)
+      b.set([...x.at, x.r], i * 4)
+      more.set([x.depth, x.kids.length ? 1 : 0, (x.id * 0.618) % 1, 0], i * 4)
+    })
+    painter.balls(a, b, ballHues(balls), more)
+    painter.ways(ways(m))
+    const n = list.length
+    const [p, hue, kind] = [new Float32Array(n * 3), new Float32Array(n * 4), new Float32Array(n * 2)]
+    list.forEach((s, i) => {
+      p.set(wasAt.get(s.id) ?? m.at.subarray(i * 3, i * 3 + 3), i * 3)
+      const c = hueOf(s.genres[0] ?? LOOSE)
+      const d = s.genres[1] ? hueOf(s.genres[1]) : c
+      const k = s.genres[1] ? s.shares[0] / (s.shares[0] + s.shares[1]) : 1
+      hue.set([c[0] * k + d[0] * (1 - k), c[1] * k + d[1] * (1 - k), c[2] * k + d[2] * (1 - k), 1], i * 4)
+      kind.set([s.energy ?? 0.4, s.own ? 1 : 0], i * 2)
+    })
+    painter.songs(p, m.at, hue, kind)
+  }
+  let hot = $state.raw<{ ball?: number; way?: Bridge; song?: number } | null>(null)
+  function ballHues(balls: Ball[]) {
+    const out = new Float32Array(balls.length * 4)
+    balls.forEach((x, i) => out.set([...hueOf(x.id), x.id === hot?.ball || (x.id === focus && taking < 0) ? 1 : 0], i * 4))
+    return out
+  }
+  function ways(m: Map3): Float32Array {
+    // A single song between two far genres isn't a way yet.
+    const those = m.bridges.filter((w) => w.near || w.songs > 1 || w === hot?.way)
+    const out = new Float32Array(those.length * 24)
+    those.forEach((w, i) => {
+      const [A, B] = [m.balls.get(w.a)!, m.balls.get(w.b)!]
+      const [OA, OB] = [was.get(w.a) ?? A, was.get(w.b) ?? B]
+      const wide = Math.min(A.r, B.r) * (0.35 + 0.4 * Math.min(1, (w.songs / Math.max(4, Math.min(A.songs, B.songs))) * 3))
+      out.set([...OA.at, wide, ...OB.at, wide, ...A.at, wide, ...B.at, wide, ...hueOf(w.a), w.near ? 1 : 0, ...hueOf(w.b), w === hot?.way ? 1 : 0], i * 24)
+    })
+    return out
+  }
+  $effect(() => {
+    if (!map || !songs || !canvas) return
+    void ui.light
+    untrack(() => {
+      forget()
+      if (!painter) {
+        painter = Painter.on(canvas!)
+        if (!painter || (look === 'islands' && !painter.canHills)) return onflat()
+        born = performance.now()
+        eye = goal = home(null)
+      }
+      upload(map!, songs!)
+      if (was.size) morph = { from: performance.now(), ms: 1600 }
+      was = new Map(map!.balls)
+      wasAt = new Map(songs!.map((s, i) => [s.id, [map!.at[i * 3], map!.at[i * 3 + 1], map!.at[i * 3 + 2]]]))
+      fly(home(focus))
+      dirty = true
+    })
+  })
+  $effect(() => {
+    void [hot, focus]
+    if (!map || !painter) return
+    painter.hues(ballHues([...map.balls.values()].filter((b) => b.id >= 0).sort((a, b) => a.depth - b.depth)))
+    painter.ways(ways(map))
+    dirty = true
+  })
+  $effect(() => {
+    void [mine, W, H, quiet, player.track, player.playing]
+    dirty = true
+  })
+
+  // ---- the eye
+  let eye: Eye = { at: [0, 0, 0], far: 100, yaw: 0, pitch: 0 }
+  let goal: Eye = eye
+  let flight = { from: eye, start: -1e9, ms: 1 }
+  let turned = false
+  function home(id: number | null): Eye {
+    const b = id !== null ? map?.balls.get(id) : undefined
+    const r = b?.r ?? map?.size ?? 10
+    const tan = Math.tan((18 * Math.PI) / 180) * Math.min(1, W / Math.max(1, H))
+    return { at: b ? [...b.at] : [0, 0, 0], far: (r * (look === 'space' ? 0.92 : 1.05)) / (look === 'space' ? Math.sin(Math.atan(tan)) : tan), yaw: look === 'space' ? (eye.yaw || 0.5) : 0, pitch: look === 'space' ? (eye.pitch || 0.32) : 0 }
+  }
+  function fly(to: Eye) {
+    goal = to
+    flight = { from: { ...eye }, start: performance.now(), ms: prefersReducedMotion.current ? 1 : 900 }
+    dirty = true
+  }
+  let last: number | null = null
+  $effect(() => {
+    const id = focus
+    untrack(() => {
+      if (id !== last && map) fly(home(id))
+      last = id
+    })
+  })
+  let size = ''
+  $effect(() => {
+    const now = `${W}x${H}`
+    untrack(() => {
+      if (map && W && now !== size) eye = goal = home(focus)
+      size = now
+    })
+  })
+
+  let view: View | null = null
+  const pace = new Pace()
+  $effect(() => {
+    if (!canvas) return
+    let frame = 0
+    let before = 0
+    let clock = 0
+    const step = (now: number) => {
+      frame = requestAnimationFrame(step)
+      if (!painter || !map || !W || !H || document.hidden) return
+      const moving = now - flight.start < flight.ms || now - morph.from < morph.ms || now - born < 1500
+      const live = !quiet && !pace.tired
+      if (!dirty && !moving && !(live && now - before > 30)) return
+      if (moving && before && pace.tick(now - before)) return onflat()
+      if (live) clock += Math.min(60, now - before)
+      before = now
+      dirty = false
+      const t = at((now - flight.start) / flight.ms)
+      if (t < 1) {
+        const f = flight.from
+        const mix = (a: number, b: number) => a + (b - a) * t
+        // On the way it goes up a little, so one sees where one flies.
+        const lift = Math.sin(t * Math.PI) * 0.12 * Math.max(f.far, goal.far)
+        eye = { at: [mix(f.at[0], goal.at[0]), mix(f.at[1], goal.at[1]), mix(f.at[2], goal.at[2])], far: Math.exp(mix(Math.log(f.far), Math.log(goal.far))) + lift, yaw: mix(f.yaw, goal.yaw), pitch: mix(f.pitch, goal.pitch) }
+      } else if (flight.start > 0) {
+        eye = { ...goal, yaw: eye.yaw === goal.yaw ? goal.yaw : eye.yaw }
+        flight.start = -1e9
+      }
+      if (look === 'space' && live && !turned && t >= 1) eye = goal = { ...eye, yaw: eye.yaw + 0.0011 }
+      view = see(eye, W, H)
+      const dpr = pace.coarse ? 1 : Math.min(2, devicePixelRatio || 1)
+      const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)]
+      if (canvas!.width !== w || canvas!.height !== h) [canvas!.width, canvas!.height] = [w, h]
+      painter.draw({ look, view, dpr, time: clock / 1000, light: ui.light, bg: paint(ui.light ? 'var(--bg)' : 'var(--sky-2)'), ink: paint('var(--muted)'), morph: prefersReducedMotion.current ? 1 : (now - morph.from) / morph.ms >= 1 || morph.from < 0 ? 1 : at((now - morph.from) / morph.ms), rise: prefersReducedMotion.current ? 1 : at((now - born) / 1500), mine: mine ? 1 : 0, wide: Math.max(8.4, map.size * 0.16) }, w, h)
+      name()
+      if (moving) dirty = true
+    }
+    frame = requestAnimationFrame(step)
+    return () => {
+      cancelAnimationFrame(frame)
+      painter?.gone()
+      painter = null
+    }
+  })
+
+  // ---- names: the big ones first, none over another
+  function name() {
+    if (!view || !map) return
+    const top = focus === null ? 0 : (map.balls.get(focus)?.depth ?? 0) + 1
+    const taken: [number, number, number, number][] = []
+    const out: Label[] = []
+    const weight = (o: { b: Ball; p: number[] }) => (o.b.id < 0 ? 0.4 : 1) * o.b.r / o.p[2] / (o.b.depth + 1)
+    const all = [...map.balls.values()].filter((b) => b.depth >= top && b.depth <= top + 2).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0)
+    all.sort((x, y) => weight(y) - weight(x))
+    for (const { b, p } of all) {
+      const r = (b.r * view.scale) / p[2]
+      if (r < 24 || out.length > 26) continue
+      const big = b.id < 0 ? 0 : b.depth === top ? 2 : b.kids.length ? 1 : 0
+      // The songs that lie in a genre and in none below it.
+      const title = b.id < 0 ? `Just ${b.name}` : b.name
+      const w = title.length * [7.5, 9, 11][big] + 16
+      // A genre with others in it is named on its rim, one with songs only in the middle. Taken? Then a bit further on.
+      const spots = b.kids.length ? [-90, -120, -60, 90, -150, -30].map((d) => [p[0] + Math.cos((d * Math.PI) / 180) * r * 0.97, p[1] + Math.sin((d * Math.PI) / 180) * r * 0.97]) : [0, -0.35, 0.35, -0.65, 0.65].map((k) => [p[0], p[1] + k * r])
+      if (w > r * 3 && b.depth > top + 1) continue
+      const spot = spots.find(([x, y]) => x >= w / 2 && x <= W - w / 2 && y >= 14 && y <= H - 14 && !taken.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + 26) / 2))
+      if (!spot) continue
+      const [x, y] = spot
+      taken.push([x, y, w, 26])
+      out.push({ id: b.id, name: title, songs: b.songs, x, y, big, dim: look === 'space' ? Math.min(1, Math.max(0.35, 1.5 - (p[2] / eye.far) * 0.6)) : 1 })
+    }
+    labels = out
+    // A ring around the song that plays, and around the one under the hand.
+    const on = [player.track ? songs!.findIndex((s) => s.id === player.track!.id) : -1, taking < 0 ? (hot?.song ?? -1) : -1]
+    rings = on.map((i) => (i < 0 ? null : onScreen(view!, map!.at, i * 3))).map((p) => (p && p[2] > 0 ? { x: p[0], y: p[1] } : null))
+    if (taking >= 0 && held) rings = [...rings, { x: held.x, y: held.y }]
+  }
+
+  // ---- the hand
+  let held: { x: number; y: number; moved: boolean; pan: boolean; song: number } | null = null
+  let taking = $state(-1) // the song that follows the hand
+  const spot = (e: PointerEvent | WheelEvent | MouseEvent) => { const r = canvas!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const }
+  function under(x: number, y: number, places = false): typeof hot {
+    if (!view || !map || !songs) return null
+    let [best, near] = [-1, 11]
+    for (let i = 0; i < songs.length && !places; i++) {
+      const p = onScreen(view, map.at, i * 3)
+      const d = Math.hypot(p[0] - x, p[1] - y)
+      const size = Math.min(13, (0.3 * view.scale) / p[2])
+      if (p[2] > 0 && size > 1.6 && d < Math.min(near, size + 5)) [best, near] = [i, d]
+    }
+    if (best >= 0) return { song: best }
+    let ball: Ball | undefined
+    for (const b of map.balls.values()) {
+      if (b.id < 0) continue
+      const p = onScreen(view, b.at)
+      if (p[2] > 0 && Math.hypot(p[0] - x, p[1] - y) < (b.r * view.scale) / p[2] && (!ball || b.depth > ball.depth || (b.depth === ball.depth && p[2] < onScreen(view, ball.at)[2]))) ball = b
+    }
+    for (const w of map.bridges) {
+      if (!w.near) continue
+      const [a, b] = [onScreen(view, map.balls.get(w.a)!.at), onScreen(view, map.balls.get(w.b)!.at)]
+      const [A, B] = [map.balls.get(w.a)!, map.balls.get(w.b)!]
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1])
+      const [ra, rb] = [(A.r * view.scale) / a[2], (B.r * view.scale) / b[2]]
+      const t = ((ra + (d - rb)) / 2 / d)
+      m[0] = a[0] + (b[0] - a[0]) * t
+      m[1] = a[1] + (b[1] - a[1]) * t
+      if (Math.hypot(m[0] - x, m[1] - y) < Math.min(ra, rb) * (places ? 0.45 : 0.3)) return { way: w }
+    }
+    return ball ? { ball: ball.id } : null
+  }
+  const nameOf = (g: number) => map?.balls.get(g)?.name ?? tree.nodes.find((n) => n.id === g)?.name ?? ''
+  const shareWords = (s: Song) => {
+    if (!s.genres.length) return 'No genre'
+    if (s.genres.length === 1) return nameOf(s.genres[0])
+    if (s.genres.length > 2 || Math.abs(s.shares[0] - s.shares[1]) < 0.1) return s.genres.map(nameOf).join(' and ')
+    const k = s.shares[0]
+    return `${k > 0.75 ? 'Mostly' : 'More'} ${nameOf(s.genres[0])}, ${k > 0.75 ? 'a touch of' : 'some'} ${nameOf(s.genres[1])}`
+  }
+  const count = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'song' : 'songs'}`
+  function move(e: PointerEvent) {
+    const [x, y] = spot(e)
+    if (held) {
+      const [dx, dy] = [x - held.x, y - held.y]
+      if (!held.moved && Math.hypot(dx, dy) < 4) return
+      held.moved = true
+      tip = null
+      if (held.song >= 0 && layer === 'shown' && view) {
+        taking = held.song
+        const p = onScreen(view, map!.at, taking * 3)
+        const k = p[2] / view.scale
+        painter?.put(taking, [0, 1, 2].map((i) => map!.at[taking * 3 + i] + view!.right[i] * (x - p[0]) * k + view!.up[i] * (p[1] - y) * k))
+        hot = under(x, y, true)
+        const to = place(x, y)
+        tip = { x, y: y - 18, name: songs![taking].title, text: to ? `Move to: ${placeWords(to)}` : 'Let go over a genre' }
+        dirty = true
+        return
+      }
+      ;[held.x, held.y] = [x, y]
+      if (look === 'space' && !held.pan) {
+        turned = true
+        eye = goal = { ...eye, yaw: eye.yaw - dx * 0.006, pitch: Math.max(-1.45, Math.min(1.45, eye.pitch + dy * 0.006)) }
+      } else if (view) {
+        const k = eye.far / view.scale
+        eye = goal = { ...eye, at: eye.at.map((v, i) => v - (view!.right[i] * dx - view!.up[i] * dy) * k) as [number, number, number] }
+      }
+      flight.start = -1e9
+      dirty = true
+      return
+    }
+    hot = under(x, y)
+    if (hot?.song !== undefined) {
+      const s = songs![hot.song]
+      tip = { x, y: y - 14, name: s.title, text: `${s.artist || 'Unknown artist'} · ${shareWords(s)}` }
+    } else if (hot?.way) tip = { x, y: y - 14, name: count(hot.way.songs), text: `between ${nameOf(hot.way.a)} and ${nameOf(hot.way.b)}` }
+    else if (hot?.ball !== undefined && hot.ball !== focus) tip = { x, y: y - 14, name: nameOf(hot.ball), text: count(map!.balls.get(hot.ball)!.songs) }
+    else tip = null
+  }
+  type To = { genres: number[]; share: number }
+  /** What letting go here would mean. */
+  function place(x: number, y: number): To | null {
+    if (hot?.way && view && map) {
+      const w = hot.way
+      const [A, B] = [map.balls.get(w.a)!, map.balls.get(w.b)!]
+      const [a, b] = [onScreen(view, A.at), onScreen(view, B.at)]
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+      const d = Math.hypot(dx, dy)
+      const [ra, rb] = [(A.r * view.scale) / a[2], (B.r * view.scale) / b[2]]
+      const along = ((x - a[0]) * dx + (y - a[1]) * dy) / d - (ra + d - rb) / 2
+      const reach = Math.max(ra + rb - d, Math.min(ra, rb) * 0.3)
+      return { genres: [Math.abs(w.a), Math.abs(w.b)], share: Math.max(0.1, Math.min(0.9, 0.5 - along / reach)) }
+    }
+    return hot?.ball ? { genres: [Math.abs(hot.ball)], share: 1 } : null
+  }
+  const placeWords = (t: To) => (t.genres.length === 1 ? nameOf(t.genres[0]) : shareWords({ ...songs![0], genres: t.share >= 0.5 ? t.genres : [t.genres[1], t.genres[0]], shares: t.share >= 0.5 ? [t.share, 1 - t.share] : [1 - t.share, t.share] }))
+  function back() {
+    if (taking >= 0 && map) painter?.put(taking, map.at.subarray(taking * 3, taking * 3 + 3))
+    taking = -1
+    held = hot = tip = null
+    dirty = true
+  }
+  async function letGo(x: number, y: number) {
+    const [i, to] = [taking, place(x, y)]
+    const s = songs![i]
+    tip = null
+    if (!to || (to.genres.length === 1 && s.genres.length === 1 && s.genres[0] === to.genres[0])) return back()
+    // It flies on from where it was let go.
+    const p = onScreen(view!, map!.at, i * 3)
+    const k = p[2] / view!.scale
+    wasAt.set(s.id, [0, 1, 2].map((j) => map!.at[i * 3 + j] + view!.right[j] * (x - p[0]) * k + view!.up[j] * (p[1] - y) * k) as [number, number, number])
+    held = hot = null
+    const ok = await genreChange(
+      () => api.put<{ step: number }>('/api/genre-space', { track_id: s.id, genres: to.genres, ...(to.genres.length === 2 ? { share: to.share } : {}) }),
+      `“${s.title}”: ${placeWords(to)}.`,
+    )
+    if (ok) taking = -1
+    else back()
+  }
+  function up(e: PointerEvent) {
+    if (taking >= 0) return void letGo(...spot(e))
+    const h = held
+    held = null
+    if (!h || h.moved || !map || !songs) return
+    const t = under(...spot(e))
+    if (t?.song !== undefined) onsongs([songs[t.song].id])
+    else if (t?.way) {
+      const w = t.way
+      const those = songs.filter((s) => s.genres.length > 1 && [s.genres[0], s.genres[1]].every((g) => g === Math.abs(w.a) || g === Math.abs(w.b)))
+      onsongs(those.map((s) => s.id))
+    } else if (t?.ball !== undefined) onfocus(t.ball === focus ? null : t.ball)
+    else onfocus(null)
+  }
+  function wheel(e: WheelEvent) {
+    e.preventDefault()
+    if (!view || !map) return
+    const [x, y] = spot(e)
+    const k = Math.exp(Math.max(-0.4, Math.min(0.4, e.deltaY * 0.0016)))
+    const far = Math.max(2.5, Math.min(map.size * 7, eye.far * k))
+    // What is under the pointer stays there.
+    const by = ((eye.far - far) / view.scale) as number
+    const [dx, dy] = [(x - W / 2) * by, (H / 2 - y) * by]
+    eye = goal = { ...eye, far, at: eye.at.map((v, i) => v + view!.right[i] * dx + view!.up[i] * dy) as [number, number, number] }
+    flight.start = -1e9
+    turned = true
+    dirty = true
+  }
+  $effect(() => {
+    const c = canvas
+    c?.addEventListener('wheel', wheel, { passive: false })
+    return () => c?.removeEventListener('wheel', wheel)
+  })
+</script>
+
+<div class="look" bind:clientWidth={W} bind:clientHeight={H}>
+  {#if error}<Loading {error} onretry={load} />{:else}
+    <canvas bind:this={canvas} class={{ hand: hot && (hot.song !== undefined || hot.way || hot.ball !== focus) }}
+      role="img" aria-label="Map of your genres: {map ? `${map.bridges.length} pairs of genres share songs` : 'loading'}. The list beside it leads into every genre."
+      onpointerdown={(e) => { canvas!.setPointerCapture(e.pointerId); const [x, y] = spot(e); held = { x, y, moved: false, pan: e.shiftKey || e.button === 2, song: e.button === 0 && !e.shiftKey ? (under(x, y)?.song ?? -1) : -1 } }}
+      onpointermove={move} onpointerup={up} onpointercancel={back} onpointerleave={() => { if (!held) hot = tip = null }} oncontextmenu={(e) => e.preventDefault()}></canvas>
+    <div class="names" aria-hidden="true">
+      {#each labels as l (l.id)}<span class={['n', `b${l.big}`]} style:transform="translate({l.x}px, {l.y}px) translate(-50%, -50%)" style:opacity={l.dim}>{l.name}</span>{/each}
+      {#each rings as r, i (i)}{#if r}<i class={{ ring: true, on: i === 0 }} style:transform="translate({r.x}px, {r.y}px) translate(-50%, -50%)"></i>{/if}{/each}
+    </div>
+    {#if tip}<ChartTip x={tip.x} y={tip.y} width={W}><b>{tip.name}</b> {tip.text}</ChartTip>{/if}
+    <button class="icon still" aria-label={still ? 'Let it move' : 'Hold it still'} title={still ? 'Let it move' : 'Hold it still'} onclick={() => (still = !still)}>{#if still}<Play size={16} />{:else}<Pause size={16} />{/if}</button>
+  {/if}
+</div>
+
+<style>
+  .look {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+  }
+  canvas.hand {
+    cursor: pointer;
+  }
+  .names {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .n {
+    position: absolute;
+    left: 0;
+    top: 0;
+    white-space: nowrap;
+    font-size: var(--t-2);
+    font-weight: 600;
+    color: var(--text);
+    text-shadow:
+      0 0 3px var(--bg),
+      0 0 8px var(--bg),
+      0 0 14px var(--bg);
+  }
+  .ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--text);
+    border-radius: var(--r-full);
+  }
+  .ring.on {
+    border-color: var(--accent);
+  }
+  .b1 {
+    font-size: var(--t-3);
+  }
+  .b2 {
+    font-size: var(--t-4);
+    font-weight: 700;
+  }
+  .still {
+    position: absolute;
+    right: var(--s-4);
+    bottom: var(--s-4);
+  }
+</style>

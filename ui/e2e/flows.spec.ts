@@ -1611,6 +1611,33 @@ test('any two attributes make a picture, and any of them is a filter', async ({ 
   await expect(page).not.toHaveURL(/dims=/)
 })
 
+test('new genre maps to try: switch, go into a genre, pull a song and take it back', async ({ page }) => {
+  test.slow() // these computers have no graphics chip
+  const errors: string[] = []
+  page.on('console', (m) => m.type() !== 'log' && /WebGL|shader|graphics/i.test(m.text()) && errors.push(m.text()))
+  await page.addInitScript(() => localStorage.setItem('cratewise.space.always', 'yes'))
+  await page.goto('/#/genres')
+  const map = page.getByRole('img', { name: /^Map of your genres: \d/ })
+  for (const style of ['Space', 'Islands', 'Glow']) {
+    await page.getByRole('button', { name: style, exact: true }).click()
+    await expect(map).toBeVisible()
+  }
+  await page.getByRole('button', { name: 'Hold it still' }).click()
+  // The list beside it does the same for the keyboard.
+  await page.getByRole('navigation', { name: 'Top-level genres' }).getByRole('button', { name: /^Electronic/ }).press('Enter')
+  await expect(page).toHaveURL(/c=\d+/)
+  const say = await page.request.get('/api/genre-space').then((r) => r.json())
+  const song = say.songs.find((x: [number, number[]]) => x[1].length === 1)
+  const other = say.songs.find((x: [number, number[]]) => x[1].length === 1 && x[1][0] !== song[1][0])
+  const place = async () => (await page.request.get('/api/genre-space').then((r) => r.json())).songs.find((x: [number]) => x[0] === song[0])[1]
+  const r = await page.request.put('/api/genre-space', { headers: { 'X-Cratewise': '1' }, data: { track_id: song[0], genres: other[1] } })
+  const { step } = await r.json()
+  expect(await place()).toEqual(other[1])
+  await page.request.post(`/api/genres/history/${step}/undo`, { headers: { 'X-Cratewise': '1' }, data: {} })
+  expect(await place()).toEqual(song[1])
+  expect(errors.filter((e) => !/GPU stall|fallback/i.test(e))).toEqual([])
+})
+
 test('the picture in 3D: turn it, see it from above, hold it still', async ({ page }) => {
   test.slow() // these computers have no graphics chip
   const errors: string[] = []

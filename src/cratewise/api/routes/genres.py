@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import genre_address, genre_history, genres
+from cratewise.core import genre_address, genre_history, genre_space, genres
 from cratewise.core.tracks import LIST_COLUMNS
 
 Layer = Literal["shown", "public"]
@@ -77,6 +77,13 @@ class TrackGenre(BaseModel):
     genre_id: int
     verdict: Literal["accepted", "rejected"] | None
     fit: Literal["core", "borderline", "near"] | None = None
+
+
+class Place(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_id: int
+    genres: list[int] = Field(min_length=1, max_length=2)
+    share: float = Field(0.5, gt=0, lt=1)
 
 
 class Link(BaseModel):
@@ -302,6 +309,17 @@ def genres_compare_songs(conn: Conn, mine: int, world: int) -> list[dict[str, An
         some,
     )
     return [dict(r) for r in rows]
+
+
+@router.get("/genre-space")
+def genre_space_songs(conn: Conn, layer: Layer = "shown") -> dict[str, Any]:
+    return genre_space.songs(conn, layer)
+
+
+@router.put("/genre-space")
+def genre_space_move(body: Annotated[Place, Body()], conn: Conn) -> dict[str, int]:
+    move = genre_space.move
+    return {"step": _change(conn, lambda: move(conn, body.track_id, body.genres, body.share))[1]}
 
 
 @router.get("/genre-universe")
