@@ -309,7 +309,7 @@
         </ul>
       {:else}<p class="muted">Your answers are kept.</p>{/if}
       <div class="acts">
-        {#if game.single}<button class="primary big" onclick={() => window.history.back()}>Back</button>
+        {#if game.single}<button class="primary big" onclick={() => window.history.back()}>Back to where you were</button>
         {:else}<button class="primary big" onclick={() => navigate('games')}>Another game</button>{/if}
         <a class="button big" href={href('genres')}>See the map</a>
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}

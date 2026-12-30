@@ -2194,7 +2194,7 @@ test('something’s off: from a genre and from a song to the right game', async 
   await page.getByRole('button', { name: /^It lives here/ }).click()
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
-  await page.getByRole('button', { name: 'Back to the song' }).click()
+  await page.getByRole('button', { name: 'Back to where you were' }).click()
   await expect(page).toHaveURL(new RegExp(`track=${song.id}`))
 })
 
