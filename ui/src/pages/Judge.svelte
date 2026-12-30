@@ -7,16 +7,19 @@
   import { api, errorText } from '../lib/api'
   import { counts, refreshCounts } from '../lib/counts.svelte'
   import { plural } from '../lib/format'
+  import type { Place } from '../lib/games'
   import { genreState, loadGenres } from '../lib/genres.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import { loadSources, sources } from '../lib/sources.svelte'
   import { toast } from '../lib/toast.svelte'
+  import Artwork from '../components/Artwork.svelte'
   import Loading from '../components/Loading.svelte'
 
   type Scale = { key: string; name: string; answers: number; used: boolean }
   let ears = $state.raw<Scale[] | null>(null)
   let measured = $state.raw<{ total: number; done: number } | null>(null)
   let changed = $state(0) // answers that contradict each other (D-119)
+  let places = $state.raw<Place[]>([])
   let error = $state<string | null>(null)
   let busy = $state(false)
 
@@ -27,7 +30,8 @@
         api.get<Scale[]>('/api/ear'), api.get<{ total: number; done: number }>('/api/yardstick'), loadSources(), refreshCounts(), loadGenres(),
       ])
       if (sources.error) error = sources.error
-      // Takes a moment with many answers, and the page doesn't wait for it.
+      // These take a moment, and the page doesn't wait for them.
+      void api.get<{ places: Place[] }>('/api/games').then((r) => (places = r.places), () => {})
       void api.get<{ questions: unknown[] }>('/api/views').then((r) => (changed = r.questions.length), () => {})
     } catch (e) {
       error = errorText(e)
@@ -50,6 +54,7 @@
     }
     busy = false
   }
+  const covers = $derived((places.find((p) => p.kind === 'home' && p.genre_id === vague?.id) ?? places[0])?.covers ?? [])
   type Best = { title: string; why: string; action: string; go: () => void }
   const best = $derived.by((): Best => {
     const b = sources.bags
@@ -76,15 +81,18 @@
     <Loading {error} onretry={load} rows={5} />
   {:else}
     <section class="best" aria-label="What helps most right now">
-      <h1>Your ear</h1>
-      <h2>{best.title}</h2>
-      <p>{best.why}</p>
-      <button class="primary big" disabled={busy} onclick={best.go}>{best.action} <ArrowRight size={18} /></button>
+      <div>
+        <h1>Your ear</h1>
+        <h2>{best.title}</h2>
+        <p>{best.why}</p>
+        <button class="primary big" disabled={busy} onclick={best.go}>{best.action} <ArrowRight size={18} /></button>
+      </div>
+      <div class="covers" aria-hidden="true">{#if covers.length === 4}{#each covers as c (c)}<Artwork trackId={c} size="fill" radius="var(--radius)" />{/each}{/if}</div>
     </section>
     <ul>
       {@render part(ListChecks, 'Answer', 'Cratewise isn’t sure about certain songs and asks you.', counts.review ? `${plural(counts.review, 'question')} waiting` : 'Nothing waiting', href('review'), changed ? [{ label: `Did your view change? ${plural(changed, 'pair')} to look at`, to: href('views') }] : [])}
       {@render part(Shapes, 'Shape', 'You decide what your genres are, with a few minutes of listening.', sources.bags?.bags ? `Packed into ${plural(sources.bags.bags, 'bag')}` : 'Not packed yet', href('games'), [{ label: sources.bags?.bags ? 'Pack again' : 'Pack your music', to: href('bags') }])}
-      {@render part(Ear, 'Teach', 'Two songs: which is darker, groovier, more peak time? Cratewise learns your taste.', answers ? `${plural(answers, 'answer')}${taught ? `, ${taught} in use` : ''}` : 'Not started', href('ear'), [{ label: 'Groovy: Cratewise needs you here', to: href('ear', { for: 'groovy' }) }])}
+      {@render part(Ear, 'Teach', 'Two songs: which is darker, groovier, more peak time? Cratewise learns your taste.', answers ? `${plural(answers, 'answer')}${taught ? `, ${taught} in use` : ''}` : 'Not started', href('ear'), [{ label: 'Start with “Groovy”', to: href('ear', { for: 'groovy' }) }])}
       {@render part(Ruler, 'Test', 'Say the genre of 200 songs by ear, and see how well Cratewise does. Only if you’re curious.', measured.total && measured.done >= measured.total ? 'Done' : measured.done ? `${measured.done} of ${measured.total} songs` : 'Not started', href('yardstick'), [])}
     </ul>
     <p class="muted">Every answer is saved at once and can be undone. Your music files stay as they are.</p>
@@ -98,7 +106,19 @@
     font-weight: 600;
     color: var(--muted);
   }
-  .best { padding: var(--s-7) 0 var(--s-9); }
+  .best {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+    align-items: center;
+    gap: var(--s-8);
+    padding: var(--s-6) 0 var(--s-8);
+  }
+  .covers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-4);
+    aspect-ratio: 1;
+  }
   .best h2 {
     max-width: 22ch;
     margin: 0;

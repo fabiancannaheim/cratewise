@@ -183,6 +183,13 @@
       </EmptyState>
     {:else}
       <h1>Shape your genres</h1>
+      <section class="bags">
+        <div>
+          <h2>Pack your music into bags</h2>
+          <p class="muted">Your top-level genres, all at once: which few record bags would you pack? About ten minutes.</p>
+        </div>
+        <a class="button" href={href('bags')}>Pack</a>
+      </section>
       <div class="panels">
         {#each panels as p (p.kind)}
           <section>
@@ -195,13 +202,6 @@
           </section>
         {/each}
       </div>
-      <section class="changed">
-        <div>
-          <h2>Pack your music into bags</h2>
-          <p class="muted">Your top-level genres, all at once: which few record bags would you pack? About ten minutes.</p>
-        </div>
-        <a class="button" href={href('bags')}>Pack</a>
-      </section>
     {/if}
   {:else if !game}
     <Loading />
@@ -318,16 +318,19 @@
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
-  .changed {
+  /* The one with the many genres stands beside the other two. */
+  .panels section:nth-child(2):not(:last-child) { grid-row: span 2; }
+  .bags {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--s-6);
+    margin-bottom: var(--s-6);
     padding: var(--s-6);
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
-  .changed p {
+  .bags p {
     margin: var(--s-3) 0 0;
   }
   .covers {

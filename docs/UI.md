@@ -6,10 +6,10 @@ width. Keyboard friendly.
 
 ## Navigation
 
-A menu on the left (U8, D-063): Library, Playlists, USB stick, Review, **Clean up** (Duplicates, Issues,
-Folders), Overview, Genres · **Activity** (Jobs, History), Settings, Find (command palette), theme. Clean up
-and Activity unfold when one of their pages is open. Numbers show what waits; Review counts questions, not
-songs. A running job shows its progress at Activity.
+A menu on the left (U8, D-063): Library, Playlists, USB stick, **Your ear** (Answer, Shape, Teach, Test), **Clean up** (Duplicates, Issues,
+Folders), Overview, Genres · **Activity** (Jobs, History), Settings, Find (command palette), theme. Your ear,
+Clean up and Activity unfold when one of their pages is open. Numbers show what waits; Your ear counts the
+questions under Answer, not songs, and nothing else there is ever owed (D-135). A running job shows its progress at Activity.
 
 Look, tokens and rules: `ui/src/app.css` and D-044. **Seven text sizes** (13 to 52 px) and **three densities**
 (Settings → Text and spacing: Comfortable, Cozy, Compact; also in the palette). They set text, rows
