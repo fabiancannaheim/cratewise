@@ -111,7 +111,7 @@ def test_everything_arrives(conn: sqlite3.Connection, tmp_path: Path) -> None:  
     assert (p["cues"], p["grids"], p["other_cues"]) == (0, 0, [])
     assert [x["state"] for x in p["playlists"]] == ["same", "same", "new", "same"]
     again = rb.run(conn, file, playlists=range(4), take_cues=True, take_grids=True)
-    assert again == {"playlists": 0, "cues": 0, "grids": 0}
+    assert again == {"playlists": 0, "cues": 0, "grids": 0, "again": []}
 
     assert rb.undo(conn, done["id"]) == {"kept": 0}
     assert conn.execute("SELECT count(*) FROM playlists").fetchone()[0] == 0
@@ -119,6 +119,29 @@ def test_everything_arrives(conn: sqlite3.Connection, tmp_path: Path) -> None:  
     assert conn.execute("SELECT bpm FROM tracks WHERE id = ?", (a,)).fetchone()[0] == 120
     with pytest.raises(LookupError):
         rb.undo(conn, done["id"])
+
+
+@pytest.mark.parametrize("since", [False, True])
+def test_what_was_measured_with_the_old_beats(
+    conn: sqlite3.Connection,  # noqa: F811
+    tmp_path: Path,
+    since: bool,
+) -> None:
+    song = tmp_path / "music" / "a.wav"
+    song.parent.mkdir()
+    song.touch()
+    tid = add(conn, song, duration_s=40.0)
+    conn.execute(
+        "INSERT INTO analysis_runs (track_id, analyzer, version, status)"
+        " VALUES (?, 'parts', 7, 'ok')",
+        (tid,),
+    )
+    done = rb.run(conn, export(tmp_path / "rb.xml", [track(1, song, MARKS)]), take_grids=True)
+    assert done["again"] == [tid]
+    if since:  # measured again with Rekordbox's beats: after the undo that is out of date
+        conn.execute("UPDATE analysis_runs SET version = 7")
+    rb.undo(conn, done["id"])
+    assert grids.measured(conn, tid) == {"parts": 0 if since else 7}
 
 
 def test_what_the_user_made_stays(conn: sqlite3.Connection, tmp_path: Path) -> None:  # noqa: F811

@@ -22,7 +22,7 @@
     playlists: List[]; cues: number; other_cues: Both[]
     grids: number; changing: number; kept_grids: number
   }
-  type Done = { id?: number; at?: string; playlists: number; cues: number; grids: number }
+  type Done = { id?: number; at?: string; playlists: number; cues: number; grids: number; again?: number[] }
 
   let { onback, onchange }: { onback: (done: boolean) => void; onchange: () => void } = $props()
 
@@ -88,6 +88,7 @@
     if (!plan) return
     busy = 'import'
     why = ''
+    measuring = false
     done = await job<Done>('/api/rekordbox/import', { token: plan.token, playlists: [...lists], cues, grids, replace: [...theirs] })
     busy = ''
     if (!done) return
@@ -95,6 +96,19 @@
     last = done
     onchange()
     void loadCounts()
+  }
+
+  let measuring = $state(false)
+  async function measure() {
+    if (!done?.again) return
+    measuring = true
+    try {
+      await api.post('/api/jobs', { kind: 'analyze', params: { parts: true, track_ids: done.again } })
+      toast('Measuring in the background. You can go on working.')
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+      measuring = false
+    }
   }
 
   async function undo() {
@@ -135,6 +149,12 @@
   {:else if done}
     <h2 role="status">{what(done) ? 'It is all here' : 'Nothing new'}</h2>
     <p>{what(done) ? `${what(done)}.` : 'Everything you ticked was here already.'}</p>
+    {#if done.again?.length}
+      <div class="last">
+        <p>Song parts, kick and groove of {n(done.again.length, 'song')} were measured with the old beats. Measuring them again takes a few seconds per song.</p>
+        <button disabled={measuring} onclick={measure}>{measuring ? 'Measuring…' : 'Measure again'}</button>
+      </div>
+    {/if}
     <div class="row">
       <button class="primary" onclick={() => onback(true)}>See your playlists</button>
       {#if done.id}<button disabled={!!busy} onclick={undo}><Undo2 size={16} /> Undo the import</button>{/if}

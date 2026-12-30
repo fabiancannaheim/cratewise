@@ -373,10 +373,10 @@ def run(
             was = cues.of_track(conn, tid)
             before["cues"][tid] = [was, cues.save(conn, tid, theirs)]
         for tid, grid in r.grids.items() if take_grids else ():
-            old = grids.of_track(conn, tid)
+            old, runs = grids.of_track(conn, tid), grids.measured(conn, tid)
             now = grids.save(conn, tid, grid, source="rekordbox")
             assert now
-            before["grids"][tid] = [old and grids.as_lists(old), grids.as_lists(now)]
+            before["grids"][tid] = [old and grids.as_lists(old), grids.as_lists(now), runs]
         result: dict[str, Any] = {
             "playlists": len(before["playlists"]),
             "cues": len(marks), "grids": len(before["grids"]),
@@ -387,6 +387,8 @@ def run(
                 (utc_now(), json.dumps(result), json.dumps(before)),
             )
             result["id"] = cur.lastrowid
+        # Song parts, kick and groove belong to the beats they were measured with.
+        result["again"] = [tid for tid in before["grids"] if grids.to_measure(conn, tid)]
     return result
 
 
@@ -416,10 +418,13 @@ def undo(conn: sqlite3.Connection, number: int) -> dict[str, int]:
                 cues.save(conn, int(tid), was)
             else:
                 kept += 1
-        for tid, (old, now) in before["grids"].items():
+        for tid, (old, now, runs) in before["grids"].items():
             have = grids.of_track(conn, int(tid))
             if have and grids.as_lists(have) == now:
+                untouched = not any(grids.measured(conn, int(tid)).values())
                 grids.save(conn, int(tid), old, source="rekordbox")
+                if untouched:
+                    grids.still_measured(conn, int(tid), runs)
             else:
                 kept += have is not None
         conn.execute("UPDATE rekordbox_imports SET undone_at = ? WHERE id = ?", (utc_now(), number))

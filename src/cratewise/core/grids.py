@@ -223,6 +223,26 @@ def save(
     return new
 
 
+def measured(conn: sqlite3.Connection, track_id: int) -> dict[str, int]:
+    """With which version each thing that depends on the grid was measured (0: another grid)."""
+    marks = ",".join("?" * len(MEASURED_WITH))
+    return dict(
+        conn.execute(
+            "SELECT analyzer, version FROM analysis_runs"
+            f" WHERE track_id = ? AND analyzer IN ({marks})",
+            (track_id, *MEASURED_WITH),
+        ).fetchall()
+    )
+
+
+def still_measured(conn: sqlite3.Connection, track_id: int, was: dict[str, int]) -> None:
+    """The grid is again the one these were measured with, and nothing was measured since."""
+    conn.executemany(
+        "UPDATE analysis_runs SET version = ? WHERE track_id = ? AND analyzer = ? AND version = 0",
+        [(version, track_id, name) for name, version in was.items()],
+    )
+
+
 def to_measure(conn: sqlite3.Connection, track_id: int) -> bool:
     """Something was measured with an earlier grid and isn't up to date."""
     sql = "SELECT 1 FROM analysis_runs WHERE track_id = ? AND version = 0 LIMIT 1"
