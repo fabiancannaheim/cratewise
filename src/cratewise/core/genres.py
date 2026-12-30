@@ -1154,6 +1154,8 @@ def tree_payload(conn: sqlite3.Connection, layer: Layer = "shown") -> dict[str, 
     """Nodes with counts (in and below / directly), edges, aliases, mappings count. `own`: how
     many of them are there by the user's word. `layer`: what songs are called, or what the world
     calls them."""
+    from cratewise.core.genre_address import public_name
+
     # Never from outside as text: it goes into the SQL.
     flag = "public" if layer == "public" else "shown"
     tree = load_tree(conn)
@@ -1198,6 +1200,7 @@ def tree_payload(conn: sqlite3.Connection, layer: Layer = "shown") -> dict[str, 
             "parents": parents, "redundant_parents": redundant,
             "children": sorted(tree.children.get(gid, ()), key=lambda c: tree.names[c]),
             "aliases": aliases.get(gid, []),
+            "known": public_name([r["name"], *aliases.get(gid, [])]) is not None,
             "bpm_hint": [r["bpm_hint_min"], r["bpm_hint_max"]]
             if r["bpm_hint_min"] is not None else None,
             "tracks": below.get(gid, 0), "direct": direct.get(gid, 0),
@@ -1212,7 +1215,7 @@ def tree_payload(conn: sqlite3.Connection, layer: Layer = "shown") -> dict[str, 
 
 
 def genre_detail(conn: sqlite3.Connection, gid: int) -> dict[str, Any]:
-    from cratewise.core import genre_reference
+    from cratewise.core import genre_address, genre_reference
 
     g = _genre(conn, gid)
     tree = load_tree(conn)
@@ -1232,6 +1235,7 @@ def genre_detail(conn: sqlite3.Connection, gid: int) -> dict[str, Any]:
         "aliases": [r[0] for r in conn.execute(
             "SELECT alias FROM genre_aliases WHERE genre_id = ? ORDER BY alias", (gid,))],
         "links": _links(conn, gid),
+        "address": genre_address.address(conn, gid),
         "reference": genre_reference.facts([g["name"]]),
         "fits": dict(conn.execute(
             "SELECT tg.fit, COUNT(*) FROM track_genres tg JOIN tracks t ON t.id = tg.track_id"

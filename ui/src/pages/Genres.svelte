@@ -248,14 +248,14 @@
         bare
       >
         <div class="viewbar">
-          <nav class="crumbs" aria-label="Where you are">
+          {#if ears !== 'compare'}<nav class="crumbs" aria-label="Where you are">
             {#if centre !== null}
               <button class="icon" onclick={() => zoom(upTo ?? null)} aria-label="Up one level" title="Up one level (Esc)"><ChevronLeft size={18} /></button>
             {/if}
             <button class="link" onclick={() => zoom(null)}>All genres</button>
             {#each crumbs as c (c.id)} › <button class="link" onclick={() => zoom(c.id)}>{c.name}</button>{/each}
             {#if centre === 0} › No genre{/if}
-          </nav>
+          </nav>{/if}
           <div class="seg ears" role="group" aria-label="Whose genres">
             {#each EARS as [id, label, title] (id)}<button {title} aria-pressed={ears === id} onclick={() => setEars(id)}>{label}</button>{/each}
           </div>

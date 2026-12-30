@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import genre_history, genres
+from cratewise.core import genre_address, genre_history, genres
 from cratewise.core.tracks import LIST_COLUMNS
 
 Layer = Literal["shown", "public"]
@@ -84,6 +84,12 @@ class Link(BaseModel):
     other: int
     kind: Literal["influenced", "confused"]
     note: str | None = Field(default=None, max_length=1000)
+
+
+class Address(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["same", "kind_of", "mix", "mine"]
+    names: list[str] = Field(default=[], max_length=2)
 
 
 def _run(fn: Callable[[], Any]) -> Any:
@@ -222,6 +228,18 @@ def genre_unlink(
     gid: int, other: int, conn: Conn, kind: Literal["influenced", "confused"]
 ) -> dict[str, int]:
     return {"step": _change(conn, lambda: genres.remove_link(conn, gid, other, kind))[1]}
+
+
+@router.put("/genres/{gid}/address")
+def genre_address_set(gid: int, body: Annotated[Address, Body()], conn: Conn) -> dict[str, int]:
+    """Where others find this genre (D-128)."""
+    say = genre_address.set_address
+    return {"step": _change(conn, lambda: say(conn, gid, body.kind, body.names))[1]}
+
+
+@router.delete("/genres/{gid}/address")
+def genre_address_remove(gid: int, conn: Conn) -> dict[str, int]:
+    return {"step": _change(conn, lambda: genre_address.remove(conn, gid))[1]}
 
 
 @router.get("/genre-map")

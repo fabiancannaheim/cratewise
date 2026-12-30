@@ -15,6 +15,7 @@ export type GenreNode = {
   tracks: number; // in or below
   direct: number; // exactly this genre
   own: number; // of `tracks`, by my own word
+  known: boolean; // others use its name too
   created_by: "seed" | "user";
 };
 
@@ -78,7 +79,17 @@ export type Unmapped = {
   suggestions: { kind: "split" | "similar" | "wider"; ids: number[]; names: string[] }[];
 };
 
+/** Where others find a genre: said by me, by its name, or only suggested. */
+export type GenreAddress = {
+  kind: "same" | "kind_of" | "mix" | "mine" | null;
+  names: string[];
+  by: "you" | "name" | null;
+  hint: { kind: "kind_of" | "mix"; names: string[]; songs: number; of: number } | null;
+  world: { id: number; name: string; songs: number }[];
+};
+
 export type GenreDetail = {
+  address: GenreAddress;
   id: number;
   name: string;
   description: string | null;

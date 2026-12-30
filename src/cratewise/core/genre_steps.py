@@ -24,6 +24,7 @@ STRICT = {
     "genre_aliases": (("id",), "1", ()),
     "genre_map": (("id",), "1", ()),
     "genre_links": (("from_id", "to_id", "kind"), "1", ()),
+    "genre_addresses": (("genre_id",), "1", ()),
 }
 ANSWERS = {
     "track_genres": (

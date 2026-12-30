@@ -7,6 +7,7 @@
   import { familySlots, genreChange, genreState, loadGenres, seriesColor, slotOf, SOURCE_NAMES, type GenreDetail } from '../lib/genres.svelte'
   import { fromList, play, type Playing } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
+  import GenreAddress from './GenreAddress.svelte'
   import GenrePicker from './GenrePicker.svelte'
   import ChartCard from './charts/ChartCard.svelte'
   import RangeBars from './charts/RangeBars.svelte'
@@ -198,6 +199,7 @@
             <RankedBars data={stats.labels.slice(0, 6)} total={stats.tracks} link={(v) => href('library', { genre: id, label: v })} />
           </ChartCard>
         {/if}
+        <GenreAddress {id} name={detail.name} address={detail.address} />
         <section class="links" aria-label="Notes about other genres">
           {#each LINKS as l (l.kind)}
             {@const those = detail.links.filter((x) => x.kind === l.kind && x.way === l.way)}

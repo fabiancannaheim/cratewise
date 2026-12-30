@@ -23,9 +23,9 @@ from collections.abc import Callable, Iterable
 from typing import Annotated, Any, Literal
 
 import numpy as np
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from cratewise.core import ear, genres, labels, values
+from cratewise.core import ear, genre_address, genres, labels, values
 from cratewise.core.duplicates import Candidate, audio_pairs, durations_close, load_candidates
 from cratewise.core.genre_seed import TREE
 from cratewise.core.matching import fold
@@ -309,6 +309,13 @@ def _export(conn: sqlite3.Connection) -> dict[str, Any]:
             }
             for r in conn.execute("SELECT * FROM genre_links ORDER BY from_id, to_id, kind")
         ],
+        "addresses": [
+            {
+                "genre": names[r["genre_id"]], "kind": r["kind"], "at": r["created_at"],
+                "names": [n for n in (r["first"], r["second"]) if n],
+            }
+            for r in conn.execute("SELECT * FROM genre_addresses ORDER BY genre_id")
+        ],
         "names": [
             {
                 "source": r["source"], "name": r["raw_example"],
@@ -360,6 +367,19 @@ class _Link(BaseModel):
     kind: Literal["influenced", "confused"]
     note: Text | None = None
     at: Name
+
+
+class _Address(BaseModel):
+    genre: Name
+    kind: Literal["same", "kind_of", "mix", "mine"]
+    names: list[Name] = []
+    at: Name
+
+    @model_validator(mode="after")
+    def _fits(self) -> _Address:
+        if len(self.names) != {"mine": 0, "mix": 2}.get(self.kind, 1):
+            raise ValueError("an address with too many or too few names")
+        return self
 
 
 class _Meaning(BaseModel):
@@ -420,6 +440,7 @@ class _Measured(BaseModel):
 class _File(BaseModel):
     genres: list[_Genre]
     links: list[_Link] = []
+    addresses: list[_Address] = []
     names: list[_Meaning] = []
     labels: list[tuple[Name, Name]] = []
     questions: list[_Question] = []
@@ -530,6 +551,10 @@ def _load_tree(conn: sqlite3.Connection, file: _File) -> str:
         a, b = known.get(norm(x.from_)), known.get(norm(x.to))
         if a and b and a != b:
             genres.keep_link(conn, a, b, x.kind, x.note, x.at)
+    has = {r[0] for r in conn.execute("SELECT genre_id FROM genre_addresses")}
+    for d in file.addresses:
+        if (at := known.get(norm(d.genre))) and at not in has:  # what I said here stays
+            genre_address.keep(conn, at, d.kind, d.names, d.at)
     genres.rebuild_closure(conn)
     return "taken" if replace else "added"
 
