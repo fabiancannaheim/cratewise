@@ -896,6 +896,9 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   answer()
   const add = songs.getByRole('row').nth(1).getByRole('button', { name: /shopping list$/ })
   await expect(add).toBeVisible()
+  // What suits my library best comes first, and says why.
+  await expect(songs.getByRole('columnheader', { name: 'Suits my library' })).toHaveAttribute('aria-sort', 'ascending')
+  await expect(songs.getByRole('row').nth(1)).toContainText(/You have \d+ by /)
   const title = (await songs.getByRole('row').nth(1).locator('b').textContent())!
   await add.click()
   await expect(add).toHaveAttribute('aria-pressed', 'true')

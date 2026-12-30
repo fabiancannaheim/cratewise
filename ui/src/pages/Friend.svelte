@@ -113,7 +113,7 @@
   const have = $derived(route.params.get('have') ?? '')
   const mine = $derived(have === 'mine')
   const list = $derived(mine ? '' : (route.params.get('list') ?? ''))
-  const sort = $derived(route.params.get('sort') ?? (list ? 'place' : 'artist'))
+  const sort = $derived(route.params.get('sort') ?? (list ? 'place' : have === 'theirs' ? 'fit' : 'artist'))
   const desc = $derived(route.params.get('desc') === 'true')
   function set(change: Record<string, string>) {
     const next = new URLSearchParams(route.params)
@@ -181,6 +181,7 @@
       onwant={mine ? undefined : want}
       onanswer={mine ? undefined : answer}
       judge={have === 'unsure'}
+      reasons={have === 'theirs'}
       {params}
       {sort}
       {desc}
