@@ -1841,3 +1841,10 @@ Context: step G3, "hidden reference layer". Cratewise knew only the user's own t
 - **Two uses for now.** An unknown name that resembles none of the user's genres gets the closest one it is a kind of ("Schranz" is a kind of Hard Techno). A genre's page says when, where and from what it grew.
 - **It decides nothing:** no song gets a genre from it, the tree stays the user's. It knows 52 of the 68 starting genres well enough for a sentence; collective names from shops ("Peak Time / Driving Techno") it doesn't know.
 - MusicBrainz has similar relations between genres, but whether they are CC0 isn't confirmed yet, so nothing of it is used. How often styles appear together on Discogs (CC0) would need one pass through the 11 GB monthly file: later, together with the pass the user runs anyway.
+
+## D-122: No separate meaning of a word per label or scene (2026-12-30)
+Context: step G3 planned "meaning by scene": the same word could mean something else on another label. Measured on the yardstick first (190 songs with an answer in the tree; answers guessed from the other songs with the same property).
+- **Labels repeat too rarely:** only 23 of the 190 songs share their label with another one. A rule per label would almost never apply. Not built.
+- **Names of a source aren't one genre either:** songs Discogs calls "House" are Tech House, Deep House and six others for the user. One fixed translation per source can't be right; the mapping per source stays as it is.
+- **The word together with the tempo tells a little more** (88 instead of 74 of 164 songs), and the same artist often means the same genre (15 of 17, few songs). Both go into the comparison of G2 as hints beside the sound, not as rules.
+- The yardstick only measured here. Nothing learns from it.

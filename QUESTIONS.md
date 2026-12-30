@@ -158,3 +158,10 @@ key, then select about 10 tracks in the library → right-click → Ask AI. That
 
 - **a) A file (chosen).** Nothing leaves the computer until the user sends it. Phones often don't open such a file properly from a chat.
 - b) A link. Opens everywhere with one tap, but the page has to lie on a website, where everyone with the link sees it, and somebody has to look after that place.
+
+## 27. Do genres from Discogs count on their own, or only as suggestions?
+
+Measured against the yardstick (190 songs with an answer in the tree). 71 of them show a genre that came from Discogs on its own. The user's own word is among the shown genres for 30, for 16 it is only wider or narrower, for 25 it is a different genre.
+
+- **a) They keep counting on their own (as it is; the user's rule from the brief).** More songs have an exact genre, but about one in three of these songs shows a wrong one.
+- b) Only suggestions. Of the 71 songs, none would show a genre that contradicts the user, 54 would show a wider or narrower one from the file ("Electronic"), 17 none until the user answers. The 30 right ones would have to be confirmed.
