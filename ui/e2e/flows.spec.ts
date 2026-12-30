@@ -2267,6 +2267,33 @@ test('genre games: collect a feeling without a word, and make it a genre', async
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
 })
 
+test('genre games: wander through doubtful songs, and on to the game that finds out', async ({ page }) => {
+  await page.goto('/#/games')
+  await page.getByRole('button', { name: 'Wander', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /^Does it fit in/ })).toBeVisible()
+  const at = page.getByRole('progressbar', { name: 'Rounds' })
+  await page.getByRole('button', { name: /^Something’s off/ }).click()
+  await expect(at).toHaveAttribute('aria-valuenow', '1')
+  await page.keyboard.press('z')
+  await expect(at).toHaveAttribute('aria-valuenow', '0')
+  await page.keyboard.press('o')
+  await expect(at).toHaveAttribute('aria-valuenow', '1')
+  await page.getByRole('button', { name: /^It fits/ }).click()
+  await expect(at).toHaveAttribute('aria-valuenow', '2')
+  await page.getByRole('button', { name: 'That’s enough' }).click()
+  await expect(page.getByRole('heading', { name: '1 of 2 felt off' })).toBeVisible()
+  // To another game and back: nothing is lost.
+  await page.getByRole('region', { name: 'Felt off' }).getByRole('button', { name: 'Something’s off' }).click()
+  await page.getByRole('menuitem', { name: 'There is no word for this feeling' }).click()
+  await expect(page.getByRole('heading', { name: 'Which of these have the same feeling?' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: '1 of 2 felt off' })).toBeVisible()
+  await page.getByRole('button', { name: 'Keep the one that fits' }).click()
+  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
+
 test('genre games: drag a song to where it lives', async ({ page }) => {
   await page.goto('/#/games')
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Where does it live?' }) }).getByRole('button').first().click()

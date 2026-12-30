@@ -1,6 +1,6 @@
 <script lang="ts">
   // "Something's off" (D-138): from the feeling that a song or a genre isn't right to the game that finds out.
-  import { AudioLines, CircleHelp, House, Pencil, Shuffle, Sparkles, Split } from '@lucide/svelte'
+  import { AudioLines, CircleHelp, Footprints, House, Pencil, Shuffle, Sparkles, Split } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import type { Game, Kind, Place } from '../lib/games'
   import { play } from '../lib/player.svelte'
@@ -61,6 +61,7 @@
       busy = false
     }
     const items: MenuItem[] = (['odd', 'split', 'check', 'home'] as Kind[]).filter((k) => can.includes(k)).map((k) => ({ ...WAYS[k]!, onclick: () => start(k, genres[0].id) }))
+    if (items.length) items.push({ label: 'I can’t say what it is', icon: Footprints, onclick: () => start('wander', genres[0].id) })
     if (onedit) items.push({ label: 'Its name or its place is wrong', icon: Pencil, onclick: onedit })
     if (items.length) menu = { ...at, items }
     else toast('There are too few analyzed songs here to find out by ear.')

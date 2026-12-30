@@ -19,6 +19,8 @@
   import SongPicker from '../components/SongPicker.svelte'
   import Vibe from '../components/games/Vibe.svelte'
   import VibeResult from '../components/games/VibeResult.svelte'
+  import Wander from '../components/games/Wander.svelte'
+  import WanderResult from '../components/games/WanderResult.svelte'
   import Field from '../components/games/Field.svelte'
   import Loading from '../components/Loading.svelte'
   import PlayCover from '../components/PlayCover.svelte'
@@ -54,7 +56,7 @@
     void id
     if (id !== String(game?.id ?? '')) {
       done = null
-      early = false
+      early = route.params.get('end') === '1' // back from a game that a wander led to
       void load()
     }
   })
@@ -109,6 +111,7 @@
   const odd = $derived(game?.kind === 'odd')
   const check = $derived(game?.kind === 'check')
   const vibe = $derived(game?.kind === 'vibe')
+  const wander = $derived(game?.kind === 'wander')
   const split = $derived(game?.kind === 'split')
   let gone = $state<number | null>(null) // the genre or the side the song is flying to
   async function put(side: number) {
@@ -131,6 +134,10 @@
     }
     await say({ what: 'home', genres })
     gone = null
+  }
+  function enough() {
+    early = true
+    if (wander) navigate('games', { id: String(game!.id), end: '1' })
   }
   const next = () =>
     picked.length && say(odd ? { what: 'odd', song: picked[0] } : { what: 'home', genres: picked, fit: borderline ? 'borderline' : null, share: picked.length === 2 ? share : null })
@@ -163,6 +170,16 @@
       else if (k === 'enter') void say({ what: 'some', songs: picked })
       else if (k === 'z') void undo()
       else if (k === ' ') hear(all.find((x) => x.id === player.track?.id) ?? round.songs[0])
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
+    if (wander) {
+      const what = ({ enter: 'fits', arrowup: 'fits', o: 'off', arrowdown: 'unsure' } as Record<string, string>)[k]
+      if (what) void say({ what })
+      else if (k === 'z') void undo()
+      else if (k === ' ' || k === '1') hear(round.songs[0])
       else return
       e.preventDefault()
       e.stopPropagation()
@@ -218,11 +235,11 @@
 <div class="games">
   <header>
     <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id && !game?.single ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
-    <span class="name">{game ? (game.single ? (game.genre_id === null ? 'One song' : `One song, now ${game.name}`) : odd ? `Odd one out: ${game.name}` : check ? `Can you tell them apart: ${game.name}` : split ? `Two things in ${game.name}?` : game.name) : 'Genre games'}</span>
+    <span class="name">{game ? (game.single ? (game.genre_id === null ? 'One song' : `One song, now ${game.name}`) : odd ? `Odd one out: ${game.name}` : check ? `Can you tell them apart: ${game.name}` : split ? `Two things in ${game.name}?` : wander ? `Wander: ${game.name}` : game.name) : 'Genre games'}</span>
     {#if game && round && !game.single}
       <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}>{#each { length: game.total } as _, i (i)}<i class={{ over: i < game.done, now: i === game.done }}></i>{/each}</div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
-      {#if game.done}<button onclick={() => (early = true)}>That’s enough</button>{/if}
+      {#if game.done}<button onclick={enough}>That’s enough</button>{/if}
     {/if}
   </header>
 
@@ -250,6 +267,13 @@
           <p class="muted">A feeling you have no word for. Start from one song that has it, and collect others. About five minutes.</p>
         </div>
         <button disabled={busy} onclick={() => (choosing = true)}>Choose a song</button>
+      </section>
+      <section class="bags">
+        <div>
+          <h2>Wander</h2>
+          <p class="muted">Something is off, but you don’t know what. Ten songs Cratewise has doubts about: do they fit where they are? About four minutes.</p>
+        </div>
+        <button disabled={busy} onclick={() => start({ kind: 'wander', genre_id: null })}>Wander</button>
       </section>
       <div class="panels">
         {#each panels as p (p.kind)}
@@ -285,7 +309,7 @@
         </ul>
       {:else}<p class="muted">Your answers are kept.</p>{/if}
       <div class="acts">
-        {#if game.single}<button class="primary big" onclick={() => window.history.back()}>Back to the song</button>
+        {#if game.single}<button class="primary big" onclick={() => window.history.back()}>Back</button>
         {:else}<button class="primary big" onclick={() => navigate('games')}>Another game</button>{/if}
         <a class="button big" href={href('genres')}>See the map</a>
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
@@ -298,6 +322,16 @@
     <div class="acts">
       <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
       <button class="primary big" disabled={busy} onclick={() => say({ what: 'some', songs: picked })}>{picked.length ? `Take ${picked.length}, next six` : 'None of these'} <kbd>↵</kbd></button>
+    </div>
+  {:else if wander && round?.in}
+    <h1 class="ask">Does it fit in {round.in.name}?</h1>
+    {#key round.place}<Wander {round} {hear} />{/key}
+    {#if player.error}<p class="error">{player.error}</p>{/if}
+    <div class="acts">
+      <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
+      <button class="big" disabled={busy} onclick={() => say({ what: 'off' })}>Something’s off <kbd>O</kbd></button>
+      <button class="primary big" disabled={busy} onclick={() => say({ what: 'fits' })}>It fits <kbd>↵</kbd></button>
     </div>
   {:else if round?.pairs}
     <h1 class="ask">Do these two differ in the way you mean?</h1>
@@ -342,7 +376,7 @@
       <button class="primary big" disabled={busy || !picked.length} onclick={next}>{game.single ? 'It lives here' : 'Next'} <kbd>↵</kbd></button>
     </div>
   {:else}
-    {#key game.id}{#if vibe}<VibeResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if split}<SplitResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}
+    {#key game.id}{#if wander}<WanderResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if vibe}<VibeResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if split}<SplitResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}
   {/if}
 </div>
 
