@@ -2172,6 +2172,33 @@ test('genre games: play, undo an answer, decide, and take it all back', async ({
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
 })
 
+test('something’s off: from a genre and from a song to the right game', async ({ page }) => {
+  await page.goto('/#/genres')
+  const tree = await (await page.request.get('/api/genres')).json()
+  const house = tree.nodes.find((n: { name: string }) => n.name === 'House').id
+  await page.goto(`/#/genres?g=${house}`)
+  await page.getByRole('button', { name: 'Something’s off' }).click()
+  await page.getByRole('menuitem', { name: 'Some songs don’t belong here' }).click()
+  await expect(page.getByRole('heading', { name: 'Which one isn’t House?' })).toBeVisible()
+  // One song of this game, asked about on its own.
+  const id = Number(new URL(page.url().replace('#/', '')).searchParams.get('id'))
+  const song = (await (await page.request.get(`/api/games/${id}`)).json()).round.songs[0]
+  await page.goto(`/#/library?track=${song.id}`)
+  await page.getByRole('button', { name: 'Something’s off' }).click()
+  const which = page.getByRole('menuitem', { name: /^It isn’t/ })
+  const ask = page.getByRole('heading', { name: 'Where does it live?' })
+  await expect(which.first().or(ask)).toBeVisible()
+  if (await which.count()) await which.first().click()
+  await expect(ask).toBeVisible()
+  await page.keyboard.press('Shift+Digit1')
+  await page.getByRole('button', { name: /^It lives here/ }).click()
+  await expect(page.getByRole('heading', { name: 'What you said about this song' })).toBeVisible()
+  await page.getByRole('button', { name: /^Change \d+ songs?$/ }).click()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await page.getByRole('button', { name: 'Back to the song' }).click()
+  await expect(page).toHaveURL(new RegExp(`track=${song.id}`))
+})
+
 test('genre games: can you tell them apart, blind, and what follows', async ({ page }) => {
   await page.goto('/#/games')
   await openGame(page, 'check')

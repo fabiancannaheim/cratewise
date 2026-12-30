@@ -314,3 +314,49 @@ def test_older_games_survive_the_new_tables(tmp_path: Path) -> None:
     c.execute("DELETE FROM games")
     assert not c.execute("SELECT 1 FROM game_rounds").fetchall()
     c.close()
+
+
+def test_something_is_off_with_one_song(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
+    deep, techno = gid(conn, "Deep House"), gid(conn, "Techno")
+    song, other = lib["wrong"][:2]
+    with pytest.raises(games.GameError, match="Too few genres"):  # only Techno would be left
+        games.begin(conn, "home", deep, random.Random(1), song=song)
+    # Without a wrong genre both may be home.
+    game = games.begin(conn, "home", None, random.Random(1), song=song)
+    s = games.state(conn, game)
+    assert s["single"] and s["total"] == 1
+    assert [x["id"] for x in s["round"]["songs"]] == [song]
+    assert {h["id"] for h in s["round"]["homes"]} == {deep, techno}
+    with pytest.raises(games.GameError, match="single song"):
+        games.begin(conn, "odd", deep, random.Random(1), song=song)
+    with pytest.raises(games.GameError, match="Choose its genre by hand"):
+        games.begin(conn, "home", None, random.Random(1), song=999_999)
+    assert other not in [x["id"] for x in s["round"]["songs"]]
+
+
+def test_the_wrong_genre_goes(
+    conn: sqlite3.Connection,  # noqa: F811
+    lib: Songs,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deep, techno, house = (gid(conn, n) for n in ("Deep House", "Techno", "House"))
+    song, none = lib["wrong"][:2]
+    monkeypatch.setattr(
+        games, "_choices", lambda *_: [(techno, lib["techno"][0]), (house, lib["deep"][0])]
+    )
+
+    def decide(track: int, said: dict[str, Any]) -> int:
+        game = games.begin(conn, "home", deep, random.Random(1), song=track)
+        games.answer(conn, game, 0, said)
+        items = [i for i in games.proposal(conn, game)["items"] if i["heard"]]
+        assert [i["song"]["id"] for i in items] == [track]
+        assert shown(conn, track) == {"Deep House"}  # nothing changes before the decision
+        to = [g["id"] for g in items[0]["genres"]]
+        return games.settle(conn, game, [{"song": track, "do": items[0]["do"], "genres": to}])
+
+    step = decide(song, {"what": "home", "genres": [techno]})
+    assert shown(conn, song) == {"Techno"}
+    decide(none, {"what": "none"})
+    assert "Deep House" not in shown(conn, none)
+    genre_history.undo(conn, step)
+    assert shown(conn, song) == {"Deep House"}

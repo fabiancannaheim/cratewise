@@ -165,9 +165,9 @@
 
 <div class="games">
   <header>
-    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
+    <button class="ghost icon" aria-label="Back" title="Back" onclick={() => (id && !game?.single ? navigate('games') : window.history.back())}><ArrowLeft size={18} /></button>
     <span class="name">{game ? (odd ? `Odd one out: ${game.name}` : check ? `Can you tell them apart: ${game.name}` : game.name) : 'Genre games'}</span>
-    {#if game && round}
+    {#if game && round && !game.single}
       <div class="bar" role="progressbar" aria-label="Rounds" aria-valuemin={0} aria-valuemax={game.total} aria-valuenow={game.done}><i style:width="{(100 * game.done) / game.total}%"></i></div>
       <span class="num muted">{game.done + 1} of {game.total}</span>
       <button disabled={!game.done} onclick={() => (early = true)}>That’s enough</button>
@@ -226,7 +226,8 @@
         </ul>
       {:else}<p class="muted">Your answers are kept.</p>{/if}
       <div class="acts">
-        <button class="primary big" onclick={() => navigate('games')}>Another game</button>
+        {#if game.single}<button class="primary big" onclick={() => window.history.back()}>Back to the song</button>
+        {:else}<button class="primary big" onclick={() => navigate('games')}>Another game</button>{/if}
         <a class="button big" href={href('genres')}>See the map</a>
         {#if done?.step}<button class="big ghost" onclick={async () => { await undoGenreStep(done!.step); done = { step: 0, moved: [] } }}><Undo2 size={18} /> Undo it all</button>{/if}
       </div>
@@ -252,7 +253,7 @@
       <button class="big" disabled={busy} onclick={() => say({ what: 'unsure' })}><CircleHelp size={18} /> Can’t tell <kbd>↓</kbd></button>
       {#if !odd}<button class={['big', { chosen: borderline }]} aria-pressed={borderline} disabled={busy || picked.length !== 1} onclick={() => (borderline = !borderline)}>Only just <kbd>B</kbd></button>{/if}
       <button class="big ghost" disabled={busy || !game.done} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
-      <button class="primary big" disabled={busy || !picked.length} onclick={next}>Next <kbd>↵</kbd></button>
+      <button class="primary big" disabled={busy || !picked.length} onclick={next}>{game.single ? 'It lives here' : 'Next'} <kbd>↵</kbd></button>
     </div>
   {:else}
     {#key game.id}{#if check}<CheckResult {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{:else}<Proposal {game} {hear} onsettled={(step, moved) => (done = { step, moved })} />{/if}{/key}

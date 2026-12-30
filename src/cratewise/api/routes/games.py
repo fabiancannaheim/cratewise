@@ -32,6 +32,7 @@ class Begin(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["odd", "home", "check"]
     genre_id: int | None = None
+    song_id: int | None = None  # home: only this song, which is wrong in that genre
 
 
 class Said(BaseModel):
@@ -64,7 +65,7 @@ def places(conn: Conn) -> dict[str, Any]:
 @router.post("", status_code=201)
 def begin(body: Begin, conn: Conn) -> dict[str, Any]:
     with _errors():
-        return games.state(conn, games.begin(conn, body.kind, body.genre_id))
+        return games.state(conn, games.begin(conn, body.kind, body.genre_id, song=body.song_id))
 
 
 @router.get("/{game}")

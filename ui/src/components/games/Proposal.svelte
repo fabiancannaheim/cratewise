@@ -42,12 +42,12 @@
   const groups = $derived.by(() => {
     const all = rows ?? []
     return [
-      { title: odd ? `You said these don’t belong in ${game.name}` : 'Where you said they live', hint: odd ? 'If you like, say where they live instead.' : '', rows: all.filter((r) => r.heard && r.do !== 'stay') },
+      { title: odd ? `You said these don’t belong in ${game.name}` : game.single ? 'What you said about this song' : 'Where you said they live', hint: odd ? 'If you like, say where they live instead.' : game.single && game.genre_id !== null ? `${game.name} goes, unless you choose a finer kind of it.` : '', rows: all.filter((r) => r.heard && r.do !== 'stay') },
       { title: 'These sound much the same', hint: 'Only a guess from the sound. Listen, and choose where you agree. The others stay as they are.', rows: all.filter((r) => !r.heard) },
       { title: `Doubtful, but you said they belong in ${game.name}`, hint: 'This is remembered, and nobody asks again.', rows: all.filter((r) => r.heard && r.do === 'stay') },
     ].filter((g) => g.rows.length)
   })
-  const ticked = $derived((rows ?? []).filter((r) => (odd ? r.choice : r.to.length)))
+  const ticked = $derived((rows ?? []).filter((r) => (odd ? r.choice : r.to.length || r.do === 'out')))
   const named = (id: number) => genreState.byId.get(id)?.name ?? ''
   const WAYS: [Do, string][] = [['out', 'Not this genre'], ['borderline', 'Only just'], ['stay', 'Belongs here']]
   let asking = $state<number | null>(null) // the song whose own genre is being typed
@@ -125,6 +125,7 @@
                 {#if asking === r.song.id}<div class="own"><GenrePicker label="Another genre for {titleOf(r.song)}" placeholder="Another genre…" autofocus onpick={(g) => other(r, g)} /></div>
                 {:else}<button class="ghost" onclick={() => (asking = r.song.id)}>Other…</button>{/if}
               {/if}
+              {#if !odd && r.do === 'out' && !r.to.length}<span class="muted">not {game.name}</span>{/if}
               {#if !odd && r.do === 'borderline'}<span class="muted">only just</span>{/if}
               {#if place(r)}<span class="muted">{between(r.genres[0].name, r.genres[1].name, r.share!)}</span>{/if}
             </div>

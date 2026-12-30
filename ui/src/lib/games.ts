@@ -14,6 +14,8 @@ export type Game = {
   total: number
   done: number
   settled: boolean
+  /** about one song that is in the wrong place */
+  single: boolean
   round: Round | null
 }
 /** A genre a decision touched: how many songs it had and has, and which ones went and came. */

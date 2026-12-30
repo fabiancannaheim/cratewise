@@ -1,0 +1,71 @@
+<script lang="ts">
+  // "Something's off" (D-138): from the feeling that a song or a genre isn't right to the game that finds out.
+  import { AudioLines, CircleHelp, House, Pencil, Shuffle } from '@lucide/svelte'
+  import { api, errorText } from '../lib/api'
+  import type { Game, Kind, Place } from '../lib/games'
+  import { play } from '../lib/player.svelte'
+  import { navigate } from '../lib/router.svelte'
+  import { toast } from '../lib/toast.svelte'
+  import Menu, { below, type MenuItem } from './Menu.svelte'
+
+  let { genres, song = null, big = false, onedit }: {
+    /** The song's genres (none: it has none), or the one genre this is about. */
+    genres: { id: number; name: string }[]
+    song?: number | null
+    big?: boolean
+    onedit?: () => void
+  } = $props()
+
+  let busy = $state(false)
+  let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
+
+  async function start(kind: Kind, genre: number | null) {
+    if (busy) return
+    busy = true
+    try {
+      const g = await api.post<Game>('/api/games', { kind, genre_id: genre, ...(song === null ? {} : { song_id: song }) })
+      navigate('games', { id: String(g.id) })
+      const first = g.round?.songs[0]
+      if (first) play(first, { startAt: first.start_s, list: () => undefined })
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    } finally {
+      busy = false
+    }
+  }
+
+  const WAYS: Partial<Record<Kind, Omit<Extract<MenuItem, object>, 'onclick'>>> = {
+    odd: { label: 'Some songs don’t belong here', icon: Shuffle },
+    check: { label: 'It sounds the same as another genre', icon: AudioLines },
+    home: { label: 'Its songs belong somewhere finer', icon: House },
+  }
+
+  async function open(e: MouseEvent) {
+    const at = below(e)
+    if (song !== null) {
+      if (genres.length < 2) return start('home', genres[0]?.id ?? null)
+      menu = { ...at, items: genres.map((g) => ({ label: `It isn’t ${g.name}`, icon: House, onclick: () => start('home', g.id) })) }
+      return
+    }
+    if (busy) return
+    busy = true
+    let can: Kind[] = []
+    try {
+      // Only the games that can start with this genre.
+      const { places } = await api.get<{ places: Place[] }>('/api/games')
+      can = places.filter((p) => p.genre_id === genres[0].id).map((p) => p.kind)
+    } catch (err) {
+      return toast(errorText(err), { tone: 'error' })
+    } finally {
+      busy = false
+    }
+    const items: MenuItem[] = (['odd', 'check', 'home'] as Kind[]).filter((k) => can.includes(k)).map((k) => ({ ...WAYS[k]!, onclick: () => start(k, genres[0].id) }))
+    if (onedit) items.push({ label: 'Its name or its place is wrong', icon: Pencil, onclick: onedit })
+    if (items.length) menu = { ...at, items }
+    else toast('There are too few analyzed songs here to find out by ear.')
+  }
+</script>
+
+<button class={big ? 'ghost big' : 'small ghost'} disabled={busy} onclick={open}
+  title={song === null ? 'Find out by ear what isn’t right' : 'Hear this song beside genres it sounds close to, and decide'}><CircleHelp size={big ? 16 : 12} /> Something’s off</button>
+{#if menu}<Menu {...menu} onclose={() => (menu = null)} />{/if}
