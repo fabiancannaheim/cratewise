@@ -1841,3 +1841,20 @@ Context: step G3, "hidden reference layer". Cratewise knew only the user's own t
 - **Two uses for now.** An unknown name that resembles none of the user's genres gets the closest one it is a kind of ("Schranz" is a kind of Hard Techno). A genre's page says when, where and from what it grew.
 - **It decides nothing:** no song gets a genre from it, the tree stays the user's. It knows 52 of the 68 starting genres well enough for a sentence; collective names from shops ("Peak Time / Driving Techno") it doesn't know.
 - MusicBrainz has similar relations between genres, but whether they are CC0 isn't confirmed yet, so nothing of it is used. How often styles appear together on Discogs (CC0) would need one pass through the 11 GB monthly file: later, together with the pass the user runs anyway.
+
+## D-122: No separate meaning of a word per label or scene (2026-12-30)
+Context: step G3 planned "meaning by scene": the same word could mean something else on another label. Measured on the yardstick first (190 songs with an answer in the tree; answers guessed from the other songs with the same property).
+- **Labels repeat too rarely:** only 23 of the 190 songs share their label with another one. A rule per label would almost never apply. Not built.
+- **Names of a source aren't one genre either:** songs Discogs calls "House" are Tech House, Deep House and six others for the user. One fixed translation per source can't be right; the mapping per source stays as it is.
+- **The word together with the tempo tells a little more** (88 instead of 74 of 164 songs), and the same artist often means the same genre (15 of 17, few songs). Both go into the comparison of G2 as hints beside the sound, not as rules.
+- The yardstick only measured here. Nothing learns from it.
+
+## D-123: Genre suggestions learn from the user's own answers (2026-12-30)
+Context: suggestions followed fixed rules and learned from every genre a song shows, also the wrong ones from Discogs (QUESTIONS 27). The comparison of G2 showed that the user's own answers teach far more, and that what is known beside the sound helps more than another sound model.
+- **`core/genre_learner.py`:** sound, tempo, artist and the words of the file and Discogs together, learned only from songs the user said yes or no to. The benchmark runs the same code as the app.
+- **Measured** (157 yardstick answers, 7 genres, always on answers not learned from): the sound alone 69 %, with all three 78 % (72 to 84 %). With about 35 answers it reaches what the sound alone needed about 125 for.
+- **It asks only when clearly ahead:** then half of the songs get a question, 92 % of them right. Songs of a genre it was never taught still get a wrong question in 16 % of cases; it can't know what it hasn't heard. Songs like nothing judged so far are left alone.
+- From 30 confirmed songs on, with at least two genres of 3 songs. Before that, and for songs it is unsure about, the old rules go on. Another copy and the album stay first (96 % right).
+- **Only questions on Review, "going by your answers".** A no stays final, and teaches too. The yardstick teaches nothing.
+- Speed: about 40 s for 50,000 songs and 3,000 answers, in the background job.
+- The limits were read off the same yardstick answers they are reported on, so the real figures may be a little lower.

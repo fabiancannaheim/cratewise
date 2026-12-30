@@ -19,13 +19,14 @@ from __future__ import annotations
 import argparse
 import sqlite3
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from cratewise.core import ear, genres, sound_map, yardstick
+from cratewise.core import ear, genre_learner, genres, sound_map, yardstick
 from cratewise.db import connect
 
 Floats = NDArray[np.floating[Any]]
@@ -228,19 +229,37 @@ def main() -> None:
     main_genre = np.array([own.index(r[1]) for r in mine])
     good = np.array([[g in (r[1], r[2]) for g in own] for r in mine])
     rows = {}
+
+    known = genre_learner.facts(conn)
+    mine_ids = [r[0] for r in mine]
+    said_of = np.eye(len(own))[main_genre]
+
+    def learned(name: str, x: Floats, hints: Sequence[str] = ()) -> None:
+        """What the app itself would learn (core/genre_learner.py)."""
+        about = genre_learner.about(known, mine_ids, x[here])
+        right = np.zeros(len(mine))
+        for seed in range(5):
+            part = np.random.default_rng(seed).permutation(len(mine)) % FOLDS
+            for p in range(FOLDS):
+                learn, test = np.flatnonzero(part != p), np.flatnonzero(part == p)
+                taught = genre_learner.learn(about.take(learn), said_of[learn], hints)
+                right[test] += good[test, taught.scores(about.take(test)).argmax(1)] / 5
+        rows[name] = right
+
     for name, x in spc.items():
         got = METHODS["neighbours"](x[songs[learn]], y[learn], len(names), x[here])
         rows[f"{name} shops"] = np.array(
             [float(names[g] in (r[1], r[2])) for g, r in zip(got, mine, strict=True)]
         )
-        right = np.zeros(len(mine))
-        for seed in range(5):
-            part = np.random.default_rng(seed).permutation(len(mine)) % FOLDS
-            for p in range(FOLDS):
-                out = part == p
-                got = _balanced(x[here[~out]], main_genre[~out], len(own), x[here[out]])
-                right[out] += good[out, got] / 5
-        rows[name] = right
+        learned(name, x)
+        learned(f"{name} + hints", x, genre_learner.HINTS)
+        if name != TODAY:
+            both = np.hstack([spc[TODAY], x])
+            learned(f"{TODAY} + {name}", both)
+            learned(f"{TODAY} + {name} + hints", both, genre_learner.HINTS)
+    for hint in genre_learner.HINTS:
+        learned(f"{TODAY} + {hint}", spc[TODAY], (hint,))
+    learned("only hints", np.zeros_like(spc[TODAY]), genre_learner.HINTS)
     report(rows, f"OWN ANSWERS as teacher, {len(own)} genres")
 
 
