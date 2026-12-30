@@ -193,3 +193,4 @@ is built and tested. Tick them off or just tell Claude what happened.
 77. **Something's off.** Open a song whose genre feels wrong (Library, panel on the right) → "Something's off": were the genres offered sensible, and was it quick enough to do in passing? The same button is on every genre's page.
 78. **Two things in here?** Your ear → Shape → "Two things in here?" with Tech House or Deep House: did one of the four pairs differ in a way you know? After ten songs: did Cratewise hear the border too, and are its suggestions right?
 79. **Collect the vibe.** Your ear → Shape → "Collect the vibe": start from a song with a feeling you have no word for. How many of the 30 songs had it? Did the six get better from round to round? Would you rather make it a genre or a playlist?
+80. **Wander.** Your ear → Shape → "Wander": of the ten songs, how many were really in the wrong genre? Did "Find out" at the end lead to a sensible answer?

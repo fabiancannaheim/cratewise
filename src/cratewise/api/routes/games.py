@@ -30,14 +30,16 @@ def _errors() -> Iterator[None]:
 
 class Begin(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["odd", "home", "check", "split", "vibe"]
+    kind: Literal["odd", "home", "check", "split", "vibe", "wander"]
     genre_id: int | None = None
     song_id: int | None = None  # home: only this, wrong in that genre; vibe: the start
 
 
 class Said(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    what: Literal["odd", "all", "home", "none", "unsure", "pair", "side", "both", "some"]
+    what: Literal[
+        "odd", "all", "home", "none", "unsure", "pair", "side", "both", "some", "fits", "off"
+    ]
     songs: list[int] = Field(default_factory=list, max_length=6)
     pair: int | None = None
     side: int | None = None
@@ -65,6 +67,11 @@ class Collected(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str | None = Field(default=None, max_length=100)
     parent_id: int | None = None
+    songs: list[int] = Field(max_length=100)
+
+
+class Kept(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     songs: list[int] = Field(max_length=100)
 
 
@@ -136,3 +143,10 @@ def collect(game: int, body: Collected, conn: Conn) -> dict[str, Any]:
     with _errors():
         step = games.settle_vibe(conn, game, body.name, body.parent_id, body.songs)
         return {"step": step}
+
+
+@router.post("/{game}/keep")
+def keep(game: int, body: Kept, conn: Conn) -> dict[str, Any]:
+    """Wander: these songs fit where they are. `step` as in settle."""
+    with _errors():
+        return {"step": games.settle_wander(conn, game, body.songs)}

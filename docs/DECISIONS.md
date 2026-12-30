@@ -2000,3 +2000,15 @@ Context: step G6, for a feeling without a word.
 - **How it goes.** Start from one song that has the feeling (Shape, or "Something's off" on a song). Five rounds of six songs; tap those that have it too. What was taken and what was passed over steer the next six. At the end the songs become a genre (new, or an existing one of that name), a playlist, or nothing.
 - **Measured before building**, with songs of a known genre standing for the feeling: 12 questions from one song hit a rare genre 2 to 15 times as often as chance, but only about every fourth song was right (hip-hop: all). One song at a time would have meant mostly "no", hence six at once. A real feeling isn't a shop genre, so the true rate is open (USER_TESTS 79).
 - **No promise:** the end shows how many of the offered songs were taken, and that the share among the further suggestions will be about the same. None of those is ticked.
+
+## D-141: "Wander" (2026-12-30)
+Context: step G6, for "something is off, but no idea what".
+- **How it goes.** Ten songs Cratewise doubts, one after another, each with its genre as a question: it fits, something's off, can't tell. In the whole library (Shape, at most three per genre) or in one genre ("Something's off" → "I can't say what it is"). At the end every song that felt off leads to the other games, and two or more from one genre point at the genre itself. Coming back continues where it was.
+- **Doubt** = how much more of what is around a song speaks for a genre elsewhere than for its own; genres above and below don't count against it. Left out: songs the user confirmed, songs in two genres, songs in a genre that says next to nothing.
+- **Measured** (test library, 40 songs put into random wrong genres, 8 times): 93 % of the first ten offered were planted ones, 55 % of the first 30; chance 4 %. Mix-ups between neighbours are harder and were not measured; what a real ear says is open (USER_TESTS 80).
+- **"It fits" counts for good only when kept** at the end, as one step that can be undone. "Something's off" changes nothing by itself.
+
+## D-142: What of the games goes into the file with the answers (2026-12-30)
+Context: PROGRESS listed "the games' answers in the export" as open. The real library starts with an empty database and gets the answers from that file.
+- **Everything a game decided is in it already**, because games write ordinary answers: yes, no, place between two genres, new genres with their place in the tree (`tests/test_games_travel.py`).
+- **Left out: the single clicks** (rounds, "can't tell", undecided games). Nothing in Cratewise reads them after a game is decided, and they hang on songs of one library. They stay in that library's database. If learning from them is ever wanted, they can be added as a new optional part of the file.
