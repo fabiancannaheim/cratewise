@@ -82,7 +82,8 @@
   }
   function why(s: Facts): string {
     const parts = (s.why ?? []).map((w) => (w.kind === 'artist' ? `${f.count(w.songs)} by ${w.name}` : w.kind === 'label' ? `${f.count(w.songs)} on ${w.name}` : `${f.count(w.songs)} in ${w.name}`))
-    return [mine(s), parts.length ? `You have ${parts.join(', ')}` : ''].filter(Boolean).join(' · ')
+    if (s.have === 'missing' && s.note) parts.unshift(`the ${s.note}`)
+    return [s.wanted ? 'On my list' : '', parts.length ? `You have ${parts.join(', ')}` : ''].filter(Boolean).join(' · ')
   }
   const about = (s: Facts) => (reasons ? why(s) : mine(s))
   let busy = $state<number | null>(null)
