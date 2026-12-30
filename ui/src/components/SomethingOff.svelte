@@ -1,6 +1,6 @@
 <script lang="ts">
   // "Something's off" (D-138): from the feeling that a song or a genre isn't right to the game that finds out.
-  import { AudioLines, CircleHelp, House, Pencil, Shuffle } from '@lucide/svelte'
+  import { AudioLines, CircleHelp, House, Pencil, Shuffle, Split } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import type { Game, Kind, Place } from '../lib/games'
   import { play } from '../lib/player.svelte'
@@ -37,6 +37,7 @@
   const WAYS: Partial<Record<Kind, Omit<Extract<MenuItem, object>, 'onclick'>>> = {
     odd: { label: 'Some songs don’t belong here', icon: Shuffle },
     check: { label: 'It sounds the same as another genre', icon: AudioLines },
+    split: { label: 'There are two things in here', icon: Split },
     home: { label: 'Its songs belong somewhere finer', icon: House },
   }
 
@@ -59,7 +60,7 @@
     } finally {
       busy = false
     }
-    const items: MenuItem[] = (['odd', 'check', 'home'] as Kind[]).filter((k) => can.includes(k)).map((k) => ({ ...WAYS[k]!, onclick: () => start(k, genres[0].id) }))
+    const items: MenuItem[] = (['odd', 'split', 'check', 'home'] as Kind[]).filter((k) => can.includes(k)).map((k) => ({ ...WAYS[k]!, onclick: () => start(k, genres[0].id) }))
     if (onedit) items.push({ label: 'Its name or its place is wrong', icon: Pencil, onclick: onedit })
     if (items.length) menu = { ...at, items }
     else toast('There are too few analyzed songs here to find out by ear.')
