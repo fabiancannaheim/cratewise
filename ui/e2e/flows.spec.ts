@@ -1978,6 +1978,12 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
   const result = page.getByRole('region', { name: 'Result' })
   await page.reload()
   await expect(result.getByText('Learned from your answers')).toBeVisible()
+  // Songs whose rhythm was never measured: measured from here, and the hint goes.
+  const measure = page.getByRole('button', { name: 'Measure them' })
+  if (await measure.isVisible()) {
+    await measure.click()
+    await expect(measure).toBeHidden({ timeout: 60_000 })
+  }
   await result.getByRole('button', { name: 'Use it for all my songs' }).click()
   await result.getByRole('button', { name: 'Show the top tenth in the Library' }).click()
   await expect(page).toHaveURL(/library\?dims=peak_time/)

@@ -5,9 +5,11 @@
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { api, errorText } from '../lib/api'
-  import { duration } from '../lib/format'
+  import { duration, plural } from '../lib/format'
+  import { whenJobFinishes } from '../lib/jobs.svelte'
   import { currentTime, play, player, seek, toggle, type Playing } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
+  import { startJob } from '../lib/sources.svelte'
   import { dim, limitChange, loadDims } from '../lib/space/dims.svelte'
   import { toast } from '../lib/toast.svelte'
   import { overlayOpen, typing, ui } from '../lib/ui.svelte'
@@ -28,6 +30,7 @@
     answers: number; same: number; clear: number; enough: number; used: boolean; ready: boolean
     learned: Share; today: Share; bpm: Share; energy: Share; you: Share
     better: 'yes' | 'no' | 'maybe' | 'unknown'
+    unmeasured: number[]
     because: { key: string; r: number }[]
     high: Song[]; low: Song[]
   }
@@ -62,7 +65,14 @@
   }
   onMount(() => {
     if (scale) void load()
-    return () => (ui.deck = null)
+    const off = whenJobFinishes(() => {
+      measuring = false
+      if (scale && result) void look()
+    })
+    return () => {
+      off()
+      ui.deck = null
+    }
   })
 
   const pair = $derived(asked?.pair ?? null)
@@ -104,6 +114,12 @@
     } finally {
       busy = false
     }
+  }
+  let measuring = $state(false)
+  async function measure() {
+    if (!result) return
+    measuring = true
+    if (!(await startJob('analyze', { parts: true, track_ids: result.unmeasured }))) measuring = false
   }
   async function use(on: boolean) {
     busy = true
@@ -217,6 +233,12 @@
       <button class="big ghost" disabled={busy || !history.length} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
     </div>
 
+    {#if result?.unmeasured.length}
+      <p class="gap">
+        <span>For {plural(result.unmeasured.length, 'song')} you compared, the rhythm was never measured. Without it Cratewise learns less from those answers.</span>
+        <button disabled={measuring} onclick={measure}>{measuring ? 'Measuring…' : 'Measure them'}</button>
+      </p>
+    {/if}
     {#if result?.ready}
       <section class="result" aria-label="Result">
         <div>
@@ -385,6 +407,14 @@
     margin: var(--s-4) auto 0;
     color: var(--muted);
     text-align: center;
+  }
+  .gap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s-5);
+    margin: var(--s-6) 0;
+    color: var(--muted);
   }
   .result {
     display: grid;

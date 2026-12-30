@@ -2018,3 +2018,10 @@ Context: the design critic found that Space hides songs behind others (D-130).
 - Genres are packed next to each other as in the flat maps; depth only moves some forward and some back. The picture sways gently instead of turning all the way, because every full turn puts genres behind each other. Turning by hand still goes all the way.
 - Beside the maps, what is inside a genre comes before its charts; it used to start below the picture.
 - "Teach" links to the page that saves the answers as a file: the user looked for it there.
+
+## D-144: "Teach" can point at a single measured attribute (2026-12-30)
+Context: the user's first 45 comparisons for "Groovy" (34 clear). Learned the old way (D-112), about 62 % of unseen answers came out right; the outside model's guess 15 of 32.
+- **One attribute stands out: "Chopped tones"** (short stabs in sixteenths). Chosen each time without the answer that is tested, it agrees with 82 % of 34; with shuffled answers that happens in about 1 of 100 tries. Without the hip-hop songs it is 22 to 3, so it doesn't just tell the two kinds of music apart. Melodic songs with many chord changes are the less groovy ones to this user. Syncopation and sixteenth hats, which looked promising on 52 songs, don't hold (19 to 13 each).
+- **A third way to learn:** the one attribute that agrees with most answers. Few answers can't settle a hundred weights, but they can point at one thing. As before the answers decide which way is used, and that choice is tested too: 69 % for "Groovy" over 12 shuffles (59 to 75 %), "Aggressive" stays at 77 %.
+- **Songs without that attribute get no place** instead of one in the middle. "Teach" says how many of the compared songs were never measured and measures just those.
+- Not built: a fixed groove value for everybody. This is one person and 34 answers; more of them can still change the picture.

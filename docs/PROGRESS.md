@@ -6,7 +6,7 @@ Update at the end of every work session.
 
 Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. #75 is merged too ("Something's off" D-138, Split lab "Two things in here?" D-139). #76 "Collect the vibe" (D-140) too. #77 "Wander" (D-141) too. Open: `feat/map-polish` (the button beside the maps, "Space" side by side D-143). With it G6 is complete: the button is beside the maps too. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
 
-1. **Can the attributes be trusted?** The page for it is built (D-136, `#/trust`). Open: a groove value of our own is tried against the user's answers under Teach -> Groovy (about 60 needed). Syncopation and sixteenths fit already once measured (52 songs).
+1. **Can the attributes be trusted?** The page for it is built (D-136, `#/trust`). Groove: "Teach" now learns it from the user's answers (D-144); more answers would make it steadier, and the installed app has to measure the compared songs first ("Measure them" on the page).
 2. More online sources: looked at and left out (D-137); at most 63 of 810 songs could gain. Look again with the real library.
 3. The design critic has seen Bags, Song info, Setup guide and Your ear (eight points, all fixed), and now the attributes page and the Split lab too and "Collect the vibe" (14 points fixed).
 
