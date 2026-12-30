@@ -2230,8 +2230,17 @@ test('genre games: two things in here, sorted by keys, named and taken back', as
   await sortSplit(page)
   const make = page.getByRole('button', { name: /^Make / })
   await expect(make).toBeDisabled()
+  // A title longer than a genre's name may be: the suggested name still has to be accepted.
+  await page.route('**/api/games/*/proposal', async (r) => {
+    const got = await r.fetch()
+    const p = await got.json()
+    for (const side of p.sides) side.songs[0].title = 'A very long title that goes on '.repeat(5)
+    await r.fulfill({ response: got, json: p })
+  })
+  await page.reload()
   await page.getByLabel('What would you call this?').first().fill('Night Bus')
   await page.getByRole('button', { name: /^No word yet/ }).click()
+  await expect(page.getByLabel('What would you call this?').nth(1)).toHaveValue(/^Like A very long title.*…$/)
   await page.getByRole('button', { name: /^Make both genres inside/ }).click()
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Night Bus' })).toBeVisible()

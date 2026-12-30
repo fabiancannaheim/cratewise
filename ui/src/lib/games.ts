@@ -61,4 +61,11 @@ export function between(a: string, b: string, share: number): string {
   if (share < 0.65) return `A little more ${a} than ${b}`
   return share < 0.82 ? `Mostly ${a}, some ${b}` : `${a}, with a touch of ${b}`
 }
+/** The longest name a genre can have (core/genres.py). */
+export const LONGEST_NAME = 80
+/** A name for what has none yet. */
+export const likeName = (title: string) => {
+  const s = `Like ${title}`
+  return s.length > LONGEST_NAME ? `${s.slice(0, LONGEST_NAME - 1).trimEnd()}…` : s
+}
 export const titleOf = (s: Song) => `${s.title}${s.mix ? ` (${s.mix})` : ''}`
