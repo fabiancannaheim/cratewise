@@ -33,8 +33,9 @@
     heard: ['There are two things in here, and Cratewise hears them too', `It would have sorted ${report?.right} of your ${report?.answers} songs the same way. So it can suggest where others belong.`],
     unheard: ['You hear a border that Cratewise doesn’t', `It would have sorted only ${report?.right} of your ${report?.answers} songs the same way. So it suggests nothing more; what you sorted counts.`],
   })
-  const like = (n: number) => `Like “${report?.sides[n].songs[0]?.title ?? ''}”`
+  const like = (n: number) => `Like ${report?.sides[n].songs[0]?.title ?? ''}`.slice(0, 100)
   const named = $derived(names.map((n) => n.trim()))
+  const short = (n: string) => (n.length > 28 ? `${n.slice(0, 27).trimEnd()}…` : n)
   const fresh = $derived(named.filter(Boolean).length)
   const songsOf = (n: number) => [...report!.sides[n].songs, ...report!.sides[n].more.filter((s) => more[n].includes(s.id)), ...report!.both]
 
@@ -85,7 +86,7 @@
   {/if}
   <div class="decide">
     {#if report.sides.length}
-      <button class="primary big" disabled={busy || !fresh} onclick={() => settle()}>{fresh === 2 ? `Make both genres inside ${game.name}` : fresh ? `Make “${named.find(Boolean)}” inside ${game.name}` : 'Make a genre'}</button>
+      <button class="primary big" disabled={busy || !fresh} onclick={() => settle()}>{fresh === 2 ? `Make both genres inside ${game.name}` : fresh ? `Make “${short(named.find(Boolean)!)}” inside ${game.name}` : 'Make a genre'}</button>
       <button class="big ghost" disabled={busy} onclick={() => settle(true)}>Leave everything as it is</button>
       {#if fresh < 2}<span class="muted">{fresh ? `The other side stays just ${game.name}.` : `Name at least one side to make it a genre inside ${game.name}.`}</span>{/if}
     {:else}<button class="primary big" disabled={busy} onclick={() => settle(true)}>Done</button>{/if}
@@ -93,7 +94,7 @@
 {/if}
 
 {#snippet song(x: Song)}
-  <PlayCover trackId={x.id} seed={x.artist} size={40} always name={titleOf(x)} on={player.track?.id === x.id && player.playing} onclick={() => hear(x)} />
+  <PlayCover trackId={x.id} seed={x.artist} size={40} name={titleOf(x)} on={player.track?.id === x.id && player.playing} onclick={() => hear(x)} />
   <div class="who"><b title={titleOf(x)}>{titleOf(x)}</b><span class="muted">{x.artist ?? 'Unknown artist'}</span></div>
 {/snippet}
 
