@@ -2269,7 +2269,7 @@ test('genre games: collect a feeling without a word, and make it a genre', async
 
 test('genre games: wander through doubtful songs, and on to the game that finds out', async ({ page }) => {
   await page.goto('/#/games')
-  await page.getByRole('button', { name: 'Wander', exact: true }).click()
+  await page.getByRole('button', { name: 'Start: Wander' }).click()
   await expect(page.getByRole('heading', { name: /^Does it fit in/ })).toBeVisible()
   const at = page.getByRole('progressbar', { name: 'Rounds' })
   await page.getByRole('button', { name: /^Something’s off/ }).click()
@@ -2283,12 +2283,12 @@ test('genre games: wander through doubtful songs, and on to the game that finds 
   await page.getByRole('button', { name: 'That’s enough' }).click()
   await expect(page.getByRole('heading', { name: '1 of 2 felt off' })).toBeVisible()
   // To another game and back: nothing is lost.
-  await page.getByRole('region', { name: 'Felt off' }).getByRole('button', { name: /^Find out/ }).click()
+  await page.getByRole('region', { name: 'Felt off' }).getByRole('button', { name: /^Find its place/ }).click()
   await page.getByRole('menuitem', { name: 'There is no word for this feeling' }).click()
   await expect(page.getByRole('heading', { name: 'Which of these have the same feeling?' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { name: '1 of 2 felt off' })).toBeVisible()
-  await page.getByRole('button', { name: 'Keep the one that fits' }).click()
+  await page.getByRole('button', { name: 'Finish and keep the one that fits' }).click()
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()

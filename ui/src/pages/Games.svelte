@@ -254,12 +254,13 @@
       </EmptyState>
     {:else}
       <h1>Shape your genres</h1>
+      <div class="ways">
       <section class="bags">
         <div>
           <h2>Pack your music into bags</h2>
           <p class="muted">Your top-level genres, all at once: which few record bags would you pack? About ten minutes.</p>
         </div>
-        <a class="button" href={href('bags')}>Pack</a>
+        <a class="button" aria-label="Start: Pack your music into bags" href={href('bags')}>Start</a>
       </section>
       <section class="bags">
         <div>
@@ -273,8 +274,9 @@
           <h2>Wander</h2>
           <p class="muted">Something is off, but you don’t know what. Ten songs Cratewise has doubts about: do they fit where they are? About four minutes.</p>
         </div>
-        <button disabled={busy} onclick={() => start({ kind: 'wander', genre_id: null })}>Wander</button>
+        <button disabled={busy} aria-label="Start: Wander" onclick={() => start({ kind: 'wander', genre_id: null })}>Start</button>
       </section>
+      </div>
       <div class="panels">
         {#each panels as p (p.kind)}
           <section>
@@ -451,12 +453,17 @@
   }
   /* Of three, the one with the many genres stands beside the other two. */
   .panels section:nth-child(2):nth-last-child(2) { grid-row: span 2; }
+  .ways {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-6);
+  }
   .bags {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: start;
     justify-content: space-between;
-    gap: var(--s-6);
-    margin-bottom: var(--s-6);
+    gap: var(--s-5);
     padding: var(--s-6);
     border-radius: var(--radius-lg);
     background: var(--surface);

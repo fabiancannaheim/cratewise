@@ -43,19 +43,22 @@
     <h1>{report.off.length ? `${report.off.length} of ${report.answers} felt off` : 'Nothing felt off'}</h1>
     <p>{report.off.length ? 'Find out by ear where they belong. You can come back here after each one.' : 'These were the songs Cratewise had the most doubts about.'}</p>
   </header>
-  {#each report.often as g (g.id)}
-    <div class="often"><p><b>{g.songs} of them are in {g.name}.</b> Perhaps it isn’t the songs but the genre.</p><SomethingOff ask={g.name} genres={[g]} /></div>
-  {/each}
+  {#if report.often.length}
+    <section class="often" aria-label="Perhaps it is the genre">
+      <p>Perhaps it isn’t the songs but the genre:</p>
+      {#each report.often as g (g.id)}<div><b>{g.name}</b><span class="muted">{g.songs} songs felt off</span><SomethingOff ask={g.name} genres={[g]} /></div>{/each}
+    </section>
+  {/if}
   <div class={{ lists: report.off.length && report.fits.length }}>
     {#if report.off.length}{@render list('Felt off', report.off, true)}{/if}
     {#if report.fits.length}{@render list('Fit where they are', report.fits, false)}{/if}
   </div>
   <div class="decide">
     {#if report.fits.length}
-      <button class="primary big" disabled={busy} onclick={() => settle(report!.fits.map((x) => x.song.id))}>{report.fits.length === 1 ? 'Keep the one that fits' : `Keep the ${report.fits.length} that fit`}</button>
+      <button class={['big', { primary: !report.off.length }]} disabled={busy} onclick={() => settle(report!.fits.map((x) => x.song.id))}>{report.fits.length === 1 ? 'Finish and keep the one that fits' : `Finish and keep the ${report.fits.length} that fit`}</button>
       <button class="big ghost" disabled={busy} onclick={() => settle([])}>Just finish</button>
       <span class="muted">Kept songs stay in their genre and aren’t doubted again.</span>
-    {:else}<button class="primary big" disabled={busy} onclick={() => settle([])}>Finish</button>{/if}
+    {:else}<button class="big" disabled={busy} onclick={() => settle([])}>Finish</button>{/if}
   </div>
 {/if}
 
@@ -63,11 +66,11 @@
   <section aria-label={title}>
     <h2>{title} <span class="num muted">{some.length}</span></h2>
     <ul>
-      {#each some as d (d.song.id)}
+      {#each some as d, i (d.song.id)}
         <li>
           <PlayCover trackId={d.song.id} seed={d.song.artist} size={48} always name={titleOf(d.song)} on={player.track?.id === d.song.id && player.playing} onclick={() => hear(d.song)} />
-          <div class="who"><b title={titleOf(d.song)}>{titleOf(d.song)}</b><span class="muted">In {d.genre.name}{off && d.close.length ? `. Sounds like ${d.close.slice(0, 2).map((g) => g.name).join(' or ')}` : ''}</span></div>
-          {#if off}<SomethingOff ask={titleOf(d.song)} song={d.song.id} genres={[d.genre]} />{/if}
+          <div class="who"><b title={titleOf(d.song)}>{titleOf(d.song)}</b><span>{d.song.artist ?? 'Unknown artist'}</span><span class="muted small">In {d.genre.name}{off && d.close.length ? `. Sounds like ${d.close.slice(0, 2).map((g) => g.name).join(' or ')}` : ''}</span></div>
+          {#if off}<SomethingOff ask={titleOf(d.song)} main={i === 0} song={d.song.id} genres={[d.genre]} />{/if}
         </li>
       {/each}
     </ul>
@@ -86,11 +89,19 @@
   p {
     margin: var(--s-3) 0 0;
   }
-  .often {
+  .small {
+    font-size: var(--t-2);
+  }
+  .often div {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--s-5);
+    min-height: var(--control);
+  }
+  .often span {
+    flex: 1;
+  }
+  .often {
     padding: var(--s-5) var(--s-6);
     border-radius: var(--radius-lg);
     background: var(--surface);
