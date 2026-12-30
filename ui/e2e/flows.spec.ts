@@ -2281,6 +2281,20 @@ test('genre games: collect a feeling without a word, and make it a genre', async
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
 })
 
+test('something’s off: from what is selected on the map', async ({ page }) => {
+  await page.goto('/#/genres?view=space')
+  await page.getByRole('navigation', { name: 'Top-level genres' }).getByRole('button').first().click()
+  await page.getByRole('button', { name: 'Something’s off' }).click()
+  await page.getByRole('menuitem', { name: 'I can’t say what it is' }).click()
+  await expect(page.getByRole('heading', { name: /^Does it fit in/ })).toBeVisible()
+  await page.goBack()
+  await page.getByRole('button', { name: 'Surprise me' }).click()
+  const song = page.getByRole('region', { name: 'Picked song' })
+  await song.getByRole('button', { name: 'Something’s off' }).click()
+  await expect(page.getByRole('menuitem', { name: /^It (isn’t|has no genre)/ }).first()).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'There is no word for this feeling' })).toBeVisible()
+})
+
 test('genre games: wander through doubtful songs, and on to the game that finds out', async ({ page }) => {
   await page.goto('/#/games')
   await page.getByRole('button', { name: 'Start: Wander' }).click()

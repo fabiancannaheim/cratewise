@@ -8,9 +8,9 @@
   import { toast } from '../lib/toast.svelte'
   import Menu, { below, type MenuItem } from './Menu.svelte'
 
-  let { genres, song = null, big = false, ask = '', main = false, onedit }: {
-    /** The song's genres (none: it has none), or the one genre this is about. */
-    genres: { id: number; name: string }[]
+  let { genres = [], song = null, big = false, ask = '', main = false, onedit }: {
+    /** The song's genres (none: it has none; left out: looked up), or the one genre this is about. */
+    genres?: { id: number; name: string }[]
     song?: number | null
     big?: boolean
     /** That something is off was said already: the button says what comes next, and about what. */
@@ -48,7 +48,15 @@
   async function open(e: MouseEvent) {
     const at = below(e)
     if (song !== null) {
-      const not = genres.map((g) => ({ label: `It isn’t ${g.name}`, icon: House, onclick: () => start('home', g.id) }))
+      let its = genres
+      if (!its.length) {
+        try {
+          its = (await api.get<{ genres: { id: number; name: string }[] }>(`/api/tracks/${song}/genres`)).genres
+        } catch (err) {
+          return toast(errorText(err), { tone: 'error' })
+        }
+      }
+      const not = its.map((g) => ({ label: `It isn’t ${g.name}`, icon: House, onclick: () => start('home', g.id) }))
       menu = { ...at, items: [...(not.length ? not : [{ label: 'It has no genre yet', icon: House, onclick: () => start('home', null) }]), { label: 'There is no word for this feeling', icon: Sparkles, onclick: () => start('vibe', null) }] }
       return
     }

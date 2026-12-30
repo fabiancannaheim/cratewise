@@ -13,6 +13,7 @@
   import KeyChip from './KeyChip.svelte'
   import KeyWheel from './KeyWheel.svelte'
   import PlayCover from './PlayCover.svelte'
+  import SomethingOff from './SomethingOff.svelte'
   import RangeBars from './charts/RangeBars.svelte'
   import { bins } from '../lib/facets.svelte'
   import type { Star } from './charts/GenreUniverse.svelte'
@@ -98,6 +99,7 @@
         </span>
         <EnergyMeter value={star.energy} />
         <a href={href('library', { track: star.id })}>Show in the library</a>
+        {#if !byId}{#key star.id}<SomethingOff song={star.id} />{/key}{/if}
       </div>
     </section>
   {/if}
@@ -111,6 +113,7 @@
       <div class="btns">
         <a class="button primary" href={href('genres', { g: g.id })}>Open {g.name} <ArrowRight size={15} /></a>
         <button onclick={onshuffle}><Shuffle size={15} /> Surprise me</button>
+        {#if !byId && g.tracks}{#key g.id}<SomethingOff big genres={[g]} />{/key}{/if}
       </div>
 
       {#if stats && statsFor === g.id && stats.tracks}

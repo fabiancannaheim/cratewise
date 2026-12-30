@@ -1985,7 +1985,7 @@ Context: step G6. The brief wants one button that leads from a feeling to the ri
 - **On a genre** (its page): "Some songs don't belong here" (Odd one out), "It sounds the same as another genre" (Can you tell them apart), "Its songs belong somewhere finer" (Where does it live), "Its name or its place is wrong" (edit). Only games that can start are offered.
 - Usually only genres found around the song are offered. For 17 % of the songs there were fewer than two (around hip-hop there is only hip-hop), so the next closest genres follow: now four for each of 200 songs tried.
 - A song that isn't analyzed, or belongs to the yardstick, can't be asked about by ear; the message says to choose by hand.
-- "Two things in here" came with D-139. Not yet: the same on a selection in the map, "no word for it" (Collect the vibe), "no idea what" (Wander).
+- "Two things in here" came with D-139, "no word for it" with D-140, "no idea what" with D-141. The button is also beside every genre map, for the genre or song selected there (not in the world's view: that isn't the user's to correct).
 
 ## D-139: Split lab, "Two things in here?" (2026-12-30)
 Context: step G6. The first idea was that Cratewise finds hidden groups in a genre and shows them.
