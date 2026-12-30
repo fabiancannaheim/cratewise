@@ -176,6 +176,8 @@
     if (!onseek || position === null) return
     if (e.key === 'ArrowRight') onseek(Math.min(total, position + 10))
     else if (e.key === 'ArrowLeft') onseek(Math.max(0, position - 10))
+    else if (e.key === 'Home') onseek(0)
+    else if (e.key === 'End') onseek(total)
     else return
     e.preventDefault()
     e.stopPropagation()

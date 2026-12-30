@@ -2772,7 +2772,7 @@ test('beat grid: two moments set the tempo, a second tempo, cues move along, und
   await page.waitForTimeout(300)
   await expect(page.getByText('0:48.000')).toBeVisible()
   await page.keyboard.press('Home')
-  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight') // 10 seconds each
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight')
   await expect(page.getByText('0:20.000')).toBeVisible()
   await editor.getByRole('button', { name: /New tempo from here/ }).click()
   await expect(editor.getByText('Tempo 2 of 2')).toBeVisible()
