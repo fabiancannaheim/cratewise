@@ -2648,7 +2648,7 @@ test('genres over time: watch what changed, go back, and undo that', async ({ pa
   await page.getByRole('button', { name: 'Over time' }).click()
   const slider = page.getByRole('slider', { name: 'Moment' })
   await expect(slider).toHaveAttribute('aria-valuetext', /Night Bus/)
-  await expect(page.getByRole('button', { name: 'Back to here' })).toBeHidden() // it is today
+  await expect(page.getByRole('button', { name: 'Restore these genres' })).toBeHidden() // it is today
   await page.getByRole('button', { name: 'One change back' }).click()
   await expect(slider).not.toHaveAttribute('aria-valuetext', /Night Bus/)
   await slider.press('Home')
@@ -2659,7 +2659,7 @@ test('genres over time: watch what changed, go back, and undo that', async ({ pa
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   await slider.press('End')
   await page.getByRole('button', { name: 'One change back' }).click()
-  await page.getByRole('button', { name: 'Back to here' }).click()
+  await page.getByRole('button', { name: 'Restore these genres' }).click()
   await expect(page.getByText('Your genres are as they were then.')).toBeVisible()
   const names = async () => ((await (await page.request.get('/api/genres')).json()).nodes as { name: string }[]).map((n) => n.name)
   expect(await names()).not.toContain('Night Bus')

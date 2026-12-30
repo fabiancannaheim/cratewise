@@ -95,8 +95,21 @@
   const m = $derived(moments?.[now])
   const words = $derived(!m ? '' : m.at ? m.what : 'As your songs came')
   const when = $derived(m?.at ? `${day(m.at)}, ${time(m.at)}` : 'Before your first change')
+  /** Under the line: both ends, and each new day that has room. */
+  const dates = $derived.by(() => {
+    const all = moments ?? []
+    const out = [{ i: 0, text: 'Songs came' }]
+    let last = ''
+    all.forEach((x, i) => {
+      if (!x.at) return
+      const d = day(x.at)
+      if (d !== last && i - out.at(-1)!.i > all.length / 5 && all.length - 1 - i > all.length / 5) out.push({ i, text: d })
+      last = d
+    })
+    return [...out, { i: all.length - 1, text: 'Now' }]
+  })
   const today = $derived(!!moments && now === moments.length - 1)
-  type Line = { id: number; name: string; songs: number; note: string }
+  type Line = { id: number; name: string; songs: number; note: string; size?: number }
   const nodes = $derived(new Map(shown?.tree.nodes.map((n) => [n.id, n]) ?? []))
   const line = (id: number, note = ''): Line => ({ id, name: nodes.get(id)?.name ?? '', songs: nodes.get(id)?.tracks ?? 0, note })
   /** What is different from the moment before: by the songs that lie in a genre itself, not in one below it. */
@@ -126,6 +139,14 @@
     for (let i: number | undefined = id; i !== undefined; i = nodes.get(i)?.parents[0]) if (genreState.byId.has(i)) return colour(i)
     return 'var(--series-other)'
   }
+  /** What the change was about; not the single songs that moved along. */
+  const ringed = $derived.by(() => {
+    const most = Math.max(0, ...changed.map((g) => g.size ?? 0).filter((n) => n < 1e6))
+    return changed.filter((g) => g.id && nodes.has(g.id) && (g.size ?? 0) > most * 0.3).slice(0, 4).map((g) => g.id)
+  })
+  const marks = $derived(shown?.id === m?.id && centre === null ? ringed : [])
+  /** The one under the pointer in the list. */
+  let pointed = $state<number[] | null>(null)
   const used = $derived(shown?.tree.nodes.filter((n) => n.tracks).length ?? 0)
 
   async function back() {
@@ -137,12 +158,13 @@
   }
 </script>
 
-{#snippet lines(those: Line[])}
+{#snippet lines(those: Line[], heads = false)}
+  {#if heads && those.length}<p class="heads muted" aria-hidden="true"><span>Songs added or gone</span><span>Now</span></p>{/if}
   <ul>
     {#each those as g (g.id)}
       <li>
         {#if g.songs}
-          <button class="ghost" onclick={() => (centre = g.id)}>
+          <button class="ghost" onclick={() => (centre = g.id)} onpointerenter={() => (pointed = [g.id])} onpointerleave={() => (pointed = null)} onfocus={() => (pointed = [g.id])} onblur={() => (pointed = null)}>
             <i style:background={hue(g.id)}></i><span class="name">{g.name}</span><span class="muted">{g.note}</span><span class="num">{g.songs.toLocaleString()}</span>
           </button>
         {:else}<span class="gone"><i></i><span class="name">{g.name}</span><span class="muted">{g.note}</span></span>{/if}
@@ -163,12 +185,18 @@
     <div class="stage">
       <div class="canvasbox">
         {#if flat}<p class="muted flat">This computer can’t draw the map smoothly. The list shows how your genres grew.</p>
-        {:else}<GenreSpace tree={shown.tree} given={shown.songs} {look} layer="shown" focus={centre} colour={hue} onfocus={(id) => (centre = id)} {onsongs} onflat={() => (flat = true)} />{/if}
+        {:else}<GenreSpace tree={shown.tree} given={shown.songs} {look} layer="shown" marks={pointed ?? marks} focus={centre} colour={hue} onfocus={(id) => (centre = id)} {onsongs} onflat={() => (flat = true)} />{/if}
       </div>
       <div class="time">
         <button class="primary" onclick={run}>{#if playing}<Pause size={18} /> Pause{:else}<Play size={18} /> Watch it grow{/if}</button>
         <button class="icon ghost" aria-label="One change back" title="One change back" disabled={!now} onclick={() => step(now - 1)}><SkipBack size={18} /></button>
+        <div class="line">
         <input type="range" min="0" max={moments.length - 1} step="1" value={now} aria-label="Moment" aria-valuetext="{when}: {words}" oninput={(e) => step(e.currentTarget.valueAsNumber)} />
+          <div class="ticks" aria-hidden="true">
+            {#each moments as t, i (i)}<i class={{ past: i <= now }} style:left="{(100 * i) / (moments.length - 1)}%"></i>{/each}
+            {#each dates as d (d.i)}<span style:left="{(100 * d.i) / (moments.length - 1)}%" class={{ start: !d.i, end: d.i === moments.length - 1 }}>{d.text}</span>{/each}
+          </div>
+        </div>
         <button class="icon ghost" aria-label="One change on" title="One change on" disabled={today} onclick={() => step(now + 1)}><SkipForward size={18} /></button>
         <span class="muted num">{now + 1} of {moments.length}</span>
       </div>
@@ -177,10 +205,10 @@
       <p class="muted">{when}</p>
       <h2>{words}</h2>
       {#if shown.id !== m.id}<p class="muted" role="status">Going back…</p>{:else}
-      <p class="muted">{plural(used, 'genre')} · {plural(shown.own, 'song')} in your own words · {shown.tree.no_genre.toLocaleString()} without a genre</p>
+      <p class="muted">{plural(used, 'genre')} · {plural(shown.own, 'song')} placed by you · {shown.tree.no_genre.toLocaleString()} had no genre{today ? '' : ' then'}</p>
       <div class="acts">
-        {#if !today}<button disabled={busy} onclick={back} title="Your genres as they were at this moment. What you answered about single songs stays. It can be undone.">Back to here</button>{/if}
-        <button class="ghost" onclick={onclose}>Back to today’s map</button>
+        {#if !today}<button disabled={busy} onclick={back} title="Makes your genres what they were at this moment. What you answered about single songs stays. It can be undone.">Restore these genres</button>{/if}
+        <button class="ghost" onclick={onclose}>Close</button>
       </div>
       {#if centre !== null}
         <h3>Inside {nodes.get(centre)?.name ?? 'No genre'}</h3>
@@ -188,7 +216,7 @@
         <button class="ghost" onclick={() => (centre = null)}>All genres</button>
       {:else if now}
         <h3>What changed</h3>
-        {@render lines(changed)}
+        {@render lines(changed, true)}
       {:else}
         <h3>Your genres then</h3>
         {@render lines(inside)}
@@ -224,10 +252,66 @@
     gap: var(--s-4);
     margin-top: var(--s-5);
   }
-  .time input {
-    accent-color: var(--accent);
+  .line {
+    position: relative;
     flex: 1;
     min-width: 0;
+    padding-bottom: var(--s-7);
+  }
+  .line input {
+    display: block;
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .line input:focus {
+    box-shadow: none;
+    border: 0;
+    outline: none;
+  }
+  .line input:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  .line input:focus-visible::-moz-range-thumb {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  .ticks {
+    position: absolute;
+    inset: auto var(--s-4) 0;
+    height: var(--s-7);
+    font-size: var(--t-2);
+    color: var(--muted);
+  }
+  .ticks i {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: var(--s-3);
+    background: var(--border-strong);
+  }
+  .ticks i.past {
+    background: var(--accent);
+  }
+  .ticks span {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .ticks .start {
+    transform: none;
+  }
+  .ticks .end {
+    transform: translateX(-100%);
+  }
+  .heads {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--s-4);
+    margin: 0;
+    font-size: var(--t-2);
   }
   h2 {
     margin: var(--s-2) 0 var(--s-3);

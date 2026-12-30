@@ -26,8 +26,8 @@ const pair = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`)
 
 type Knot = { id: number; r: number; at: V3; kids: Knot[] }
 
-/** `deep`: in three directions instead of two. */
-export function lay(tree: GenreTree, songs: Song[], deep: boolean): Map3 {
+/** `deep`: in three directions instead of two. `was`: an earlier map; what was there stays about where it was. */
+export function lay(tree: GenreTree, songs: Song[], deep: boolean, was?: Map<number, Ball>): Map3 {
   const byId = new Map<number, GenreNode>(tree.nodes.map((n) => [n.id, n]))
   // How much music each genre holds by itself, and what lies between two.
   const own = new Map<number, number>()
@@ -72,12 +72,22 @@ export function lay(tree: GenreTree, songs: Song[], deep: boolean): Map3 {
   }
   const music = (g: number) => [...(inside.get(g) ?? [g])].reduce((n, x) => n + (own.get(x) ?? 0), 0)
 
-  function settle(kids: Knot[], ids: number[]) {
+  function settle(kids: Knot[], ids: number[], parent: number) {
     // Side by side also with depth: seen from the front no genre hides another.
     const c = kids.map((k) => ({ r: k.r * 1.04, x: 0, y: 0 }))
     packSiblings(c)
     kids.forEach((k, i) => (k.at = [c[i].x, c[i].y, 0]))
     if (kids.length < 2) return
+    const home = parent < 0 ? undefined : was?.get(parent)
+    if (was?.size && (home || parent < 0)) {
+      const wide = Math.sqrt(kids.reduce((n, k) => n + k.r ** 2, 0))
+      for (const k of kids) {
+        const o = was.get(k.id)
+        const t = chance(k.id, 10) * 2 * Math.PI
+        // A new one comes in from the edge.
+        k.at = o?.parent === parent ? [o.at[0] - (home?.at[0] ?? 0), o.at[1] - (home?.at[1] ?? 0), 0] : [Math.cos(t) * wide, Math.sin(t) * wide, 0]
+      }
+    }
     const links = kids.map((_, i) => kids.map((__, j) => (i < j && ids[i] > 0 && ids[j] > 0 ? shared(ids[i], ids[j]) : 0)))
     for (let step = 0; step < 260; step++) {
       const heat = 1 - step / 300
@@ -123,7 +133,7 @@ export function lay(tree: GenreTree, songs: Song[], deep: boolean): Map3 {
     if (!below.length) return mine ? { id: g, r: radius(mine) + 0.25, at: [0, 0, 0], kids: [] } : null
     if (mine) below.push({ id: -g, r: radius(mine), at: [0, 0, 0], kids: [] })
     below.sort((a, b) => b.r - a.r)
-    settle(below, below.map((k) => k.id))
+    settle(below, below.map((k) => k.id), g)
     const { at, r } = around(below)
     for (const k of below) k.at = add(k.at, at, -1)
     return { id: g, r: r * 1.05 + 0.35, at: [0, 0, 0], kids: below }
@@ -131,7 +141,7 @@ export function lay(tree: GenreTree, songs: Song[], deep: boolean): Map3 {
   const top = roots.map(build).filter((k) => !!k)
   if (own.get(LOOSE)) top.push({ id: LOOSE, r: radius(own.get(LOOSE)!), at: [0, 0, 0], kids: [] })
   top.sort((a, b) => b.r - a.r)
-  settle(top, top.map((k) => k.id))
+  settle(top, top.map((k) => k.id), -1)
   const world = top.length ? around(top) : { at: [0, 0, 0] as V3, r: 1 }
 
   const balls = new Map<number, Ball>()
@@ -170,7 +180,7 @@ export function lay(tree: GenreTree, songs: Song[], deep: boolean): Map3 {
     }
     b.kids.filter((c) => (balls.get(c)?.kids.length ?? 0) > 0).forEach(turn)
   }
-  top.filter((k) => k.kids.length).forEach((k) => turn(k.id))
+  if (!was?.size) top.filter((k) => k.kids.length).forEach((k) => turn(k.id))
 
   const bridges: Bridge[] = []
   const near = new Map<string, Bridge>()

@@ -19,10 +19,12 @@
   import Loading from '../Loading.svelte'
   import ChartTip from './ChartTip.svelte'
 
-  let { tree, look, layer, given, mine = false, focus = null, colour, onfocus, onsongs, onflat }: {
+  let { tree, look, layer, given, marks = [], mine = false, focus = null, colour, onfocus, onsongs, onflat }: {
     tree: GenreTree
     /** Where the songs were at another time (D-146). Then nothing is loaded, and none can be moved. */
     given?: SongRow[]
+    /** Genres to ring and name, however small. */
+    marks?: number[]
     look: Look
     layer: 'shown' | 'public'
     mine?: boolean
@@ -50,6 +52,7 @@
   let labels = $state.raw<Label[]>([])
   /** The open genre on the screen: what lies around it steps back. */
   let open = $state.raw<{ x: number; y: number; r: number } | null>(null)
+  let halos = $state.raw<{ id: number; x: number; y: number; r: number }[]>([])
   let rings = $state.raw<({ x: number; y: number; r: number } | null)[]>([])
   const covers = new Covers(() => (dirty = true))
 
@@ -73,11 +76,22 @@
   })
 
   // ---- what is where
-  const map = $derived<Map3 | null>(songs && lay(tree, songs, look === 'space'))
-  let painter: Painter | null = null
   let was = new Map<number, Ball>()
+  const map = $derived<Map3 | null>(songs && lay(tree, songs, look === 'space', given ? was : undefined))
+  let painter: Painter | null = null
   let wasAt = new Map<number, [number, number, number]>()
   let morph = { from: -1e9, ms: 1 }
+  let left = new Map<number, Ball>() // where each genre comes from
+  /** The genres where they are right now, on their way to a new place too: names travel along. */
+  function underway(): Map<number, Ball> {
+    const k = prefersReducedMotion.current || morph.from < 0 ? 1 : at((performance.now() - morph.from) / morph.ms)
+    if (k >= 1) return map!.balls
+    const mix = (a: number, b: number) => a + (b - a) * k
+    return new Map([...map!.balls].map(([id, b]) => {
+      const o = left.get(id) ?? b
+      return [id, { ...b, at: [mix(o.at[0], b.at[0]), mix(o.at[1], b.at[1]), mix(o.at[2], b.at[2])], r: mix(o.r, b.r) }]
+    }))
+  }
   let born = 0
   let dirty = true
   const at = (m: number) => { const x = Math.min(1, Math.max(0, m)); return x * x * (3 - 2 * x) }
@@ -142,6 +156,7 @@
       }
       upload(map!, songs!)
       if (was.size) morph = { from: performance.now(), ms: 1600 }
+      left = was
       was = new Map(map!.balls)
       wasAt = new Map(songs!.map((s, i) => [s.id, [map!.at[i * 3], map!.at[i * 3 + 1], map!.at[i * 3 + 2]]]))
       fly(home(focus))
@@ -156,7 +171,7 @@
     dirty = true
   })
   $effect(() => {
-    void [mine, W, H, quiet, player.track, player.playing]
+    void [mine, marks, W, H, quiet, player.track, player.playing]
     dirty = true
   })
 
@@ -207,7 +222,8 @@
       const moving = now - flight.start < flight.ms || now - morph.from < morph.ms || now - born < 1500
       const live = !quiet && !pace.tired
       if (!dirty && !moving && !(live && now - before > 30)) return
-      if (moving && before && pace.tick(now - before)) return onflat()
+      // Also while the songs only float: close up, with all the covers, that can be the slowest part.
+      if ((moving || live) && before && pace.tick(now - before)) return onflat()
       if (live) clock += Math.min(60, now - before)
       before = now
       dirty = false
@@ -248,26 +264,33 @@
   const wide = (far: number) => { const r = (COVER * view!.scale) / far; return r > 9 ? r : Math.min(13, r * 0.7) }
   function name(time: number) {
     if (!view || !map) return
-    const at = focus === null ? undefined : map.balls.get(focus)
+    const balls = underway()
+    const at = focus === null ? undefined : balls.get(focus)
     const mid = at && onScreen(view, at.at)
     open = at && mid && mid[2] > 0 ? { x: mid[0], y: mid[1], r: (at.r * view.scale) / mid[2] } : null
-    const inside = (b: Ball | undefined): boolean => !at || (!!b && (b.id === at.id || inside(map.balls.get(b.parent))))
-    const top = focus === null ? 0 : (map.balls.get(focus)?.depth ?? 0) + 1
+    const inside = (b: Ball | undefined): boolean => !at || (!!b && (b.id === at.id || inside(balls.get(b.parent))))
+    const top = focus === null ? 0 : (balls.get(focus)?.depth ?? 0) + 1
     const taken: [number, number, number, number][] = []
     const out: Label[] = []
     const weight = (o: { b: Ball; p: number[] }) => (o.b.id < 0 ? 0.4 : 1) * o.b.r / o.p[2] / (o.b.depth + 1)
-    const all = [...map.balls.values()].filter((b) => b.depth >= top && b.depth <= top + 2 && inside(b)).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0)
-    all.sort((x, y) => weight(y) - weight(x))
+    const all = [...balls.values()].filter((b) => b.depth >= top && b.depth <= top + 2 && inside(b)).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0)
+    const marked = new Set(marks)
+    for (const id of marks) {
+      const b = balls.get(id)
+      if (b && inside(b) && !all.some((o) => o.b.id === id)) all.push({ b, p: onScreen(view, b.at) })
+    }
+    all.sort((x, y) => +marked.has(y.b.id) - +marked.has(x.b.id) || weight(y) - weight(x))
+    halos = marks.map((id) => balls.get(id)).filter((b) => !!b).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0).map(({ b, p }) => ({ id: b.id, x: p[0], y: p[1], r: (b.r * view!.scale) / p[2] }))
     for (const { b, p } of all) {
       const r = (b.r * view.scale) / p[2]
-      if (r < 24 || out.length > 26) continue
-      const big = b.id < 0 ? 0 : b.depth === top ? 2 : b.kids.length ? 1 : 0
+      if ((r < 24 && !marked.has(b.id)) || out.length > 26) continue
+      const big = marked.has(b.id) ? 1 : b.id < 0 ? 0 : b.depth === top ? 2 : b.kids.length ? 1 : 0
       // The songs that lie in a genre and in none below it.
       const title = b.id < 0 ? `Just ${b.name}` : b.name
       const w = title.length * [7.5, 9, 11][big] + 16
       // A genre with others in it is named on its rim, one with songs only above them. Taken? Then a bit further on.
       const spots = b.kids.length ? [-90, -120, -60, 90, -150, -30].map((d) => [p[0] + Math.cos((d * Math.PI) / 180) * r * 0.97, p[1] + Math.sin((d * Math.PI) / 180) * r * 0.97]) : [-1.05, 1.05, 0, -0.5, 0.5].map((k) => [p[0], p[1] + k * r])
-      if (w > r * 3 && b.depth > top + 1) continue
+      if (w > r * 3 && b.depth > top + 1 && !marked.has(b.id)) continue
       const spot = spots.find(([x, y]) => x >= w / 2 && x <= W - w / 2 && y >= 14 && y <= H - 14 && !taken.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + 26) / 2))
       if (!spot) continue
       const [x, y] = spot
@@ -449,7 +472,8 @@
     <canvas class="sheet" bind:this={sheet} aria-hidden="true"></canvas>
     <div class="names" aria-hidden="true">
       {#if open}<i class="open" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 200 }} style:mask-image="radial-gradient(circle at {open.x}px {open.y}px, transparent {open.r}px, black {open.r + 1}px)"></i>{/if}
-      {#each labels as l (l.id)}<span class={['n', `b${l.big}`]} style:transform="translate({l.x}px, {l.y}px) translate(-50%, -50%)" style:opacity={l.dim}>{l.name}</span>{/each}
+      {#each halos as h (h.id)}<i class="halo" style:transform="translate({h.x}px, {h.y}px) translate(-50%, -50%)" style:width="{h.r * 2 + 6}px" style:height="{h.r * 2 + 6}px"></i>{/each}
+      {#each labels as l (l.id)}<span class={['n', `b${l.big}`, marks.includes(l.id) && 'marked']} style:transform="translate({l.x}px, {l.y}px) translate(-50%, -50%)" style:opacity={l.dim}>{l.name}</span>{/each}
       {#each rings as r, i (i)}{#if r}<i class={{ ring: true, on: i === 0 }} style:transform="translate({r.x}px, {r.y}px) translate(-50%, -50%)" style:width="{r.r * 2 + 6}px" style:height="{r.r * 2 + 6}px"></i>{/if}{/each}
     </div>
     {#if tip}<ChartTip x={tip.x} y={tip.y} width={W}>{#if tip.song}<span class="with"><Artwork trackId={tip.song.art ? tip.song.id : null} seed={tip.song.artist} size={56} /><span><b>{tip.name}</b><br />{tip.text}</span></span>{:else}<b>{tip.name}</b> {tip.text}{/if}</ChartTip>{/if}
@@ -507,6 +531,18 @@
     position: absolute;
     inset: 0;
     background: color-mix(in srgb, var(--bg) 72%, transparent);
+  }
+  .halo {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border: 2px solid var(--accent);
+    border-radius: var(--r-full);
+  }
+  .marked {
+    padding: 0 var(--s-3);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
   }
   .ring {
     position: absolute;
