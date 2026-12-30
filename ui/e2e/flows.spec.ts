@@ -2303,7 +2303,12 @@ test('genre games: wander through doubtful songs, and on to the game that finds 
   await expect(page.getByRole('heading', { name: 'Where does it live?' })).toBeVisible()
   await page.keyboard.press('Shift+Digit1')
   await page.getByRole('button', { name: /^It lives here/ }).click()
-  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  // Decided at once, or first asked about another song that sounds the same.
+  const changed = page.getByRole('heading', { name: 'Changed' })
+  const decide = page.getByRole('button', { name: 'Change 1 song', exact: true })
+  await expect(changed.or(decide)).toBeVisible()
+  if (await decide.isVisible()) await decide.click()
+  await expect(changed).toBeVisible()
   await page.getByRole('button', { name: 'Back to where you were' }).click()
   await expect(page.getByText('Sorted out')).toBeVisible()
   await expect(page.getByText('You have found a place for all of them.')).toBeVisible()

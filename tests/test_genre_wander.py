@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cratewise.core import games, genre_history, genre_wander
+from cratewise.core import games, genre_history, genre_wander, genres
 from tests.test_genre_split import two  # noqa: F401 (fixture)
 from tests.test_genres import client, conn, gid, music  # noqa: F401 (fixtures)
 
