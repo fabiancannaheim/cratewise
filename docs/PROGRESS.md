@@ -10,6 +10,7 @@ Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too.
 2. More online sources: looked at and left out (D-137); at most 63 of 810 songs could gain. Look again with the real library.
 3. The design critic has seen Bags, Song info, Setup guide and Your ear (eight points, all fixed), and now the attributes page and the Split lab too and "Collect the vibe" (14 points fixed).
 4. New in the plan (user, 2026-12-30): **M39** beat grids by hand and **M40** import from Rekordbox (`docs/PLAN_REKORDBOX.md`), proposed after "Over time" and before G13.
+5. "Over time" (D-146) is built on `feat/over-time`: with it G6 has all its parts.
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 

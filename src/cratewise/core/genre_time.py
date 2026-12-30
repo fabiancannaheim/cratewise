@@ -62,18 +62,15 @@ def _then(db_file: Path, number: int) -> Iterator[sqlite3.Connection]:
         conn.execute(f"CREATE TABLE main.tracks AS SELECT {_SONG} FROM now.tracks")
         conn.execute("CREATE UNIQUE INDEX main.ux_then ON tracks (id)")
         conn.execute("CREATE INDEX main.ix_then ON track_genres (genre_id)")
-        latest = genre_history.latest(conn)
-        genre_history.back_to(conn, number)
-        if number != latest:
-            row = conn.execute(
-                "SELECT created_at FROM genre_steps WHERE id = ?", (number,)
-            ).fetchone()
-            later = conn.execute(
+        row = conn.execute("SELECT created_at FROM genre_steps WHERE id = ?", (number,)).fetchone()
+
+        def forget_later() -> None:
+            conn.execute(
                 "DELETE FROM track_genres WHERE source = 'user' AND created_at > ?",
                 (row[0] if row else "",),
             )
-            if later.rowcount:
-                genres.recompute(conn)
+
+        genre_history.back_to(conn, number, forget_later)
         yield conn
 
 

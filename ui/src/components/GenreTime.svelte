@@ -58,6 +58,9 @@
   async function go(i: number) {
     if (!moments) return
     now = i
+    // Pulled across many moments: only the one where it stops is worked out.
+    if (!kept.has(moments[i].id)) await new Promise((r) => setTimeout(r, 150))
+    if (now !== i) return
     try {
       const [p, was] = await Promise.all([picture(moments[i]), i ? picture(moments[i - 1]) : null])
       if (now !== i) return
@@ -173,6 +176,7 @@
     <div class="side">
       <p class="muted">{when}</p>
       <h2>{words}</h2>
+      {#if shown.id !== m.id}<p class="muted" role="status">Going back…</p>{:else}
       <p class="muted">{plural(used, 'genre')} · {plural(shown.own, 'song')} in your own words · {shown.tree.no_genre.toLocaleString()} without a genre</p>
       <div class="acts">
         {#if !today}<button disabled={busy} onclick={back} title="Your genres as they were at this moment. What you answered about single songs stays. It can be undone.">Back to here</button>{/if}
@@ -188,6 +192,7 @@
       {:else}
         <h3>Your genres then</h3>
         {@render lines(inside)}
+      {/if}
       {/if}
     </div>
   </div>
