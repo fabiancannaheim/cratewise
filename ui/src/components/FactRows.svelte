@@ -84,6 +84,7 @@
     const parts = (s.why ?? []).map((w) => (w.kind === 'artist' ? `${f.count(w.songs)} by ${w.name}` : w.kind === 'label' ? `${f.count(w.songs)} on ${w.name}` : `${f.count(w.songs)} in ${w.name}`))
     return [mine(s), parts.length ? `You have ${parts.join(', ')}` : ''].filter(Boolean).join(' · ')
   }
+  const about = (s: Facts) => (reasons ? why(s) : mine(s))
   let busy = $state<number | null>(null)
   async function want(s: Facts) {
     busy = s.id ?? null
@@ -243,10 +244,8 @@
                   </div>
                   <button class="say" aria-pressed={s.said?.verdict === 'same'} aria-label="Same song: {s.title}" onclick={() => answer(s, my.id, 'same')}><Check size={15} /> Same song</button>
                   <button class="say" aria-pressed={s.said?.verdict === 'not'} aria-label="Not the same: {s.title}" onclick={() => answer(s, my.id, 'not')}><X size={15} /> Not the same</button>
-                {:else if reasons}
-                  <span class="clip" title={why(s)}>{why(s)}</span>
                 {:else}
-                  <span class={['clip', { have: s.have === 'owned' }]} title={mine(s)}>{mine(s) || (s.said ? 'Not the same' : '')}</span>
+                  <span class={['clip', { have: s.have === 'owned' }]} title={about(s)}>{about(s) || (s.said ? 'Not the same' : '')}</span>
                   {#if s.said && onanswer}
                     {@const said = s.said}
                     <button class="icon ghost" title="You said so. Take the answer back" aria-label="{s.title}: take my answer back" onclick={() => answer(s, said.track_id, said.verdict)}><Undo2 size={16} /></button>
