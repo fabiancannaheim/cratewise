@@ -238,6 +238,7 @@
     <GenrePage id={genreId} onedit={() => navigate('genres', { tab: 'tree' })} />
   {:else}
     <PageHeader title="Genres" subtitle={tree ? `${(tree.total - tree.no_genre).toLocaleString()} of ${tree.total.toLocaleString()} songs have a genre. It is your own list: change it as you like.` : 'Your own list of genres.'}>
+      <a class="button" href={href('bags')}>Pack your music</a>
       <a class="button" href={href('games')}>Play with your genres</a>
       <div class="jump"><GenrePicker label="Open a genre" placeholder="Open a genre…" onpick={(g) => navigate('genres', { g: String(g.id) })} /></div>
     </PageHeader>

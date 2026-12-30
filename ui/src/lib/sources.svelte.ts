@@ -9,18 +9,20 @@ type Online = { services: { name: string; label: string; enabled: boolean }[]; k
 type Sound = { installed: boolean; size_bytes: number; tracks_heard: number; tracks: number }
 type Discogs = { dump: string | null; found: number; tracks: number }
 type Bags = { songs: number; none: number; bags: number; listened: number; vague: { id: number; songs: number } | null }
+/** Groove, bass, kick and structure: measured only when asked for, because it takes long. */
+type Measured = { songs: number; done: number }
 
-export const sources = $state<{ error: string | null; online: Online | null; sound: Sound | null; discogs: Discogs | null; ai: AiStatus | null; spotify: SpotifyStatus | null; bags: Bags | null; roots: Root[] }>({
-  error: null, online: null, sound: null, discogs: null, ai: null, spotify: null, bags: null, roots: [],
+export const sources = $state<{ error: string | null; online: Online | null; sound: Sound | null; discogs: Discogs | null; ai: AiStatus | null; spotify: SpotifyStatus | null; bags: Bags | null; measured: Measured | null; roots: Root[] }>({
+  error: null, online: null, sound: null, discogs: null, ai: null, spotify: null, bags: null, measured: null, roots: [],
 })
 
 export async function loadSources(): Promise<void> {
   try {
-    const [online, sound, discogs, ai, spotify, bags, roots] = await Promise.all([
+    const [online, sound, discogs, ai, spotify, bags, roots, measured] = await Promise.all([
       api.get<Online>('/api/online'), api.get<Sound>('/api/sound-models'), api.get<Discogs>('/api/discogs'), api.get<AiStatus>('/api/ai'),
-      api.get<SpotifyStatus>('/api/spotify/status'), api.get<Bags>('/api/record-bags/status'), api.get<Root[]>('/api/roots'),
+      api.get<SpotifyStatus>('/api/spotify/status'), api.get<Bags>('/api/record-bags/status'), api.get<Root[]>('/api/roots'), api.get<Measured>('/api/tracks/parts'),
     ])
-    Object.assign(sources, { online, sound, discogs, ai, spotify, bags, roots, error: null })
+    Object.assign(sources, { online, sound, discogs, ai, spotify, bags, roots, measured, error: null })
   } catch (e) {
     sources.error = errorText(e)
   }

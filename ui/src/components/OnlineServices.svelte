@@ -230,19 +230,6 @@
 {/if}
 
 <style>
-  .counts {
-    display: flex;
-    gap: var(--s-7);
-    margin: 0;
-  }
-  .counts dd {
-    margin: 0;
-    font-size: var(--t-4);
-    font-weight: 600;
-  }
-  .counts dt {
-    color: var(--muted);
-  }
   .services {
     list-style: none;
     margin: var(--s-3) 0 var(--s-5);
@@ -307,13 +294,6 @@
     to {
       transform: rotate(360deg);
     }
-  }
-  .btns {
-    display: flex;
-    gap: var(--s-3);
-    align-items: center;
-    flex-wrap: wrap;
-    margin-bottom: var(--s-5);
   }
   details table {
     width: 100%;

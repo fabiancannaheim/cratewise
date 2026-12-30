@@ -132,6 +132,9 @@
       { n: guide.at === 'on' && !!b && !STEPS.every(stepDone) ? 1 : 0, text: 'Finish setting up', detail: `${STEPS.filter(stepDone).length} of ${STEPS.length} steps done`, action: 'Go on', icon: ListChecks, tone: 'info', go: () => navigate('setup') },
       { n: guide.at !== 'on' && b && !b.bags && b.songs - b.none >= 50 ? 1 : 0, text: 'Pack your music into bags', detail: 'your own top-level genres, about ten minutes', action: 'Pack', icon: Package, tone: 'info', go: () => navigate('bags') },
     ]
+    const m = sources.measured
+    const rest = m ? m.songs - m.done : 0
+    if (rest) all.push({ n: rest, text: `${rest.toLocaleString()} without groove, bass and structure`, detail: 'not measured yet, so the maps leave them out', action: 'Measure', icon: Gauge, tone: 'info', go: () => navigate('info') })
     return [...start, ...all].filter((x) => x.n > 0)
   })
 

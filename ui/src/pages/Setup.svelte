@@ -103,11 +103,11 @@
       {:else if at === 'listen'}
         <h1 bind:this={heading} tabindex="-1">Cratewise listens to your music</h1>
         <p class="lead">Tempo and key take 1–2 seconds per song. It goes on in the background, so you don’t have to wait here.</p>
-        <Sources show="listen" />
+        <Sources show="listen" under={1} />
       {:else if at === 'lookup'}
         <h1 bind:this={heading} tabindex="-1">Fill the gaps</h1>
         <p class="lead">Free databases know the genre, label and year of many songs. The more they find, the better the first guess for your genres. Start both; they run one after the other.</p>
-        <Sources show="online" {keys} />
+        <Sources show="online" under={1} {keys} />
       {:else if at === 'playlists'}
         <h1 bind:this={heading} tabindex="-1">Your playlists</h1>
         <p class="lead">Do you collect songs on Spotify? Cratewise shows which of them you own and rebuilds the playlist from your files. If not, go on.</p>

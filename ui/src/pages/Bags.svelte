@@ -218,7 +218,9 @@
     }
   }
   function keydown(e: KeyboardEvent) {
-    if (part !== 'done' && !overlayOpen() && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'z') undo()
+    // The slider isn't text: Z works there too.
+    const text = typing(e) && (e.target as HTMLInputElement).type !== 'range'
+    if (part !== 'done' && !overlayOpen() && !text && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'z') undo()
   }
 </script>
 

@@ -24,6 +24,16 @@ If no library root is configured: a welcome screen → "Add music folder" (path 
 with a server-side folder browser, since browsers can't pick folders by absolute path) →
 "Start scan". Explain in two sentences that nothing in the folder will be changed.
 
+The first screen is the setup guide (D-133): folder, then five steps that can all be skipped. "Start without the guide" goes straight to the library.
+
+## Song info (`#/info`, D-133)
+
+Every source of facts about the songs as a row: what it gives, how far it is, one button, details on demand. Internet first, then listening. Below: what got filled. Keys and switches stay in Settings.
+
+## Pack your music (`#/bags`, D-132)
+
+Bags as cards with covers, songs and the genres inside; "Fewer bags / More bags"; drag a genre or use its menu; "New bag" offers names from the own songs first, then known genres, then a free name. Then the words with two meanings, by ear. Then "Make this my genre tree", with "Undo it all".
+
 ## Library
 
 (U10, D-064) A list, and beside it a panel for the song the list stands on.

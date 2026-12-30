@@ -1935,3 +1935,19 @@ Context: PLAN_GENRE_MAGIC section 7. An own tree stays useful only while its bor
 - Migration 0046 takes the list of game kinds out of the database; the code checks it.
 - **Not yet:** a suggestion to split a genre. That needs the search for hidden groups (G6).
 - **Beside it:** a change is now saved even when the page closes right after it (`keepalive`). A test on GitHub had lost a moved column that way.
+
+## D-132: The user packs their music into a few "record bags"; that is the top of their tree (2026-12-30)
+Context: who decides what the top-level genres are? The user approved the way from A to Z and asked that this step uses what is already known about the songs, and general knowledge.
+- **A first guess, never a rule.** `core/record_bags.py` reads the genre names of the songs (tags, Discogs, own answers) and places them with `core/genre_facts.py`: a list of 217 genres written for Cratewise (House is electronic, Organic House is House), then Wikidata (CC0). Where the user decides otherwise, one line says what is usual, once.
+- **A bag is a mark on a genre** (`genres.bag`, migration 0047), not a second tree. A genre belongs to the closest bag above it; it may lie in two. Bags give the maps their colours; one that others were taken out of is shown as "Other House", in grey.
+- **From few to many bags:** the fullest bag gives its biggest genre a bag of its own, again and again, up to 16. The usual start is about eight.
+- **Names with fewer than 5 songs** count for the wider genre. Words that name no genre ("Instrumental") are left out. Unknown ones stay under "Unknown names".
+- **Words with two meanings** (Minimal, Downtempo, Electro ...) and genres between two bags are asked with songs to hear. No answer changes nothing.
+- **One step, one undo.** Nothing is stored before "Make this my genre tree".
+- Left out: starting from the user's playlists. Few of them are named after genres.
+
+## D-133: One page for everything that finds out facts about songs, and a guide for the start (2026-12-30)
+Context: the user found it odd that Discogs, the song lookup and the sound models were started in Settings, and asked for a guide through the first steps that can be left out.
+- **"Song info"** (`#/info`): Discogs, MusicBrainz/AcoustID, AI search, tempo and key, groove and structure, sound models, each with how far it is and one button, and "What got filled". Settings keeps keys and switches. Old links still work.
+- **The guide** (`#/setup`): music, listening, gaps, playlists, genres. What is done is read from the library, not remembered. Every step can be skipped, the whole guide too ("Start without the guide"). Only someone who began it is reminded of it on the Overview.
+- **Missing is not zero.** Groove, bass and structure are measured on request, and that was said nowhere: in the test library 1,647 of 2,162 songs, nearly all electronic ones, had no values, and the maps showed groove for hip-hop only. Now the maps, Anatomy, the Overview and "Song info" say for how many songs a value is known and offer to measure the others.

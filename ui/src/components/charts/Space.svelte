@@ -848,7 +848,7 @@
     {view.songs ? 'Every light is a song: click to play it.' : 'The higher, the more songs.'}
     Drag to cut a piece out{#if !flatOnly}, drag with the right mouse button to turn{/if}.
     {#if [view.x, view.y].some((k) => dim(k).place && !k.startsWith('sound_'))}Both ends are measured by your own library.{/if}
-    {#if land && land.missing > 0 && land.missing < land.total}{songs(land.missing)} can’t be shown here, because a value is missing.{/if}
+    {#if land && land.missing > 0 && land.missing < land.total}{#if land.missing > land.total / 10}<strong>Only {(land.total - land.missing).toLocaleString()} of {songs(land.total)}: the others have no value here yet.</strong> <a href="#/info">Measure them</a>{:else}{songs(land.missing)} can’t be shown here, because a value is missing.{/if}{/if}
     {#if view.songs && sampled}{dots.length.toLocaleString()} of {songs(sampled)} are drawn.{/if}
   </p>
 </div>

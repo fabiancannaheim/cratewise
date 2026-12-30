@@ -1,7 +1,7 @@
 <script lang="ts">
   // The sources of song details as rows: what each gives, how far it is, one button (D-133). On "Song info" and in
   // the setup guide.
-  import { AudioLines, AudioWaveform, Check, Disc3, Globe, Sparkles } from '@lucide/svelte'
+  import { AudioLines, AudioWaveform, Check, Disc3, Drum, Globe, Sparkles } from '@lucide/svelte'
   import type { Component, Snippet } from 'svelte'
   import { onMount } from 'svelte'
   import { bytes, plural } from '../lib/format'
@@ -12,7 +12,7 @@
   import Loading from './Loading.svelte'
   import SoundModels from './SoundModels.svelte'
 
-  let { show, keys }: { show: 'listen' | 'online'; /** Where to enter keys; without it a link to Settings. */ keys?: Snippet } = $props()
+  let { show, under = 2, keys }: { show: 'listen' | 'online'; /** The level of the heading above. */ under?: 1 | 2; /** Where to enter keys; without it a link to Settings. */ keys?: Snippet } = $props()
 
   onMount(() => {
     void loadSources()
@@ -23,6 +23,7 @@
   const found = $derived((idn.auto ?? 0) + (idn.accepted ?? 0))
   const songs = $derived(s.bags?.songs ?? 0)
   const left = $derived(songs - (s.bags?.listened ?? 0))
+  const unmeasured = $derived((s.measured?.songs ?? 0) - (s.measured?.done ?? 0))
   const fresh = $derived(idn.not_tried ?? 0)
   const month = $derived(s.discogs?.dump ? new Date(Number(s.discogs.dump.slice(0, 4)), Number(s.discogs.dump.slice(4, 6)) - 1).toLocaleDateString('en', { month: 'long', year: 'numeric' }) : '')
 </script>
@@ -33,7 +34,7 @@
   <li>
     <span class="ic"><Icon size={24} strokeWidth={1.6} /></span>
     <div class="what">
-      <h3>{name}</h3>
+      <svelte:element this={under === 1 ? 'h2' : 'h3'}>{name}</svelte:element>
       <p>{gives}</p>
       {#if job}
         <progress max={job.total || 1} value={job.total ? (job.done ?? 0) : undefined} aria-label="{name}: progress"></progress>
@@ -52,6 +53,7 @@
 {/snippet}
 
 {#snippet listenDo()}{#if left > 0}<button class="primary" onclick={() => startJob('analyze')}>Listen to {plural(left, 'song')}</button>{/if}{/snippet}
+{#snippet measuredDo()}{#if s.measured && unmeasured > 0}<button class={{ primary: left <= 0 }} onclick={() => startJob('analyze', { parts: true })}>Measure {plural(unmeasured, 'song')}</button>{/if}{/snippet}
 {#snippet soundDo()}
   {#if s.sound && !s.sound.installed}<button onclick={() => (open = 'sound')}>Set up</button>
   {:else if s.sound && s.sound.tracks > s.sound.tracks_heard}<button onclick={() => startJob('analyze')}>Listen to {plural(s.sound.tracks - s.sound.tracks_heard, 'song')}</button>{/if}
@@ -80,7 +82,8 @@
   <ul>
     {#if show === 'listen'}
       {@render row(AudioWaveform, 'Tempo, key and quality', 'BPM, key, energy, loudness, waveform, and whether a file sounds as good as it claims.', s.bags.listened, songs, ['analyze', 'scan'], `${s.bags.listened.toLocaleString()} of ${plural(songs, 'song')}`, listenDo, 'listen', null)}
-      {@render row(AudioLines, 'How it sounds', 'Moods, voice, songs that sound alike, and better genre suggestions.', s.sound.installed ? s.sound.tracks_heard : 0, s.sound.tracks, ['sound_models'], s.sound.installed ? `${s.sound.tracks_heard.toLocaleString()} of ${plural(s.sound.tracks, 'song')}` : `Needs a free download of ${bytes(s.sound.size_bytes)}`, soundDo, 'sound', soundMore)}
+      {#if s.measured}{@render row(Drum, 'Groove, bass and structure', 'Swing, percussion, syncopation, bass line, kick, and where breaks and drops are.', s.measured.done, s.measured.songs, ['analyze'], `${s.measured.done.toLocaleString()} of ${plural(s.measured.songs, 'song')}${unmeasured > 0 ? '. The others have no values yet. It takes about 5 seconds per song' : ''}`, measuredDo, 'measured', null)}{/if}
+      {@render row(AudioLines, 'How it sounds', 'Moods, voice, songs that sound alike, and better genre suggestions.', s.sound.tracks_heard, s.sound.tracks, ['sound_models'], s.sound.installed || s.sound.tracks_heard ? `${s.sound.tracks_heard.toLocaleString()} of ${plural(s.sound.tracks, 'song')}${s.sound.installed ? '' : '. For new songs the models are needed again'}` : `Needs a free download of ${bytes(s.sound.size_bytes)}`, soundDo, 'sound', soundMore)}
     {:else}
       {@render row(Disc3, 'Discogs', 'Genre, label, catalogue number and year. The best source for genres of electronic music.', s.discogs.dump ? s.discogs.found : 0, s.discogs.tracks, ['discogs'], s.discogs.dump ? `${s.discogs.found.toLocaleString()} of ${plural(s.discogs.tracks, 'song')} found, data of ${month}` : 'No account needed. About 11 GB to download, half an hour or more', discogsDo, 'discogs', discogsMore)}
       {@render row(Globe, bySound() ? 'MusicBrainz and AcoustID' : 'MusicBrainz', 'Artist, title, mix, label, year and missing covers.', found, songs, ['identify'], lookupNeeds() === 'switch' ? 'Off. It asks musicbrainz.org about your songs, without an account' : lookupNeeds() === 'keys' ? 'AcoustID needs its two free keys' : `${found.toLocaleString()} of ${plural(songs, 'song')} recognised${fresh ? `, ${fresh.toLocaleString()} not tried yet` : ''}`, lookupDo, 'lookup', lookupMore)}
@@ -108,7 +111,7 @@
     background: var(--surface);
   }
   .ic { color: var(--accent); }
-  h3 {
+  .what :is(h2, h3) {
     margin: 0;
     font-size: var(--t-3);
   }
