@@ -2210,25 +2210,26 @@ test('did your view change: answer, skip, undo, and the last word is kept', asyn
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
   await expect(ask).toBeVisible()
   // The next pair can be about the same genre: the songs tell which one it is.
-  const both = page.locator('.ask')
-  const first = await both.innerText()
+  const asked = async () => (await page.locator('.ask h1, .pair .text').allInnerTexts()).join('\n')
+  await expect(page.locator('.pair .text')).toHaveCount(2)
+  const first = await asked()
   await page.getByRole('button', { name: /^Skip/ }).click()
-  await expect(both).not.toHaveText(first, { useInnerText: true })
+  await expect.poll(asked).not.toBe(first)
   await page.keyboard.press('z')
-  await expect(both).toHaveText(first, { useInnerText: true })
+  await expect.poll(asked).toBe(first)
   // Both are: this pair is settled, also for the next visit. One of its songs may now be in another pair, so the number
   // of questions can stay the same.
   await page.keyboard.press('y')
-  await expect(both).not.toHaveText(first, { useInnerText: true })
+  await expect.poll(asked).not.toBe(first)
   await page.reload()
   const place = page.getByText(/^1 of \d+$/)
   await expect(place).toBeVisible()
   const left = parseInt((await place.textContent())!.split(' of ')[1])
-  await expect(both).not.toHaveText(first, { useInnerText: true })
+  await expect.poll(asked).not.toBe(first)
   for (let n = 2; n <= left; n++) {
     await page.getByRole('button', { name: /^Skip/ }).click()
     await expect(page.getByText(`${n} of ${left}`)).toBeVisible()
-    await expect(both).not.toHaveText(first, { useInnerText: true })
+    await expect.poll(asked).not.toBe(first)
   }
   await page.getByRole('button', { name: /^Both answers are right/ }).click()
   await expect(page.getByRole('heading', { name: 'That’s all' })).toBeVisible()
