@@ -117,3 +117,16 @@ def test_api(client: tuple[TestClient, int]) -> None:  # noqa: F811
     assert r.status_code == 409 and "no longer" in r.json()["detail"]
     assert api.post("/api/views", json={**said, "said": "x"}, headers=head).status_code == 422
     assert api.delete("/api/views/7", headers=head).status_code == 409
+
+
+def test_a_song_between_two_genres(conn: sqlite3.Connection, songs: list[int]) -> None:  # noqa: F811
+    """Mostly the genre is a yes; mostly another one lies well beside a no."""
+    say(conn, songs[1], "Deep House", False, NEW)
+    for share, asked in ((0.7, 1), (0.3, 0)):
+        genres.set_between(conn, songs[:1], gid(conn, "Deep House"), gid(conn, "Techno"), share)
+        with transaction(conn):
+            conn.execute(
+                "UPDATE track_genres SET created_at = ? WHERE track_id = ? AND source = 'user'",
+                (OLD, songs[0]),
+            )
+        assert len(views.open_checks(conn)) == asked

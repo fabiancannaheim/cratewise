@@ -93,6 +93,59 @@ def test_review_undo_brings_the_fit_back(conn: sqlite3.Connection, music: Path) 
     assert fits(conn, song) == {"Deep House": ("accepted", "core")}
 
 
+def shares(c: sqlite3.Connection, song: int) -> dict[str, float | None]:
+    return {g["name"]: g.get("share") for g in genres.track_genres(c, song)["genres"]}
+
+
+def test_a_place_between_two_genres(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811
+    deep, tech, disco = (gid(conn, n) for n in ("Deep House", "Tech House", "Disco"))
+    song = add(conn, music, None)
+    genres.set_between(conn, [song], tech, deep, 0.7)
+    assert shares(conn, song) == {"Tech House": 0.7, "Deep House": 0.3}
+    # A third genre says nothing about the place between the two; a new word about one does.
+    genres.set_track_genre(conn, [song], disco, "accepted")
+    assert shares(conn, song) == {"Tech House": 0.7, "Deep House": 0.3, "Disco": None}
+    genres.set_track_genre(conn, [song], deep, "accepted", "core")
+    assert set(shares(conn, song).values()) == {None}
+    # Another place replaces the first.
+    genres.set_between(conn, [song], tech, deep, 0.7)
+    genres.set_between(conn, [song], disco, deep, 0.6)
+    assert shares(conn, song) == {"Tech House": None, "Deep House": 0.4, "Disco": 0.6}
+    # One of the two becomes part of the other: nothing is left to be between, until undone.
+    genres.merge(conn, disco, deep)
+    assert set(shares(conn, song).values()) == {None}
+    genre_history.undo(conn, genre_history.latest(conn))
+    assert shares(conn, song)["Disco"] == 0.6
+    for a, b, share in ((deep, deep, 0.5), (deep, tech, 1.0)):
+        with pytest.raises(genres.GenreError):
+            genres.set_between(conn, [song], a, b, share)
+
+
+def test_the_place_between_travels_with_the_answers(
+    conn: sqlite3.Connection,  # noqa: F811
+    music: Path,  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    from cratewise.db import open_database
+
+    song = add(conn, music, None)
+    genres.set_between(conn, [song], gid(conn, "Tech House"), gid(conn, "Deep House"), 0.7)
+    before = shares(conn, song)
+    data = answers.export(conn)
+    other = open_database(tmp_path / "other.sqlite3")
+    answers.load(other, json.dumps(data).encode())
+    assert answers.export(other)["songs"][0]["answers"] == data["songs"][0]["answers"]
+    assert {a["share"] for a in data["songs"][0]["answers"]} == {0.7, 0.3}
+    # Put aside with its folder, and back when the song returns.
+    with transaction(conn):
+        conn.execute("UPDATE tracks SET content_hash = 'abc' WHERE id = ?", (song,))
+        answers.put_aside(conn)
+        conn.execute("UPDATE kept_songs SET track_id = NULL")
+        conn.execute("DELETE FROM track_genres")
+    answers.bring_back(conn)
+    assert shares(conn, song) == before
+
+
 def test_links_are_notes_not_places(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811
     deep, tech = gid(conn, "Deep House"), gid(conn, "Tech House")
     disco = gid(conn, "Disco")

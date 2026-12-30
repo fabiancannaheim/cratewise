@@ -165,3 +165,17 @@ Measured against the yardstick (190 songs with an answer in the tree). 71 of the
 
 - **a) They keep counting on their own (as it is; the user's rule from the brief).** More songs have an exact genre, but about one in three of these songs shows a wrong one.
 - b) Only suggestions. Of the 71 songs, none would show a genre that contradicts the user, 54 would show a wider or narrower one from the file ("Electronic"), 17 none until the user answers. The 30 right ones would have to be confirmed.
+
+## 28. Imported Spotify playlists: how long are they kept?
+
+Spotify's rules were read again on 2026-12-30 ([policy](https://developer.spotify.com/policy), the version valid from 7 January 2027; [terms](https://developer.spotify.com/terms), 8 December 2026; the terms only up to section VIII, the appendix on data protection not yet).
+
+- Its content may be stored only as long as it is needed, not for good (terms IV.3.1), and a person's data must go within five days after they disconnect (policy I.1). Today "Disconnect" removes only the login; imported playlists stay until the user deletes them.
+- Analysing its content is forbidden "for any purpose" (III.13), and so is feeding it to AI (III.14). Matching a playlist with one's own files isn't mentioned by name: neither allowed nor forbidden outright.
+- Moving the user's own playlists to another service at their wish is allowed (III.9).
+
+Nothing is changed yet, because a change would take something away:
+
+- **a) As it is (for now).** Playlists stay after disconnecting. That doesn't fit the five-day rule.
+- b) Disconnecting also deletes what was imported from Spotify, after saying so and offering "Make my own" first. Own playlists and the answers about matches stay. Proposed.
+- c) No connection to Spotify at all: only the file with one's own data that Spotify sends on request. Safest, but no "Refresh" any more.

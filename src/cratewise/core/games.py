@@ -393,7 +393,8 @@ def state(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
 
 def answer(conn: sqlite3.Connection, game: int, place: int, said: dict[str, Any]) -> None:
     """odd: {"what": "odd", "song": id} | {"what": "all"} | {"what": "unsure"}
-    home: {"what": "home", "genres": [ids], "fit": "borderline"?} | "none" | "unsure"."""
+    home: {"what": "home", "genres": [ids], "fit": "borderline"?, "share": 0 to 1?} | "none" |
+    "unsure". `share`: how much of the song is the first of two genres."""
     g = _game(conn, game)
     if g["settled_at"]:
         raise GameError("This game is already decided.")
@@ -414,7 +415,15 @@ def answer(conn: sqlite3.Connection, game: int, place: int, said: dict[str, Any]
             raise GameError("Choose a genre, or say that none fits.")
         for c in chosen:
             genres._genre(conn, c)
-        clean |= {"genres": chosen, "fit": "borderline" if said.get("fit") else None}
+        share = said.get("share")
+        if share is not None:
+            if len(chosen) != 2 or not 0 < share < 1:
+                raise GameError("A place between two genres needs two genres.")
+            if share < 0.5:  # the one it is more of comes first
+                chosen, share = chosen[::-1], 1 - share
+            share = round(share, 3)
+        fit = "borderline" if said.get("fit") and share is None else None
+        clean |= {"genres": chosen, "fit": fit, "share": share}
     with transaction(conn):
         conn.execute(
             "UPDATE game_rounds SET said = ?, said_at = ? WHERE game_id = ? AND place = ?",
@@ -497,7 +506,8 @@ def proposal(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
             alive = [x for x in said["genres"] if x in s.tree.names]
             if alive:
                 do = "borderline" if said["fit"] else "live"
-                items.append({"song": i, "do": do, "genres": alive, "heard": True})
+                share = said.get("share") if len(alive) == 2 else None
+                items.append({"song": i, "do": do, "genres": alive, "heard": True, "share": share})
         clear = [i for i, said in placed.items() if not said["fit"]]
         heard = {s.names.get(r["songs"][0], "") for r in rounds}
         rest = _once(s, _members(conn, g["genre_id"], "home"), heard)[:AT_MOST] if clear else []
@@ -528,8 +538,8 @@ def proposal(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
 
 
 def settle(conn: sqlite3.Connection, game: int, decided: Sequence[dict[str, Any]]) -> int:
-    """What the user decided, per song: {"song", "do", "genres"}. One step in the history; returns
-    its number (0: nothing changed)."""
+    """What the user decided, per song: {"song", "do", "genres", "share"?}. One step in the history;
+    returns its number (0: nothing changed)."""
     g = _game(conn, game)
     if g["settled_at"]:
         raise GameError("This game is already decided.")
@@ -553,6 +563,11 @@ def settle(conn: sqlite3.Connection, game: int, decided: Sequence[dict[str, Any]
                     fit = None
                 else:
                     fit = "borderline" if do == "borderline" else None
+                if d.get("share") is not None:
+                    if do != "live" or len(to) != 2:
+                        raise GameError("A place between two genres needs two genres.")
+                    genres.set_between(conn, [d["song"]], to[0], to[1], d["share"])
+                    continue
                 for x in to:
                     genres.set_track_genre(conn, [d["song"]], x, "accepted", fit)
         conn.execute(

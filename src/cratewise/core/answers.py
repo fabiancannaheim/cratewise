@@ -67,16 +67,17 @@ def put_aside(conn: sqlite3.Connection, root_id: int | None = None) -> int:
             " ORDER BY id"
         )
         for column, what in (
-            ("genre_id", "genre_id, x.status, x.created_at, x.fit FROM track_genres"),
-            ("label_id", "label_id, x.status, x.created_at, NULL FROM track_labels"),
+            ("genre_id", "genre_id, x.status, x.created_at, x.fit, x.share FROM track_genres"),
+            ("label_id", "label_id, x.status, x.created_at, NULL, NULL FROM track_labels"),
             (
                 "field",
-                "field, x.value, coalesce(x.decided_at, x.fetched_at), NULL FROM track_values",
+                "field, x.value, coalesce(x.decided_at, x.fetched_at), NULL, NULL"
+                " FROM track_values",
             ),
         ):
             conn.execute(
-                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at, fit)"
-                f" SELECT s.id, x.{what} x JOIN kept_songs s ON s.track_id = x.track_id"
+                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at, fit,"
+                f" share) SELECT s.id, x.{what} x JOIN kept_songs s ON s.track_id = x.track_id"
                 f" WHERE x.source = 'user' AND x.track_id IN ({here})"
                 + (" AND x.value IS NOT NULL" if column == "field" else "")
             )
@@ -183,8 +184,8 @@ def bring_back(conn: sqlite3.Connection, sound: bool = True) -> dict[str, int]:
             for t in files:  # copies of one song: the answer is about all of them
                 for sql in (
                     "INSERT OR IGNORE INTO track_genres (track_id, genre_id, source, status,"
-                    " created_at, fit) SELECT ?, genre_id, 'user', value, created_at, fit"
-                    " FROM kept_answers WHERE song_id = ? AND genre_id IS NOT NULL",
+                    " created_at, fit, share) SELECT ?, genre_id, 'user', value, created_at, fit,"
+                    " share FROM kept_answers WHERE song_id = ? AND genre_id IS NOT NULL",
                     "INSERT OR IGNORE INTO track_labels (track_id, label_id, source, confidence,"
                     " status, created_at) SELECT ?, label_id, 'user', 1, value, created_at"
                     " FROM kept_answers WHERE song_id = ? AND label_id IS NOT NULL",
@@ -261,6 +262,8 @@ def _export(conn: sqlite3.Connection) -> dict[str, Any]:
             a |= {"genre": names[r["genre_id"]], "yes": r["value"] == "accepted"}
             if r["fit"]:
                 a["fit"] = r["fit"]
+            if r["share"]:
+                a["share"] = r["share"]
         elif r["label_id"] is not None:
             a |= {"label": label[r["label_id"]], "yes": r["value"] == "accepted"}
         else:
@@ -373,6 +376,7 @@ class _Answer(BaseModel):
     field: Name | None = None
     yes: bool = True
     fit: Literal["core", "borderline", "near"] | None = None
+    share: float | None = Field(default=None, gt=0, lt=1)
     value: Text = ""
 
 
@@ -662,13 +666,14 @@ def _keep_answers(
             continue
         if what is not None:
             conn.execute(
-                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at, fit)"
-                " VALUES (?, ?, ?, ?, ?)",
+                f"INSERT OR IGNORE INTO kept_answers (song_id, {column}, value, created_at, fit,"
+                " share) VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     song,
                     what,
                     value,
                     a.at,
                     a.fit if a.genre and genres.FITS.get(a.fit or "") == verdict else None,
+                    a.share if a.genre and a.yes else None,
                 ),
             )

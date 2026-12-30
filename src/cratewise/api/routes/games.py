@@ -40,6 +40,7 @@ class Said(BaseModel):
     song: int | None = None
     genres: list[int] = Field(default_factory=list, max_length=4)
     fit: Literal["borderline"] | None = None
+    share: float | None = Field(default=None, gt=0, lt=1)  # of the first of two genres
 
 
 class Decision(BaseModel):
@@ -47,6 +48,7 @@ class Decision(BaseModel):
     song: int
     do: Literal["out", "borderline", "stay", "live"]
     genres: list[int] = Field(default_factory=list, max_length=4)
+    share: float | None = Field(default=None, gt=0, lt=1)
 
 
 class Decided(BaseModel):

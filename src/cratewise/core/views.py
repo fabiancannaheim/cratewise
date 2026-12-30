@@ -42,7 +42,8 @@ def open_checks(
 ) -> list[dict[str, Any]]:
     """Pairs to ask about, the most alike first; every song comes up once at most. `only`: just
     this one (genre, yes, no), if it is still a question."""
-    # Borderline and "close, but not it" are meant to lie side by side: no contradiction.
+    # Borderline, "close, but not it" and a song that is mostly something else are meant to lie
+    # side by side: no contradiction.
     said: dict[int, dict[str, dict[int, str]]] = defaultdict(lambda: {"yes": {}, "no": {}})
     for r in conn.execute(
         "SELECT x.track_id, x.genre_id, x.created_at, 'no' AS what FROM track_genres x"
@@ -52,7 +53,7 @@ def open_checks(
         " JOIN tracks t ON t.id = x.track_id AND t.status = 'present'"
         " JOIN genre_closure c ON c.descendant_id = x.genre_id"
         " WHERE x.source = :user AND x.status = 'accepted'"
-        " AND (x.fit IS NULL OR x.fit = 'core')",
+        " AND (x.fit IS NULL OR x.fit = 'core') AND (x.share IS NULL OR x.share >= 0.5)",
         {"user": USER},
     ):
         if only and (r["genre_id"], r["track_id"]) not in (only[:2], (only[0], only[2])):
@@ -113,7 +114,7 @@ def _said(conn: sqlite3.Connection, song: int) -> Rows:
         dict(r)
         for r in conn.execute(
             "SELECT track_id, genre_id, source, raw_name, confidence, status, created_at,"
-            " inherited_from, fit FROM track_genres WHERE track_id = ? AND source = ?"
+            " inherited_from, fit, share FROM track_genres WHERE track_id = ? AND source = ?"
             " ORDER BY genre_id",
             (song, USER),
         )

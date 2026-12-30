@@ -898,7 +898,7 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   await expect(add).toBeVisible()
   // What suits my library best comes first, and says why.
   await expect(songs.getByRole('columnheader', { name: 'Suits my library' })).toHaveAttribute('aria-sort', 'ascending')
-  await expect(songs.getByRole('row').nth(1)).toContainText(/You have \d+ by /)
+  await expect(songs.getByRole('row').nth(1)).toContainText(/You have (the [^,]+, )?\d+ by /)
   const title = (await songs.getByRole('row').nth(1).locator('b').textContent())!
   await add.click()
   await expect(add).toHaveAttribute('aria-pressed', 'true')
@@ -2093,34 +2093,33 @@ test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, 
   await expect.poll(at).toBe(from + 2)
 })
 
-for (const look of ['cards', 'field'])
-  test(`genre games, ${look}: play, undo an answer, decide, and take it all back`, async ({ page }) => {
-    await page.goto(`/#/games${look === 'field' ? '?look=field' : ''}`)
-    await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Odd one out' }) }).getByRole('button', { name: /^House / }).click()
-    const at = page.getByRole('progressbar', { name: 'Rounds' })
-    await expect(at).toHaveAttribute('aria-valuenow', '0')
-    await expect(page.getByRole('button', { name: /^Next/ })).toBeDisabled()
-    // By keys: they all belong, and back again.
-    await page.keyboard.press('ArrowUp')
-    await expect(at).toHaveAttribute('aria-valuenow', '1')
-    await page.keyboard.press('z')
-    await expect(at).toHaveAttribute('aria-valuenow', '0')
-    // By mouse: one doesn't belong.
-    await page.getByRole('button', { name: /^(Doesn’t belong|Take out) ⇧2$/ }).click()
-    await page.getByRole('button', { name: /^Next/ }).click()
-    await expect(at).toHaveAttribute('aria-valuenow', '1')
-    await page.getByRole('button', { name: 'That’s enough' }).click()
-    await expect(page.getByRole('heading', { name: 'What your answers come to' })).toBeVisible()
-    await page.getByRole('button', { name: 'Change 1 song', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
-    await expect(page.getByText(/^\d+ → \d+ songs$/)).toBeVisible()
-    await expect(page.getByText('No longer here')).toBeVisible()
-    await page.getByRole('button', { name: 'Undo it all' }).click()
-    await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
-  })
+test('genre games: play, undo an answer, decide, and take it all back', async ({ page }) => {
+  await page.goto('/#/games')
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Odd one out' }) }).getByRole('button', { name: /^House / }).click()
+  const at = page.getByRole('progressbar', { name: 'Rounds' })
+  await expect(at).toHaveAttribute('aria-valuenow', '0')
+  await expect(page.getByRole('button', { name: /^Next/ })).toBeDisabled()
+  // By keys: they all belong, and back again.
+  await page.keyboard.press('ArrowUp')
+  await expect(at).toHaveAttribute('aria-valuenow', '1')
+  await page.keyboard.press('z')
+  await expect(at).toHaveAttribute('aria-valuenow', '0')
+  // By mouse: one doesn't belong.
+  await page.getByRole('button', { name: /^Take out ⇧2$/ }).click()
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await expect(at).toHaveAttribute('aria-valuenow', '1')
+  await page.getByRole('button', { name: 'That’s enough' }).click()
+  await expect(page.getByRole('heading', { name: 'What your answers come to' })).toBeVisible()
+  await page.getByRole('button', { name: 'Change 1 song', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  await expect(page.getByText(/^\d+ → \d+ songs$/)).toBeVisible()
+  await expect(page.getByText('No longer here')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
 
 test('genre games: drag a song to where it lives', async ({ page }) => {
-  await page.goto('/#/games?look=field')
+  await page.goto('/#/games')
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Where does it live?' }) }).getByRole('button').first().click()
   const name = page.locator('.home .name').first()
   const song = page.locator('.record')
@@ -2145,28 +2144,92 @@ test('genre games: drag a song to where it lives', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Only just/ })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('genre games: a place between two genres, by drag, keys and slider', async ({ page }) => {
+  await page.goto('/#/games')
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Where does it live?' }) }).getByRole('button').first().click()
+  const names = page.locator('.home .name')
+  await expect(names.first()).toBeVisible()
+  const [a, b] = await Promise.all([0, 1].map(async (n) => (await names.nth(n).innerText()).replace(/\s*⇧\d$/, '')))
+  const song = page.locator('.record')
+  const rings = page.locator('circle.halo')
+  const verdict = page.locator('.verdict')
+  const [left, right] = await Promise.all([rings.nth(0).boundingBox(), rings.nth(1).boundingBox()])
+  const y = left!.y + left!.height / 2
+  const over = left!.x + left!.width - right!.x // how wide the two overlap
+  const put = async (part: number) => {
+    const now = (await song.boundingBox())!
+    await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(right!.x + over * part, y, { steps: 8 })
+    await page.mouse.up()
+  }
+  await put(0.25)
+  await expect(verdict).toHaveText(`Mostly ${a}, some ${b}`)
+  await expect(page.getByRole('button', { name: /^Only just/ })).toBeDisabled()
+  await put(0.5)
+  await expect(verdict).toHaveText(`${a} and ${b}, equally`)
+  const slider = page.getByRole('slider', { name: `Between ${a} and ${b}` })
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(verdict).toHaveText(`Mostly ${b}, some ${a}`)
+  await slider.fill('0.9')
+  await expect(verdict).toHaveText(`${b}, with a touch of ${a}`)
+  await slider.fill('0.7')
+  // What is kept, and what is proposed from it.
+  const sent = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/rounds/'))
+  await page.getByRole('button', { name: /^Next/ }).click()
+  expect(await (await sent).postDataJSON()).toMatchObject({ what: 'home', share: 0.3, fit: null })
+  await page.getByRole('button', { name: 'That’s enough' }).click()
+  await expect(page.getByText(`Mostly ${b}, some ${a}`)).toBeVisible()
+  await page.getByRole('button', { name: 'Change 1 song', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
+
+test('genre games: a second genre further away moves next to the first', async ({ page }) => {
+  await page.goto('/#/games')
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Where does it live?' }) }).getByRole('button').first().click()
+  const names = page.locator('.home .name')
+  await expect(names.first()).toBeVisible()
+  const n = await names.count()
+  test.skip(n < 3, 'the demo library offers only two genres here')
+  await names.nth(0).click()
+  await names.nth(n - 1).click()
+  await expect(names.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await expect(names.nth(n - 1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.verdict')).toContainText('equally')
+  const x = async (i: number) => (await names.nth(i).boundingBox())!.x + (await names.nth(i).boundingBox())!.width / 2
+  await expect.poll(async () => (await x(n - 1)) < (await x(1))).toBe(true)
+})
+
 test('did your view change: answer, skip, undo, and the last word is kept', async ({ page }) => {
   await page.goto('/#/games')
   const link = page.getByRole('link', { name: /^\d+ pairs to look at$/ })
-  const pairs = parseInt((await link.textContent())!)
   await link.click()
   const ask = page.getByRole('heading', { name: /^Are these both .+\?$/ })
   await expect(ask).toBeVisible()
   // The next pair can be about the same genre: the songs tell which one it is.
-  const both = page.locator('.ask')
-  const first = await both.innerText()
+  const asked = async () => (await page.locator('.ask h1, .pair .text').allInnerTexts()).join('\n')
+  await expect(page.locator('.pair .text')).toHaveCount(2)
+  const first = await asked()
   await page.getByRole('button', { name: /^Skip/ }).click()
-  await expect(both).not.toHaveText(first, { useInnerText: true })
+  await expect.poll(asked).not.toBe(first)
   await page.keyboard.press('z')
-  await expect(both).toHaveText(first, { useInnerText: true })
-  // Both are: one question less, also for the next visit.
+  await expect.poll(asked).toBe(first)
+  // Both are: this pair is settled, also for the next visit. One of its songs may now be in another pair, so the number
+  // of questions can stay the same.
   await page.keyboard.press('y')
-  await expect(both).not.toHaveText(first, { useInnerText: true })
+  await expect.poll(asked).not.toBe(first)
   await page.reload()
-  await expect(page.getByText(`1 of ${pairs - 1}`)).toBeVisible()
-  for (let n = 2; n < pairs; n++) {
+  const place = page.getByText(/^1 of \d+$/)
+  await expect(place).toBeVisible()
+  const left = parseInt((await place.textContent())!.split(' of ')[1])
+  await expect.poll(asked).not.toBe(first)
+  for (let n = 2; n <= left; n++) {
     await page.getByRole('button', { name: /^Skip/ }).click()
-    await expect(page.getByText(`${n} of ${pairs - 1}`)).toBeVisible()
+    await expect(page.getByText(`${n} of ${left}`)).toBeVisible()
+    await expect.poll(asked).not.toBe(first)
   }
   await page.getByRole('button', { name: /^Both answers are right/ }).click()
   await expect(page.getByRole('heading', { name: 'That’s all' })).toBeVisible()
