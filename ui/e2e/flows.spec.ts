@@ -2287,7 +2287,7 @@ test('two layers: my own genre, where the world finds it, and where we part ways
     // Where we part ways: one ribbon, and its songs to listen to.
     await page.goto('/#/genres')
     await page.getByRole('button', { name: 'Compare', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Of your 5 Morning Fog songs, the world calls 5 Tech House.' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'What you call Morning Fog, the world calls Tech House.' })).toBeVisible()
     const ribbon = page.getByRole('button', { name: 'I say Morning Fog, the world says Tech House: 5 songs' })
     await ribbon.focus()
     await page.keyboard.press('Enter')

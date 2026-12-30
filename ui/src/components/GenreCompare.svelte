@@ -51,6 +51,7 @@
     const top = data?.flows.find((f) => f.kind === 'different' && f.songs > 1)
     if (!top) return null
     const of = data!.flows.filter((f) => f.mine.id === top.mine.id).reduce((n, f) => n + f.songs, 0)
+    if (top.songs === of) return `What you call ${top.mine.name}, the world calls ${top.world.name}.`
     return `Of your ${of} ${top.mine.name} songs, the world calls ${top.songs} ${top.world.name}.`
   })
 </script>

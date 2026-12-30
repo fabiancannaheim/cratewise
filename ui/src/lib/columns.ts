@@ -23,8 +23,8 @@ export type Column = {
   align?: 'right' | 'center'
   value: (t: Track) => string
   title?: (t: Track) => string
-  /** Not my own word: written paler. */
-  borrowed?: (t: Track) => boolean
+  /** My own word: it stands out. */
+  mine?: (t: Track) => boolean
   /** Drawn as a picture / chip / meter instead of plain text (TrackTable). */
   kind?: 'art' | 'song' | 'wave' | 'key' | 'energy' | 'quality' | 'format' | 'place'
   /** What it shows of the measured values (`dims` of a row). */
@@ -100,7 +100,7 @@ export const COLUMNS: Column[] = [
     sort: 'genre',
     value: (t) => shortGenres(t.genre_names),
     title: (t) => (t.genre_names ? (t.genre_own ? `${t.genre_names}: your word` : `${t.genre_names}: borrowed from the file or Discogs`) : ''),
-    borrowed: (t) => !t.genre_own,
+    mine: (t) => !!t.genre_own,
   },
   { id: 'added', label: 'Added', width: 82, sort: 'added', value: (t) => f.fileDate(t.mtime_ns) },
   // Off by default:
