@@ -318,7 +318,7 @@
               {/if}
             </div>
             <div class="side">
-              <GenreExplorePanel focus={centre} {star} byId={ears === 'world' ? byId : undefined} total={shownTree!.total} noGenre={shownTree!.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle} />
+              <GenreExplorePanel focus={centre} {star} byId={ears === 'world' ? byId : undefined} total={shownTree!.total} noGenre={shownTree!.no_genre} onplay={(s) => playStar(s)} onshuffle={shuffle}>
               {#if inside.length}
                 <nav class="inside" aria-label={centre === null ? 'Top-level genres' : `Inside ${sel?.name ?? ''}`}>
                   {#each inside as n (n.id)}
@@ -333,6 +333,7 @@
                   {/if}
                 </nav>
               {/if}
+              </GenreExplorePanel>
             </div>
           </div>
         {:else}

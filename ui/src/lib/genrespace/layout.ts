@@ -71,18 +71,10 @@ export function lay(tree: GenreTree, songs: Song[], deep: boolean): Map3 {
   const music = (g: number) => [...(inside.get(g) ?? [g])].reduce((n, x) => n + (own.get(x) ?? 0), 0)
 
   function settle(kids: Knot[], ids: number[]) {
-    if (!deep) {
-      const c = kids.map((k) => ({ r: k.r * 1.04, x: 0, y: 0 }))
-      packSiblings(c)
-      kids.forEach((k, i) => (k.at = [c[i].x, c[i].y, 0]))
-    } else {
-      const all = Math.cbrt(kids.reduce((n, k) => n + k.r ** 3, 0)) * 1.2
-      kids.forEach((k, i) => {
-        const y = kids.length > 1 ? 1 - (2 * (i + 0.5)) / kids.length : 0
-        const s = Math.sqrt(1 - y * y)
-        k.at = kids.length > 1 ? [Math.cos(i * GOLDEN) * s * all, y * all * 0.8, Math.sin(i * GOLDEN) * s * all] : [0, 0, 0]
-      })
-    }
+    // Side by side also with depth: seen from the front no genre hides another.
+    const c = kids.map((k) => ({ r: k.r * 1.04, x: 0, y: 0 }))
+    packSiblings(c)
+    kids.forEach((k, i) => (k.at = [c[i].x, c[i].y, 0]))
     if (kids.length < 2) return
     const links = kids.map((_, i) => kids.map((__, j) => (i < j && ids[i] > 0 && ids[j] > 0 ? shared(ids[i], ids[j]) : 0)))
     for (let step = 0; step < 260; step++) {
@@ -105,6 +97,8 @@ export function lay(tree: GenreTree, songs: Song[], deep: boolean): Map3 {
         }
       for (const k of kids) k.at = [k.at[0] * (1 - 0.03 * heat), k.at[1] * (1 - 0.03 * heat), k.at[2] * (1 - 0.03 * heat)]
     }
+    // Then some come forward and some step back.
+    if (deep) for (const k of kids) k.at[2] = (chance(k.id, 9) - 0.5) * 1.2 * k.r
   }
 
   function around(kids: Knot[]): { at: V3; r: number } {

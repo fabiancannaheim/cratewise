@@ -159,11 +159,12 @@
   let goal: Eye = eye
   let flight = { from: eye, start: -1e9, ms: 1 }
   let turned = false
+  const SWAY = 0.3
   function home(id: number | null): Eye {
     const b = id !== null ? map?.balls.get(id) : undefined
     const r = b?.r ?? map?.size ?? 10
     const tan = Math.tan((18 * Math.PI) / 180) * Math.min(1, W / Math.max(1, H))
-    return { at: b ? [...b.at] : [0, 0, 0], far: (r * (look === 'space' ? 0.92 : 1.05)) / (look === 'space' ? Math.sin(Math.atan(tan)) : tan), yaw: look === 'space' ? (eye.yaw || 0.5) : 0, pitch: look === 'space' ? (eye.pitch || 0.32) : 0 }
+    return { at: b ? [...b.at] : [0, 0, 0], far: (r * (look === 'space' ? 0.92 : 1.05)) / (look === 'space' ? Math.sin(Math.atan(tan)) : tan), yaw: look === 'space' && turned ? eye.yaw : 0, pitch: look === 'space' ? (turned ? eye.pitch : 0.14) : 0 }
   }
   function fly(to: Eye) {
     goal = to
@@ -215,7 +216,7 @@
         eye = { ...goal, yaw: eye.yaw === goal.yaw ? goal.yaw : eye.yaw }
         flight.start = -1e9
       }
-      if (look === 'space' && live && !turned && t >= 1) eye = goal = { ...eye, yaw: eye.yaw + 0.0011 }
+      if (look === 'space' && live && !turned && t >= 1) eye = goal = { ...eye, yaw: SWAY * Math.sin(clock / 9000) } // a full turn would hide genres behind others
       view = see(eye, W, H)
       const dpr = pace.coarse ? 1 : Math.min(2, devicePixelRatio || 1)
       const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)]

@@ -2,6 +2,7 @@
   // Beside the genre universe: the song you picked (cover, play, details) and the
   // profile of the genre you're in: tempo, keys, decades, artists. Everything links on
   // to the Library with that filter.
+  import type { Snippet } from 'svelte'
   import { ArrowRight, Shuffle } from '@lucide/svelte'
   import { api, type Counted } from '../lib/api'
 
@@ -35,6 +36,7 @@
     byId,
     onplay,
     onshuffle,
+    children,
   }: {
     focus: number | null
     star: Star | null
@@ -44,6 +46,8 @@
     byId?: Map<number, GenreNode>
     onplay: (s: Star) => void
     onshuffle: () => void
+    /** The way on: what is inside. Before the charts, so it is never below the picture. */
+    children?: Snippet
   } = $props()
 
   const g = $derived(focus ? (byId ?? genreState.byId).get(focus) : undefined)
@@ -116,6 +120,8 @@
         {#if !byId && g.tracks}{#key g.id}<SomethingOff big genres={[g]} />{/key}{/if}
       </div>
 
+      {@render children?.()}
+
       {#if stats && statsFor === g.id && stats.tracks}
         {#if stats.bpm.length}
           <h4>Tempo {#if bpmTop}<span class="muted small">· most at {bpmTop} BPM</span>{/if}</h4>
@@ -173,6 +179,7 @@
       <div class="btns"><button class="primary" onclick={onshuffle}><Shuffle size={15} /> Surprise me</button></div>
     </section>
   {/if}
+  {#if !g}{@render children?.()}{/if}
 </div>
 
 <style>
