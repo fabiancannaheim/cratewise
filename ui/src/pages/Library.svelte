@@ -67,18 +67,43 @@
   const columns = $derived([...layout.visible, ...guest].map(columnOf).filter((c) => c !== undefined))
   const moreDims = $derived([...dimColumns.values()].filter((c) => !layout.visible.includes(c.id)).map((c) => ({ value: c.id, label: c.label, group: GROUPS[usable().find((d) => d.key === c.dim)!.group] })))
 
+  // What is changed before the kept columns and views have arrived shows at once, and is then
+  // done again on top of them: the late answer neither undoes it nor gets lost.
+  let early: { key: Kept; change: () => void }[] | null = []
+  let asking = false
+  type Kept = 'library_columns' | 'saved_filters'
+  const keep = (key: Kept) => void api.put(`/api/ui-settings/${key}`, key === 'saved_filters' ? saved : layout).catch(() => {})
+  function edit(key: Kept, change: () => void) {
+    change()
+    if (!early) return keep(key)
+    early.push({ key, change })
+    void loadKept()
+  }
+  async function loadKept() {
+    if (asking) return
+    asking = true
+    try {
+      const s = await api.get<Record<string, unknown>>('/api/ui-settings')
+      const cols = s.library_columns as ColumnLayout | undefined
+      const changed = new Set<Kept>()
+      layout = cols?.visible?.length ? upgradeLayout(cols) : { visible: DEFAULT_VISIBLE, widths: {}, v: LAYOUT_VERSION }
+      if (cols?.visible?.length && cols.v !== LAYOUT_VERSION) changed.add('library_columns')
+      saved = (s.saved_filters as SavedView[] | undefined) ?? []
+      for (const e of early ?? []) {
+        e.change()
+        changed.add(e.key)
+      }
+      early = null
+      changed.forEach(keep)
+    } catch {
+      // Asked again with the next change; until then nothing is written over what is kept.
+    } finally {
+      asking = false
+    }
+  }
+
   onMount(() => {
-    api
-      .get<Record<string, unknown>>('/api/ui-settings')
-      .then((s) => {
-        const cols = s.library_columns as ColumnLayout | undefined
-        if (cols?.visible?.length) {
-          layout = upgradeLayout(cols)
-          if (cols.v !== LAYOUT_VERSION) saveLayout()
-        }
-        saved = (s.saved_filters as SavedView[] | undefined) ?? []
-      })
-      .catch(() => {})
+    void loadKept()
     const edited = () => reload++
     window.addEventListener(EDITED, edited)
     const stop = whenJobFinishes(() => reload++)
@@ -189,35 +214,38 @@
     current = undefined
   }
 
-  function saveLayout() {
-    api.put('/api/ui-settings/library_columns', layout).catch(() => {})
-  }
-
   function onresize(id: string, width?: number) {
-    const { [id]: _, ...rest } = layout.widths
-    layout.widths = width ? { ...rest, [id]: Math.round(width) } : rest
-    saveLayout()
+    edit('library_columns', () => {
+      const { [id]: _, ...rest } = layout.widths
+      layout.widths = width ? { ...rest, [id]: Math.round(width) } : rest
+    })
   }
 
   function toggleColumn(id: string) {
-    layout.visible = layout.visible.includes(id) ? layout.visible.filter((c) => c !== id) : [...layout.visible, id]
-    saveLayout()
+    const on = !layout.visible.includes(id)
+    edit('library_columns', () => {
+      const rest = layout.visible.filter((c) => c !== id)
+      if (!on) layout.visible = rest
+      else if (rest.length === layout.visible.length) layout.visible = [...rest, id]
+    })
   }
 
   function moveColumn(id: string, by: number) {
-    const v = [...layout.visible]
-    const i = v.indexOf(id)
-    const j = i + by
-    if (i < 0 || j < 0 || j >= v.length) return
-    ;[v[i], v[j]] = [v[j], v[i]]
-    layout.visible = v
-    saveLayout()
+    edit('library_columns', () => {
+      const v = [...layout.visible]
+      const i = v.indexOf(id)
+      const j = i + by
+      if (i < 0 || j < 0 || j >= v.length) return
+      ;[v[i], v[j]] = [v[j], v[i]]
+      layout.visible = v
+    })
   }
 
   /** The table shows only the columns it knows; the others keep their place at the end. */
   function onmove(ids: string[]) {
-    layout.visible = [...ids, ...layout.visible.filter((id) => !ids.includes(id))]
-    saveLayout()
+    edit('library_columns', () => {
+      layout.visible = [...ids, ...layout.visible.filter((id) => !ids.includes(id))]
+    })
   }
 
   let headMenu = $state.raw<{ x: number; y: number; items: MenuItem[] } | null>(null)
@@ -238,8 +266,9 @@
   }
 
   function resetColumns() {
-    layout = { visible: DEFAULT_VISIBLE, widths: {}, v: LAYOUT_VERSION }
-    saveLayout()
+    edit('library_columns', () => {
+      layout = { visible: DEFAULT_VISIBLE, widths: {}, v: LAYOUT_VERSION }
+    })
   }
 
   async function saveView() {
@@ -250,8 +279,10 @@
       input: { label: 'Name', placeholder: 'Peak time 124–128' },
     })
     if (!name) return
-    saved = [...saved.filter((s) => s.name !== name), { name, query }]
-    api.put('/api/ui-settings/saved_filters', saved).catch(() => {})
+    const view = { name, query }
+    edit('saved_filters', () => {
+      saved = [...saved.filter((s) => s.name !== name), view]
+    })
   }
 
   function openView(view: SavedView) {
@@ -262,8 +293,9 @@
   }
 
   function deleteView(name: string) {
-    saved = saved.filter((s) => s.name !== name)
-    api.put('/api/ui-settings/saved_filters', saved).catch(() => {})
+    edit('saved_filters', () => {
+      saved = saved.filter((s) => s.name !== name)
+    })
   }
 
   async function selectedTracks(): Promise<Track[]> {

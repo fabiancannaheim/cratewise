@@ -1962,6 +1962,37 @@ test('an attribute as a column: add it, the most first, and it stays', async ({ 
   await expect(head).toHaveCount(0)
 })
 
+test('columns and views changed before the kept ones have arrived: nothing is lost', async ({ page }) => {
+  const kept = async () => (await page.request.get('/api/ui-settings')).json()
+  const put = (key: string, data: unknown) => page.request.put(`/api/ui-settings/${key}`, { headers: { 'X-Cratewise': '1' }, data })
+  const before = await kept()
+  await put('library_columns', { visible: ['song', 'bpm', 'year'], widths: { bpm: 90 }, v: 4 })
+  await put('saved_filters', [{ name: 'Older', query: 'bpm_min=100' }])
+  let answer = () => {}
+  const late = new Promise<void>((done) => (answer = done))
+  await page.route('**/api/ui-settings', async (route) => {
+    await late
+    await route.continue()
+  })
+  await openLibrary(page, '?bpm_min=90')
+  await page.getByRole('columnheader', { name: /^Key/ }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Hide this column' }).click()
+  await expect(page.getByRole('columnheader', { name: /^Key/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('checkbox', { name: 'Label', exact: true }).check()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Saved views' }).click()
+  await page.getByRole('button', { name: 'Save the current filters…' }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Newer')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save view' }).click()
+  answer()
+  await expect.poll(async () => (await kept()).saved_filters.map((v: { name: string }) => v.name)).toEqual(['Older', 'Newer'])
+  await expect.poll(async () => (await kept()).library_columns).toEqual({ visible: ['song', 'bpm', 'year', 'label'], widths: { bpm: 90 }, v: 4 })
+  await expect(page.getByRole('columnheader', { name: /^Year/ })).toBeVisible()
+  await put('library_columns', before.library_columns ?? { visible: ['art', 'song', 'bpm', 'key', 'energy', 'genre', 'duration'], widths: {}, v: 4 })
+  await put('saved_filters', before.saved_filters ?? [])
+})
+
 test('your ear: a question of my own, and away with it again', async ({ page }) => {
   await page.goto('/#/ear')
   await page.getByRole('textbox', { name: 'Name' }).fill('Sunrise')
