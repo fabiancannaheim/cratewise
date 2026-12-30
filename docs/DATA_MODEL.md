@@ -383,6 +383,11 @@ deletes it).
 
 `share` on both tables (0043, D-127): the song lies between two genres; how much of it is this one. The two add up to 1. Counts only while exactly two genres of the song have one.
 
+## Two layers of genres (0044, 0045, D-128)
+`track_genres.public`: 1 on the rows (source `tag` or `discogs`) that make up what the world calls the song. `shown` stays what the song is called. `tracks.genre_own`: 1 = the genres in `genre_names` are the user's own word, 0 = borrowed or none, empty = not worked out yet (done once at the next start). `tracks.genre_public`: the public ones as text. All of it is worked out by `genres.recompute`.
+
+`genre_addresses`: what the user confirmed about where others find a genre (`same`, `kind_of`, `mix`, `mine`) with one or two public names. Part of the history of the tree.
+
 ## Did your view change? (0039, D-119)
 `view_checks`: pairs of songs with a yes and a no to the same genre that the user was asked about, with the answer (`both`, `newer`, `older`) and what it changed.
 

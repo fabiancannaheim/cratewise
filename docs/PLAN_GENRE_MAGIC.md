@@ -150,7 +150,7 @@ Could Cratewise have named what was added later? Dates of the files in the test 
 
 ## 7. Two layers, and a map for songs with several genres (2026-12-30)
 
-**The user said yes to two layers** ("yes that sounds amazing"):
+**The user said yes to two layers** ("yes that sounds amazing"). Built with D-128, except the health check:
 
 - **Public** (file tags, Discogs): always kept, marked as borrowed, fills the gap where the user said nothing. Never teaches the learner.
 - **Own:** what the user confirms, in games or by hand. Shown first and written to the stick. Cratewise only suggests.

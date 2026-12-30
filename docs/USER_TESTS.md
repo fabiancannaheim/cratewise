@@ -179,3 +179,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 66. **An AI assistant.** Only if you use one that runs on this computer, such as Claude's desktop app. Settings → AI assistants: read what goes out, switch it on, copy the lines into the assistant's settings, restart it. Ask it for a
     warm-up playlist of 10 slow songs. Does the draft appear on Review? Switch it off again: does it get nothing any more?
 67. **What a friend has that suits you.** Friends → a friend → "Only they": the songs that suit your library best come first, with the reason. Are the first 20 more interesting to you than 20 from the middle? Are the reasons right?
+68. **My ears and the world.** Genres → Map → "My ears": only the songs you answered for shine. "Compare": where do you and the labels part ways? Click the widest ribbon and listen: is it really your word? Then make a genre of your own, put five songs
+    in it, open it and look at "In the world's words": is the suggestion right?

@@ -210,14 +210,18 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   - **Rings**: the zoomable sunburst; names follow the rings and are shortened to fit;
     hatched = no more specific genre, grey = no genre.
   - Both have the table view.
+  - **Whose genres** (D-128), beside the style: **All** (default), **My ears** (only songs with my own word shine, borrowed
+    ones are pale), **The world** (what files and Discogs call them, same colours) and **Compare**: ribbons from my genres to
+    the public ones, as wide as they have songs, bright where the two differ. A click or Enter on a ribbon lists its songs.
   **Edit** (the tree; "…" on a row: rename, add inside, other names and places, merge, delete; drag to
   move, Ctrl-drag to be in both places) and **Unknown names** (names in your files the tree doesn't know:
   three songs to listen to, the best guess as one click, Undo). "Open a genre…" goes straight to one.
 - **One genre** (`#/genres?g=id`, U14): covers, Play, the genres inside with their sizes, its songs, and beside
-  them tempo, keys, artists and labels. Other names and where the genre comes from are folded.
-- **Library:** Genre column (two names + "+n"), "Genre tag" column, **Genre ▾** filter
+  them tempo, keys, artists and labels. Other names and where the genre comes from are folded. **In the world's words**: where
+  others find it; first in the column while it is an open question, among the notes once answered.
+- **Library:** Genre column (two names + "+n"; my own word is bold), "Public genre" column, "Genre tag" column, **Genre ▾** filter
   (show / only this / leave out / no genre / tag contains), **Genre…** for a selection (G).
-- **Drawer → Details:** genre chips (× = not this genre), + Genre, tempo suggestions
+- **Drawer → Details:** genre chips (× = not this genre; dashed = borrowed, ✓ makes it mine), under my own word "The world says: …" with +, + Genre, tempo suggestions
   with Yes / No, "Not:" list with take-back, the tag text.
 - **Review:** one question per genre, for all its songs (see Review below).
 
