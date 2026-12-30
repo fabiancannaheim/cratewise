@@ -2007,3 +2007,8 @@ Context: step G6, for "something is off, but no idea what".
 - **Doubt** = how much more of what is around a song speaks for a genre elsewhere than for its own; genres above and below don't count against it. Left out: songs the user confirmed, songs in two genres, songs in a genre that says next to nothing.
 - **Measured** (test library, 40 songs put into random wrong genres, 8 times): 93 % of the first ten offered were planted ones, 55 % of the first 30; chance 4 %. Mix-ups between neighbours are harder and were not measured; what a real ear says is open (USER_TESTS 80).
 - **"It fits" counts for good only when kept** at the end, as one step that can be undone. "Something's off" changes nothing by itself.
+
+## D-142: What of the games goes into the file with the answers (2026-12-30)
+Context: PROGRESS listed "the games' answers in the export" as open. The real library starts with an empty database and gets the answers from that file.
+- **Everything a game decided is in it already**, because games write ordinary answers: yes, no, place between two genres, new genres with their place in the tree (`tests/test_games_travel.py`).
+- **Left out: the single clicks** (rounds, "can't tell", undecided games). Nothing in Cratewise reads them after a game is decided, and they hang on songs of one library. They stay in that library's database. If learning from them is ever wanted, they can be added as a new optional part of the file.
