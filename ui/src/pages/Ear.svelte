@@ -266,13 +266,18 @@
           {#if result.because.length}
             <h2>“{about.name}”, to you, means</h2>
             <ul class="why">
-              {#each result.because as w (w.key)}<li><b>{dim(w.key).name}:</b> {w.r > 0 ? dim(w.key).high : dim(w.key).low}<span class="muted">, {Math.abs(w.r) > 0.6 ? 'strongly' : Math.abs(w.r) > 0.4 ? 'clearly' : 'a little'}</span></li>{/each}
+              {#each result.because as w (w.key)}{@const end = w.r > 0 ? dim(w.key).high : dim(w.key).low}<li><b>{dim(w.key).name}</b>{end.toLowerCase() === dim(w.key).name.toLowerCase() ? '' : `: ${end}`}<span class="muted">, {Math.abs(w.r) > 0.6 ? 'strongly' : Math.abs(w.r) > 0.4 ? 'clearly' : 'a little'}</span></li>{/each}
             </ul>
           {/if}
           {#each [[about.high, result.high], [about.low, result.low]] as [name, songs], i (i)}
             <h3><span class="muted">{i ? 'Least' : 'Most'}:</span> {name}</h3>
             <div class="covers">
-              {#each songs as Song[] as s (s.id)}<PlayCover trackId={s.id} seed={s.artist} size={56} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />{/each}
+              {#each songs as Song[] as s (s.id)}
+                <div class="one">
+                  <PlayCover trackId={s.id} seed={s.artist} size={40} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />
+                  <span><b class="clip" title={s.title}>{s.title}</b><span class="muted clip">{s.artist ?? 'Unknown artist'}</span></span>
+                </div>
+              {/each}
             </div>
           {/each}
         </div>{/if}
@@ -494,8 +499,23 @@
     gap: var(--s-3);
   }
   .covers {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-4);
+  }
+  .one {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    min-width: 0;
+    font-size: var(--t-2);
+  }
+  .one > span {
+    display: grid;
+    min-width: 0;
+  }
+  /* Two lines in both cards, or the buttons don't line up. */
+  .pair .text > b {
+    min-height: 2lh;
   }
 </style>

@@ -5,6 +5,7 @@
   import { Pause, Play } from '@lucide/svelte'
   import { onMount, untrack } from 'svelte'
   import { prefersReducedMotion } from 'svelte/motion'
+  import { fade } from 'svelte/transition'
   import { api, errorText } from '../../lib/api'
   import { genreChange, type GenreTree } from '../../lib/genres.svelte'
   import { afloat, COVER, Covers, depth } from '../../lib/genrespace/covers'
@@ -44,6 +45,8 @@
   let tip = $state<{ x: number; y: number; name: string; text: string; song?: Song } | null>(null)
   type Label = { id: number; name: string; songs: number; x: number; y: number; big: number; dim: number }
   let labels = $state.raw<Label[]>([])
+  /** The open genre on the screen: what lies around it steps back. */
+  let open = $state.raw<{ x: number; y: number; r: number } | null>(null)
   let rings = $state.raw<({ x: number; y: number; r: number } | null)[]>([])
   const covers = new Covers(() => (dirty = true))
 
@@ -164,7 +167,7 @@
     const b = id !== null ? map?.balls.get(id) : undefined
     const r = b?.r ?? map?.size ?? 10
     const tan = Math.tan((18 * Math.PI) / 180) * Math.min(1, W / Math.max(1, H))
-    return { at: b ? [...b.at] : [0, 0, 0], far: (r * (look === 'space' ? (b ? 0.92 : 0.8) : 1.05)) / (look === 'space' ? Math.sin(Math.atan(tan)) : tan), yaw: look === 'space' && turned ? eye.yaw : 0, pitch: look === 'space' ? (turned ? eye.pitch : 0.14) : 0 }
+    return { at: b ? [...b.at] : [0, 0, 0], far: (r * (look === 'space' ? (b ? 1.03 : 0.8) : 1.05)) / (look === 'space' ? Math.sin(Math.atan(tan)) : tan), yaw: look === 'space' && turned ? eye.yaw : 0, pitch: look === 'space' ? (turned ? eye.pitch : 0.14) : 0 }
   }
   function fly(to: Eye) {
     goal = to
@@ -242,11 +245,15 @@
   const wide = (far: number) => { const r = (COVER * view!.scale) / far; return r > 9 ? r : Math.min(13, r * 0.7) }
   function name(time: number) {
     if (!view || !map) return
+    const at = focus === null ? undefined : map.balls.get(focus)
+    const mid = at && onScreen(view, at.at)
+    open = at && mid && mid[2] > 0 ? { x: mid[0], y: mid[1], r: (at.r * view.scale) / mid[2] } : null
+    const inside = (b: Ball | undefined): boolean => !at || (!!b && (b.id === at.id || inside(map.balls.get(b.parent))))
     const top = focus === null ? 0 : (map.balls.get(focus)?.depth ?? 0) + 1
     const taken: [number, number, number, number][] = []
     const out: Label[] = []
     const weight = (o: { b: Ball; p: number[] }) => (o.b.id < 0 ? 0.4 : 1) * o.b.r / o.p[2] / (o.b.depth + 1)
-    const all = [...map.balls.values()].filter((b) => b.depth >= top && b.depth <= top + 2).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0)
+    const all = [...map.balls.values()].filter((b) => b.depth >= top && b.depth <= top + 2 && inside(b)).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0)
     all.sort((x, y) => weight(y) - weight(x))
     for (const { b, p } of all) {
       const r = (b.r * view.scale) / p[2]
@@ -255,8 +262,8 @@
       // The songs that lie in a genre and in none below it.
       const title = b.id < 0 ? `Just ${b.name}` : b.name
       const w = title.length * [7.5, 9, 11][big] + 16
-      // A genre with others in it is named on its rim, one with songs only in the middle. Taken? Then a bit further on.
-      const spots = b.kids.length ? [-90, -120, -60, 90, -150, -30].map((d) => [p[0] + Math.cos((d * Math.PI) / 180) * r * 0.97, p[1] + Math.sin((d * Math.PI) / 180) * r * 0.97]) : [0, -0.35, 0.35, -0.65, 0.65].map((k) => [p[0], p[1] + k * r])
+      // A genre with others in it is named on its rim, one with songs only above them. Taken? Then a bit further on.
+      const spots = b.kids.length ? [-90, -120, -60, 90, -150, -30].map((d) => [p[0] + Math.cos((d * Math.PI) / 180) * r * 0.97, p[1] + Math.sin((d * Math.PI) / 180) * r * 0.97]) : [-1.05, 1.05, 0, -0.5, 0.5].map((k) => [p[0], p[1] + k * r])
       if (w > r * 3 && b.depth > top + 1) continue
       const spot = spots.find(([x, y]) => x >= w / 2 && x <= W - w / 2 && y >= 14 && y <= H - 14 && !taken.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + 26) / 2))
       if (!spot) continue
@@ -438,6 +445,7 @@
       onpointermove={move} onpointerup={up} onpointercancel={back} onpointerleave={() => { if (!held) hot = tip = null }} oncontextmenu={(e) => e.preventDefault()}></canvas>
     <canvas class="sheet" bind:this={sheet} aria-hidden="true"></canvas>
     <div class="names" aria-hidden="true">
+      {#if open}<i class="open" transition:fade={{ duration: prefersReducedMotion.current ? 0 : 200 }} style:mask-image="radial-gradient(circle at {open.x}px {open.y}px, transparent {open.r}px, black {open.r + 1}px)"></i>{/if}
       {#each labels as l (l.id)}<span class={['n', `b${l.big}`]} style:transform="translate({l.x}px, {l.y}px) translate(-50%, -50%)" style:opacity={l.dim}>{l.name}</span>{/each}
       {#each rings as r, i (i)}{#if r}<i class={{ ring: true, on: i === 0 }} style:transform="translate({r.x}px, {r.y}px) translate(-50%, -50%)" style:width="{r.r * 2 + 6}px" style:height="{r.r * 2 + 6}px"></i>{/if}{/each}
     </div>
@@ -491,6 +499,11 @@
       0 0 3px var(--bg),
       0 0 8px var(--bg),
       0 0 14px var(--bg);
+  }
+  .open {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
   }
   .ring {
     position: absolute;
