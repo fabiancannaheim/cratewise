@@ -1867,3 +1867,19 @@ Context: step G7. An assistant such as Claude can search the library, read the g
 - **What a song consists of is named field by field.** No path, file name, comment or key; a song without a title goes out without one. Errors only say that something failed.
 - **No playlists from Spotify or files:** Spotify forbids giving its content to such models. Only playlists made in Cratewise.
 - New dependency: **mcp** (the official package, MIT). It speaks the protocol of 2026-07-28 and the ones before; writing that ourselves would have to be repeated with each version. It brings `cryptography` and, on Windows, `pywin32`.
+
+## D-125: A friend's songs that suit my library come first, with reasons (2026-12-30)
+Context: step G8. "Only they" listed a friend's songs by artist, thousands of them.
+- **From facts only** (`core/fit.py`): a friend's file holds no sound. What counts is which artists (remixers too), labels, genres, tempo and years my library has more often than both together. What both are full of says nothing.
+- **Measured before it was built:** one folder of the test library played "mine", with 30 % of it hidden among the songs of the other folders, five times each. A hidden song ranks above another one in 77, 86, 86 and 99.6 of 100 pairs (chance: 50); of the first 50 songs 5, 44, 33 and 50 were hidden ones (chance: 2, 7, 6 and 4). The smallest folder, 198 songs, is the weakest.
+- **What that doesn't show:** all four folders are one person's. How well it does on a real friend's library, only the user can say (USER_TESTS 67).
+- **Reasons are counts:** "You have 6 by ..., 12 on ...". At most two, only what raises the rank, copies counted once. Tempo and year help to rank but aren't given as a reason. No reason: nothing is said.
+- The label counts half: with full weight it did slight harm in three of four folders.
+- Worked out with the comparison, kept in `friend_matches` (migration 0042), so it follows when a library changes.
+
+## D-126: No second sound model for genres (2026-12-30)
+Context: step G2, docs/BENCHMARK_GENRES.md. MAEST and both sizes of CLAP2 listened to the yardstick.
+- With tempo, artist and words beside the sound, all are within 78 to 80 %. A second model would cost 8 s or more per song and hundreds of megabytes for a gain that can't be told from chance.
+- More of the user's own answers help more than another model: about 58 % right with 14 answers, 79 % with 125.
+- For scales by ear CLAP2 small is probably better (83 against 77 % on "Aggressive"). One scale isn't enough to add it; looked at again with a second one.
+- MERT and MuQ are still to be measured.

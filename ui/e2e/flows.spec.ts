@@ -896,6 +896,9 @@ test("my library is shown before it is saved, and a friend's file opens apart fr
   answer()
   const add = songs.getByRole('row').nth(1).getByRole('button', { name: /shopping list$/ })
   await expect(add).toBeVisible()
+  // What suits my library best comes first, and says why.
+  await expect(songs.getByRole('columnheader', { name: 'Suits my library' })).toHaveAttribute('aria-sort', 'ascending')
+  await expect(songs.getByRole('row').nth(1)).toContainText(/You have \d+ by /)
   const title = (await songs.getByRole('row').nth(1).locator('b').textContent())!
   await add.click()
   await expect(add).toHaveAttribute('aria-pressed', 'true')
@@ -1370,6 +1373,7 @@ test("a friend's songs appear once the comparison is done, also if there were no
 })
 
 test('playlists: a song opens beside the list, its cues are set from there, and Back leads to the list', async ({ page }) => {
+  test.setTimeout(120_000)
   for (const id of [1, 2]) { // an imported one and an own one
     await page.goto(`/#/playlists?id=${id}`)
     const list = page.getByRole('main').getByRole('list').filter({ has: page.getByRole('button', { name: /^Listen to / }) }).first()
@@ -1386,7 +1390,8 @@ test('playlists: a song opens beside the list, its cues are set from there, and 
 
     // The songs of the playlist are prepared one after another.
     await panel.getByRole('button', { name: 'Set cues' }).click()
-    await expect(page.getByRole('region', { name: 'Hot cues' })).toBeVisible()
+    // Reads the whole song and finds its beats: 10 s and more on a busy machine.
+    await expect(page.getByRole('region', { name: 'Hot cues' })).toBeVisible({ timeout: 40_000 })
     await expect(page.getByRole('heading', { level: 1 })).toContainText(second)
     const cues = page.url()
     // The next song comes slowly: left before it is there, it must not follow to the list.

@@ -225,7 +225,7 @@ def search(
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of a friend's songs and how many there are. `playlist`: only its songs, and
     with the sort "place" in its order."""
-    if sort not in SORTS and not (sort == "place" and playlist is not None):
+    if sort not in (*SORTS, "fit") and not (sort == "place" and playlist is not None):
         raise QueryError(f"Can't sort by '{sort}' (known: {', '.join(SORTS)}).")
     where, args = "f.load_id = (SELECT load_id FROM friends WHERE id = ?)", [friend_id]  # type: str, list[Any]
     if q and (words := fts_expression(q)):
@@ -247,6 +247,11 @@ def search(
         )
         args.append(run_id or 0)
     order = SORTS.get(sort, "")
+    if sort == "fit":  # what suits my library best comes first
+        order = (
+            f"(SELECT -m.fit FROM friend_matches m WHERE m.run_id = {run_id or 0}"
+            " AND m.friend_track_id = f.id)"
+        )
     if playlist is not None:
         # A song that is in it twice shows once, at its first place.
         listed = (
@@ -275,7 +280,7 @@ def songs(conn: sqlite3.Connection, run_id: int | None, ids: list[int]) -> list[
     """These songs of a friend, with what is known about them in my library."""
     marks = ",".join("?" * len(ids))
     rows = conn.execute(
-        f"SELECT {', '.join(_COLUMNS)}, m.status AS have, m.note, m.track_id"
+        f"SELECT {', '.join(_COLUMNS)}, m.status AS have, m.note, m.track_id, m.why"
         " FROM friend_tracks LEFT JOIN"
         f" friend_matches m ON m.run_id = ? AND m.friend_track_id = id WHERE id IN ({marks})",
         [run_id or 0, *ids],
@@ -283,6 +288,7 @@ def songs(conn: sqlite3.Connection, run_id: int | None, ids: list[int]) -> list[
     by_id = {r["id"]: dict(r) for r in rows}
     wanted = wishlist.listed(conn)
     for song in by_id.values():
+        song["why"] = json.loads(song["why"] or "[]")
         keys = wishlist.keys_of(song) if wanted else []
         song["wanted"] = next((wanted[k] for k in keys if k in wanted), None)  # its number there
     _my_side(conn, list(by_id.values()))

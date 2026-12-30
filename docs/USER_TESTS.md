@@ -176,3 +176,6 @@ is built and tested. Tick them off or just tell Claude what happened.
 65. **The first two genre games: which look?** Genres → "Play with your genres". Play "Where does it live?" with "Electronic" once as *Cards* and once as *Field* (switch at the top right), then "Odd one out" with Deep
     House. Which look do you want to keep, for each game? Were the genres offered the right ones? Were the songs that "sound much the same" right? Was it fun, and was it over too soon or too late?
     Everything can be taken back: "Undo it all", or Genres → Changes.
+66. **An AI assistant.** Only if you use one that runs on this computer, such as Claude's desktop app. Settings → AI assistants: read what goes out, switch it on, copy the lines into the assistant's settings, restart it. Ask it for a
+    warm-up playlist of 10 slow songs. Does the draft appear on Review? Switch it off again: does it get nothing any more?
+67. **What a friend has that suits you.** Friends → a friend → "Only they": the songs that suit your library best come first, with the reason. Are the first 20 more interesting to you than 20 from the middle? Are the reasons right?

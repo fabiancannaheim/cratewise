@@ -41,6 +41,8 @@ export type Facts = {
   /** In my library: this song, another edit of it, maybe, or not. `note` says what I have. */
   have?: 'owned' | 'owned_edit' | 'uncertain' | 'missing' | null
   note?: string | null
+  /** Why it suits my library: how many of my songs share this. */
+  why?: { kind: 'artist' | 'label' | 'genre'; name: string; songs: number }[]
   /** With `uncertain`: the file of mine that may be this song. */
   my?: Playing & { bpm: number | null; key: string | null } | null
   /** What I answered to "is it the same song?", if that decided it. */

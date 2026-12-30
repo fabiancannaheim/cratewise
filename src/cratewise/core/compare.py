@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from cratewise.core import fit
 from cratewise.core.playlist_export import song_label
 from cratewise.core.playlist_match import (
     STATUSES,
@@ -31,7 +32,7 @@ from cratewise.core.playlist_match import (
 from cratewise.core.tracks import QueryError, fts_expression
 from cratewise.db import transaction, utc_now
 
-VERSION = 2  # of what is kept; another number compares again
+VERSION = 3  # of what is kept; another number compares again
 STEP = 2000  # rows per write, so that nothing else has to wait for long
 GROUPS = {
     "both": ("owned", "owned_edit"),
@@ -151,10 +152,11 @@ def _write(
     progress: Callable[[int, int], None],
 ) -> dict[str, Any]:  # fmt: skip
     theirs = conn.execute(
-        "SELECT id, artist, title, mix, isrc, duration_s FROM friend_tracks WHERE load_id = ?"
-        " ORDER BY id",
+        "SELECT id, artist, title, mix, isrc, duration_s, label, genres, bpm, year"
+        " FROM friend_tracks WHERE load_id = ? ORDER BY id",
         (load_id,),
     ).fetchall()
+    taste = fit.Taste(fit.my_songs(conn), (dict(s) for s in theirs))
     counts = dict.fromkeys(STATUSES, 0)
     known: set[int] = set()  # my files of songs they have
     for start in range(0, len(theirs), STEP):
@@ -164,9 +166,16 @@ def _write(
                 progress(n, len(theirs))
             v = match_item(want_of(dict(song)), idx, decisions, known)
             counts[v.status] += 1
-            rows.append((run_id, song["id"], v.status, _note(v), v.track.id if v.track else None))
+            rows.append(
+                (run_id, song["id"], v.status, _note(v), v.track.id if v.track else None,
+                 round(taste.score(song), 4), json.dumps(taste.why(song), ensure_ascii=False))
+            )  # fmt: skip
         with transaction(conn):
-            conn.executemany("INSERT INTO friend_matches VALUES (?, ?, ?, ?, ?)", rows)
+            conn.executemany(
+                "INSERT INTO friend_matches (run_id, friend_track_id, status, note, track_id,"
+                " fit, why) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
 
     # One row per song of mine, whatever the number of copies.
     best: dict[tuple[Any, ...], LibTrack] = {}

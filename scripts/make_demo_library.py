@@ -734,6 +734,9 @@ def friend_file(
         for i, r in enumerate(own):
             other = {"mix": rng.choice(["Extended Mix", "Night Remix"])} if i % 5 == 0 else {}
             rows[songs // 2 + i] |= {**dict(r), **other}
+            rows[i * 7 % (songs // 2)]["artist"] = r[
+                "artist"
+            ]  # a song I don't have, by someone I do
             if i % 12 == 1:
                 rows[songs // 2 + i]["title"] = r["title"][:-2] + r["title"][-1] + r["title"][-2]
     clean = [s for s in map(share.clean_song, rows) if s]

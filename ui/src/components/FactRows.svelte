@@ -26,6 +26,7 @@
     onwant,
     onanswer,
     judge = false,
+    reasons = false,
     stamp = 0,
     ontotal,
     ongone,
@@ -47,6 +48,8 @@
     onanswer?: (song: Facts, track: number, verdict: 'same' | 'not' | 'clear') => Promise<Facts | undefined>
     /** Ask that about every song. */
     judge?: boolean
+    /** Say why a song suits my library, in place of what I have of it. */
+    reasons?: boolean
     /** Another number: read the shown rows again, staying where the list is. */
     stamp?: number
     ontotal?: (n: number) => void
@@ -77,6 +80,12 @@
     if (s.wanted) return 'On my list'
     return s.have === 'missing' && s.note ? `Only the ${s.note}` : ''
   }
+  function why(s: Facts): string {
+    const parts = (s.why ?? []).map((w) => (w.kind === 'artist' ? `${f.count(w.songs)} by ${w.name}` : w.kind === 'label' ? `${f.count(w.songs)} on ${w.name}` : `${f.count(w.songs)} in ${w.name}`))
+    if (s.have === 'missing' && s.note) parts.unshift(`the ${s.note}`)
+    return [s.wanted ? 'On my list' : '', parts.length ? `You have ${parts.join(', ')}` : ''].filter(Boolean).join(' · ')
+  }
+  const about = (s: Facts) => (reasons ? why(s) : mine(s))
   let busy = $state<number | null>(null)
   async function want(s: Facts) {
     busy = s.id ?? null
@@ -101,7 +110,7 @@
     if (player.track?.id === s.my!.id) toggle()
     else play(s.my!)
   }
-  const wide = $derived(judge ? 560 : 170)
+  const wide = $derived(judge ? 560 : reasons ? 320 : 170)
   const grid = $derived(`minmax(250px, 1fr) ${onwant ? `52px ${wide}px ` : ''}${cols.map((c) => `${c.width}px`).join(' ')}`)
   const least = $derived(250 + (onwant ? 52 + wide : 0) + cols.reduce((n, c) => n + c.width, 0))
 
@@ -209,7 +218,7 @@
   <div role="table" aria-label={label} aria-rowcount={(total ?? 0) + 1} style:min-width="{least}px" style:--cols={grid}>
     <div class="head" role="row" aria-rowindex={1}>
       <div role="columnheader" aria-sort={order('title') ?? order('artist')}>{@render head('title', 'Title')}{#if !onsort}{' · '}{/if}{@render head('artist', 'Artist')}</div>
-      {#if onwant}<div role="columnheader"><span class="sr-only">Shopping list</span></div><div role="columnheader">In my library</div>{/if}
+      {#if onwant}<div role="columnheader"><span class="sr-only">Shopping list</span></div><div role="columnheader" aria-sort={reasons ? order('fit') : undefined}>{#if reasons}{@render head('fit', 'Suits my library')}{:else}In my library{/if}</div>{/if}
       {#each cols as c (c.id)}<div role="columnheader" class={{ right: c.right }} aria-sort={order(c.id)}>{@render head(c.id, c.name)}</div>{/each}
     </div>
     <div class="body" role="rowgroup" style:height="{(total ?? 0) * ROW}px">
@@ -237,7 +246,7 @@
                   <button class="say" aria-pressed={s.said?.verdict === 'same'} aria-label="Same song: {s.title}" onclick={() => answer(s, my.id, 'same')}><Check size={15} /> Same song</button>
                   <button class="say" aria-pressed={s.said?.verdict === 'not'} aria-label="Not the same: {s.title}" onclick={() => answer(s, my.id, 'not')}><X size={15} /> Not the same</button>
                 {:else}
-                  <span class={['clip', { have: s.have === 'owned' }]} title={mine(s)}>{mine(s) || (s.said ? 'Not the same' : '')}</span>
+                  <span class={['clip', { have: s.have === 'owned' }]} title={about(s)}>{about(s) || (s.said ? 'Not the same' : '')}</span>
                   {#if s.said && onanswer}
                     {@const said = s.said}
                     <button class="icon ghost" title="You said so. Take the answer back" aria-label="{s.title}: take my answer back" onclick={() => answer(s, said.track_id, said.verdict)}><Undo2 size={16} /></button>

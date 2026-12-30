@@ -138,3 +138,12 @@ judges the first games: G5's groundwork and G7. G8 to G12 don't depend on the ga
   overnight wins, and the report shows what that costs in accuracy.
 - **Some genres can't be heard.** Scene, era and label are not in the sound. The games must be able to say so.
 - **Games can feel like work.** That is why two prototypes come before six games.
+
+## 6. G10, first look at the past (2026-12-30)
+
+Could Cratewise have named what was added later? Dates of the files in the test copy, copies counted once.
+
+- **The dates are weak:** two of three files carry the same month (May 2025, probably one big copy), so the order before it is lost.
+- **After that month, 181 songs came to 1,944.** 34 % are by an artist (or remixer) who was there already, 41 % on a label that was there (of 174 with a label), 54 % one or the other. So known artists and labels can reach about half at best; the rest can't be found this way.
+- **With a small library it hardly works:** 507 songs before, 8 % of the later ones reachable.
+- **Still open, and the real test:** whether the right songs come first among everything else those 842 labels released. That needs their catalogues: one pass through Discogs' monthly file (public domain, about 11 GB, read while it downloads, not stored). Not started; it needs the user's yes because of the size.

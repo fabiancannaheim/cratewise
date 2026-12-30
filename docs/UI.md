@@ -292,6 +292,7 @@ dialog brings it back to where it was looked for.
   "New in the shared folder" with Add, a line under a friend whose file is damaged or gone, "Look now".
 - **Comparing:** a friend's page has the groups All, Only they, We both, Only I, Not sure, each with its number, and the column "In my
   library". One button per song puts it on the shopping list or takes it off.
+  In "Only they" that column is "Suits my library" and sorts the list: best first, with the reason (D-125).
 - **Shopping list** (`#/shopping`, from Friends): Beatport and Bandcamp search per song, "Copy as text", take off with Undo, and "You have
   these now" at the end.
 - **Build a set** (`#/set`, from Playlists and a playlist's menu): settings on the left, the draft on the right with its flow, start times and
