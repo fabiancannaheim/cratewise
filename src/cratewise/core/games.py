@@ -31,6 +31,7 @@ from cratewise.core import (
     genre_history,
     genre_split,
     genre_vibe,
+    genre_wander,
     genres,
     yardstick,
 )
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
 
     Floats = NDArray[np.float32]
 
-Kind = Literal["odd", "home", "check", "split", "vibe"]
+Kind = Literal["odd", "home", "check", "split", "vibe", "wander"]
 ROUNDS = {"odd": 7, "home": 8}
 FEWEST = {
     "odd": 12,
@@ -59,6 +60,7 @@ TITLES = {  # in the order they are offered
     "check": "Can you tell them apart?",
     "split": "Two things in here?",
     "vibe": "Collect the vibe",
+    "wander": "Wander",
 }
 CALM = 4  # in "odd" one round in so many has no doubtful song: "all fit" must be a real answer
 NEAR = 15
@@ -454,7 +456,7 @@ def begin(
         genres._genre(conn, genre)
     if kind == "vibe" and song is None:
         raise GameError("Choose a song to start from.")
-    if kind not in ("home", "vibe") and (
+    if kind not in ("home", "vibe", "wander") and (
         genre is None or genres.too_general(genres.load_tree(conn), [genre])
     ):
         raise GameError("This genre is too wide for this game. Try “Where does it live?”.")
@@ -472,6 +474,10 @@ def begin(
             rounds += [{"songs": [], "seed": song} for _ in range(genre_vibe.ROUNDS - 1)]
         else:
             rounds = _elsewhere(s, song, genre, rng)
+    elif kind == "wander":
+        rounds = genre_wander.rounds(conn, s, genre, rng)
+        if not rounds:
+            raise GameError("Cratewise finds no doubtful songs here.")
     elif kind == "check" and genre is not None:
         rounds = genre_check.rounds(conn, s, genre, rng)
         if not rounds:
@@ -528,6 +534,8 @@ def state(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
     if g["kind"] == "vibe":
         out["name"] = "Collect the vibe"
         out["seed"] = next(iter(ear._described(conn, [rounds[0]["seed"]])), None)
+    if g["kind"] == "wander" and g["genre_id"] is None:
+        out["name"] = "The whole library"
     chosen = genre_split.ends(rounds) if g["kind"] == "split" else None
     for r in rounds:
         if g["kind"] == "split" and rounds[0]["said"] and chosen is None:
@@ -539,9 +547,13 @@ def state(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
             bool(r["songs"])
             and here.issuperset(r["songs"])
             and (
-                {"odd": True, "split": True, "vibe": True, "home": len(homes) > 1}.get(
-                    g["kind"], tree.names.keys() >= set(pair)
-                )
+                {
+                    "odd": True,
+                    "split": True,
+                    "vibe": True,
+                    "home": len(homes) > 1,
+                    "wander": r.get("in") in tree.names,
+                }.get(g["kind"], tree.names.keys() >= set(pair))
             )
         )
         if r["said"] is None and whole and not g["settled_at"]:
@@ -556,6 +568,8 @@ def state(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
                 "songs": [described[i] for i in r["songs"]],
                 "homes": [{"id": h, "name": tree.names[h], "song": described[a]} for h, a in homes],
             }
+            if "in" in r:
+                out["round"]["in"] = {"id": r["in"], "name": tree.names[r["in"]]}
             if "pairs" in r:
                 pairs = [[described[i] for i in p] for p in r["pairs"]]
                 out["round"] |= {"songs": pairs[0], "pairs": pairs}
@@ -588,6 +602,8 @@ def answer(conn: sqlite3.Connection, game: int, place: int, said: dict[str, Any]
     allowed = fits.get(g["kind"], ("home", "none", "unsure"))
     if g["kind"] == "vibe":
         allowed = ("some",)
+    if g["kind"] == "wander":
+        allowed = ("fits", "off", "unsure")
     if "pairs" in r:
         allowed = ("pair", "none")
     if what not in allowed:
@@ -680,6 +696,8 @@ def proposal(conn: sqlite3.Connection, game: int) -> dict[str, Any]:
         return genre_split.report(conn, s, g["genre_id"], _rounds(conn, game))
     if g["kind"] == "vibe":
         return genre_vibe.report(conn, s, _rounds(conn, game))
+    if g["kind"] == "wander":
+        return genre_wander.report(conn, s, _rounds(conn, game))
     rounds = [r for r in _rounds(conn, game) if r["said"] and r["said"]["what"] != "unsure"]
     items: list[dict[str, Any]] = []
     if g["kind"] == "odd":
@@ -855,5 +873,21 @@ def settle_vibe(
         conn.execute(
             "UPDATE games SET settled_at = ?, decided = ? WHERE id = ?",
             (utc_now(), json.dumps({"name": text, "songs": list(songs)}), game),
+        )
+    return after
+
+
+def settle_wander(conn: sqlite3.Connection, game: int, songs: Sequence[int]) -> int:
+    """`songs`: those the user keeps where they are, for good. The others wait for their games."""
+    g = _game(conn, game)
+    if g["settled_at"]:
+        raise GameError("This game is already decided.")
+    if g["kind"] != "wander":
+        raise GameError("This decision doesn't exist.")
+    with transaction(conn):
+        after = genre_wander.keep(conn, _rounds(conn, game), songs)
+        conn.execute(
+            "UPDATE games SET settled_at = ?, decided = ? WHERE id = ?",
+            (utc_now(), json.dumps({"songs": list(songs)}), game),
         )
     return after
