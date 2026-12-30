@@ -88,7 +88,7 @@
     if (odd) return picked.includes(s.id) ? { x: width / 2 + (i === 0 ? -1 : 1) * (H / 2 + 100), y: H / 2 - 40 } : rest(i)
     const on = rings.filter((g) => picked.includes(g.id))
     if (!on.length) return rest(i)
-    if (pair) return { x: pair.a.x + (pair.b.x - pair.a.x) * (WIDE - pair.left * (2 * WIDE - 1)), y: pair.a.y }
+    if (pair) return { x: pair.a.x + (pair.b.x - pair.a.x) * (WIDE - pair.left * (2 * WIDE - 1)), y: pair.a.y - pair.a.r * 0.05 }
     return { x: on[0].x, y: on[0].y - on[0].r * (borderline ? 0.86 : 0.4) }
   }
   const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -169,7 +169,7 @@
     <span class="genre" style:left="{rings[0].x}px" style:top="{H - 60}px">{game.name}</span>
   {:else}
     {#each rings as g, i (g.id)}
-      <div class="home" style:transform="translate({g.x}px, {g.y - g.r * 0.08}px) translateX(-50%)" style:width="{g.r * 1.3}px">
+      <div class="home" style:transform="translate({g.x}px, {g.y + g.r * 0.2}px) translateX(-50%)" style:width="{g.r * 1.3}px">
         <button class={['name', { on: picked.includes(g.id) }]} aria-pressed={picked.includes(g.id)} onclick={() => choose(g.id)}>{g.name} <kbd>⇧{i + 1}</kbd></button>
         {#if g.song}
           <PlayCover trackId={g.song.id} seed={g.song.artist} size={72} name="{g.song.title}, which stands for {g.name}" on={here(g.song) && player.playing} onclick={() => hear(g.song!)} />
@@ -207,7 +207,7 @@
   {:else}<span class="muted">Drag the song to where it lives, also anywhere between two genres.</span>{/if}
 </p>
 {#if !odd}
-  <div class="lean">
+  <div class="lean" style:--a={pair && colour(pair.a.id)} style:--b={pair && colour(pair.b.id)}>
     {#if pair}
       <span>{pair.a.name}</span>
       <input type="range" min={LEAST} max={1 - LEAST} step="0.01" value={1 - pair.left} aria-label="Between {pair.a.name} and {pair.b.name}" aria-valuetext={verdict} oninput={(e) => lean(1 - e.currentTarget.valueAsNumber)} />
@@ -391,8 +391,40 @@
   .lean input {
     width: 320px;
     height: 36px;
-    accent-color: var(--accent);
+    padding: 0;
+    border: 0;
+    background: none;
+    appearance: none;
     cursor: pointer;
+  }
+  .lean input::-webkit-slider-runnable-track {
+    height: var(--s-2);
+    border-radius: var(--radius-sm);
+    background: linear-gradient(to right, var(--a), var(--b));
+  }
+  .lean input::-moz-range-track {
+    height: var(--s-2);
+    border-radius: var(--radius-sm);
+    background: linear-gradient(to right, var(--a), var(--b));
+  }
+  .lean input::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: calc((var(--s-2) - 20px) / 2);
+    border-radius: var(--r-full);
+    background: var(--text);
+  }
+  .lean input::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: var(--r-full);
+    background: var(--text);
+  }
+  .lean input:focus-visible {
+    outline: 2px solid var(--accent);
+    border-radius: var(--radius-sm);
   }
   .now {
     display: grid;

@@ -1829,7 +1829,7 @@ Context: step G4. The user should judge the feel of the games before the others 
 - **"Where does it live?"** (up to 8 rounds): for songs that are only "Electronic" or have no genre. It asks about the songs that stand for the most others, and offers up to four genres, each with a song that stands for it. Both and "only just" are answers.
 - **Songs not played** are only proposed, never ticked. For "Where does it live?" two signs have to agree: it sounds like the song in the game, and its neighbours have that genre.
 - A genre once rejected for a song is never offered for it again. The yardstick's songs never appear, and nothing learns from them.
-- **Two looks to choose from:** *Cards* (side by side) and *Field* (overlapping circles: inside means yes, near the rim borderline, in the overlap both). One of them goes once the user has chosen.
+- **Two looks to choose from:** *Cards* (side by side) and *Field* (overlapping circles: inside means yes, near the rim borderline, in the overlap both). The user chose *Field* for both; *Cards* is gone (D-127).
 - The sound comes from today's model. If G2 finds a better one, only `embeddings` changes.
 - Not yet: the answers of games in the answers file, looking for hidden groups, "Something's off" buttons.
 - The yardstick (D-115) now takes a third of the songs at most (but at least 30). In a small library it took every song, and nothing was left to learn from or to play with.
@@ -1883,3 +1883,14 @@ Context: step G2, docs/BENCHMARK_GENRES.md. MAEST and both sizes of CLAP2 listen
 - More of the user's own answers help more than another model: about 58 % right with 14 answers, 79 % with 125.
 - For scales by ear CLAP2 small is probably better (83 against 77 % on "Aggressive"). One scale isn't enough to add it; looked at again with a second one.
 - MERT and MuQ are still to be measured.
+
+## D-127: A song can lie anywhere between two genres (2026-12-30)
+Context: the user prefers *Field* because it "allows to decide the position between two genres on a continuous range". It didn't: a place in the overlap was kept as "both".
+- **What is kept:** `track_genres.share` (migration 0043), above 0 and below 1, on the user's own yes. The two genres of a song add up to 1. It is a leaning, not a measurement: the page says it in words ("Mostly Tech House, some Indie Dance"), never in percent.
+- **How the place is read:** by how deep the song lies in each of the two circles, so every spot in the overlap counts. Within 5 points of the middle it is "equally"; less than 10 percent of a second genre is none.
+- **The genre it is more of is the main one:** first in the library's genre column and the one written to a USB stick.
+- **Any two of the genres offered:** a second genre that lies further away moves next to the first. By mouse: drag, or click and use the slider. By keys: Shift and digits, then left and right.
+- **When it ends:** a new word about one of the two genres clears the place, and so does a merge of the two (Undo brings it back). A third genre leaves it alone. It counts only while exactly two genres of the song have a share.
+- Kept through a forgotten folder, in the answers file and in every undo.
+- "Only just" stays for one genre. "Odd one out" has nothing in between.
+- **Not yet:** the map doesn't use it, and nothing learns from it. Whether it improves suggestions has to be measured first.

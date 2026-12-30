@@ -173,8 +173,8 @@ is built and tested. Tick them off or just tell Claude what happened.
 62. **"Aggressive", second try.** Review → "Compare songs" → Aggressive: without a new answer, the result should now say it is better than the guess. Switch it on, sort the Library by "Aggressive, by your ear", listen to the first ten and the last ten. Is it your order?
 63. ✅ (2026-12-29) **The yardstick.** Review → "Yardstick": say the genre of 200 songs by ear, in short sittings (about 1.5 hours in all). Everything about genres is measured with it. Keys: type, Enter, Enter; → 30 seconds on; ↑ borderline; ↓ can't tell; Ctrl+Z back.
 64. **Your answers as a file.** Settings → "Your answers" → "Save as a file". Keep the file somewhere safe: with it, tree, answers and yardstick go to the real library later.
-65. **The first two genre games: which look?** Genres → "Play with your genres". Play "Where does it live?" with "Electronic" once as *Cards* and once as *Field* (switch at the top right), then "Odd one out" with Deep
-    House. Which look do you want to keep, for each game? Were the genres offered the right ones? Were the songs that "sound much the same" right? Was it fun, and was it over too soon or too late?
+65. **The genre games.** ☑ Look chosen: Field for both (2026-12-30). Still open: Genres → "Play with your genres" → "Where does it live?" with "Electronic". Put a few songs between two genres. Does the sentence below say what
+    you mean? Were the genres offered the right ones? Were the songs that "sound much the same" right? Then "Odd one out" with Deep House. Was it fun, and was it over too soon or too late?
     Everything can be taken back: "Undo it all", or Genres → Changes.
 66. **An AI assistant.** Only if you use one that runs on this computer, such as Claude's desktop app. Settings → AI assistants: read what goes out, switch it on, copy the lines into the assistant's settings, restart it. Ask it for a
     warm-up playlist of 10 slow songs. Does the draft appear on Review? Switch it off again: does it get nothing any more?
