@@ -121,6 +121,34 @@ def _neighbours(
     return np.asarray((votes / np.sqrt(share + 1)).argmax(1), np.int64)
 
 
+def hints(conn: sqlite3.Connection, ids: NDArray[np.int64]) -> dict[str, Floats]:
+    """What is known beside the sound, one row per song: tempo, artist, the words of the file
+    and of Discogs. Each block has length 0.7 at most (the sound has 1); set once, not tuned."""
+    tempo = np.zeros((len(ids), 1), np.float32)
+    said: dict[str, list[set[str]]] = {"artist": [], "words": []}
+    for i, t in enumerate(ids.tolist()):
+        row = conn.execute("SELECT artist, bpm FROM tracks WHERE id = ?", (t,)).fetchone()
+        tempo[i] = row[1] or 0
+        said["artist"].append({row[0].casefold()} if row[0] else set())
+        words = conn.execute(
+            "SELECT source, raw_name FROM track_genres WHERE track_id = ?"
+            " AND source IN ('tag', 'discogs') AND raw_name IS NOT NULL",
+            (t,),
+        )
+        said["words"].append({f"{s}:{w.casefold()}" for s, w in words})
+    centres = np.arange(60, 200, 6, dtype=np.float32)
+    x = np.exp(-(((tempo - centres) / 6) ** 2) / 2) * (tempo > 0)
+    out = {"tempo": x}
+    for name, sets in said.items():
+        number = {w: n for n, w in enumerate(sorted(set().union(*sets)))}
+        x = np.zeros((len(ids), len(number)), np.float32)
+        for i, ws in enumerate(sets):
+            x[i, [number[w] for w in ws]] = 1
+        out[name] = x
+    return {n: 0.7 * x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+            for n, x in out.items()}  # fmt: skip
+
+
 METHODS = {"rule": _balanced, "neighbours": _neighbours}
 
 
@@ -228,11 +256,8 @@ def main() -> None:
     main_genre = np.array([own.index(r[1]) for r in mine])
     good = np.array([[g in (r[1], r[2]) for g in own] for r in mine])
     rows = {}
-    for name, x in spc.items():
-        got = METHODS["neighbours"](x[songs[learn]], y[learn], len(names), x[here])
-        rows[f"{name} shops"] = np.array(
-            [float(names[g] in (r[1], r[2])) for g, r in zip(got, mine, strict=True)]
-        )
+
+    def learned(name: str, x: Floats) -> None:
         right = np.zeros(len(mine))
         for seed in range(5):
             part = np.random.default_rng(seed).permutation(len(mine)) % FOLDS
@@ -241,6 +266,24 @@ def main() -> None:
                 got = _balanced(x[here[~out]], main_genre[~out], len(own), x[here[out]])
                 right[out] += good[out, got] / 5
         rows[name] = right
+
+    for name, x in spc.items():
+        got = METHODS["neighbours"](x[songs[learn]], y[learn], len(names), x[here])
+        rows[f"{name} shops"] = np.array(
+            [float(names[g] in (r[1], r[2])) for g, r in zip(got, mine, strict=True)]
+        )
+        learned(name, x)
+    beside = hints(conn, ids)
+    everything = np.hstack(list(beside.values()))
+    for name, block in {**beside, "all hints": everything}.items():
+        learned(f"only {name}", block)
+        learned(f"{TODAY} + {name}", np.hstack([spc[TODAY], block]))
+    for name, x in spc.items():
+        if name != TODAY:
+            both = np.hstack([spc[TODAY], x])
+            learned(f"{TODAY} + {name}", both)
+            learned(f"{name} + all hints", np.hstack([x, everything]))
+            learned(f"{TODAY} + {name} + all hints", np.hstack([both, everything]))
     report(rows, f"OWN ANSWERS as teacher, {len(own)} genres")
 
 
