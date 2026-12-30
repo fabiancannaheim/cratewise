@@ -74,6 +74,8 @@ void main() {
     float thick = sqrt(max(0., 1. - d * d));
     body = thick * thick * (kids > .5 ? .06 * n : .16 + .5 * n); rim = kids > .5 ? smoothstep(2. * px, 0., abs(d - 1. + px)) * .16 : 0.; rim = max(rim, hot * smoothstep(2. * px, 0., abs(d - 1. + px))); halo *= .25;
   }
+  if (isle > .5) { if (kids < .5 && hot < .5) discard; body = 0.; rim *= .5; halo = 0.; } // a line around the islands that belong together
+  if (lightness > .5) { body *= .6; rim = min(1., rim * 1.5); }
   float a = body + rim * .75 + halo * mix(.10, .4, hot);
   vec3 c = mix(tone, vec3(1.), rim * .25 * (1. - lightness));
   if (lightness > .5) color = vec4(mix(tone, vec3(0.), rim * .25) * a * 1.15, a * 1.15);
@@ -112,14 +114,14 @@ void main() {
   vec3 p = mix(a, b, m); p += (right * sin(time * .35 + seed * 40.) + up * cos(time * .3 + seed * 60.)) * .05;
   gl_Position = cam * vec4(p, 1.);
   float e = kind.x; pale = mine * (1. - kind.y);
-  float real = (.17 + .2 * e) * scale / gl_Position.w * dpr;
+  float real = (.17 + .2 * e) * mix(1., 1.35, lightness) * mix(1., 1.5, mine * kind.y) * scale / gl_Position.w * dpr;
   // Smaller than a point can be: fainter instead, or 50,000 songs would burn out to white.
   float faint = clamp(real * real / (1.6 * dpr * dpr), .14, 1.);
   big = clamp(real, 1.1 * dpr, 13. * dpr) * mix(1., .7, pale);
   float glow = lightness > .5 ? 1.25 : 3.4;
-  if (isle > .5) big *= .62;
+  if (isle > .5) big *= .8;
   gl_PointSize = big * 2. * glow * rise;
-  tone = hue.rgb; bright = (.45 + .55 * e) * mix(1., .28, pale) * (.92 + .08 * sin(time * 1.4 + seed * 90.)) * clamp(rise * 3. - seed * 2., 0., 1.);
+  tone = hue.rgb; bright = (.45 + .55 * e) * mix(1., .16, pale) * (.92 + .08 * sin(time * 1.4 + seed * 90.)) * clamp(rise * 3. - seed * 2., 0., 1.);
   dim = lightness > .5 ? sqrt(faint) : faint;
   if (space > .5) bright *= clamp(1.7 - gl_Position.w / space, .25, 1.);
 }`
@@ -294,11 +296,9 @@ export class Painter {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    if (s.look !== 'islands') {
-      this.#use(this.#p.ball, s, w, h)
-      gl.bindVertexArray(this.#vao.ball)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.#n.ball)
-    }
+    this.#use(this.#p.ball, s, w, h)
+    gl.bindVertexArray(this.#vao.ball)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.#n.ball)
     if (this.#n.way && s.look !== 'islands') {
       this.#use(this.#p.way, s, w, h)
       gl.bindVertexArray(this.#vao.way)

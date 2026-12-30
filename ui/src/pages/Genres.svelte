@@ -310,7 +310,7 @@
                 <p class="muted">Everything is borrowed so far. Each song you answer for starts to shine. <a href={href('games')}>Play with your genres</a></p>
               {/if}
               {#if trying}
-                <p class="small muted">New, to try out. A song in two genres lies between them. {ears === 'world' ? '' : 'Pull a song into another genre to move it. '}{trying === 'space' ? 'Drag to turn, scroll to fly.' : 'Drag to move, scroll to zoom.'}</p>
+                <p class="small muted">A song in two genres lies between them. {ears === 'world' ? '' : 'Drag a song into another genre. '}{trying === 'space' ? 'Drag the space to turn it, scroll to fly.' : 'Drag the map to move it, scroll to zoom.'}</p>
               {/if}
               {#if universe?.sampled && !trying}
                 <p class="small muted">Showing {universe.stars.length.toLocaleString()} of {universe.total.toLocaleString()} songs as dots; bubble sizes count all.</p>

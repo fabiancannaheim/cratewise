@@ -181,3 +181,5 @@ is built and tested. Tick them off or just tell Claude what happened.
 67. **What a friend has that suits you.** Friends → a friend → "Only they": the songs that suit your library best come first, with the reason. Are the first 20 more interesting to you than 20 from the middle? Are the reasons right?
 68. **My ears and the world.** Genres → Map → "My ears": only the songs you answered for shine. "Compare": where do you and the labels part ways? Click the widest ribbon and listen: is it really your word? Then make a genre of your own, put five songs
     in it, open it and look at "In the world's words": is the suggestion right?
+69. **Three new genre maps.** Genres → Map → Glow, Space, Islands, next to Universe and Rings. Fly into House, click songs in the overlap of Deep House and Tech House: do they really sound like both? Drag a song into another genre, then "Undo".
+    Which one do you want to keep: one, several or none? Universe stays in any case. Does it run smoothly?

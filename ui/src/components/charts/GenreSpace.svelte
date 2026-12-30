@@ -100,7 +100,7 @@
   let hot = $state.raw<{ ball?: number; way?: Bridge; song?: number } | null>(null)
   function ballHues(balls: Ball[]) {
     const out = new Float32Array(balls.length * 4)
-    balls.forEach((x, i) => out.set([...hueOf(x.id), x.id === hot?.ball || x.id === focus ? 1 : 0], i * 4))
+    balls.forEach((x, i) => out.set([...hueOf(x.id), x.id === hot?.ball || (x.id === focus && taking < 0) ? 1 : 0], i * 4))
     return out
   }
   function ways(m: Map3): Float32Array {
@@ -230,22 +230,24 @@
     const top = focus === null ? 0 : (map.balls.get(focus)?.depth ?? 0) + 1
     const taken: [number, number, number, number][] = []
     const out: Label[] = []
-    const all = [...map.balls.values()].filter((b) => b.id >= 0 && b.depth >= top && b.depth <= top + 2).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0)
-    all.sort((x, y) => y.b.r / y.p[2] / (y.b.depth + 1) - x.b.r / x.p[2] / (x.b.depth + 1))
+    const weight = (o: { b: Ball; p: number[] }) => (o.b.id < 0 ? 0.4 : 1) * o.b.r / o.p[2] / (o.b.depth + 1)
+    const all = [...map.balls.values()].filter((b) => b.depth >= top && b.depth <= top + 2).map((b) => ({ b, p: onScreen(view!, b.at) })).filter(({ p }) => p[2] > 0)
+    all.sort((x, y) => weight(y) - weight(x))
     for (const { b, p } of all) {
       const r = (b.r * view.scale) / p[2]
       if (r < 24 || out.length > 26) continue
-      const big = b.depth === top ? 2 : b.kids.length ? 1 : 0
-      const w = b.name.length * [7.5, 9, 11][big] + 16
-      // A genre with others in it is named at its upper rim, one with songs only in the middle.
-      // In the sea there is no rim: there the name stands on the land of its own songs.
-      const own = look === 'islands' && b.depth > 0 ? map.balls.get(-b.id) : undefined
-      const q = own ? onScreen(view, own.at) : p
-      const [x, y] = [q[0], b.kids.length && !own ? p[1] - r * 0.97 : q[1]]
-      if (x < w / 2 || x > W - w / 2 || y < 14 || y > H - 14 || (w > r * 3 && b.depth > top + 1)) continue
-      if (taken.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + 26) / 2)) continue
+      const big = b.id < 0 ? 0 : b.depth === top ? 2 : b.kids.length ? 1 : 0
+      // The songs that lie in a genre and in none below it.
+      const title = b.id < 0 ? `Just ${b.name}` : b.name
+      const w = title.length * [7.5, 9, 11][big] + 16
+      // A genre with others in it is named on its rim, one with songs only in the middle. Taken? Then a bit further on.
+      const spots = b.kids.length ? [-90, -120, -60, 90, -150, -30].map((d) => [p[0] + Math.cos((d * Math.PI) / 180) * r * 0.97, p[1] + Math.sin((d * Math.PI) / 180) * r * 0.97]) : [0, -0.35, 0.35, -0.65, 0.65].map((k) => [p[0], p[1] + k * r])
+      if (w > r * 3 && b.depth > top + 1) continue
+      const spot = spots.find(([x, y]) => x >= w / 2 && x <= W - w / 2 && y >= 14 && y <= H - 14 && !taken.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 && Math.abs(q[1] - y) < (q[3] + 26) / 2))
+      if (!spot) continue
+      const [x, y] = spot
       taken.push([x, y, w, 26])
-      out.push({ id: b.id, name: b.name, songs: b.songs, x, y, big, dim: look === 'space' ? Math.min(1, Math.max(0.35, 1.5 - (p[2] / eye.far) * 0.6)) : 1 })
+      out.push({ id: b.id, name: title, songs: b.songs, x, y, big, dim: look === 'space' ? Math.min(1, Math.max(0.35, 1.5 - (p[2] / eye.far) * 0.6)) : 1 })
     }
     labels = out
     // A ring around the song that plays, and around the one under the hand.
@@ -311,7 +313,7 @@
         painter?.put(taking, [0, 1, 2].map((i) => map!.at[taking * 3 + i] + view!.right[i] * (x - p[0]) * k + view!.up[i] * (p[1] - y) * k))
         hot = under(x, y, true)
         const to = place(x, y)
-        tip = { x, y: y - 18, name: songs![taking].title, text: to ? `→ ${placeWords(to)}` : 'Let go over a genre' }
+        tip = { x, y: y - 18, name: songs![taking].title, text: to ? `Move to: ${placeWords(to)}` : 'Let go over a genre' }
         dirty = true
         return
       }

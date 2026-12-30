@@ -1914,3 +1914,14 @@ Context: QUESTIONS 28. The user agreed, "at least if that is what spotify requir
 - Kept: answers about which file is which song (they are the user's), own playlists, files. Not while an import runs.
 - **Daily copies** of the database still hold the playlists until five newer ones replace them.
 - Not handled: access taken away on Spotify's website. Cratewise only notices at the next refresh; the button does the rest.
+
+## D-130: Three new genre maps to try: Glow, Space, Islands (2026-12-30)
+Context: PLAN_GENRE_MAGIC section 7. A song can be Deep House and Tech House; a pure hierarchy can't show that. The user picks one of the three, or none. The bubble map (Universe) and the rings are unchanged, and Universe stays the default.
+- **Genres are the tree, songs are not.** Every song is one light, once. In two genres that touch, it lies between them by its share; otherwise it stays with its main genre and a thread joins the two (from two songs on). A song with three genres lies between the first two.
+- **Counting:** the size of a circle comes from shares that add up to one per song. The numbers beside the map count songs as before.
+- **Neighbours:** genres with many songs in common reach into each other. A genre with two parents lies in the one it shares more with. Typical songs (by sound) lie in the middle.
+- **Drag a song into another genre,** or onto a bridge: `PUT /api/genre-space`, one step, with Undo. The genres it leaves are a no from then on. Not in "The world". The keyboard does the same in the song's details.
+- One layout in two or three directions (`ui/src/lib/genrespace/layout.ts`), one painter with three looks (`gl.ts`, WebGL 2, nothing new installed). A computer that can't draw it smoothly gets the bubble map.
+- Measured on the development laptop with 50,000 songs (the test library repeated): 60 pictures a second in all three.
+- The design critic finds Glow the strongest: Space hides some songs behind others, Islands blur the borders between genres.
+- **Not yet:** splitting and merging on the map, a place between two genres that share no song so far.
