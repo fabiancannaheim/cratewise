@@ -12,12 +12,15 @@
   import Waveform from '../Waveform.svelte'
 
   let { game, round, picked, borderline, share, onpick, hear }: RoundProps = $props()
-  const H = 500
+  const FOOT = 140 // a genre's name, cover and title
   const COVER = $derived(game.kind === 'odd' ? 104 : 76)
   const RIM = 0.72 // nearer to the rim than this: only just
   const WIDE = 0.7 // a circle's radius by the distance of two: how wide the place between them is
   const LEAST = 0.1 // less than this of a second genre is none
   let width = $state(0)
+  const gap = $derived(Math.min(width / (round.homes.length + 2 * WIDE - 1), 275))
+  // Room for the song above the circles, and for what stands in them where they are small.
+  const H = $derived(game.kind === 'odd' ? 500 : COVER + 48 + gap * WIDE + Math.max(gap * WIDE, 0.2 * gap * WIDE + FOOT))
   const odd = $derived(game.kind === 'odd')
   const here = (s: Song) => player.track?.id === s.id
   const colours = $derived(genreState.tree ? familySlots(genreState.tree, genreState.byId) : new Map<number, number>())
@@ -31,9 +34,8 @@
   const rings = $derived.by((): Ring[] => {
     if (odd) return [{ id: game.genre_id ?? 0, name: game.name, x: width / 2, y: H / 2, r: H / 2 - 4, song: null }]
     const n = round.homes.length
-    const gap = Math.min(width / (n + 2 * WIDE - 1), 290)
     const r = gap * WIDE
-    return round.homes.map((h) => ({ ...h, x: width / 2 + (seats.indexOf(h.id) - (n - 1) / 2) * gap, y: H - r - 4, r }))
+    return round.homes.map((h) => ({ ...h, x: width / 2 + (seats.indexOf(h.id) - (n - 1) / 2) * gap, y: COVER + 44 + r, r }))
   })
   $effect(() => {
     if (odd || picked.length !== 2) return
@@ -48,6 +50,12 @@
     if (odd || picked.length !== 2) return null
     const [a, b] = rings.filter((g) => picked.includes(g.id)).sort((p, q) => p.x - q.x)
     return { a, b, left: a.id === picked[0] ? share : 1 - share }
+  })
+  const hues = $derived.by(() => {
+    if (!pair) return null
+    const [a, b] = [colour(pair.a.id), colour(pair.b.id)]
+    // Two genres of one family have one colour: a paler one for the right, or nothing would blend.
+    return { a, b: a === b ? `color-mix(in oklab, ${b}, var(--text) 55%)` : b }
   })
   function lens({ a, b }: { a: Ring; b: Ring }): string {
     const x = (a.x + b.x) / 2
@@ -158,7 +166,7 @@
     {/each}
     {#if pair}
       {#key `${pair.a.id} ${pair.b.id}`}
-        <g class="lens" style:--a={colour(pair.a.id)} style:--b={colour(pair.b.id)}>
+        <g class="lens" style:--a={hues?.a} style:--b={hues?.b}>
           <linearGradient id="between"><stop offset="0" class="a" /><stop offset="1" class="b" /></linearGradient>
           <path d={lens(pair)} fill="url(#between)" />
         </g>
@@ -182,7 +190,7 @@
     {@const at = placed(s, i)}
     <button
       class={['record', { held: drag?.id === s.id && drag.moved, out: odd && picked.includes(s.id), sounding: here(s) && player.playing, between: !!pair }]}
-      style:--a={pair && colour(pair.a.id)} style:--b={pair && colour(pair.b.id)} style:--left={pair && `${100 * pair.left}%`}
+      style:--a={hues?.a} style:--b={hues?.b} style:--left={pair && `${100 * pair.left}%`}
       style:transform="translate({at.x - COVER / 2}px, {at.y - COVER / 2}px)"
       aria-label={odd ? `${i + 1}, ${titleOf(s)}: ${picked.includes(s.id) ? 'doesn’t belong' : 'belongs'}. Listen` : `Listen to ${titleOf(s)}`}
       title="{s.artist ?? 'Unknown artist'} – {titleOf(s)}"
@@ -207,7 +215,7 @@
   {:else}<span class="muted">Drag the song to where it lives, also anywhere between two genres.</span>{/if}
 </p>
 {#if !odd}
-  <div class="lean" style:--a={pair && colour(pair.a.id)} style:--b={pair && colour(pair.b.id)}>
+  <div class="lean" style:--a={hues?.a} style:--b={hues?.b}>
     {#if pair}
       <span>{pair.a.name}</span>
       <input type="range" min={LEAST} max={1 - LEAST} step="0.01" value={1 - pair.left} aria-label="Between {pair.a.name} and {pair.b.name}" aria-valuetext={verdict} oninput={(e) => lean(1 - e.currentTarget.valueAsNumber)} />
@@ -411,7 +419,7 @@
     appearance: none;
     width: 20px;
     height: 20px;
-    margin-top: calc((var(--s-2) - 20px) / 2);
+    margin-top: calc(var(--s-4) * -1);
     border-radius: var(--r-full);
     background: var(--text);
   }
