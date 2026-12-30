@@ -3,7 +3,7 @@
   // map, and one page per genre (?g=id).
   import Loading from '../components/Loading.svelte'
   import { onMount, untrack } from 'svelte'
-  import { ChevronLeft, CircleDot, Orbit } from '@lucide/svelte'
+  import { ChevronLeft, CircleDot, Orbit, History } from '@lucide/svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import ChartCard from '../components/charts/ChartCard.svelte'
   import Sunburst from '../components/charts/Sunburst.svelte'
@@ -15,6 +15,7 @@
   import GenreOutline from '../components/GenreOutline.svelte'
   import GenreUnmapped from '../components/GenreUnmapped.svelte'
   import GenreHistory from '../components/GenreHistory.svelte'
+  import GenreTime from '../components/GenreTime.svelte'
   import GenreCompare from '../components/GenreCompare.svelte'
   import GenrePage from '../components/GenrePage.svelte'
   import { api, errorText } from '../lib/api'
@@ -51,6 +52,14 @@
     const p = new URLSearchParams(params)
     if (v === 'all') p.delete('ears')
     else p.set('ears', v)
+    replaceParams(p)
+  }
+  // How it became what it is (D-146).
+  const over = $derived(params.has('over'))
+  function setOver(on: boolean) {
+    const p = new URLSearchParams(params)
+    for (const k of ['c', 'ears', 'over']) p.delete(k)
+    if (on) p.set('over', '1')
     replaceParams(p)
   }
   const tree = $derived(genreState.tree)
@@ -271,7 +280,7 @@
         bare
       >
         <div class="viewbar">
-          {#if ears !== 'compare'}<nav class="crumbs" aria-label="Where you are">
+          {#if ears !== 'compare' && !over}<nav class="crumbs" aria-label="Where you are">
             {#if centre !== null}
               <button class="icon" onclick={() => zoom(upTo ?? null)} aria-label="Up one level" title="Up one level (Esc)"><ChevronLeft size={18} /></button>
             {/if}
@@ -279,16 +288,19 @@
             {#each crumbs as c (c.id)} › <button class="link" onclick={() => zoom(c.id)}>{c.name}</button>{/each}
             {#if centre === 0} › No genre{/if}
           </nav>{/if}
+          {#if !over}<button class="ghost" onclick={() => setOver(true)}><History size={16} /> Over time</button>
           <div class="seg ears" role="group" aria-label="Whose genres">
             {#each EARS as [id, label, title] (id)}<button {title} aria-pressed={ears === id} onclick={() => setEars(id)}>{label}</button>{/each}
-          </div>
-          {#if ears !== 'compare'}<div class="seg" role="group" aria-label="Map style">
-            <button class={{ on: view === 'universe' }} aria-pressed={view === 'universe'} onclick={() => setView('universe')}><Orbit size={14} /> Universe</button>
-            <button class={{ on: view === 'rings' }} aria-pressed={view === 'rings'} onclick={() => setView('rings')}><CircleDot size={14} /> Rings</button>
-            {#each [['glow', 'Glow'], ['space', 'Space'], ['islands', 'Islands']] as const as [id, label] (id)}<button aria-pressed={view === id} title="New, to try out" onclick={() => setView(id)}>{label}</button>{/each}
+          </div>{/if}
+          {#if ears !== 'compare'}<div class={{ seg: true, last: over }} role="group" aria-label="Map style">
+            {#if !over}<button class={{ on: view === 'universe' }} aria-pressed={view === 'universe'} onclick={() => setView('universe')}><Orbit size={14} /> Universe</button>
+            <button class={{ on: view === 'rings' }} aria-pressed={view === 'rings'} onclick={() => setView('rings')}><CircleDot size={14} /> Rings</button>{/if}
+            {#each [['glow', 'Glow'], ['space', 'Space'], ['islands', 'Islands']] as const as [id, label] (id)}<button aria-pressed={view === id || (over && !trying && id === 'glow')} title="New, to try out" onclick={() => setView(id)}>{label}</button>{/each}
           </div>{/if}
         </div>
-        {#if ears === 'compare'}
+        {#if over}
+          <GenreTime look={trying ?? 'glow'} colour={swatch} onsongs={playIds} onclose={() => setOver(false)} />
+        {:else if ears === 'compare'}
           <GenreCompare colour={swatch} />
         {:else if view !== 'rings'}
           <!-- Escape / Backspace anywhere in the map: one level up -->
@@ -412,7 +424,8 @@
     margin-bottom: var(--s-4);
     flex-wrap: wrap;
   }
-  .ears {
+  .viewbar > .ghost,
+  .last {
     margin-left: auto;
   }
   .crumbs {

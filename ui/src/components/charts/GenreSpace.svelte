@@ -10,7 +10,7 @@
   import { genreChange, type GenreTree } from '../../lib/genres.svelte'
   import { afloat, COVER, Covers, depth } from '../../lib/genrespace/covers'
   import { look as see, onScreen, Painter, type Eye, type Look, type Rgb, type View } from '../../lib/genrespace/gl'
-  import { lay, LOOSE, type Ball, type Bridge, type Map3, type Song } from '../../lib/genrespace/layout'
+  import { lay, LOOSE, type Ball, type Bridge, type Map3, type Song, type SongRow } from '../../lib/genrespace/layout'
   import { player } from '../../lib/player.svelte'
   import { forget, paint } from '../../lib/space/paint'
   import { Pace } from '../../lib/space/pace'
@@ -19,8 +19,10 @@
   import Loading from '../Loading.svelte'
   import ChartTip from './ChartTip.svelte'
 
-  let { tree, look, layer, mine = false, focus = null, colour, onfocus, onsongs, onflat }: {
+  let { tree, look, layer, given, mine = false, focus = null, colour, onfocus, onsongs, onflat }: {
     tree: GenreTree
+    /** Where the songs were at another time (D-146). Then nothing is loaded, and none can be moved. */
+    given?: SongRow[]
     look: Look
     layer: 'shown' | 'public'
     mine?: boolean
@@ -33,8 +35,9 @@
     onflat: () => void
   } = $props()
 
-  type Row = [number, number[], number[], boolean, number | null, number | null, number | null, string, string, boolean]
-  let songs = $state.raw<Song[] | null>(null)
+  let loaded = $state.raw<Song[] | null>(null)
+  const read = (rows: SongRow[]): Song[] => rows.map(([id, genres, shares, own, energy, sx, sy, artist, title, art]) => ({ id, genres, shares, own, energy, sx, sy, artist, title, art }))
+  const songs = $derived(given ? read(given) : loaded)
   let error = $state<string | null>(null)
   let W = $state(0)
   let H = $state(0)
@@ -51,10 +54,10 @@
   const covers = new Covers(() => (dirty = true))
 
   async function load() {
+    if (given) return
     error = null
     try {
-      const r = await api.get<{ songs: Row[] }>('/api/genre-space', { layer })
-      songs = r.songs.map(([id, genres, shares, own, energy, sx, sy, artist, title, art]) => ({ id, genres, shares, own, energy, sx, sy, artist, title, art }))
+      loaded = read((await api.get<{ songs: SongRow[] }>('/api/genre-space', { layer })).songs)
     } catch (e) {
       error = errorText(e)
     }
@@ -331,7 +334,7 @@
       if (!held.moved && Math.hypot(dx, dy) < 4) return
       held.moved = true
       tip = null
-      if (held.song >= 0 && layer === 'shown' && view) {
+      if (held.song >= 0 && layer === 'shown' && !given && view) {
         taking = held.song
         const p = onScreen(view, map!.at, taking * 3)
         const k = p[2] / view.scale

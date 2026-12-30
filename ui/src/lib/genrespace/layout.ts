@@ -5,6 +5,8 @@ import { packEnclose, packSiblings } from 'd3-hierarchy'
 import type { GenreNode, GenreTree } from '../genres.svelte'
 
 export type Song = { id: number; genres: number[]; shares: number[]; own: boolean; energy: number | null; sx: number | null; sy: number | null; artist: string; title: string; art: boolean }
+/** As it comes from the API: id, genres, shares, own word, energy, place by sound (x, y), artist, title, artwork. */
+export type SongRow = [number, number[], number[], boolean, number | null, number | null, number | null, string, string, boolean]
 export type V3 = [number, number, number]
 export type Ball = { id: number; name: string; at: V3; r: number; depth: number; songs: number; kids: number[]; parent: number }
 /** Two genres with songs between them. `near`: they touch, so the songs lie on the way. Otherwise only a thread. */
