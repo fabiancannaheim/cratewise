@@ -10,12 +10,13 @@
   import { toast } from '../../lib/toast.svelte'
   import { overlayOpen, typing } from '../../lib/ui.svelte'
 
-  let { data, position, now, byHand, busy, onchange, onfound, ondone }: {
+  let { data, position, now, kept, busy, onchange, onfound, ondone }: {
     data: Beats
     position: number
     /** Where the song is, in seconds, to the millisecond. */
     now: () => number
-    byHand: boolean
+    /** Set by the user or imported, so there is a way back. */
+    kept: boolean
     /** The found grid is on its way. */
     busy: boolean
     onchange: (next: Section[]) => void
@@ -128,11 +129,11 @@
 <section class="grid" aria-label="Beat grid">
   <header>
     <h2>Beat grid</h2>
-    <span class="badge" role="status">{busy ? 'Finding the beats…' : byHand ? 'Set by you' : data.grid === 'rekordbox' ? 'From Rekordbox' : list.length ? 'Found by Cratewise' : 'No beats found'}</span>
+    <span class="badge" role="status">{busy ? 'Finding the beats…' : data.grid === 'hand' ? 'Set by you' : data.grid === 'rekordbox' ? 'From Rekordbox' : list.length ? 'Found by Cratewise' : 'No beats found'}</span>
     {#if many}<span class="muted">Tempo {i + 1} of {list.length}</span>{/if}
     <button class={['end', { on: click }]} aria-pressed={click} onclick={() => (click = !click)}><Metronome size={16} /> Click <kbd>C</kbd></button>
     <button class="ghost" disabled={!past.length} onclick={undo}><Undo2 size={16} /> Undo <kbd>Z</kbd></button>
-    {#if byHand}<button class="ghost" disabled={busy} onclick={() => { past = [...past, list]; anchor = null; onfound() }}>Back to the automatic grid</button>{/if}
+    {#if kept}<button class="ghost" disabled={busy} onclick={() => { past = [...past, list]; anchor = null; onfound() }}>Back to the automatic grid</button>{/if}
     <button class="primary" onclick={ondone}><Check size={16} /> Done</button>
   </header>
 

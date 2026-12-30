@@ -1,6 +1,21 @@
 // Every page worth a look: for the accessibility tests and the screenshots.
 /** @typedef {import('@playwright/test').Page} Page */
 
+/** A made-up export from Rekordbox: songs of the demo library, one that isn't there, folders, cues, a
+ *  loop, two tempos.
+ *  @param {Page} page */
+export async function openRekordbox(page) {
+  const { items } = await (await page.request.get('/api/tracks?limit=4')).json()
+  const uri = (/** @type {string} */ p) => 'file://localhost/' + encodeURI(p.replaceAll('\\', '/').replace(/^\//, '')).replaceAll('&', '&amp;').replaceAll('#', '%23')
+  const track = (/** @type {number} */ id, /** @type {string} */ path, inner = '') => `<TRACK TrackID="${id}" Name="x" TotalTime="10" Location="${uri(path)}">${inner}</TRACK>`
+  const marks = '<TEMPO Inizio="0.1" Bpm="124.00" Metro="4/4" Battito="1"/><TEMPO Inizio="8.1" Bpm="100.00" Metro="4/4" Battito="1"/><POSITION_MARK Name="Drop" Type="0" Start="2.5" Num="0"/><POSITION_MARK Name="" Type="4" Start="4" End="6" Num="1"/>'
+  const list = (/** @type {string} */ name, /** @type {number[]} */ ...keys) => `<NODE Name="${name}" Type="1" KeyType="0" Entries="${keys.length}">${keys.map((k) => `<TRACK Key="${k}"/>`).join('')}</NODE>`
+  const songs = items.map((/** @type {{ path: string }} */ t, /** @type {number} */ i) => track(i, t.path, i < 3 ? marks : '')).join('') + track(99, '/gone/Lost forever.mp3')
+  const text = `<?xml version="1.0" encoding="UTF-8"?><DJ_PLAYLISTS Version="1.0.0"><COLLECTION Entries="5">${songs}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="3">${list('Peak', 0, 1, 2)}<NODE Type="0" Name="Sommer" Count="1">${list('Nacht am See', 3, 99)}</NODE>${list('Empty')}</NODE></PLAYLISTS></DJ_PLAYLISTS>`
+  await page.getByLabel('The file from Rekordbox').setInputFiles({ name: 'rekordbox.xml', mimeType: 'text/xml', buffer: Buffer.from(text) })
+  await page.getByText('songs in the file are in your library').waitFor({ timeout: 60_000 })
+}
+
 /** @type {Record<string, { hash: string, view?: string, ready?: (page: Page) => Promise<unknown> }>} */
 export const PAGES = {
   library: { hash: 'library' },
@@ -54,6 +69,8 @@ export const PAGES = {
   compact: { hash: 'playlists', ready: (page) => page.getByRole('button', { name: 'List', exact: true }).click() },
   playlist: { hash: 'playlists?id=1' },
   imports: { hash: 'playlists?import=1' },
+  rekordbox: { hash: 'playlists?import=rekordbox' },
+  rekordboxfile: { hash: 'playlists?import=rekordbox', ready: (page) => openRekordbox(page) },
   playlistsong: { hash: 'playlists?id=1', ready: (page) => openSong(page) },
   ownsong: { hash: 'playlists?id=2', ready: (page) => openSong(page) },
   ownlist: { hash: 'playlists?id=2' },

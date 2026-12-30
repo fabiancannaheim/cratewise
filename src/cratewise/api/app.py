@@ -26,6 +26,7 @@ from cratewise.api.routes import (
     picture,
     playlists,
     reference,
+    rekordbox,
     review,
     samples,
     sets,
@@ -209,6 +210,7 @@ def create_app(
     app.include_router(cues.router)
     app.include_router(cues.all_router)
     app.include_router(answers.router)
+    app.include_router(rekordbox.router)
     app.include_router(assistants.router)
     app.include_router(friends.router)
     app.include_router(sets.router)

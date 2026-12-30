@@ -4,7 +4,8 @@ A grid is a list of sections: where a beat is, how fast it goes on from there, a
 the bar it is. Most songs have one; a song that changes its tempo has several. The first section
 also counts backwards, to the start of the song.
 
-The order: set by hand, then Rekordbox's, then found by Cratewise. Only the user changes a grid
+The order: set by hand, then Rekordbox's (imported or beside the file), then found by Cratewise.
+Only the user changes a grid
 set by hand; the BPM of the song follows it.
 """
 
@@ -158,6 +159,13 @@ def of_track(conn: sqlite3.Connection, track_id: int) -> tuple[Section, ...] | N
     return read(row[0]) if row else None
 
 
+def source_of(conn: sqlite3.Connection, track_id: int) -> str | None:
+    """'user' or 'rekordbox' (an import); None without a kept grid."""
+    sql = "SELECT source FROM track_grids WHERE track_id = ?"
+    row = conn.execute(sql, (track_id,)).fetchone()
+    return str(row[0]) if row else None
+
+
 def of_all(conn: sqlite3.Connection) -> dict[int, tuple[Section, ...]]:
     """Only songs with a grid set by hand: a short list in any library."""
     return {
@@ -174,6 +182,7 @@ def save(
     *,
     check: bool = False,
     origin: int | None = None,
+    source: str = "user",
 ) -> tuple[Section, ...] | None:
     """Set the song's grid; None: back to the one that is found. With `check`, only if it still
     is what the caller saw (`was`)."""
@@ -199,9 +208,9 @@ def save(
         else:
             conn.execute(
                 "INSERT OR REPLACE INTO track_grids"
-                " (track_id, sections, found_bpm, updated_at, inherited_from)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (track_id, json.dumps(as_lists(new)), found, utc_now(), origin),
+                " (track_id, sections, found_bpm, updated_at, inherited_from, source)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (track_id, json.dumps(as_lists(new)), found, utc_now(), origin, source),
             )
         bpm = found if new is None else round(main_bpm(new, row["duration_s"]), 2)
         conn.execute("UPDATE tracks SET bpm = ? WHERE id = ?", (bpm, track_id))

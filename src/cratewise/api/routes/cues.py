@@ -124,6 +124,8 @@ def beats_get(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
     prepare = beats_of(track_id, conn, paths)
     with cues.someone_waits():
         d = prepare()
+    if source := grids.source_of(conn, track_id):  # `kept`: what a change has to know of
+        d = {**d, "kept": True, "grid": "rekordbox" if source == "rekordbox" else "hand"}
     if d["capped"]:  # only the first minutes were read, but cues can be anywhere
         row = conn.execute("SELECT duration_s FROM tracks WHERE id = ?", (track_id,)).fetchone()
         seconds = max(float(row["duration_s"] or 0) if row else 0.0, d["seconds"])

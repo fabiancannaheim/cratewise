@@ -32,6 +32,7 @@
   import Section from '../components/Section.svelte'
   import Select from '../components/Select.svelte'
   import PlaylistView from '../components/PlaylistView.svelte'
+  import RekordboxImport from '../components/RekordboxImport.svelte'
   import SpotifyConnect from '../components/SpotifyConnect.svelte'
 
   let all = $state<Playlist[] | null>(null)
@@ -73,9 +74,10 @@
 
   const openId = $derived(Number(route.params.get('id')) || null)
   const importing = $derived(route.params.has('import'))
-  function showImport(on: boolean) {
+  const rekordbox = $derived(route.params.get('import') === 'rekordbox')
+  function showImport(on: boolean, from = '1') {
     const p = new URLSearchParams(route.params)
-    if (on) p.set('import', '1')
+    if (on) p.set('import', from)
     else p.delete('import')
     replaceParams(p)
   }
@@ -365,6 +367,11 @@
       {/if}
   </section>
   <section>
+    <h2>From Rekordbox</h2>
+    <p class="muted">Playlists with their folders, and also cue points, loops and beat grids, from the file Rekordbox exports.</p>
+    <div class="toolbar"><button onclick={() => showImport(true, 'rekordbox')}><Import size={16} /> Import from Rekordbox…</button></div>
+  </section>
+  <section>
     <h2>From a CSV file</h2>
       <p class="muted">
         For playlists Spotify doesn't let personal apps read (Discover Weekly and other Spotify-made playlists), or
@@ -385,7 +392,9 @@
   <PlaylistView id={openId} onback={close} />
 {:else}
 <div class="page playlists">
-    {#if importing}
+    {#if rekordbox}
+      <RekordboxImport onback={(done) => showImport(!done)} onchange={loadImported} />
+    {:else if importing}
       <button class="ghost back" onclick={() => showImport(false)}><ArrowLeft size={14} /> All playlists</button>
       <PageHeader title="Import playlists" subtitle="Cratewise looks which of the songs you already have, and which are missing." />
       <div class="ways">

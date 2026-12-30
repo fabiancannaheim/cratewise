@@ -154,7 +154,7 @@
     if (!data || editing) return
     chosen = looping = null
     stale = []
-    const hand = data.grid === 'hand' ? data.sections : null
+    const hand = data.kept ? data.sections : null
     saved = { sections: hand, failed: 0, again: false }
     editing = { id: of, sections: hand, beats: data.beats }
     // Close enough to see where a kick starts.
@@ -169,7 +169,7 @@
   /** Shown at once, saved behind it. Null: back to the grid that is found. */
   function setGrid(next: Section[] | null): Promise<void> {
     const id = of
-    if (next && data) data = { ...data, sections: next, beats: beatsOf(next, data.seconds), bpm: mainBpm(next, data.seconds), grid: 'hand', sure: true }
+    if (next && data) data = { ...data, sections: next, beats: beatsOf(next, data.seconds), bpm: mainBpm(next, data.seconds), grid: 'hand', kept: true, sure: true }
     const base = saved
     const failed = base.failed
     return (last = last.then(async () => {
@@ -491,7 +491,7 @@
     {#if player.error}<p class="note" role="alert"><TriangleAlert size={16} /> {player.error}</p>{/if}
 
     {#if editing}
-      <GridEditor bind:this={editor} {data} {position} {now} byHand={data.grid === 'hand'} busy={finding} onchange={setGrid} onfound={foundGrid} ondone={closeGrid} />
+      <GridEditor bind:this={editor} {data} {position} {now} kept={data.kept} busy={finding} onchange={setGrid} onfound={foundGrid} ondone={closeGrid} />
     {:else}
     {#if stale.length}
       <p class="note stale" role="status">

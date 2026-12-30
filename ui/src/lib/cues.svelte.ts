@@ -42,6 +42,8 @@ export type Beats = {
   /** Where the tempo starts and changes: what `beats` are made of. */
   sections: Section[]
   grid: '' | 'own' | 'rekordbox' | 'hand'
+  /** Kept in the library: set by the user, or imported from Rekordbox. */
+  kept: boolean
   sure: boolean
   parts: Part[]
 }
@@ -57,7 +59,7 @@ export async function loadBeats(id: number): Promise<Beats> {
   const n = d.points
   const band = (i: number) => all.subarray(i * n, (i + 1) * n)
   const wave = { seconds: n / d.per_second, capped: d.capped, points: n, peak: band(0), low: band(1), mid: band(2), high: band(3) }
-  return { wave, per_second: d.per_second, seconds: d.seconds, bpm: d.bpm, beats: d.beats, sections: d.sections, grid: d.grid, sure: d.sure, parts: d.parts }
+  return { wave, per_second: d.per_second, seconds: d.seconds, bpm: d.bpm, beats: d.beats, sections: d.sections, grid: d.grid, kept: !!d.kept, sure: d.sure, parts: d.parts }
 }
 
 /** Index of the beat closest to `ms`, or -1 without a grid. */

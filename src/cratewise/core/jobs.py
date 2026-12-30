@@ -47,7 +47,7 @@ NET_KINDS = frozenset({"spotify_import", "identify", "sound_models", "discogs", 
 # Copying to a slow stick takes a while: own lane too. It only reads the library.
 USB_KINDS = frozenset({"usb_export"})
 # A friend's library: seconds, for somebody who is waiting. Changes no own song.
-FRIEND_KINDS = frozenset({"friend_file", "friend_compare"})
+FRIEND_KINDS = frozenset({"friend_file", "friend_compare", "rekordbox_read", "rekordbox_import"})
 
 
 # Go on by themselves after the app was closed: they repeat nothing, cost nothing and need
@@ -512,6 +512,42 @@ def _answers_file_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> d
         file.unlink(missing_ok=True)  # our own copy
 
 
+def _rekordbox_read_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    """What Rekordbox's export file would bring (D-148). Changes nothing."""
+    from cratewise.core import rekordbox_import as rb
+
+    def progress(done: int, total: int) -> None:
+        ctx.progress(done, total)
+        ctx.checkpoint()
+
+    ctx.phase("Reading the file from Rekordbox")
+    file = Path(params["file"])
+    try:
+        return {"token": file.stem, **rb.plan(ctx.conn, file, progress)}
+    except (rb.ImportFileError, OSError) as e:
+        file.unlink(missing_ok=True)  # our own copy
+        return {"why": str(e)}
+
+
+def _rekordbox_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
+    from cratewise.core import backup
+    from cratewise.core import rekordbox_import as rb
+
+    ctx.phase("Importing from Rekordbox")
+    file = Path(params["file"])
+    try:
+        backup.before(Path(ctx.conn.execute("PRAGMA database_list").fetchone()[2]), "rekordbox")
+        done = rb.run(
+            ctx.conn, file, playlists=params["playlists"], take_cues=params["cues"],
+            take_grids=params["grids"], replace=params["replace"], progress=ctx.progress,
+        )  # fmt: skip
+    except (rb.ImportFileError, OSError) as e:
+        ctx.error(str(e))
+        return {"why": str(e)}
+    file.unlink(missing_ok=True)
+    return done
+
+
 def _friend_compare_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
     from cratewise.core import compare
 
@@ -551,6 +587,8 @@ JOB_KINDS: dict[str, JobFn] = {
     "genre_hints": _genre_hints_job,
     "ai_facts": _ai_facts_job,
     "answers_file": _answers_file_job,
+    "rekordbox_read": _rekordbox_read_job,
+    "rekordbox_import": _rekordbox_import_job,
     "friend_file": _friend_file_job,
     "friend_compare": _friend_compare_job,
 }

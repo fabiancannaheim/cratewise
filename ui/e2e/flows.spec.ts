@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utime
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, openSplit, openVibe, playCheck, sortSplit, undoSplit } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openRekordbox, openSound, openSplit, openVibe, playCheck, sortSplit, undoSplit } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -549,6 +549,28 @@ test('playlists: play one from its cover, import a list, forget it', async ({ pa
   await page.getByRole('menuitem', { name: 'Forget this playlist' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Forget playlist' }).click()
   await expect(page.getByRole('button', { name: 'From a friend', exact: true })).toHaveCount(0)
+})
+
+test('rekordbox: see what its file brings, import it, undo it', async ({ page }) => {
+  await page.goto('/#/playlists')
+  await page.getByRole('button', { name: 'Import…' }).click()
+  await page.getByRole('button', { name: 'Import from Rekordbox…' }).click()
+  await page.getByLabel('The file from Rekordbox').setInputFiles({ name: 'other.xml', mimeType: 'text/xml', buffer: Buffer.from('<x/>') })
+  await expect(page.getByRole('alert')).toContainText('isn\'t a collection from Rekordbox')
+  await openRekordbox(page)
+  await expect(page.getByText('4 of 5 songs in the file are in your library')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /Sommer \/ Nacht am See 1 of 2 songs/ })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: /^Empty/ })).toBeDisabled()
+  await expect(page.getByText('1 song not in your library')).toBeVisible()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(page.getByText(/2 playlists, .*beat grids for 3 songs/)).toBeVisible()
+  await page.getByRole('button', { name: 'See your playlists' }).click()
+  await expect(page.getByRole('button', { name: 'Sommer / Nacht am See', exact: true })).toBeVisible()
+  await page.goto('/#/playlists?import=rekordbox')
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText('Taken back.')).toBeVisible()
+  await page.goto('/#/playlists')
+  await expect(page.getByRole('button', { name: 'Peak', exact: true })).toHaveCount(0)
 })
 
 test('copy an imported playlist into an own one', async ({ page }) => {

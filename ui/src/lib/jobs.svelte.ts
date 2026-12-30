@@ -97,5 +97,7 @@ export const JOB_LABELS: Record<string, string> = {
   ai_facts: 'Ask AI about missing facts',
   answers_file: 'Take in your answers',
   friend_file: "Read a friend's library",
+  rekordbox_read: 'Read a file from Rekordbox',
+  rekordbox_import: 'Import from Rekordbox',
   friend_compare: "Compare with a friend's library",
 }

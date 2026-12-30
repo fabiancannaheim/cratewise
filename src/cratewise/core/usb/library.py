@@ -149,7 +149,10 @@ def _track(
     cache_dir: Path | None,
     with_cues: bool = False,
 ) -> ExportTrack:
-    t = conn.execute("SELECT * FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    t = conn.execute(
+        "SELECT t.*, g.source AS grid_source FROM tracks t"
+        " LEFT JOIN track_grids g ON g.track_id = t.id WHERE t.id = ?", (track_id,),
+    ).fetchone()  # fmt: skip
     genre = conn.execute(
         "SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id"
         " WHERE tg.track_id = ? AND tg.shown = 1 ORDER BY tg.confidence DESC,"
@@ -260,8 +263,9 @@ def _make_analyser(
                 end = len(late) / rate
                 if audio.capped:
                     end = max(end, float(t["duration_s"] or 0.0) + offset)
+                source = "hand" if t["grid_source"] == "user" else "rekordbox"
                 tempo = grids.main_bpm(by_hand, float(t["duration_s"] or 0.0))
-                return Analysis(late, rate, grids.beats(by_hand, end, offset), tempo, "hand")
+                return Analysis(late, rate, grids.beats(by_hand, end, offset), tempo, source)
             if beats := library.beats(path.name, x, rate):
                 return Analysis(late, rate, beats, beats[0].bpm, "rekordbox")
             bpm = float(t["bpm"] or t["tag_bpm"] or 0.0)

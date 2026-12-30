@@ -259,7 +259,10 @@ def take_over(conn: sqlite3.Connection, group_ids: list[int]) -> int:
                     _insert(conn, g["keeper"], moved, copy["id"])
                 grid = grids.of_track(conn, copy["id"]) if "track_grids" in useful else None
                 if grid and not _has(conn, "track_grids", g["keeper"]):
-                    grids.save(conn, g["keeper"], grids.moved(grid, shift), origin=copy["id"])
+                    grids.save(
+                        conn, g["keeper"], grids.moved(grid, shift), origin=copy["id"],
+                        source=grids.source_of(conn, copy["id"]) or "user",
+                    )  # fmt: skip
             missing -= useful
             done += 1
     return done
