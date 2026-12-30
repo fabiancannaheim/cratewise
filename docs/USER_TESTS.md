@@ -194,9 +194,4 @@ is built and tested. Tick them off or just tell Claude what happened.
 78. **Two things in here?** Your ear → Shape → "Two things in here?" with Tech House or Deep House: did one of the four pairs differ in a way you know? After ten songs: did Cratewise hear the border too, and are its suggestions right?
 79. **Collect the vibe.** Your ear → Shape → "Collect the vibe": start from a song with a feeling you have no word for. How many of the 30 songs had it? Did the six get better from round to round? Would you rather make it a genre or a playlist?
 80. **Wander.** Your ear → Shape → "Wander": of the ten songs, how many were really in the wrong genre? Did "Find out" at the end lead to a sensible answer?
-
-## 81. Groove by your ear, and the maps (D-143, D-144)
-1. **Your ear → Teach → Groovy.** Below the two songs it says that the rhythm of some songs you compared was never measured. Click **Measure them** and wait (about 7 minutes for 60 songs).
-2. Look at the result: does "Groovy, to you, means" sound right? Listen to the songs under "Most" and "Least".
-3. If you like, answer 20 to 50 more pairs. If it convinces you, click **Use it for all my songs**. Songs whose rhythm wasn't measured get no value; **Song info** measures the others (a few hours, it can run overnight).
-4. **Genres → Space:** do the genres lie clearly side by side? Open one: is what's inside it easy to find on the right?
+81. **Groove by your ear, and the maps.** Your ear → Teach → Groovy: click "Measure them" (about 7 minutes for 60 songs), then: does "Groovy, to you, means" sound right, and do the songs under "Most" and "Least" fit? 20 to 50 more pairs make it steadier; "Use it for all my songs" if it convinces you (songs without measured rhythm get no value, see 73). Genres → Space: do the genres lie clearly side by side, and is what's inside a genre easy to find on the right?
