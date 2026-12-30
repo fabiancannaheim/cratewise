@@ -375,8 +375,8 @@
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
-  /* The one with the many genres stands beside the other two. */
-  .panels section:nth-child(2):not(:last-child) { grid-row: span 2; }
+  /* Of three, the one with the many genres stands beside the other two. */
+  .panels section:nth-child(2):nth-last-child(2) { grid-row: span 2; }
   .bags {
     display: flex;
     align-items: center;

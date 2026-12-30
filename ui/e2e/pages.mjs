@@ -102,6 +102,9 @@ export const PAGES = {
   gamedone: { hash: 'games', ready: async (page) => { await playGame(page); await page.getByRole('button', { name: /^Change \d+ songs?$/ }).click(); await page.getByRole('link', { name: 'See the map' }).waitFor(); await undoGame(page) } },
   gamecheck: { hash: 'games', ready: (page) => openGame(page, 'check') },
   gamechecked: { hash: 'games', ready: async (page) => { await openGame(page, 'check'); await playCheck(page) } },
+  gamepair: { hash: 'games', ready: (page) => openSplit(page) },
+  gamesort: { hash: 'games', ready: async (page) => { await openSplit(page); await page.keyboard.press('Enter'); await page.getByRole('heading', { name: 'Which one is it more like?' }).waitFor(); await undoSplit(page) } },
+  gamesplit: { hash: 'games', ready: async (page) => { await openSplit(page); await sortSplit(page); await undoSplit(page) } },
   views: { hash: 'views', ready: (page) => page.getByRole('heading', { name: /^Are these both/ }).waitFor() },
   yardstick: { hash: 'yardstick', ready: async (page) => { const start = page.getByRole('button', { name: 'Start listening' }); await start.or(page.getByLabel('Genre', { exact: true })).first().waitFor(); if (await start.isVisible()) await start.click(); await page.getByLabel('Genre', { exact: true }).waitFor() } },
   ear: { hash: 'ear?for=peak' },
@@ -455,6 +458,42 @@ export async function playCheck(page) {
   }
   await at.waitFor({ state: 'detached' })
   await page.getByRole('heading', { name: 'What you could do' }).waitFor()
+}
+
+/** "Two things in here?" about Techno. The demo library has too few songs of one genre, so 60 songs become Techno first.
+ * @param {Page} page */
+export async function openSplit(page) {
+  await page.evaluate(async () => {
+    const get = async (/** @type {string} */ url) => (await fetch(url)).json()
+    const techno = (await get('/api/genres')).nodes.find((/** @type {{ name: string }} */ n) => n.name === 'Techno').id
+    const some = (await get('/api/tracks?limit=60&sort=title')).items.map((/** @type {{ id: number }} */ t) => t.id)
+    await fetch('/api/tracks/genres', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Cratewise': '1' }, body: JSON.stringify({ track_ids: some, genre_id: techno, verdict: 'accepted' }) })
+    const game = await (await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cratewise': '1' }, body: JSON.stringify({ kind: 'split', genre_id: techno }) })).json()
+    location.hash = `#/games?id=${game.id}`
+  })
+  await page.getByRole('heading', { name: 'Do these two differ in the way you mean?' }).waitFor()
+}
+
+/** Every other song to the other side.
+ * @param {Page} page */
+export async function sortSplit(page) {
+  await page.keyboard.press('Enter')
+  for (let n = 1; n < 11; n++) {
+    await page.waitForFunction((was) => document.querySelector('[role=progressbar][aria-label=Rounds]')?.getAttribute('aria-valuenow') === was, String(n))
+    await page.keyboard.press(n % 2 ? 'ArrowLeft' : 'ArrowRight')
+  }
+  await page.getByLabel('What would you call this?').first().waitFor()
+}
+
+/** The 60 songs go back to where they were.
+ * @param {Page} page */
+export async function undoSplit(page) {
+  await page.evaluate(async () => {
+    const get = async (/** @type {string} */ url) => (await fetch(url)).json()
+    const techno = (await get('/api/genres')).nodes.find((/** @type {{ name: string }} */ n) => n.name === 'Techno').id
+    const some = (await get('/api/tracks?limit=60&sort=title')).items.map((/** @type {{ id: number }} */ t) => t.id)
+    await fetch('/api/tracks/genres', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Cratewise': '1' }, body: JSON.stringify({ track_ids: some, genre_id: techno, verdict: null }) })
+  })
 }
 
 /** Take the game back behind the page's back: the picture stays, and the next page finds the same library.

@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utime
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, playCheck } from './pages.mjs'
+import { openAlbum, openCues, openFilter, openFlight, openGame, openPart, openSound, openSplit, playCheck, sortSplit, undoSplit } from './pages.mjs'
 import { FIRST_MUSIC } from './servers.mjs'
 import { test } from './slow.js'
 
@@ -2220,6 +2220,26 @@ test('genre games: can you tell them apart, blind, and what follows', async ({ p
   await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+})
+
+test('genre games: two things in here, sorted by keys, named and taken back', async ({ page }) => {
+  await page.goto('/#/games')
+  await openSplit(page)
+  await page.getByRole('button', { name: /^Another pair/ }).click()
+  await expect(page.getByText('2 of 4')).toBeVisible()
+  await sortSplit(page)
+  const make = page.getByRole('button', { name: 'Make this genre' })
+  await expect(make).toBeDisabled()
+  await page.getByLabel('What would you call this?').first().fill('Night Bus')
+  await page.getByRole('button', { name: /^No word for it yet/ }).click()
+  await page.getByRole('button', { name: 'Make these two genres' }).click()
+  await expect(page.getByRole('heading', { name: 'Changed' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Night Bus' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible()
+  const names = (await (await page.request.get('/api/genres')).json()).nodes.map((n: { name: string }) => n.name)
+  expect(names).not.toContain('Night Bus')
+  await undoSplit(page)
 })
 
 test('genre games: drag a song to where it lives', async ({ page }) => {

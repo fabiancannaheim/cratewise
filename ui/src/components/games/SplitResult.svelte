@@ -29,7 +29,7 @@
 
   const WORDS = $derived<Record<SplitReport['verdict'], [string, string]>>({
     same: [`To you, ${game.name} is one thing`, 'No pair differed in the way you mean. Your answer is kept.'],
-    few: ['Too few answers to say', 'Six sorted songs are the least. What you sorted can still become a genre.'],
+    few: ['Too few answers to say', 'It takes two songs on each side, and six together. What you sorted can still become a genre.'],
     heard: ['There are two things in here, and Cratewise hears them too', `It would have sorted ${report?.right} of your ${report?.answers} songs the same way. So it can suggest where others belong.`],
     unheard: ['You hear a border that Cratewise doesn’t', `It would have sorted only ${report?.right} of your ${report?.answers} songs the same way. So it suggests nothing more; what you sorted counts.`],
   })
@@ -69,7 +69,7 @@
       {#each report.sides as s, n (n)}
         <section aria-label={like(n)} style:--c="var(--series-{n + 1})">
           <label>What would you call this? <input type="text" maxlength="100" placeholder="No name: stays just {game.name}" bind:value={names[n]} /></label>
-          {#if !named[n]}<button class="ghost" onclick={() => (names[n] = like(n))}>No word for it yet? Call it {like(n)}</button>{/if}
+          {#if !named[n]}<button class="ghost" onclick={() => (names[n] = like(n))}>No word for it yet? Take {like(n)}</button>{/if}
           <h2>You put here <span class="num muted">{s.songs.length}</span></h2>
           <ul>{#each s.songs as x (x.id)}<li>{@render song(x)}</li>{/each}</ul>
           {#if s.more.length}
