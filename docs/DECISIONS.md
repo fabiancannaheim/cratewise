@@ -1971,3 +1971,10 @@ Context: the user wants the attributes to capture what they expect from them.
 - `#/trust` shows for each: origin (measured, guessed by a model, tags, learned), coverage, songs from both ends, agreement with the user's comparisons, and whether another attribute puts the songs in nearly the same order (from 0.75 on).
 - **No grade without answers.** Agreement appears from 30 clear answers on, with the reminder that chance gets half. What was learned from the answers is not checked with the same answers.
 - Seen on the test library: "Aggressive" agrees in 109 of 158 pairs (69 %). "Dreamy" and "Emotional" are nearly the same (0.81), so are "Loudness" and "Punch" reversed. Nothing was removed for that.
+
+## D-137: No further online source for genres for now (2026-12-30)
+Context: the user asked for more sources like Discogs and AcoustID, "but only include it when it really helps".
+- **The gap is small.** In the test library 810 songs have no genre or only "Electronic". 747 of them already have a suggestion waiting (Discogs, the same artist, label or album, the sound). 63 have none, and that is the most a new source could add.
+- **Terms, read on 2026-12-30:** Deezer forbids a local copy of its data. Apple's search is meant to promote its store and says nothing clear about genres. Last.fm's terms could not be read. MusicBrainz allows its genres for non-commercial use with credit.
+- **Not measured:** how many of the 63 MusicBrainz knows. It refused the requests (503) that day.
+- So the answers under "Your ear" help more than another service. To look at again with the real library: if clearly more songs have no suggestion there, MusicBrainz genres come first, because Cratewise asks it already.
