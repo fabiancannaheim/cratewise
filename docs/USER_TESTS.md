@@ -190,3 +190,4 @@ is built and tested. Tick them off or just tell Claude what happened.
 74. **Your ear.** The new item in the menu: is it clear at once what Answer, Shape, Teach and Test are for? Is the suggestion on top one you'd follow?
 75. **Slow songs.** After "Analyze" once: Library, sort by BPM, fastest first. Is anything still shown at double tempo? Is anything now at half tempo that you play fast?
 76. **How good are the attributes?** Song info → "Look and listen": open "Dark", "Melodic" and "Syncopation" and hear both ends. Which attributes are clearly wrong for you?
+77. **Something's off.** Open a song whose genre feels wrong (Library, panel on the right) → "Something's off": were the genres offered sensible, and was it quick enough to do in passing? The same button is on every genre's page.

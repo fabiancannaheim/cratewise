@@ -292,6 +292,22 @@ def _choices(
     return out
 
 
+def _farther(s: _Sounds, song: int) -> Floats:
+    """`homes` of one song, and after them every other genre by its three songs most like it.
+    Around a hip-hop song there may be only hip-hop, and that is just what the user doubts."""
+    import numpy as np
+
+    homes: Floats = s.homes([song])[0].copy()
+    like = s.alike([song])[0]
+    like[[s.names.get(i) == s.names.get(song) for i in s.ids]] = -1  # itself and its copies
+    refused = s.no.get(song, set())
+    for n, g in enumerate(s.real):
+        there = like[s.votes[:, n] > 0]
+        if homes[n] <= 0 and len(there) and not any(s.tree.is_ancestor(x, g) for x in refused):
+            homes[n] = 1e-4 * (1.01 + np.sort(there)[-3:].mean())
+    return homes
+
+
 def _elsewhere(
     s: _Sounds, song: int, wrong: int | None, rng: random.Random
 ) -> list[dict[str, Any]]:
@@ -301,7 +317,7 @@ def _elsewhere(
             "Cratewise cannot ask about this song: it is not analyzed yet, or it is one of the"
             " songs of the test. Choose its genre by hand."
         )
-    choices = _choices(s, song, s.homes([song])[0], wrong)
+    choices = _choices(s, song, _farther(s, song), wrong)
     if len(choices) < 2:
         raise GameError("Too few genres sound close to this song. Choose its genre by hand.")
     rng.shuffle(choices)

@@ -318,7 +318,7 @@ def test_older_games_survive_the_new_tables(tmp_path: Path) -> None:
 
 def test_something_is_off_with_one_song(conn: sqlite3.Connection, lib: Songs) -> None:  # noqa: F811
     deep, techno = gid(conn, "Deep House"), gid(conn, "Techno")
-    song, other = lib["wrong"][:2]
+    song = lib["wrong"][0]
     with pytest.raises(games.GameError, match="Too few genres"):  # only Techno would be left
         games.begin(conn, "home", deep, random.Random(1), song=song)
     # Without a wrong genre both may be home.
@@ -331,7 +331,13 @@ def test_something_is_off_with_one_song(conn: sqlite3.Connection, lib: Songs) ->
         games.begin(conn, "odd", deep, random.Random(1), song=song)
     with pytest.raises(games.GameError, match="Choose its genre by hand"):
         games.begin(conn, "home", None, random.Random(1), song=999_999)
-    assert other not in [x["id"] for x in s["round"]["songs"]]
+    # Nothing but Deep House around it: the other genre is still offered, unless it was refused.
+    sounds = games._sounds(conn)
+    at = next(n for n, g in enumerate(sounds.real) if g == techno)
+    calm = lib["deep"][0]
+    assert sounds.homes([calm])[0][at] == 0 < games._farther(sounds, calm)[at]
+    genres.set_track_genre(conn, [calm], techno, "rejected")
+    assert games._farther(games._sounds(conn), calm)[at] == 0
 
 
 def test_the_wrong_genre_goes(
