@@ -6,17 +6,36 @@ from __future__ import annotations
 
 import random
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from typing import TYPE_CHECKING, Any
 
 from cratewise.core import ear, genre_space, genres
 
 if TYPE_CHECKING:
-    from cratewise.core.games import _Sounds
+    from cratewise.core.games import _Heard, _Sounds
 
 EACH = 5  # songs from each side
 CLEAR, SAME = 0.8, 0.6  # of the answers; chosen, not measured. Guessing gets about half right
 ENOUGH = 6  # with fewer answers there is nothing to say
+
+
+def opponents(
+    conn: sqlite3.Connection, s: _Heard, tree: genres.Tree, genre: int, others: Iterable[int]
+) -> Iterator[tuple[int, list[int], list[int]]]:
+    """The genres it can be compared with, and the songs that are only in the one or the other."""
+    from cratewise.core.games import _members, _once
+
+    here = set(_members(conn, genre, "odd"))
+    for other in others:
+        if tree.is_ancestor(genre, other) or tree.is_ancestor(other, genre):
+            continue
+        if genres.too_general(tree, [other]):
+            continue
+        there = set(_members(conn, other, "odd"))
+        mine = _once(s, sorted(here - there), set())
+        theirs = _once(s, sorted(there - here), {s.names[i] for i in mine})
+        if len(mine) >= EACH and len(theirs) >= EACH:
+            yield other, mine, theirs
 
 
 def rounds(
@@ -24,26 +43,15 @@ def rounds(
 ) -> list[dict[str, Any]]:
     import numpy as np
 
-    from cratewise.core.games import _members, _once
+    from cratewise.core.games import _members
 
-    def inside(g: int) -> set[int]:
-        return set(_members(conn, g, "odd"))
-
-    here = inside(genre)
-    own = [i for i in here if i in s.at]
+    own = [i for i in _members(conn, genre, "odd") if i in s.at]
     if len(own) < EACH:
         return []
     x = s.vectors - s.middle
     centre = x[[s.at[i] for i in own]].mean(0)
     best: tuple[float, int, list[int], list[int]] | None = None
-    for other in s.real:
-        if s.tree.is_ancestor(genre, other) or s.tree.is_ancestor(other, genre):
-            continue
-        there = inside(other)
-        mine = _once(s, sorted(here - there), set())
-        theirs = _once(s, sorted(there - here), {s.names[i] for i in mine})
-        if len(mine) < EACH or len(theirs) < EACH:
-            continue
+    for other, mine, theirs in opponents(conn, s, s.tree, genre, s.real):
         c = x[[s.at[i] for i in theirs]].mean(0)
         like = float(c @ centre / max(float(np.linalg.norm(c) * np.linalg.norm(centre)), 1e-9))
         if best is None or like > best[0]:
