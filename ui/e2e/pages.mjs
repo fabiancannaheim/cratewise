@@ -13,6 +13,7 @@ export const PAGES = {
   },
   alike: { hash: 'library?like=3&sort=like' },
   judge: { hash: 'judge', ready: (page) => page.getByRole('region', { name: 'What helps most right now' }).waitFor() },
+  trust: { hash: 'trust', ready: async (page) => { await page.getByRole('button', { name: /^Hear both ends of Dark/ }).click(); await page.getByText('Towards “light”').waitFor() } },
   info: { hash: 'info' },
   soundmodels: { hash: 'info', ready: (page) => page.getByRole('listitem').filter({ hasText: 'How it sounds' }).getByRole('button', { name: 'Details' }).click() },
   discogs: { hash: 'info', ready: (page) => page.getByRole('listitem').filter({ hasText: 'Discogs' }).first().getByRole('button', { name: 'Details' }).click() },

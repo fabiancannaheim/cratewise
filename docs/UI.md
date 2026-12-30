@@ -30,6 +30,10 @@ The first screen is the setup guide (D-133): folder, then five steps that can al
 
 Every source of facts about the songs as a row: what it gives, how far it is, one button, details on demand. Internet first, then listening. Below: what got filled. Keys and switches stay in Settings.
 
+## How good are the attributes? (`#/trust`, D-136)
+
+From Song info. One line per attribute: where it comes from, for how many songs it is known, how often it puts two songs in the order the user heard (from 30 answers on), and whether it is nearly the same as another. "Hear both ends" opens five songs from each end. Held-back attributes stand at the bottom with the reason.
+
 ## Pack your music (`#/bags`, D-132)
 
 Bags as cards with covers, songs and the genres inside; "Fewer bags / More bags"; drag a genre or use its menu; "New bag" offers names from the own songs first, then known genres, then a free name. Then the words with two meanings, by ear. Then "Make this my genre tree", with "Undo it all".

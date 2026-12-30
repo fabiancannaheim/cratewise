@@ -2431,6 +2431,22 @@ test('leaving Spotify: what goes is said first, and my own playlists can stay', 
   await expect(page.getByRole('button', { name: 'Connect Spotify' })).toBeVisible()
 })
 
+test('attributes: hear both ends, and check one by ear', async ({ page }) => {
+  await page.goto('/#/info')
+  await page.getByRole('link', { name: 'Look and listen' }).click()
+  await expect(page.getByRole('heading', { name: 'How good are the attributes?', level: 1 })).toBeVisible()
+  const button = page.getByRole('button', { name: 'Hear both ends of Dark', exact: true })
+  await button.click()
+  const row = page.locator('.list > li').filter({ has: button })
+  await expect(row.getByText('Towards “light”')).toBeVisible()
+  await row.getByRole('button', { name: /^Listen to/ }).first().click()
+  await expect(row.getByRole('button', { name: /^Pause/ })).toBeVisible()
+  await button.click()
+  await expect(row.getByText('Towards “light”')).toBeHidden()
+  await row.getByRole('link', { name: 'Check it by ear' }).click()
+  await expect(page.getByRole('heading', { name: 'Which one is darker?' })).toBeVisible()
+})
+
 // Last: its songs are taken out of the games from then on, and it draws them by chance.
 test('yardstick: choose by typing and clicking, borderline, can’t tell, undo, and go on later', async ({ page }) => {
   await page.goto('/#/yardstick')

@@ -49,7 +49,7 @@
   // Pages without a line of their own belong to one of these.
   const HOME: Record<string, string> = {
     anatomy: 'overview', setup: 'overview', album: 'library', cues: 'library', sound: 'library', friend: 'friends', share: 'friends', shopping: 'friends',
-    set: 'playlists', flight: 'playlists', bags: 'games', views: 'review',
+    set: 'playlists', flight: 'playlists', bags: 'games', views: 'review', trust: 'info',
   }
   const at = $derived(HOME[route.page] ?? route.page)
   const inside = (item: Item) => !!item.parts && (item.page === at || item.parts.some((p) => p.page === at))
