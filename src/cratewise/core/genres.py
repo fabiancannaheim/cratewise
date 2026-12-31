@@ -32,6 +32,7 @@ MODEL = "model"  # styles heard by the sound models
 ASSISTANT = "assistant"  # what an AI assistant proposes (core/assistant.py)
 LIBRARY = "library"  # what the user's similar tracks are (core/genre_hints.py)
 SEED_KEY = "genres_seeded"
+SLOW_KEY = "genres_slow_house_gone"
 SHOWN_NAMES = 2  # the library column shows at most this many names (Q-G6)
 
 # Confidence per source (later sources add theirs).
@@ -248,6 +249,37 @@ def ensure_seeded(conn: sqlite3.Connection) -> bool:
             rebuild_closure(conn)
         conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (SEED_KEY, now))
         recompute(conn)
+    return True
+
+
+def drop_slow_house(conn: sqlite3.Connection) -> bool:
+    """Once: "Slow House" of the first tree becomes Downtempo (D-160), as one step that can be taken
+    back. Not one the user made, renamed or gave a bag."""
+    if conn.execute("SELECT 1 FROM settings WHERE key = ?", (SLOW_KEY,)).fetchone():
+        return False
+    with transaction(conn):
+        conn.execute("INSERT INTO settings (key, value) VALUES (?, ?)", (SLOW_KEY, utc_now()))
+        found = {
+            r["name_norm"]: r
+            for r in conn.execute(
+                "SELECT * FROM genres WHERE name_norm IN (?, ?)",
+                (normalize("Slow House"), normalize("Downtempo")),
+            )
+        }
+        slow, into = found.get(normalize("Slow House")), found.get(normalize("Downtempo"))
+        if not slow or not into or slow["created_by"] != "seed" or slow["bag"]:
+            return False
+        with step(conn, "“Slow House” became part of Downtempo"):
+            # Downtempo doesn't become a kind of House by it, and "not Slow House" doesn't mean
+            # "not Downtempo".
+            conn.execute("DELETE FROM genre_parents WHERE child_id = ?", (slow["id"],))
+            conn.execute(
+                "DELETE FROM track_genres"
+                " WHERE genre_id = ? AND source = ? AND status = 'rejected'",
+                (slow["id"], USER),
+            )
+            rebuild_closure(conn)
+            merge(conn, slow["id"], into["id"])
     return True
 
 
@@ -618,8 +650,8 @@ class Mapper:
     """Resolves outside names for one recompute run (D-037):
     1. an explicit mapping for this source; 2. a genre name or alias;
     3. an explicit mapping from another source; otherwise unmapped.
-    (Name before other source, so a per-source scene word like the user's "Downtempo"
-    tag doesn't leak into Discogs' "Downtempo".)"""
+    (Name before other source, so what a word means in the user's files doesn't
+    leak into what it means on Discogs.)"""
 
     def __init__(self, conn: sqlite3.Connection, tree: Tree) -> None:
         self.tree = tree

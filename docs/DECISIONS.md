@@ -2126,3 +2126,22 @@ Context: a genre name mixes groove, mood and instruments. What connects songs ac
 - **The genre tree stays as it is.** Not chosen: a tree of grooves only; names known from shops and other DJs would go, and answers given so far would have to be moved.
 - **Filter:** chosen tags mean "any of these", like in the other lists, or with one tick "all of these". Mood, time and set role stay "any".
 - **Not on the USB stick:** the four columns a player has are taken by genre, mood, time of day and set role.
+
+## D-159: With fewer bags the biggest genres stay (2026-12-31)
+Context: below the mother genres the slider went to the worlds above them. With four bags that gave "Electronic", "Hip-Hop & R&B", "Funk, Soul & Disco" and "Pop": one bag with nearly everything and three small ones.
+- **One bag fewer takes away the smallest,** down to three. Its songs go to what is left of its world ("Other Electronic"), or to "In no bag". Replaces "left to the worlds" in D-152.
+- **A world can still be a bag:** "New bag" → "Electronic".
+- **Bags and tree are two things,** and the page says so now: House, Techno and Downtempo as bags stay below "Electronic" in the tree.
+
+## D-160: No "Slow House"; Downtempo is one genre (2026-12-31)
+Context: the first tree had "Slow House" for slow music to dance to, and files tagged "Downtempo" went there while Discogs' "Downtempo" went to Downtempo. That asked people about a word they don't use. A web search found no source for it as an established genre; Downtempo has an article on Wikipedia and since 2025 a category of its own on Beatport. Changes D-033 and D-037.
+- **Removed** from the first tree, from the words with two meanings and from the tempo hints. "Slow House", "Schneckno" and the like are other names for Downtempo.
+- **Trees that have it:** it becomes part of Downtempo once, as one step that can be taken back in "Changes". Downtempo stays below Electronic. "Not Slow House" doesn't become "not Downtempo".
+- **Left alone:** one the user made, renamed or gave a bag.
+- A genre in the first tree needs a use outside Cratewise. Everybody can add their own.
+
+## D-161: The questions after packing say what follows from an answer (2026-12-31)
+Context: "What do you mean by it?" didn't say what "In both" leads to, nor how to get rid of a genre. That took a merge afterwards, and merging one that lies in two bags put the whole other genre below the second bag.
+- **Two parts:** genres between two bags, and words with two meanings. Under each answer: where the songs are found, or the bag they go into.
+- **"I don't use this genre"** asks what its songs are then, and makes it part of that genre in the same step. Its name still means that genre in new files.
+- **Organic House** starts below House only. In the test library two thirds of the Downtempo bag were Organic House.

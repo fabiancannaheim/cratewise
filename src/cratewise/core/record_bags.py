@@ -23,6 +23,7 @@ PART = 0.015  # of all songs with a genre: a finer genre smaller than this is no
 PART_MOTHER = 0.005  # a mother genre may be smaller: it says more
 SAME = 0.85
 MOST_BAGS = 16
+LEAST_BAGS = 3
 EXAMPLES = 6
 
 
@@ -135,14 +136,15 @@ class _World:
 def _levels(
     tree: genres.Tree, below: Mapping[int, set[int]], total: int, mothers: set[int]
 ) -> tuple[list[list[int]], int]:
-    """Which genres could be the bags, from few to many, and with which to start. First the worlds
-    ("Electronic"), then the mother genres in them: that is the start. After that the biggest genre
-    in the fullest bag gets a bag of its own, again and again. What is left stays in the wider one
-    ("the rest of House")."""
+    """Which genres could be the bags, from few to many, and with which to start: the mother
+    genres. With fewer bags the biggest of them stay and the smallest go, into what is left of
+    their world ("Other Electronic"); the worlds themselves would say nothing (D-159). With more,
+    the biggest genre in the fullest bag gets a bag of its own, again and again. What is left stays
+    in the wider one ("the rest of House")."""
     least = max(FEW, PART * total)
     small = max(FEW, PART_MOTHER * total)
     bags = {g for g in tree.names if not tree.parents.get(g) and len(below.get(g, ())) >= small}
-    out = [sorted(bags)]
+    worlds = set(bags)
 
     def rest(g: int) -> set[int]:
         return below[g].difference(*(below[b] for b in bags if b != g and tree.is_ancestor(g, b)))
@@ -159,8 +161,20 @@ def _levels(
     for g in sorted(bags, key=lambda b: -len(tree.ancestors.get(b, ()))):  # the finer ones first
         if len(rest(g)) < small and any(b != g and tree.is_ancestor(g, b) for b in bags):
             bags.discard(g)
-    if sorted(bags) != out[0]:
-        out.append(sorted(bags))
+    out = [sorted(bags)]
+    kept = set(bags)
+    while len(bags) > LEAST_BAGS:
+        # Not what is left of a world: it takes in the others.
+        single = [g for g in bags if not any(b != g and tree.is_ancestor(g, b) for b in bags)]
+        gone = min(single, key=lambda g: (len(below[g]), -g))
+        bags.discard(gone)
+        for w in worlds - bags - {gone}:  # so that its songs still have a place
+            beside = any(tree.is_ancestor(w, b) for b in bags)
+            if beside and tree.is_ancestor(w, gone) and len(rest(w)) >= small:
+                bags.add(w)
+        if len(bags) < len(out[0]):
+            out.insert(0, sorted(bags))
+    bags = kept
     start = len(out) - 1
 
     while len(bags) < MOST_BAGS:
