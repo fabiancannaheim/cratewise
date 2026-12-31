@@ -265,6 +265,20 @@ def set_label(
     return len(ids)
 
 
+def said(conn: sqlite3.Connection, track_ids: Iterable[int], label_id: int) -> dict[str, list[int]]:
+    """Which of these tracks the user gave (accepted) or denied (rejected) this label. For undo."""
+    out: dict[str, list[int]] = {"accepted": [], "rejected": []}
+    for ids in _chunks(sorted(set(track_ids))):
+        assert ids is not None
+        for r in conn.execute(
+            "SELECT track_id, status FROM track_labels WHERE label_id = ? AND source = 'user'"
+            f" AND track_id IN ({','.join('?' * len(ids))})",
+            (label_id, *ids),
+        ):
+            out[r["status"]].append(r["track_id"])
+    return out
+
+
 def track_labels(conn: sqlite3.Connection, track_id: int) -> list[dict[str, Any]]:
     """The track's labels per list; `guess`: the app's, not the user's."""
     found: dict[int, list[dict[str, Any]]] = defaultdict(list)

@@ -165,6 +165,14 @@ def test_own_tags_any_of_them_or_all(conn: sqlite3.Connection) -> None:
     assert every(organic, ethnic, warm) == set()
 
 
+def test_what_was_said_before_can_be_put_back(conn: sqlite3.Connection) -> None:
+    a, b, c = add(conn), add(conn), add(conn)
+    tag = labels.add(conn, "own", "organic")
+    labels.set_label(conn, [a], tag, "accepted")
+    labels.set_label(conn, [b], tag, "rejected")
+    assert labels.said(conn, [a, b, c], tag) == {"accepted": [a], "rejected": [b]}
+
+
 def test_own_tags_come_to_a_library_that_has_the_other_lists(conn: sqlite3.Connection) -> None:
     labels.add(conn, "own", "organic")
     conn.execute("DELETE FROM label_sets WHERE key = 'own'")  # as before own tags

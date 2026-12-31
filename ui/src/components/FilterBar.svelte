@@ -230,7 +230,7 @@
   </Popover>
 
   {#if labelState.lists.some((s) => s.labels.some((l) => l.tracks)) || feelText}
-    <Popover label="Mood" empty="Any mood" value={feelText} onclear={() => update({ feel: null, feel_all: null })}>
+    <Popover label="Mood and tags" empty="Any mood or tag" value={feelText} onclear={() => update({ feel: null, feel_all: null })}>
       <div class="body">
         {#each labelState.lists.filter((s) => s.labels.length) as s (s.key)}
           <h2>{s.name}</h2>

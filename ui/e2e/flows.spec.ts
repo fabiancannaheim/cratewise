@@ -453,9 +453,9 @@ test('own tags: a new word on a song, a second one, and only songs with both', a
 
   await page.goto('/#/library')
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
-  await page.getByRole('button', { name: 'Any mood' }).click()
-  await page.getByRole('dialog', { name: 'Mood' }).getByRole('button', { name: 'organic', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Mood' }).getByRole('button', { name: 'ethnic', exact: true }).click()
+  await page.getByRole('button', { name: 'Any mood or tag' }).click()
+  await page.getByRole('dialog', { name: 'Mood and tags' }).getByRole('button', { name: 'organic', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Mood and tags' }).getByRole('button', { name: 'ethnic', exact: true }).click()
   const count = (every: boolean) => page.evaluate(async (all) => {
     const q = new URLSearchParams(location.hash.split('?')[1])
     if (!all) q.delete('feel_all')
@@ -466,6 +466,34 @@ test('own tags: a new word on a song, a second one, and only songs with both', a
   await expect(page).toHaveURL(/feel_all=true/)
   await expect.poll(() => count(true)).toBe(1)
   await page.screenshot({ path: test.info().outputPath('tags.png') })
+})
+
+test('own tags: on many songs at once, taken back, and off again', async ({ page }) => {
+  await openLibrary(page)
+  const tagged = async (name: string) => {
+    const lists = (await (await page.request.get('/api/labels')).json()) as { key: string; labels: { name: string; own: number }[] }[]
+    return lists.find((l) => l.key === 'own')!.labels.find((l) => l.name === name)?.own ?? 0
+  }
+  const rows = page.locator('[role="row"][aria-selected]')
+  await rows.nth(0).click()
+  await rows.nth(2).click({ modifiers: ['Shift'] })
+  await expect(page.getByRole('heading', { name: '3 songs selected' })).toBeVisible()
+  await page.keyboard.press('t')
+  const dialog = page.getByRole('dialog', { name: 'Your tags on 3 songs' })
+  await dialog.getByRole('textbox', { name: 'A new tag' }).fill('sunrise')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('“sunrise” added to 3 songs.')).toBeVisible()
+  await expect.poll(() => tagged('sunrise')).toBe(3)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(() => tagged('sunrise')).toBe(0)
+  await page.keyboard.press('t')
+  await dialog.getByRole('button', { name: /^sunrise/ }).click()
+  await expect.poll(() => tagged('sunrise')).toBe(3)
+  await page.keyboard.press('t')
+  await dialog.getByRole('radio', { name: 'Take a tag off' }).check()
+  await dialog.getByRole('button', { name: /^sunrise/ }).click()
+  await expect(page.getByText('“sunrise” taken off 3 songs.')).toBeVisible()
+  await expect.poll(() => tagged('sunrise')).toBe(0)
 })
 
 test('ask AI: off at first, then the price before anything is sent', async ({ page }) => {

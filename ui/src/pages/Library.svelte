@@ -24,12 +24,12 @@
   import AskAiDialog from '../components/AskAiDialog.svelte'
   import EditDialog from '../components/EditDialog.svelte'
   import GenreDialog from '../components/GenreDialog.svelte'
+  import TagDialog from '../components/TagDialog.svelte'
   import { EDITED } from '../lib/values'
   import { play, player } from '../lib/player.svelte'
   import {
     Archive, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, ChartNoAxesCombined, ClipboardCopy, Columns3, Disc3, Ellipsis, MapPin, ChartNetwork, Mountain, EyeOff, FolderOpen, ListChecks, ListPlus, Network, PanelRight,
-    PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2,
-  } from '@lucide/svelte'
+    PanelsTopLeft, Pencil, Play, RotateCw, Rows3, ScanSearch, Sparkles, Trash2, Tag} from '@lucide/svelte'
 
   type SavedView = { name: string; query: string }
 
@@ -42,6 +42,7 @@
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let editIds = $state<number[] | null>(null)
   let genreIds = $state<number[] | null>(null)
+  let tagIds = $state<number[] | null>(null)
   let listIds = $state<number[] | null>(null)
   let aiIds = $state<number[] | null>(null)
 
@@ -382,6 +383,7 @@
         { label: 'See it as a landscape', icon: Mountain, disabled: n !== 1, onclick: () => navigate('sound', { id: String(t.id) }) },
         { label: `Edit details…${many}`, icon: Pencil, hint: 'E', onclick: () => (editIds = [...selected]) },
         { label: `Set genre…${many}`, icon: Network, hint: 'G', onclick: () => (genreIds = [...selected]) },
+        { label: `Your tags…${many}`, icon: Tag, hint: 'T', onclick: () => (tagIds = [...selected]) },
         { label: `Copy path${n > 1 ? 's' : ''}${many}`, icon: ClipboardCopy, onclick: copyPaths },
         { label: `Analyze again${many}`, icon: RotateCw, onclick: reanalyze },
         { label: `Identify online${many}`, icon: ScanSearch, onclick: identifyOnline },
@@ -404,7 +406,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    if (overlayOpen() || editIds || genreIds || aiIds || listIds) return
+    if (overlayOpen() || editIds || genreIds || tagIds || aiIds || listIds) return
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
     const inside = !!(e.target as HTMLElement).closest('.side')
     if (e.key === 'Escape' && !typing && (selected.size > 1 || inside)) {
@@ -426,6 +428,10 @@
     if ((e.key === 'g' || e.key === 'G') && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       genreIds = [...selected]
+    }
+    if (e.key.toLowerCase() === 't' && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      tagIds = [...selected]
     }
     if (e.key.toLowerCase() === 'c' && selected.size && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
@@ -545,6 +551,7 @@
       <button class="primary big" onclick={() => (listIds = [...selected])}><ListPlus size={18} /> Add to a playlist… <kbd>P</kbd></button>
       <button class="big" onclick={() => (editIds = [...selected])}><Pencil size={18} /> Edit details… <kbd>E</kbd></button>
       <button class="big" onclick={() => (genreIds = [...selected])}><Network size={18} /> Set the genre… <kbd>G</kbd></button>
+      <button class="big" onclick={() => (tagIds = [...selected])}><Tag size={18} /> Your tags… <kbd>T</kbd></button>
       <button class="big" onclick={() => quarantineTracks([...selected], gone)}><Archive size={18} /> Move to quarantine…</button>
       <h3>Rarely needed</h3>
       <button class="ghost" onclick={reanalyze}><RotateCw size={16} /> Analyze again</button>
@@ -578,6 +585,7 @@
 {#if editIds}<EditDialog ids={editIds} onclose={() => (editIds = null)} />{/if}
 {#if listIds}<AddToPlaylist ids={listIds} onclose={() => (listIds = null)} />{/if}
 {#if aiIds}<AskAiDialog ids={aiIds} onclose={() => (aiIds = null)} />{/if}
+{#if tagIds}<TagDialog ids={tagIds} onclose={() => (tagIds = null)} />{/if}
 {#if genreIds}<GenreDialog ids={genreIds} onclose={() => (genreIds = null)} />{/if}
 
 <style>

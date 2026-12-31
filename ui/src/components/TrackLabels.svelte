@@ -3,7 +3,7 @@
   // said so, dashed = Cratewise's guess (click to confirm, × to say no).
   import { X } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
-  import { labelColor, labelState, loadLabels, setLabel, type LabelList, type TrackLabelList } from '../lib/labels.svelte'
+  import { labelColor, labelState, loadLabels, ownTag, setLabel, type TrackLabelList } from '../lib/labels.svelte'
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
 
@@ -30,12 +30,9 @@
   let word = $state('')
   async function tag(e: SubmitEvent) {
     e.preventDefault()
-    const name = word.trim().replace(/\s+/g, ' ')
-    if (!name) return
-    const known = () => labelState.lists.find((s) => s.key === 'own')?.labels.find((l) => l.name.toLowerCase() === name.toLowerCase())
+    if (!word.trim()) return
     try {
-      if (!known()) labelState.lists = await api.post<LabelList[]>('/api/labels', { list: 'own', name })
-      const l = known()
+      const l = await ownTag(word)
       if (l) await say(l.id, 'accepted')
       word = ''
     } catch (err) {

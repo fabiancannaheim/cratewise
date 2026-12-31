@@ -32,6 +32,7 @@
         [['Space'], 'Play the song'],
         [['E'], 'Edit details of the selected songs'],
         [['G'], 'Set a genre for the selected songs'],
+        [['T'], 'Your tags on the selected songs'],
         [['P'], 'Add the selected songs to a playlist'],
         [['C'], 'Set cues in the selected songs'],
         [['Ctrl', 'A'], 'Select every song in the list'],
