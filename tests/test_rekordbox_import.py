@@ -319,5 +319,7 @@ def test_api(paths: AppPaths, conn: sqlite3.Connection, tmp_path: Path) -> None:
      ((195, 175, 4), "yellow")],
 )  # fmt: skip
 def test_the_colours_rekordbox_7_gives_hot_cues(rgb: tuple[int, int, int], ours: str) -> None:
-    mark = ET.Element("POSITION_MARK", dict(zip(("Red", "Green", "Blue"), map(str, rgb))))
+    mark = ET.Element(
+        "POSITION_MARK", dict(zip(("Red", "Green", "Blue"), map(str, rgb), strict=True))
+    )
     assert rb._color(mark, 0) == ours
