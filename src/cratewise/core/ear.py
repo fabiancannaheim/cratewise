@@ -177,40 +177,37 @@ def _fits(conn: sqlite3.Connection, *ids: int) -> bool:
     )
 
 
-# A kind of song: its genre and its tempo in steps of 12 BPM, as in 96 to 108.
-_KIND = "genre_names, CAST(bpm / 12 AS INTEGER)"
-
-
-_PRIME = 2_147_483_647
+AT_ONCE = 3000  # a bigger library is drawn from in part, each time another one
 
 
 def _draw(conn: sqlite3.Connection, used: set[int], rng: random.Random) -> list[int] | None:
-    """Two songs; ones not asked about yet teach more. First a kind is drawn, then a song in it, and
-    a kind with four times the songs comes only twice as often. Drawn just by chance, a small one
-    would hardly ever be asked about: 16 slow house songs of 2,150 never were (D-154)."""
-    for new in (" AND id NOT IN (SELECT value FROM json_each(?))", " AND ? IS NOT NULL"):
-        about = (SHORT_S, LONG_S, json.dumps(sorted(used)))
-        kinds = conn.execute(
-            # One pass: with max(), SQLite takes `id` from the row that has it, here one by chance.
-            f"SELECT {_KIND}, count(*), id, max((id * ? + ?) % {_PRIME}) FROM tracks"
-            f" WHERE {_FIT}{new} GROUP BY 1, 2 ORDER BY 1, 2",
-            (rng.randrange(1, _PRIME), rng.randrange(_PRIME), *about),
-        ).fetchall()
-        if sum(k[2] for k in kinds) >= FEWEST_SONGS:
+    """Two songs; ones not asked about yet teach more. First a kind is drawn, its genre and its
+    tempo in steps of 12 BPM, then a song in it. A kind with four times the songs comes only twice
+    as often. Drawn just by chance, a small one would hardly ever be asked about: 16 slow house
+    songs of 2,150 never were (D-154)."""
+    ids = [int(r[0]) for r in conn.execute("SELECT id FROM tracks ORDER BY id")]
+    for some in (rng.sample(ids, AT_ONCE), ids) if len(ids) > AT_ONCE else (ids,):
+        kinds: dict[tuple[str | None, int], list[int]] = {}
+        again: dict[tuple[str | None, int], list[int]] = {}
+        for i, genre, bpm in conn.execute(
+            "SELECT id, genre_names, bpm FROM tracks WHERE id IN (SELECT value FROM json_each(?))"
+            f" AND {_FIT} ORDER BY id",
+            (json.dumps(some), SHORT_S, LONG_S),
+        ):
+            (again if i in used else kinds).setdefault((genre, int(bpm / 12)), []).append(int(i))
+        if sum(map(len, kinds.values())) >= FEWEST_SONGS:
             break
-    else:
-        return None
-    weights = [k[2] ** 0.5 for k in kinds]
-    one = rng.choices(kinds, weights)[0]
-    while (two := rng.choices(kinds, weights)[0]) is one:
-        if one[2] > 1:  # two of the same kind: another song of it
-            i = conn.execute(
-                f"SELECT id FROM tracks WHERE {_FIT}{new} AND genre_names IS ?"
-                " AND CAST(bpm / 12 AS INTEGER) IS ? AND id != ? ORDER BY id LIMIT 1 OFFSET ?",
-                (*about, one[0], one[1], one[3], rng.randrange(one[2] - 1)),
-            ).fetchone()[0]
-            return [int(one[3]), int(i)]
-    return [int(one[3]), int(two[3])]
+    else:  # nearly all have been asked about
+        for kind, songs in again.items():
+            kinds.setdefault(kind, []).extend(songs)
+        if sum(map(len, kinds.values())) < FEWEST_SONGS:
+            return None
+    groups = list(kinds.values())
+    weights = [len(g) ** 0.5 for g in groups]
+    one = rng.choice(rng.choices(groups, weights)[0])
+    while (two := rng.choice(rng.choices(groups, weights)[0])) == one:
+        pass
+    return [one, two]
 
 
 def _example(conn: sqlite3.Connection, key: str, rng: random.Random) -> int | None:

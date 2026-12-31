@@ -699,7 +699,8 @@ test('own playlist: songs that may sound wrong are marked, taken out and put bac
   expect(await names()).toEqual(before)
 
   await page.goto('/#/usb')
-  for (const box of await page.getByRole('checkbox', { name: /^(Friday night|Warm-up)/ }).all()) await box.uncheck()
+  const friday = page.getByRole('checkbox', { name: /^Friday night/ }) // a test before this one ticked it
+  await friday.uncheck()
   await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
   await expect(page.getByText('Only chosen (1)')).toBeVisible()
   const go = page.getByRole('button', { name: /^Export \d+ songs$/ })
