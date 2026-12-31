@@ -29,7 +29,7 @@ export function clubMarks(playlist: () => number | null) {
     of = id
     if (id === null) return
     api.post<{ found: ClubFound[] }>('/api/playlists/check', { playlists: [id] }).then(
-      (r) => mine === turn && (found = new Map(r.found.map((t) => [t.id, t]))),
+      (r) => mine === turn && (found = new Map(r.found.map((t) => [t.instead_of ?? t.id, t]))),
       () => {}, // the songs are still there to play; "Check for the club" says what went wrong
     )
   })

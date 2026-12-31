@@ -17,12 +17,30 @@ More folders (e.g. a second drive, a kDrive folder or a NAS share) can be added 
 **Settings → Music folders**. Run **Scan now** after adding files; only new and changed
 files are analyzed again.
 
+## Your genres
+
+**Genres → Pack your music** starts with the big genres of your library. Take away what you don't want, give a
+finer genre a place of its own. Then **Your ear** suggests a listening game: hear a few songs, choose, and see the
+map change. Every step can be undone (**Genres → Changes**). Your word always counts more than a guess.
+
+## Playlists and the USB stick
+
+- Every playlist has a search field. ⚠ beside a song means that it may sound wrong (cut off, dropouts, weak
+  sound …): **May sound wrong** shows only those, plays the spot and takes them out if you like.
+- **USB stick:** tick playlists, plug in the stick, **Export**. You can leave songs that may sound wrong off the
+  stick. The stick then holds exactly what is ticked.
+- From Rekordbox: there, File → "Export Collection in xml format", then here **Playlists → Import…**.
+
 ## Cleaning up
 
+**Settings → Protect my files** is on at the start, so nothing can move. Switch it off when you want to clean up, and
+make a copy of your music on another drive before.
+
+
 - **Duplicates** lists groups of the same track (exact copies, the same recording in
-  different files, or the same name). The ★ marks the copy Cratewise suggests keeping,
+  different files, or the same name). **Keep** marks the copy Cratewise suggests,
   with the reasons (lossless, real quality, complete tags …). Listen with ▶, pick
-  another copy with its number, then **Resolve**: the other copies go to quarantine.
+  another copy with its number, then **Keep copy …, quarantine the other**.
   **Not duplicates** hides a group for good. Keys: `J`/`K` next/previous, `1`–`9` choose,
   `Enter` resolve, `N` not duplicates, `Space` play.
   Prefer a folder (say your Beatport downloads) or format? **Settings → Which copy to

@@ -246,9 +246,13 @@ class CheckBody(BaseModel):
 def playlists_check(body: CheckBody, conn: Conn) -> dict[str, Any]:
     """Club check (M20) of the files these playlists would put on a stick."""
     try:
-        return club.check(conn, library.gather(conn, body.playlists, uncertain=False).ids)
+        sel = library.gather(conn, body.playlists, uncertain=False)
     except library.ExportError as e:
         raise HTTPException(404, str(e)) from e
+    out = club.check(conn, sel.ids)
+    for f in out["found"]:  # another copy goes on the stick: which song of the playlist is it?
+        f["instead_of"] = sel.instead_of.get(f["id"])
+    return out
 
 
 @router.patch("/playlists/{playlist_id}")

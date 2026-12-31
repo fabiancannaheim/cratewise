@@ -46,6 +46,7 @@ class Selection:
     tracks: list[ExportTrack] = field(default_factory=list)
     playlists: list[tuple[str, list[int]]] = field(default_factory=list)
     swapped: list[str] = field(default_factory=list)  # another copy, as the player can't play
+    instead_of: dict[int, int] = field(default_factory=dict)  # that copy -> the playlist's file
     left_out: list[str] = field(default_factory=list)  # the user wants no songs with faults
     missing: int = 0  # songs of the playlists that aren't in the library
 
@@ -131,6 +132,7 @@ def gather(
             if not _playable(path) and (other := _playable_copy(conn, tid)) is not None:
                 if other not in index and other not in faulty:
                     sel.swapped.append(_song(it))
+                sel.instead_of[other] = tid
                 tid = other
             if tid in faulty:
                 if (name := _song(it)) not in sel.left_out:

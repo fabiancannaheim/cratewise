@@ -5,7 +5,7 @@
   import { clock, listenAt } from '../lib/clubmarks.svelte'
 
   let { found, long = false }: { found: ClubFound | undefined; long?: boolean } = $props()
-  const why = $derived(found?.reasons.map((r) => r.text).join(' ') ?? '')
+  const why = $derived((found?.instead_of ? 'The copy for the stick: ' : '') + (found?.reasons.map((r) => r.text).join(' ') ?? ''))
   const at = $derived(found?.reasons.find((r) => r.at != null)?.at ?? null)
 </script>
 

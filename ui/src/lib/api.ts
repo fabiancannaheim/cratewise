@@ -303,6 +303,8 @@ export type ClubFound = {
   mix: string | null
   duration_s: number | null
   level: 'problem' | 'look'
+  /** The playlist's own file, when the player can't play that and this copy goes on the stick. */
+  instead_of: number | null
   reasons: { kind: string; text: string; at: number | null }[]
 }
 export type ClubCheck = { tracks: number; ready: number; unchecked: number[]; found: ClubFound[] }

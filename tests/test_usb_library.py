@@ -225,6 +225,17 @@ def test_export_through_the_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         assert p["changes"]["copy_tracks"] == 2 and p["changes"]["fits"]
         assert list(stick.iterdir()) == []  # looking changes nothing
 
+        # A fault in the copy for the stick belongs to the playlist's own file.
+        with open_database(paths.db_file) as own:
+            own.execute(
+                "INSERT INTO issues (track_id, kind, severity, details, created_at)"
+                " VALUES (?, 'low_bitrate', 'warning', '{}', ?)",
+                (copy, utc_now()),
+            )
+            own.commit()
+        r = client.post("/api/playlists/check", json={"playlists": [warm]}, headers=WRITE).json()
+        assert [(f["id"], f["instead_of"]) for f in r["found"]] == [(copy, lossless)]
+
         r = client.post(
             "/api/jobs",
             json={"kind": "usb_export", "params": {**body, "stick_id": found["id"]}},

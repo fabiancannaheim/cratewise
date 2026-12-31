@@ -670,6 +670,11 @@ test('club check of a playlist', async ({ page }) => {
   const check = page.getByRole('region', { name: 'Club check' })
   await expect(check).toContainText(/\d+ songs? ready for the club/)
   await expect(check).not.toContainText('not checked yet')
+  // The same songs are marked in the list, also where another copy goes on the stick.
+  const found = Number((await check.getByText(/^\d+ songs? to look at$/).innerText()).split(' ')[0])
+  await page.getByRole('tab', { name: `May sound wrong ${found}` }).click()
+  await expect(page.locator('ol.rows > li')).toHaveCount(found)
+  await expect(page.locator('ol.rows > li').first()).toContainText('The copy for the stick: ')
   // A playlist the stick can't hold already: those are ticked by the page itself.
   await page.goto('/#/usb')
   await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
