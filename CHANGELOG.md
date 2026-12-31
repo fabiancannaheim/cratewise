@@ -2,9 +2,9 @@
 
 What changed for people who use Cratewise. Versions follow [semver](https://semver.org).
 
-## 0.2.0 (31 December 2026)
+## 0.2.0-beta.1 (31 December 2026)
 
-The first published version.
+The first published version, a beta. Experimental: beat grids by hand and the import from Rekordbox.
 
 - **Pack your music:** Cratewise starts with the mother genres of your library (House, Techno, Hip-Hop …),
   and you go finer where you like. Take away what you don't want.

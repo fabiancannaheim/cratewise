@@ -4,7 +4,7 @@ Update at the end of every work session.
 
 ## Now (2026-12-31)
 
-**Release 0.2.0** (user: "until 16:30 I want cratewise to have a first release published on github"), branch `release/0.2.0`, contains #82. New in it: search in every playlist and marks for songs that may sound wrong (D-155), packing and the next game made fast for 60,000 songs, new README, `docs/GUIDE.md`, `docs/DEVELOPMENT.md` (D-156).
+**Release 0.2.0-beta.1** (user, 2026-12-31 13:00: a prerelease from `next`, `main` brought up to date, feature freeze at 15:00; what was left out is in `docs/NEXT_RELEASE.md`) (user: "until 16:30 I want cratewise to have a first release published on github"), branch `release/0.2.0`, contains #82. New in it: search in every playlist and marks for songs that may sound wrong (D-155), packing and the next game made fast for 60,000 songs, new README, `docs/GUIDE.md`, `docs/DEVELOPMENT.md` (D-156).
 
 **After the release, in this order:** all attributes measured against independent truth and today's best methods (user, 2026-12-31: "I want all music attributes to be proven as good as they can be"); songs whose grid is off (M42, `docs/PLAN_REKORDBOX.md`); the newer stick format (M41, `docs/PLAN_USB.md` 7b); the rest of the professional appearance (`docs/PLAN_READY.md`). Paused: MERT and MuQ (`~/cratewise-dev/data`, `bash all.sh bench-r mert 200` goes on where it stopped).
 For the attributes: MuQ was the best of seven models at predicting groove ratings of 148 songs (R² 0.54, arXiv 2603.27237); MERT-v2 leads MARBLE (weights CC BY-NC); DEAM (1,802 songs, audio 1.3 GB) for mood; S-KEY (code MIT) and GiantSteps for keys.

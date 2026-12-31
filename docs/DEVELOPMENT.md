@@ -50,7 +50,7 @@ uv run --group build scripts/build_app.py   # -> installer in dist\
 cd ui; node desktop-test/smoke.mjs ..\desktop\target\release\Cratewise.exe   # Windows: drives the real window
 ```
 
-`uv run scripts/set_version.py 0.2.0` sets the version everywhere. Pushing the tag `v0.2.0`
+`uv run scripts/set_version.py 0.2.0` sets the version everywhere (`0.2.0-beta.1` for a test version, whose release is marked as one). Pushing the tag `v0.2.0`
 builds and tests all installers and makes a **draft** release; it becomes public when someone
 presses Publish on GitHub. Signing: [SIGNING.md](SIGNING.md).
 

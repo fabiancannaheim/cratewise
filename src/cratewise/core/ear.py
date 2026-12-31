@@ -181,6 +181,9 @@ def _fits(conn: sqlite3.Connection, *ids: int) -> bool:
 _KIND = "genre_names, CAST(bpm / 12 AS INTEGER)"
 
 
+_PRIME = 2_147_483_647
+
+
 def _draw(conn: sqlite3.Connection, used: set[int], rng: random.Random) -> list[int] | None:
     """Two songs; ones not asked about yet teach more. First a kind is drawn, then a song in it, and
     a kind with four times the songs comes only twice as often. Drawn just by chance, a small one
@@ -188,24 +191,26 @@ def _draw(conn: sqlite3.Connection, used: set[int], rng: random.Random) -> list[
     for new in (" AND id NOT IN (SELECT value FROM json_each(?))", " AND ? IS NOT NULL"):
         about = (SHORT_S, LONG_S, json.dumps(sorted(used)))
         kinds = conn.execute(
-            f"SELECT {_KIND}, count(*) FROM tracks WHERE {_FIT}{new} GROUP BY 1, 2 ORDER BY 1, 2",
-            about,
+            # One pass: with max(), SQLite takes `id` from the row that has it, here one by chance.
+            f"SELECT {_KIND}, count(*), id, max((id * ? + ?) % {_PRIME}) FROM tracks"
+            f" WHERE {_FIT}{new} GROUP BY 1, 2 ORDER BY 1, 2",
+            (rng.randrange(1, _PRIME), rng.randrange(_PRIME), *about),
         ).fetchall()
         if sum(k[2] for k in kinds) >= FEWEST_SONGS:
             break
     else:
         return None
-    out: list[int] = []
-    while len(out) < 2:
-        genre, tempo, n = rng.choices(kinds, [k[2] ** 0.5 for k in kinds])[0]
-        i = conn.execute(
-            f"SELECT id FROM tracks WHERE {_FIT}{new} AND genre_names IS ?"
-            " AND CAST(bpm / 12 AS INTEGER) = ? ORDER BY id LIMIT 1 OFFSET ?",
-            (*about, genre, tempo, rng.randrange(n)),
-        ).fetchone()[0]
-        if i not in out:
-            out.append(int(i))
-    return out
+    weights = [k[2] ** 0.5 for k in kinds]
+    one = rng.choices(kinds, weights)[0]
+    while (two := rng.choices(kinds, weights)[0]) is one:
+        if one[2] > 1:  # two of the same kind: another song of it
+            i = conn.execute(
+                f"SELECT id FROM tracks WHERE {_FIT}{new} AND genre_names IS ?"
+                " AND CAST(bpm / 12 AS INTEGER) IS ? AND id != ? ORDER BY id LIMIT 1 OFFSET ?",
+                (*about, one[0], one[1], one[3], rng.randrange(one[2] - 1)),
+            ).fetchone()[0]
+            return [int(one[3]), int(i)]
+    return [int(one[3]), int(two[3])]
 
 
 def _example(conn: sqlite3.Connection, key: str, rng: random.Random) -> int | None:

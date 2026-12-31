@@ -1,15 +1,15 @@
 # Cratewise
 
-**Your whole music library, cleaned up and in an order that is yours. For DJs, on your own computer.**
+**Your library, the way you hear it. For DJs, on your own computer.**
 
-[**Download**](https://github.com/fabiancannaheim/cratewise/releases/latest) for Windows, macOS and Linux ·
+[**Download the beta**](https://github.com/fabiancannaheim/cratewise/releases/tag/v0.2.0-beta.1) for Windows, macOS and Linux ·
 [What's new](CHANGELOG.md) · [How to use it](docs/GUIDE.md)
 
 ![The start page: every song as a landscape of tempo and energy](docs/pictures/overview.webp)
 
 Ten years of downloads, the same song four times, half of it tagged "Electronic". Cratewise listens to
-every file, finds the best copy, helps you build genres that match how *you* hear music, and writes
-your playlists to a USB stick for the club.
+every file, finds the best copy and writes your playlists to a USB stick for the club. And it learns how
+music feels to *you*, and says when it isn't sure.
 
 ## What it does
 
@@ -53,7 +53,7 @@ music.
 ## Install
 
 Take the file for your computer from the
-[latest release](https://github.com/fabiancannaheim/cratewise/releases/latest), under "Assets":
+[release page](https://github.com/fabiancannaheim/cratewise/releases/tag/v0.2.0-beta.1), under "Assets":
 
 | Your computer | File |
 |---|---|
@@ -82,13 +82,15 @@ the app at any time, it goes on where it stopped.
 
 ## Good to know
 
-- This is version 0.2: the first one published, made with one DJ and tested most on Windows.
+- **This is a beta**, the first published version, made with one DJ and tested most on Windows.
+- **Still experimental:** beat grids set by hand (tried on one player) and the import from Rekordbox (compared with
+  one real export). Look at the result before you rely on it.
 - USB sticks have been tried on an **XDJ-1000MK2**. Other players are untested. Try every new stick before a gig.
 - Players that need the newer stick format (Device Library Plus / OneLibrary) aren't supported yet.
 - Tempo, key and mood come from algorithms and can be wrong. You can correct genres, beat grids and
   details, and the app shows how far each attribute agrees with your ear.
 
-Something wrong? [Open an issue](https://github.com/fabiancannaheim/cratewise/issues). Please don't attach music.
+Something wrong? [Tell me](https://github.com/fabiancannaheim/cratewise/issues/new/choose). Please don't attach music.
 
 ## For developers
 
