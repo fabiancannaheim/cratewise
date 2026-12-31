@@ -388,7 +388,7 @@ test('moods: filter by one, then say what a track is', async ({ page }) => {
   await page.goto('/#/library?track=3')
   const deck = page.getByRole('region', { name: 'Track' })
   await openPart(page, 'Mood and moment')
-  const closing = deck.getByRole('button', { name: 'Closing', exact: true })
+  const closing = deck.getByRole('button', { name: /^Closing/ }) // may be guessed already: which song is number 3 depends on the disk
   await closing.click()
   await expect(closing).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
@@ -2121,6 +2121,18 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
   await expect(result.getByRole('button', { name: 'Use it for all my songs' })).toBeVisible()
 })
 
+test('a dialog lies above the edge of the menu, also while the page still fades in', async ({ page }) => {
+  await page.goto('/#/overview')
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Share your landscape' })).toBeVisible()
+  const hit = await page.evaluate(() => {
+    document.querySelector<HTMLElement>('main > .fade')!.style.opacity = '0.99' // as in the middle of the fade
+    const edge = document.querySelector('[aria-label="Width of the menu"][role="separator"]')!.getBoundingClientRect()
+    return document.elementFromPoint(edge.x + edge.width / 2, 300)?.closest('[aria-label="Width of the menu"]') !== null
+  })
+  expect(hit).toBe(false)
+})
+
 test('share the landscape: a page that works without Cratewise and without the internet, and an image', async ({ page, browser }, info) => {
   test.slow() // two pages draw the landscape; without a graphics card that alone takes 15 s
   await page.goto('/#/overview')
@@ -2720,6 +2732,7 @@ test('leaving Spotify: what goes is said first, and my own playlists can stay', 
   await expect(page.getByText('One playlist is now your own.')).toBeVisible()
   expect(sent).toEqual([{ keep: true }])
   await expect(page.getByRole('button', { name: 'Connect Spotify' })).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' }) // a list may still be on its way
 })
 
 test('attributes: hear both ends, and check one by ear', async ({ page }) => {

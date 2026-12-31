@@ -50,7 +50,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from cratewise.core import assistant, compare, friends, samples, share, wishlist
 from cratewise.db import open_database
 
-VERSION = 7
+VERSION = 8
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped
@@ -463,7 +463,7 @@ def make_template(out: Path) -> None:
         "playlists.import_csv(c, 'Friday night', sys.stdin.buffer.read().decode('utf-8'));"
         "from cratewise.core import own_playlists;"
         "own_playlists.create(c, 'Warm-up', [r[0] for r in c.execute("
-        "'SELECT id FROM tracks WHERE bpm IS NOT NULL ORDER BY bpm, id LIMIT 9')]);"
+        "'SELECT id FROM tracks WHERE bpm IS NOT NULL ORDER BY bpm, path LIMIT 9')]);"
         "c.close()"
     )
     subprocess.run([sys.executable, "-c", code], input=playlist_csv().encode("utf-8"),

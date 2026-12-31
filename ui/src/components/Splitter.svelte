@@ -129,4 +129,8 @@
   .splitter:focus-visible {
     outline: none;
   }
+  /* A dialog lies above it, also while the page it belongs to still fades in. */
+  :global(body:has([aria-modal='true'])) .splitter {
+    pointer-events: none;
+  }
 </style>
