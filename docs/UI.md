@@ -185,6 +185,9 @@ check; the rest under "…"). Set flow draws the playlist like one long song: en
 with a mark where two neighbours clash, the tempo as a line. One row per song; what your file is gets
 said only where it differs, is uncertain or missing.
 
+Every playlist has a search field. ⚠ marks songs the club check found something in; "May sound wrong" shows only those,
+with the reason and "Listen at …", and the USB page can leave them off the stick (D-155).
+
 ## Own playlists and the USB page (M22, D-052)
 
 - **Playlists:** your own on top (**New playlist**), imported ones below with what's missing.

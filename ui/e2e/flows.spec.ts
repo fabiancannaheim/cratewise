@@ -713,10 +713,13 @@ test('own playlist: songs that may sound wrong are marked, taken out and put bac
 })
 
 test('every playlist can be searched, however short', async ({ page }) => {
-  for (const id of [1, 2]) {
+  for (const [id, name] of [[1, 'Friday night'], [2, 'Warm-up']] as const) {
     await page.goto(`/#/playlists?id=${id}`)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible() // not the one before it any more
     const rows = page.locator('ol li')
-    const title = await rows.nth(2).locator('a').first().innerText()
+    const link = rows.nth(2).locator('a').first()
+    await expect(link).toHaveText(/\S/)
+    const title = await link.innerText()
     const all = await rows.count()
     const find = page.getByRole('searchbox', { name: 'Find a song in this playlist' })
     await find.fill(title.toUpperCase().split(' ').toReversed().join(' ')) // any order, any case
