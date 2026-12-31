@@ -414,9 +414,10 @@ test('own tags: a new word on a song, a second one, and only songs with both', a
   await expect(organic).toHaveAttribute('aria-pressed', 'true')
 
   await page.goto('/#/library')
-  await page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: /mood/i }).click()
-  await page.getByRole('button', { name: 'organic', exact: true }).click()
-  await page.getByRole('button', { name: 'ethnic', exact: true }).click()
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  await page.getByRole('button', { name: 'Any mood' }).click()
+  await page.getByRole('dialog', { name: 'Mood' }).getByRole('button', { name: 'organic', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Mood' }).getByRole('button', { name: 'ethnic', exact: true }).click()
   const count = (every: boolean) => page.evaluate(async (all) => {
     const q = new URLSearchParams(location.hash.split('?')[1])
     if (!all) q.delete('feel_all')
@@ -426,6 +427,7 @@ test('own tags: a new word on a song, a second one, and only songs with both', a
   await page.getByRole('checkbox', { name: 'Only songs with all of these tags' }).check()
   await expect(page).toHaveURL(/feel_all=true/)
   await expect.poll(() => count(true)).toBe(1)
+  await page.screenshot({ path: test.info().outputPath('tags.png') })
 })
 
 test('ask AI: off at first, then the price before anything is sent', async ({ page }) => {
