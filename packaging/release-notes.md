@@ -1,3 +1,7 @@
+The first published version of Cratewise: your music library, cleaned up and in an order that is yours.
+Pictures and a tour are in the [README](https://github.com/fabiancannaheim/cratewise#readme), everything new is in the
+[changelog](https://github.com/fabiancannaheim/cratewise/blob/main/CHANGELOG.md).
+
 ## Download
 
 | Your computer | File |
@@ -16,3 +20,6 @@ Click **More info → Run anyway**.
 
 Cratewise never deletes music: files you remove go to a quarantine folder and can be put back
 from the History page.
+
+**Before you start:** keep a copy of your music on another drive. Cratewise doesn't back it up. USB sticks have been
+tried on an XDJ-1000MK2; try every new stick before a gig.

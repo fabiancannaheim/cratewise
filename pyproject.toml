@@ -1,6 +1,6 @@
 [project]
 name = "cratewise"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local music library manager for DJs"
 readme = "README.md"
 license = "MIT"

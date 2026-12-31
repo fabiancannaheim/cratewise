@@ -4,6 +4,11 @@ Update at the end of every work session.
 
 ## Now (2026-12-31)
 
+**Release 0.2.0** (user: "until 16:30 I want cratewise to have a first release published on github"), branch `release/0.2.0`, contains #82. New in it: search in every playlist and marks for songs that may sound wrong (D-155), packing and the next game made fast for 60,000 songs, new README, `docs/GUIDE.md`, `docs/DEVELOPMENT.md` (D-156).
+
+**After the release, in this order:** all attributes measured against independent truth and today's best methods (user, 2026-12-31: "I want all music attributes to be proven as good as they can be"); songs whose grid is off (M42, `docs/PLAN_REKORDBOX.md`); the newer stick format (M41, `docs/PLAN_USB.md` 7b); the rest of the professional appearance (`docs/PLAN_READY.md`). Paused: MERT and MuQ (`~/cratewise-dev/data`, `bash all.sh bench-r mert 200` goes on where it stopped).
+For the attributes: MuQ was the best of seven models at predicting groove ratings of 148 songs (R² 0.54, arXiv 2603.27237); MERT-v2 leads MARBLE (weights CC BY-NC); DEAM (1,802 songs, audio 1.3 GB) for mood; S-KEY (code MIT) and GiantSteps for keys.
+
 Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. #75 is merged too ("Something's off" D-138, Split lab "Two things in here?" D-139). #76 "Collect the vibe" (D-140) too. #77 "Wander" (D-141) too. Open: `feat/map-polish` (the button beside the maps, "Space" side by side D-143, "Teach" learns from a single attribute D-144); PR #78 (merged 2026-12-30). With it G6 is complete: the button is beside the maps too. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
 
 1. **Can the attributes be trusted?** The page for it is built (D-136, `#/trust`). Groove: "Teach" now learns it from the user's answers (D-144); more answers would make it steadier, and the installed app has to measure the compared songs first ("Measure them" on the page).

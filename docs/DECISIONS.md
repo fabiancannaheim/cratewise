@@ -2109,3 +2109,15 @@ Context: the user finds slow house the grooviest music they have, but it never c
 - **The lists say what is missing:** how many songs can't have a place yet, with the way to measure all.
 - The share of right answers is now one over these questions, not over the library by chance; it can't be compared with older numbers exactly. Examples aren't in the export of answers yet; the comparisons with them are.
 - Open: whether "Chopped tones" holds with slow songs. Only new answers can tell.
+
+## D-155: Songs that may sound wrong are marked in every playlist (2026-12-31)
+Context: the user saw the list of such songs only on the USB page and wants to remove them. They also missed the search in short playlists.
+- **Marked without a click,** from what the club check already knows; "May sound wrong" shows only those, with the reason and "Listen at".
+- **Your own playlist:** take out the ones with a problem (cut off, unreadable) or all of them, in one step with Undo.
+- **A playlist from Spotify or a CSV can't be changed,** the next import would bring them back. So the USB page can leave them off the stick (`leave_out`: none, problems, all). It starts with "all go along" after every start of the app, so no song is missing from a stick because of an old choice.
+- **Search in every playlist,** also on the USB page and in "Add to playlist": any word order, accents don't matter (`ui/src/lib/find.ts`).
+
+## D-156: Version 0.2.0 is the first release (2026-12-31)
+Context: the user asked for a first published version on 2026-12-31.
+- The README is for people who use Cratewise. How to use it is in `docs/GUIDE.md`, everything for developers in `docs/DEVELOPMENT.md`. Pictures come from the demo library (`npm run shots`), never from real songs.
+- From now on migrations up to 0051 are released and must not be edited.

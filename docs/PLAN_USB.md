@@ -173,6 +173,14 @@ Other ANLZ content:
 - Version: it belongs to "Play" (version 6, "backup/USB sync helper") but is pulled
   forward as M18.
 
+## 7b. The newer stick format (planned as M41; user, 2026-12-31)
+
+"Exporting not only to usb sticks for XDJs etc. but also to the other format that is needed for CDJ-3000 etc."
+
+- **Which players:** Rekordbox's page names CDJ-3000X, CDJ-1500X, OPUS-QUAD, OMNIS-DUO, XDJ-AZ and XDJ-AN as needing **OneLibrary** (once "Device Library Plus"). It doesn't name the CDJ-3000 without X; as far as we know that one reads today's format. To check before building. ([FAQ](https://rekordbox.com/en/support/faq/onelibrary-7))
+- **What it is:** one more file on the stick, `exportLibrary.db`, an SQLite database encrypted with SQLCipher ([description](https://pyrekordbox.readthedocs.io/en/latest/formats/devicelib_plus.html)). It lies beside `export.pdb`, so one stick can serve old and new players.
+- **To settle first:** whether using the format's built-in key is allowed; a SQLCipher package with wheels for all three systems; a stick written by Rekordbox with OneLibrary to compare with; somebody with such a player for the test.
+
 ## 8. Open questions
 
 - **Q-U1** ✔ (user, 2026-12-26) The user plays **WAV and MP3**; both play on the

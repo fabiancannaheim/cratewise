@@ -86,3 +86,12 @@ Rekordbox 7.3.0, 929 songs, imported into a scratch copy of the test library:
 - Undo left everything as before.
 - Found and fixed: two of Rekordbox 7's hot cue colours became the wrong one of ours (lime green: yellow; light blue: blue). They are now matched by hue.
 - Not checked: how the imported grids feel on the XDJ.
+
+## Finding songs whose beat grid is off (planned as M42; user, 2026-12-31)
+
+"It would also be great when cratewise detects tracks where the grid is off."
+
+- Compare the grid with the kicks at the start, middle and end: shifted, drifting (wrong tempo by a little), half or double tempo, changing tempo.
+- Only say so when the kicks are clear, otherwise "can't tell". Songs without a kick are never called wrong.
+- Shown like D-155: a mark in the playlist and the Library, a list of its own, one click to the grid editor with the correction already suggested. Before an export to the stick.
+- Checked with the user's 893 grids from Rekordbox (204 with several tempos), which count as right, and with the same grids moved on purpose.
