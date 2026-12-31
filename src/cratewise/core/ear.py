@@ -12,10 +12,8 @@ with what was learned from the *other* answers, without any pair that has one of
 from __future__ import annotations
 
 import json
-import math
 import random
 import sqlite3
-from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -179,34 +177,34 @@ def _fits(conn: sqlite3.Connection, *ids: int) -> bool:
     )
 
 
-def _kinds(conn: sqlite3.Connection) -> list[list[int]]:
-    """The songs by genre and tempo (steps of about 12 %). Drawn just by chance, a kind with few
-    songs would hardly ever be asked about: 16 slow house songs of 2,150 never were (D-154)."""
-    kinds: dict[tuple[str | None, int], list[int]] = defaultdict(list)
-    cur = conn.cursor()
-    cur.row_factory = None
-    for i, bpm, genre in cur.execute(
-        f"SELECT id, bpm, genre_names FROM tracks WHERE {_FIT} ORDER BY id", (SHORT_S, LONG_S)
-    ):
-        kinds[(genre, round(6 * math.log2(max(bpm, 20) / 60)))].append(i)
-    return list(kinds.values())
+# A kind of song: its genre and its tempo in steps of 12 BPM, as in 96 to 108.
+_KIND = "genre_names, CAST(bpm / 12 AS INTEGER)"
 
 
 def _draw(conn: sqlite3.Connection, used: set[int], rng: random.Random) -> list[int] | None:
-    """Two songs; ones not asked about yet teach more. A kind with four times the songs comes only
-    twice as often."""
-    kinds = _kinds(conn)
-    fresh = [left for k in kinds if (left := [i for i in k if i not in used])]
-    if sum(map(len, fresh)) < FEWEST_SONGS:
-        fresh = kinds
-    if sum(map(len, fresh)) < FEWEST_SONGS:
+    """Two songs; ones not asked about yet teach more. First a kind is drawn, then a song in it, and
+    a kind with four times the songs comes only twice as often. Drawn just by chance, a small one
+    would hardly ever be asked about: 16 slow house songs of 2,150 never were (D-154)."""
+    for new in (" AND id NOT IN (SELECT value FROM json_each(?))", " AND ? IS NOT NULL"):
+        about = (SHORT_S, LONG_S, json.dumps(sorted(used)))
+        kinds = conn.execute(
+            f"SELECT {_KIND}, count(*) FROM tracks WHERE {_FIT}{new} GROUP BY 1, 2 ORDER BY 1, 2",
+            about,
+        ).fetchall()
+        if sum(k[2] for k in kinds) >= FEWEST_SONGS:
+            break
+    else:
         return None
-    weights = [len(k) ** 0.5 for k in fresh]
     out: list[int] = []
     while len(out) < 2:
-        i = rng.choice(rng.choices(fresh, weights)[0])
+        genre, tempo, n = rng.choices(kinds, [k[2] ** 0.5 for k in kinds])[0]
+        i = conn.execute(
+            f"SELECT id FROM tracks WHERE {_FIT}{new} AND genre_names IS ?"
+            " AND CAST(bpm / 12 AS INTEGER) = ? ORDER BY id LIMIT 1 OFFSET ?",
+            (*about, genre, tempo, rng.randrange(n)),
+        ).fetchone()[0]
         if i not in out:
-            out.append(i)
+            out.append(int(i))
     return out
 
 

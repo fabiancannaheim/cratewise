@@ -2104,7 +2104,7 @@ Context: the user tried a backup and didn't find the way back to the newer state
 
 ## D-154: "Teach" asks about small kinds of songs too, and starts from own examples (2026-12-31)
 Context: the user finds slow house the grooviest music they have, but it never came up in 45 comparisons for "Groovy" and isn't in the list. Reasons: pairs were drawn by chance (16 of 2,151 songs are tagged slow house, about 126 are slow electronic ones), and the attribute the answers pointed to ("Chopped tones", D-144) was measured in only 3 of those 126, so the others had no place.
-- **Pairs over all kinds of songs:** first a kind (genre and tempo, steps of about 12 %), then a song in it; a kind with four times the songs comes twice as often. On the test copy slow electronic songs are 13 % of those asked instead of 7, slow house 1.9 % instead of 0.7.
+- **Pairs over all kinds of songs:** first a kind (genre and tempo, steps of 12 BPM), then a song in it; a kind with four times the songs comes twice as often. On the test copy slow electronic songs are 16 % of those asked instead of 7, slow house 1.7 % instead of 0.7 (examples come on top).
 - **Own examples:** up to 20 songs that are "it" for sure (table `ear_examples`, migration 0051). Every second question has one of them. They answer nothing by themselves. The result shows where they lie on the learned scale: the quickest test of whether it was understood.
 - **The lists say what is missing:** how many songs can't have a place yet, with the way to measure all.
 - The share of right answers is now one over these questions, not over the library by chance; it can't be compared with older numbers exactly. Examples aren't in the export of answers yet; the comparisons with them are.
