@@ -11,8 +11,8 @@
 
 {#if found}
   {#if long}
-    <span class={found.level === 'problem' ? 'tone-bad' : 'tone-warn'} title={why}>{why}</span>
     {#if at !== null}<button class="link" onclick={() => listenAt(found, at)}>Listen at {clock(at)}</button>{/if}
+    <span class={found.level === 'problem' ? 'tone-bad' : 'tone-warn'} title={why}>{why}</span>
   {:else}
     <span class={['mark', found.level === 'problem' ? 'tone-bad' : 'tone-warn']} title={why} role="img" aria-label="{found.level === 'problem' ? 'Problem' : 'To look at'}: {why}">
       {#if found.level === 'problem'}<OctagonAlert size={15} />{:else}<TriangleAlert size={15} />{/if}

@@ -415,11 +415,12 @@
             <div class="t">
               {#if t}<a href={href('playlists', { id, track: t.id })} aria-current={shown === t.id || undefined} title={t.path} onclick={(e) => { if (!e.ctrlKey && !e.shiftKey) { e.preventDefault(); showSong(t.id) } }}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if} <HasCues id={t?.id} /> {#if show !== 'club'}<ClubMark found={mark(it)} />{/if}
             </div>
-            <div class="a">{it.artist}{#if show === 'club'}{' '}· <ClubMark long found={mark(it)} />{/if}</div>
+            <div class="a">{it.artist}</div>
           </div>
 
           <div class="note">
-            {#if st === 'missing'}
+            {#if show === 'club'}<ClubMark long found={mark(it)} />
+            {:else if st === 'missing'}
               {#if it.match.others.length}
                 <div class="a">You own another version:</div>
                 {#each it.match.others.slice(0, 2) as o (o.id)}
