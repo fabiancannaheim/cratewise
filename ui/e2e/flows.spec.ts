@@ -336,6 +336,27 @@ test('bags: pack, move by hand and by menu, make it the tree, undo it all', asyn
   expect((await tree()).some((n) => n.name === 'Sunday morning')).toBe(false)
 })
 
+test('bags: where a genre between two bags goes, or that it is not used', async ({ page }) => {
+  await page.goto('/#/bags')
+  await page.getByRole('button', { name: 'These are my bags' }).click()
+  await expect(page.getByRole('heading', { name: 'Where do these go?' })).toBeVisible()
+  const ask = page.getByRole('radiogroup', { name: 'Where Melodic House & Techno goes' })
+  await expect(ask.getByRole('radio', { name: /^In both/ })).toBeChecked()
+  await ask.getByRole('radio', { name: /^Only in Techno/ }).click()
+  await expect(ask.getByRole('radio', { name: /^Only in Techno/ })).toBeChecked()
+  await ask.getByRole('radio', { name: /^I don’t use this genre/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'House', exact: true }).click()
+  await expect(ask.getByRole('radio', { name: /Its songs are just House/ })).toBeChecked()
+  await page.screenshot({ path: test.info().outputPath('words.png') })
+  await page.getByRole('button', { name: 'Make this my genre tree' }).click()
+  await expect(page.getByRole('heading', { name: 'Your music is packed' })).toBeVisible()
+  const names = async () => ((await (await page.request.get('/api/genres')).json()).nodes as { name: string }[]).map((n) => n.name)
+  expect(await names()).not.toContain('Melodic House & Techno')
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('list', { name: 'Your bags' })).toBeVisible()
+  expect(await names()).toContain('Melodic House & Techno')
+})
+
 test('explore: charts filter each other and the list', async ({ page }) => {
   await openLibrary(page)
   await page.getByRole('button', { name: 'Split', exact: true }).click()

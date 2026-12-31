@@ -48,7 +48,7 @@ TREE: tuple[Seed, ...] = (
             "Keta Pop",
         ),
     ),
-    Seed("Organic House", (H, "Downtempo"), ("Organic",)),
+    Seed("Organic House", (H,), ("Organic",)),
     Seed("Minimal / Microhouse", (H, T), ("Minimal", "Microhouse")),
     Seed("Soulful House", (H,)),
     Seed("Disco House", (H,), ("Funky House",)),

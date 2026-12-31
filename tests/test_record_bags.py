@@ -192,6 +192,24 @@ def test_fewer_bags_keep_the_biggest_genres(conn: sqlite3.Connection, music: Pat
         assert (gid(conn, "Electronic"), gid(conn, name)) in above
 
 
+def test_a_genre_the_user_does_not_use_becomes_part_of_its_bag(
+    conn: sqlite3.Connection,  # noqa: F811
+    music: Path,  # noqa: F811
+) -> None:
+    for tag in ("House", "Techno", "Melodic House & Techno"):
+        songs = [add(conn, music, tag) for _ in range(12)]
+    plan = plan_of(record_bags.draft(conn))
+    house, melodic = gid(conn, "House"), gid(conn, "Melodic House & Techno")
+    next(g for g in plan["genres"] if g["key"] == melodic)["parents"] = [house]
+    record_bags.apply(conn, {**plan, "same": [(melodic, house)]})
+    assert {g for t, g, on in shown(conn) if t in songs and on} == {house}
+    above = conn.execute("SELECT parent_id FROM genre_parents WHERE child_id = ?", (house,))
+    assert [r[0] for r in above] == [gid(conn, "Electronic")]  # not below Techno
+    new = add(conn, music, "Melodic House & Techno")  # the next download, too
+    genres.recompute(conn)
+    assert {g for t, g, on in shown(conn) if t == new and on} == {house}
+
+
 def test_mother_genres_nobody_named_come_along(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811
     """Three finer genres with too few songs each are still Rock, Metal and Jazz."""
     tags = ("Grunge", "Shoegaze", "Thrash Metal", "Black Metal", "Bebop", "Hard Bop")

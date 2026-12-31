@@ -79,11 +79,12 @@ def test_seed_tree(conn: sqlite3.Connection) -> None:
         "SELECT COUNT(*) FROM (SELECT child_id FROM genre_parents GROUP BY child_id"
         " HAVING COUNT(*) > 1)"
     ).fetchone()[0]
-    assert two_parents >= 8
+    assert two_parents == 7
     t = genres.load_tree(conn)
     slow = gid(conn, "Downtempo")  # no "Slow House" of its own (D-160)
     assert t.by_norm["schneckno"] == slow and t.by_norm["slow house"] == slow
     assert t.parents[slow] == {gid(conn, "Electronic")}
+    assert t.parents[gid(conn, "Organic House")] == {gid(conn, "House")}  # D-161
     assert genres.ensure_seeded(conn) is False  # once only
 
 
