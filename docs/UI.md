@@ -36,7 +36,7 @@ From Song info. One line per attribute: where it comes from, for how many songs 
 
 ## Pack your music (`#/bags`, D-132)
 
-Bags as cards with covers, songs and the genres inside; "Fewer bags / More bags"; drag a genre or use its menu; "New bag" offers names from the own songs first, then known genres, then a free name. Then the words with two meanings, by ear. Then "Make this my genre tree", with "Undo it all".
+Starts with the mother genres (D-152): cards with covers, songs, one line on the origin, and the finer genres inside as a small tree; × leaves one out, "Back to the mother genres"; "Fewer bags / More bags"; drag a genre or use its menu; "New bag" offers names from the own songs first, then known genres, then a free name. Then the words with two meanings, by ear. Then "Make this my genre tree", with "Undo it all".
 
 ## Library
 

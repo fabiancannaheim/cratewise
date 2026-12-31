@@ -2089,3 +2089,10 @@ Context: "Refine" in the A-to-Z way. Until now "Your ear" went down a fixed list
 - **Never suggested: "Two things in here?" and "Can you tell them apart?"** No number says whether a genre holds two things; only the user can. They stay on the page of the games.
 - Shown on top of "Your ear" and at the end of every game. From 30 open songs on it comes before the waiting questions, otherwise after them. Bags still come first.
 - The doubt is a guess by the sound: "sound like something else" is a reason to listen, not a mistake found. Whether the order feels right only the user can say (USER_TESTS 86).
+
+## D-152: Packing starts with the mother genres (2026-12-31)
+Context: the first draft split the fullest bag by song counts until there were about eight, so the user saw "Other House", "Deep House" and "Tech House" where they expected House, Techno, Hip-Hop, Rock. "Everything should start with the top-level genres", for all kinds of music, with an easy way to leave one out or lift a finer one up.
+- **34 mother genres** (`genre_facts.MOTHERS`), the shelves of a record shop, each with a line on where it comes from. Checked against the families in Wikipedia's lists and the years and countries in the Wikidata file. The worlds above them ("Electronic", "Rock & Indie") say too little to start with; Indie Dance, Eurodance and a few others belong to no single one and stay in their world.
+- **About 330 genres** are placed below them by hand, for rock, metal, punk, jazz, blues, country, folk, classical, latin, african and more as for electronic music. Wikidata places the rest. A mother genre comes along even if no song is called that ("Grunge" and "Shoegaze" bring "Rock").
+- **The start:** every mother genre with at least 5 songs and 0.5 % of all. What is left of a world is one grey bag at the end ("Other Electronic"). The slider goes from there: left to the worlds, right to finer bags.
+- **Leaving one out** is one click on the bag, with undo. "New bag" lists the mother genres first, also those that are bags already. The user's own tree still wins over what is known.

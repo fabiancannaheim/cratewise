@@ -287,7 +287,7 @@
             <div class="what">
               <h2 title={b.name}>{shownAs(b.key)}</h2>
               <span class="num">{plural(b.songs.size, 'song')}</span>
-              {#if b.rest}<span class="muted small">Nothing finer is known about them yet. The games sort them.</span>
+              {#if b.rest}<span class="muted small">No finer genre known yet, or too few songs for a bag. The games help.</span>
               {:else if b.what}<span class="muted small">{b.what}</span>
               {:else if b.above}<span class="muted small">A kind of {b.above}</span>{/if}
               {#if b.split.length && !b.rest}<span class="muted small">Without {b.split.length > 3 ? `the ${b.split.length} finer bags` : b.split.join(', ')}</span>{/if}
@@ -296,7 +296,10 @@
             <button class="icon ghost more" aria-label="Change the bag {b.name}" title="Change this bag" onclick={(e) => forBag(e, b)}><Ellipsis size={18} /></button>
           </div>
           {#if b.inside.length}
-            <div class="tree">{#each branches(plan, b) as x (x.g.key)}<div class="chips">{@render chip(x.g, b.key)}{#each x.finer as g (g.key)}{@render chip(g, b.key, true)}{/each}</div>{/each}</div>
+            <div class="tree">
+              {#each branches(plan, b).filter((x) => x.finer.length) as x (x.g.key)}<div class="chips">{@render chip(x.g, b.key)}{#each x.finer as g (g.key)}{@render chip(g, b.key, true)}{/each}</div>{/each}
+              <div class="chips">{#each branches(plan, b).filter((x) => !x.finer.length) as x (x.g.key)}{@render chip(x.g, b.key)}{/each}</div>
+            </div>
           {/if}
         </li>
       {/each}
@@ -472,6 +475,8 @@
     touch-action: none;
   }
   .tree { display: grid; gap: var(--s-4); }
+  .tree .chips:empty { display: none; }
+  input[data-autofocus] { width: 100%; }
   .chip.finer { background: none; border: 1px solid var(--border-strong); }
   .chip .also { color: var(--muted); font-size: var(--t-2); font-weight: 400; }
   .chip .num { color: var(--muted); font-size: var(--t-2); }

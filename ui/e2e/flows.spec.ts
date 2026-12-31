@@ -290,6 +290,14 @@ test('bags: pack, move by hand and by menu, make it the tree, undo it all', asyn
   await page.goto('/#/bags')
   const bags = page.getByRole('list', { name: 'Your bags' }).locator(':scope > li[aria-label]')
   await expect(bags.first()).toBeVisible()
+  // It starts with the mother genres (D-152). One that isn't wanted goes away, and comes back.
+  const house = page.getByRole('listitem', { name: 'House', exact: true })
+  await expect(house).toContainText('Chicago')
+  await expect(page.getByRole('listitem', { name: 'Deep House', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'No bag for House' }).click()
+  await expect(house).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to the mother genres' }).click()
+  await expect(house).toBeVisible()
   // More bags with the slider, and back with Z.
   const some = await bags.count()
   await page.getByRole('slider', { name: 'How many bags' }).press('Home')
