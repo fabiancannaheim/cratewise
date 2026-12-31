@@ -112,8 +112,8 @@ jobs:
         run: |
           sudo apt-get install -y ./dist/*.deb
           dbus-run-session -- xvfb-run -a uv run scripts/smoke_installed.py Cratewise
-          chmod +x dist/*.AppImage
-          APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a uv run scripts/smoke_installed.py ./dist/*.AppImage
+          chmod +x dist/Cratewise*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 dbus-run-session -- xvfb-run -a uv run scripts/smoke_installed.py ./dist/Cratewise*.AppImage
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -122,7 +122,7 @@ jobs:
             dist/*-setup.exe
             dist/*.dmg
             dist/*.deb
-            dist/*.AppImage
+            dist/Cratewise*.AppImage
             dist/*.sha256
             dist/*.sig
             dist/*.app.tar.gz
