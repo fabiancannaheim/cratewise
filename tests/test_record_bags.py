@@ -165,11 +165,31 @@ def test_it_starts_with_the_mother_genres(
     """No song is called just "House", and there are more Deep House songs than anything (D-152)."""
     d = record_bags.draft(conn)
     assert bags_of(d) == {"House", "Techno", "Hip-Hop", "Electronic"}
-    assert bags_of(d, 0) == {"Electronic", "Hip-Hop & R&B"}
     assert {"Deep House", "Tech House"} <= bags_of(d, -1)
     house = next(n for n in d["nodes"] if n["name"] == "House")
     assert house["mother"] and "Chicago" in house["what"]
     assert not next(n for n in d["nodes"] if n["name"] == "Deep House")["mother"]
+
+
+def test_fewer_bags_keep_the_biggest_genres(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811
+    """Not "Electronic" and "Hip-Hop & R&B", which say nothing (D-159)."""
+    many = {"House": 40, "Techno": 30, "Hip-Hop": 25, "Trip-Hop": 15, "Trance": 8, "Pop": 6}
+    for tag, n in many.items():
+        for _ in range(n):
+            add(conn, music, tag)
+    d = record_bags.draft(conn)
+    assert bags_of(d) == {"House", "Techno", "Hip-Hop", "Downtempo", "Trance", "Pop"}
+    fewer = [bags_of(d, i) for i in range(d["level"])]
+    assert fewer == [
+        {"House", "Techno", "Electronic"},  # the rest of it: "Other Electronic"
+        {"House", "Techno", "Hip-Hop", "Electronic"},
+        {"House", "Techno", "Hip-Hop", "Downtempo", "Trance"},
+    ]
+    # Whatever the bags are, the wider genre stays above them in the tree.
+    record_bags.apply(conn, plan_of(d))
+    above = {(p, c) for p, c in conn.execute("SELECT parent_id, child_id FROM genre_parents")}
+    for name in ("House", "Techno", "Downtempo"):
+        assert (gid(conn, "Electronic"), gid(conn, name)) in above
 
 
 def test_mother_genres_nobody_named_come_along(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811

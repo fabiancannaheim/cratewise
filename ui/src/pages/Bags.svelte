@@ -260,7 +260,7 @@
       <a class="button primary big" href={href('info')}>Look up my songs</a>
     </EmptyState>
   {:else if part === 'bags'}
-    <PageHeader title="Which bags would you pack?" subtitle="The mother genres of your {draft.total.toLocaleString()} songs, with the finer ones inside. Don’t want one? Take it away. Want a finer one at the top? Click it, or drag it to “New bag”.">
+    <PageHeader title="Which bags would you pack?" subtitle="The mother genres of your {draft.total.toLocaleString()} songs, with the finer ones inside. Don’t want one? Take it away. Want a finer one at the top? Click it, or drag it to “New bag”. Wider genres like Electronic stay above your bags in the tree.">
       <button class="big" disabled={!before.length} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
       <button class="primary big" disabled={busy || !view.bags.length} onclick={toWords}>These are my bags <ArrowRight size={18} /></button>
     </PageHeader>

@@ -2119,3 +2119,9 @@ Context: the first published version.
 - Working notes (progress, questions, test lists) aren't part of the repository; what comes next is in `docs/ROADMAP.md`.
 - The README is for people who use Cratewise. How to use it is in `docs/GUIDE.md`, everything for developers in `docs/DEVELOPMENT.md`. Pictures come from the demo library (`npm run shots`), never from real songs.
 - From now on migrations up to 0051 are released and must not be edited.
+
+## D-159: With fewer bags the biggest genres stay (2026-12-31)
+Context: below the mother genres the slider went to the worlds above them. With four bags that gave "Electronic", "Hip-Hop & R&B", "Funk, Soul & Disco" and "Pop": one bag with nearly everything and three small ones.
+- **One bag fewer takes away the smallest,** down to three. Its songs go to what is left of its world ("Other Electronic"), or to "In no bag". Replaces "left to the worlds" in D-152.
+- **A world can still be a bag:** "New bag" → "Electronic".
+- **Bags and tree are two things,** and the page says so now: House, Techno and Downtempo as bags stay below "Electronic" in the tree.
