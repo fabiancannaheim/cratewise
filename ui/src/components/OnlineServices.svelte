@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings → Online services (M12, PLAN_ENRICH.md 11): each service switched on
+  // Settings → Online services: each service switched on
   // separately (all off by default), the AcoustID keys (kept in the system's password
   // store, never shown again) and the log of what was sent where.
   // A pasted key is saved as soon as the field is left (or Enter, or Save), and when

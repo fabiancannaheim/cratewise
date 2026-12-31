@@ -388,7 +388,7 @@ def _proof(conn: sqlite3.Connection, paths: AppPaths, track_id: int) -> tuple[di
 
 @router.get("/tracks/{track_id}/proof")
 def track_proof(track_id: int, conn: Conn, paths: Paths) -> dict[str, Any]:
-    """Why the quality verdict is what it is (M19): the spectrum, how sure it is, and where
+    """Why the quality verdict is what it is: the spectrum, how sure it is, and where
     to listen. Computed on demand: a few seconds the first time."""
     return _proof(conn, paths, track_id)[0]
 

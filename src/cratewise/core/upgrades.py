@@ -1,4 +1,4 @@
-"""Better copies of songs that are there already (M21, docs/PLAN_UPGRADE.md section 5).
+"""Better copies of songs that are there already.
 
 An upgrade is a group of duplicates whose copy to keep is really better than the others. The
 duplicate finder says which files belong together; here the copy to keep is compared with each

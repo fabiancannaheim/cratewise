@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Build a DJ set (M36): settings on the left, the draft on the right. Every change of a setting
+  // Build a DJ set: settings on the left, the draft on the right. Every change of a setting
   // makes a new draft; what the user chose by hand stays.
   import { onDestroy } from 'svelte'
   import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowUp, ArrowUpToLine, Ban, Ellipsis, Headphones, ListMusic, ListPlus, Pin, RefreshCw, Replace, Shuffle, TriangleAlert, Undo2, Plane } from '@lucide/svelte'

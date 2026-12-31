@@ -1,4 +1,4 @@
-"""Take playlists, cues, loops and beat grids over from Rekordbox (M40, D-148, PLAN_REKORDBOX.md 4).
+"""Take playlists, cues, loops and beat grids over from Rekordbox (D-148).
 
 The source is the XML file Rekordbox writes itself (File > Export Collection in xml format).
 Cratewise gets a copy of that one file and opens nothing else of Rekordbox. First `plan` says what
@@ -10,6 +10,7 @@ number is checked.
 
 from __future__ import annotations
 
+import colorsys
 import json
 import math
 import re
@@ -82,8 +83,17 @@ def _color(mark: ET.Element, slot: int | None) -> str:
         return "red"
     if mark.get("Red") is None:
         return cues.COLORS[slot]
-    want = [_number(mark.get(c)) for c in ("Red", "Green", "Blue")]
-    return min(RGB, key=lambda n: sum((a - b) ** 2 for a, b in zip(RGB[n], want, strict=True)))
+    red, green, blue = (
+        min(255.0, max(0.0, _number(mark.get(c)))) for c in ("Red", "Green", "Blue")
+    )
+    # By hue: a pale green is still green, though its numbers are closer to our yellow.
+    want = colorsys.rgb_to_hsv(red, green, blue)[0]
+
+    def off(name: str) -> float:
+        d = abs(colorsys.rgb_to_hsv(*RGB[name])[0] - want)
+        return min(d, 1 - d)
+
+    return min(RGB, key=off)
 
 
 def _loop_beats(ms: float, bpm: float) -> float | None:

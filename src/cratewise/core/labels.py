@@ -1,4 +1,4 @@
-"""Mood, time of day and set role (M17, D-049, docs/PLAN_GENRES.md section 8).
+"""Mood, time of day and set role (D-049).
 
 Three flat lists the user can edit. The app guesses labels from what the sound models heard;
 the user's word always wins and is never recomputed.

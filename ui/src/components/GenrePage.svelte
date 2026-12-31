@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One genre (PLAN_GENRES.md 7.3), like a record sleeve: its covers, a play button, the
+  // One genre, like a record sleeve: its covers, a play button, the
   // genres inside it, its songs, and beside them how it sounds. Names and sources are folded.
   import Loading from './Loading.svelte'
   import { ChevronRight, Library, Pencil, Play, Shapes, X } from '@lucide/svelte'

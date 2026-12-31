@@ -1,4 +1,4 @@
-// Own playlists (M22): make one, put tracks in, tell the user.
+// Own playlists: make one, put tracks in, tell the user.
 import { api, errorText, type PlaylistDetail } from './api'
 import { ask } from './ask.svelte'
 import { count } from './format'

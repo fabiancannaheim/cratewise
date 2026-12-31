@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Tidy folders (M23, D-053): gather the music in one main folder. Two questions, then a
+  // Tidy folders (D-053): gather the music in one main folder. Two questions, then a
   // picture of before and after, then the user says yes and a job moves. History (and the
   // message here) undoes it.
   import { ArrowRight, CircleCheck, Folder, FolderTree, TriangleAlert, Undo2 } from '@lucide/svelte'

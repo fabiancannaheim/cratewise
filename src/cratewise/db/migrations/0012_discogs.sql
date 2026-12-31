@@ -1,4 +1,4 @@
--- 0012_discogs (M14, D-048): the release Discogs' free monthly data (CC0) has for a file.
+-- 0012_discogs (D-048): the release Discogs' free monthly data (CC0) has for a file.
 -- Label, catalogue number, year and album go into `track_values` (source 'discogs'); the
 -- styles stay here and are mapped to the user's genres (core/genres.py).
 CREATE TABLE discogs_matches (

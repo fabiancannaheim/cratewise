@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings → Sound models (M13): what they do, whose they are and under which licence;
+  // Settings → Sound models: what they do, whose they are and under which licence;
   // downloaded only after the user accepts it, then used by the next analysis.
   import { AudioLines, Check, Download, Trash2 } from '@lucide/svelte'
   import { onMount } from 'svelte'

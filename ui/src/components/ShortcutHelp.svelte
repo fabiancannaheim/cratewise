@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "?" shows every keyboard shortcut (U7).
+  // "?" shows every keyboard shortcut.
   import { X } from '@lucide/svelte'
   import { tick } from 'svelte'
   import { ui } from '../lib/ui.svelte'

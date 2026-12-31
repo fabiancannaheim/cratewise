@@ -1,4 +1,4 @@
-"""Own playlists (M22): edit them, survive a duplicate cleanup and its undo, export them."""
+"""Own playlists: edit them, survive a duplicate cleanup and its undo, export them."""
 
 from __future__ import annotations
 
@@ -212,7 +212,7 @@ def test_select_all_gives_every_filtered_track_in_list_order(
     assert client.get("/api/tracks/ids", params={"sort": "nonsense"}).status_code == 400
 
 
-# ---------------------------------------------------------------------- suggested order (M32)
+# ---------------------------------------------------------------------- suggested order
 
 
 def test_suggested_order(client: TestClient, conn: sqlite3.Connection, ids: list[int]) -> None:

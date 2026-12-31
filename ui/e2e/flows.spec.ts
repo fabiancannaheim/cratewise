@@ -290,6 +290,14 @@ test('bags: pack, move by hand and by menu, make it the tree, undo it all', asyn
   await page.goto('/#/bags')
   const bags = page.getByRole('list', { name: 'Your bags' }).locator(':scope > li[aria-label]')
   await expect(bags.first()).toBeVisible()
+  // It starts with the mother genres (D-152). One that isn't wanted goes away, and comes back.
+  const house = page.getByRole('listitem', { name: 'House', exact: true })
+  await expect(house).toContainText('Chicago')
+  await expect(page.getByRole('listitem', { name: 'Deep House', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'No bag for House' }).click()
+  await expect(house).toHaveCount(0)
+  await page.getByRole('button', { name: 'Back to the mother genres' }).click()
+  await expect(house).toBeVisible()
   // More bags with the slider, and back with Z.
   const some = await bags.count()
   await page.getByRole('slider', { name: 'How many bags' }).press('Home')
@@ -380,7 +388,7 @@ test('moods: filter by one, then say what a track is', async ({ page }) => {
   await page.goto('/#/library?track=3')
   const deck = page.getByRole('region', { name: 'Track' })
   await openPart(page, 'Mood and moment')
-  const closing = deck.getByRole('button', { name: 'Closing', exact: true })
+  const closing = deck.getByRole('button', { name: /^Closing/ }) // may be guessed already: which song is number 3 depends on the disk
   await closing.click()
   await expect(closing).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
@@ -569,6 +577,21 @@ test('backups: go back to a copy, also when the database is damaged', async ({ p
   await expect(page.getByText(/^Restored\./)).toBeVisible()
   expect(asked).toMatch(/^cratewise/)
 
+  // After going back, the way home stands on top.
+  await page.goto('/#/library')
+  await page.route('**/api/backups', async (r) => {
+    const got = await (await r.fetch()).json()
+    got.copies.unshift({ ...got.copies[0], name: 'cratewise-before-restore.sqlite3', why: 'restore' })
+    await r.fulfill({ json: got })
+  })
+  await page.goto('/#/settings?to=backups')
+  await page.getByRole('button', { name: 'Return to where I was…' }).click()
+  const again = page.waitForEvent('load') // the page loads itself anew after that
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
+  await expect.poll(() => asked).toBe('cratewise-before-restore.sqlite3')
+  await again
+  await page.unroute('**/api/backups')
+
   await page.goto('/#/library')
   await brokenDatabase(page)
   await answer()
@@ -647,10 +670,64 @@ test('club check of a playlist', async ({ page }) => {
   const check = page.getByRole('region', { name: 'Club check' })
   await expect(check).toContainText(/\d+ songs? ready for the club/)
   await expect(check).not.toContainText('not checked yet')
+  // The same songs are marked in the list, also where another copy goes on the stick.
+  const found = Number((await check.getByText(/^\d+ songs? to look at$/).innerText()).split(' ')[0])
+  await page.getByRole('tab', { name: `May sound wrong ${found}` }).click()
+  await expect(page.locator('ol.rows > li')).toHaveCount(found)
+  await expect(page.locator('ol.rows > li').first()).toContainText('The copy for the stick: ')
   // A playlist the stick can't hold already: those are ticked by the page itself.
   await page.goto('/#/usb')
   await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
   await expect(page.getByRole('region', { name: 'Club check' })).toBeVisible()
+})
+
+test('own playlist: songs that may sound wrong are marked, taken out and put back; the stick can go without them', async ({ page }) => {
+  const names = () => page.locator('ol li .title a').allInnerTexts()
+  await page.goto('/#/playlists?id=2')
+  await expect(page.locator('ol li')).toHaveCount(9)
+  const before = await names()
+  await expect(page.locator('ol li').getByRole('img', { name: /^To look at: / })).toHaveCount(1)
+  await page.getByRole('button', { name: /^May sound wrong/ }).click()
+  await expect(page.locator('ol li')).toHaveCount(1)
+  const [song] = await names()
+  await expect(page.getByRole('button', { name: /^Move / })).toBeDisabled()
+  await page.getByRole('button', { name: 'Take out this song' }).click()
+  await expect(page.locator('ol li')).toHaveCount(8) // nothing is left to filter: all are shown again
+  expect(await names()).toEqual(before.filter((n) => n !== song))
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('ol li')).toHaveCount(9)
+  expect(await names()).toEqual(before)
+
+  await page.goto('/#/usb')
+  const friday = page.getByRole('checkbox', { name: /^Friday night/ }) // a test before this one ticked it
+  await friday.uncheck()
+  await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
+  await expect(page.getByText('Only chosen (1)')).toBeVisible()
+  const go = page.getByRole('button', { name: /^Export \d+ songs$/ })
+  await expect(go).toHaveText(/ [89] songs/) // one has a format the player can't play, unless a test before this one changed that
+  const all = Number((await go.innerText()).match(/\d+/)![0])
+  await page.getByRole('combobox', { name: /^Songs the check found something in/ }).click()
+  await page.getByRole('option', { name: 'Leave it out' }).click()
+  await expect(go).toHaveText(new RegExp(` ${all - 1} songs`))
+  await expect(page.getByText('1 song left out: the club check found something')).toBeVisible()
+})
+
+test('every playlist can be searched, however short', async ({ page }) => {
+  for (const [id, name] of [[1, 'Friday night'], [2, 'Warm-up']] as const) {
+    await page.goto(`/#/playlists?id=${id}`)
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible() // not the one before it any more
+    const rows = page.locator('ol li')
+    const link = rows.nth(2).locator('a').first()
+    await expect(link).toHaveText(/\S/)
+    const title = await link.innerText()
+    const all = await rows.count()
+    const find = page.getByRole('searchbox', { name: 'Find a song in this playlist' })
+    await find.fill(title.toUpperCase().split(' ').toReversed().join(' ')) // any order, any case
+    await expect.poll(() => rows.count()).toBeLessThan(all)
+    await expect(rows.first()).toContainText(title)
+    await find.fill('')
+    await expect(rows).toHaveCount(all)
+  }
 })
 
 test('switch to a copy of the music folder and back: nothing is lost', async ({ page }, info) => {
@@ -2044,6 +2121,18 @@ test('your ear: answer by key, take one back, a result after enough, and use it'
   await expect(result.getByRole('button', { name: 'Use it for all my songs' })).toBeVisible()
 })
 
+test('a dialog lies above the edge of the menu, also while the page still fades in', async ({ page }) => {
+  await page.goto('/#/overview')
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Share your landscape' })).toBeVisible()
+  const hit = await page.evaluate(() => {
+    document.querySelector<HTMLElement>('main > .fade')!.style.opacity = '0.99' // as in the middle of the fade
+    const edge = document.querySelector('[aria-label="Width of the menu"][role="separator"]')!.getBoundingClientRect()
+    return document.elementFromPoint(edge.x + edge.width / 2, 300)?.closest('[aria-label="Width of the menu"]') !== null
+  })
+  expect(hit).toBe(false)
+})
+
 test('share the landscape: a page that works without Cratewise and without the internet, and an image', async ({ page, browser }, info) => {
   test.slow() // two pages draw the landscape; without a graphics card that alone takes 15 s
   await page.goto('/#/overview')
@@ -2643,6 +2732,7 @@ test('leaving Spotify: what goes is said first, and my own playlists can stay', 
   await expect(page.getByText('One playlist is now your own.')).toBeVisible()
   expect(sent).toEqual([{ keep: true }])
   await expect(page.getByRole('button', { name: 'Connect Spotify' })).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' }) // a list may still be on its way
 })
 
 test('attributes: hear both ends, and check one by ear', async ({ page }) => {
@@ -2801,4 +2891,20 @@ test('beat grid: two moments set the tempo, a second tempo, cues move along, und
   await editor.getByRole('button', { name: 'Back to the automatic grid' }).click()
   await expect(editor.getByText('Found by Cratewise')).toBeVisible({ timeout: 60_000 })
   expect((await read()).beats).toEqual(found.beats)
+})
+
+test('teach: name a song that is it for sure, hear it, take it away and back', async ({ page }) => {
+  await page.goto('/#/ear?for=groovy')
+  const mine = page.getByRole('region', { name: 'Your examples' })
+  await mine.getByRole('button', { name: 'Add a song…' }).click()
+  await page.getByRole('dialog').getByRole('list', { name: 'Songs' }).getByRole('button').last().click()
+  const away = mine.getByRole('button', { name: /is no example$/ })
+  await expect(away).toHaveCount(1)
+  await expect(mine).toContainText('Every second question')
+  await away.click()
+  await expect(away).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(away).toHaveCount(1)
+  await away.click()
+  await expect(away).toHaveCount(0)
 })

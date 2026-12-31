@@ -1,9 +1,9 @@
 """The user's base vision of their music (D-132): which few bags would they pack it into?
 
 A first draft is made from three things: the tree as it is, what is commonly known about genres
-(core/genre_facts.py), and every name in the files and on Discogs. Nothing changes until the user
-applies it, and then it is one step that can be taken back. The user's own tree always wins over
-what is known."""
+(core/genre_facts.py), and every name in the files and on Discogs. It starts with the mother genres
+(House, Techno, Hip-Hop, Rock ...; D-152). Nothing changes until the user applies it, and then it is
+one step that can be taken back. The user's own tree always wins over what is known."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import json
 import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
 from typing import Any
 
 from cratewise.core import ear, genre_facts, genres
@@ -18,11 +19,20 @@ from cratewise.core.genre_steps import step
 from cratewise.db import utc_now
 
 FEW = 5  # songs that make a name from outside a genre of its own; fewer count for the wider one
-PART = 0.015  # of all songs with a genre: smaller than this is no bag in a draft
+PART = 0.015  # of all songs with a genre: a finer genre smaller than this is no bag in a draft
+PART_MOTHER = 0.005  # a mother genre may be smaller: it says more
 SAME = 0.85
 MOST_BAGS = 16
-USUAL_BAGS = 8
 EXAMPLES = 6
+
+
+@lru_cache(maxsize=65536)
+def _named(tag: str | None, discogs: str | None) -> list[tuple[str, str]]:
+    """(source, name) as the file and Discogs say it. Many songs say the same: read it once."""
+    styles = json.loads(discogs or "[]")
+    return [(genres.TAG, r) for r in genres.split_values(tag)] + [
+        (genres.DISCOGS, r) for r in (styles if len(styles) <= genres.MAX_STYLES else [])
+    ]
 
 
 class _World:
@@ -57,10 +67,7 @@ class _World:
         self._add()
 
     def _names(self, t: sqlite3.Row) -> list[tuple[str, str]]:
-        styles = json.loads(t["discogs"] or "[]")
-        return [(genres.TAG, r) for r in genres.split_values(t["genre_tag"])] + [
-            (genres.DISCOGS, r) for r in (styles if len(styles) <= genres.MAX_STYLES else [])
-        ]
+        return _named(t["genre_tag"], t["discogs"])
 
     def _add(self) -> None:
         # The wider ones first, so that the finer ones find them.
@@ -69,6 +76,15 @@ class _World:
             for n, ids in self.new.items()
         }  # fmt: skip
         many = [n for n, k in waiting.items() if k >= FEW]
+        # "Indie Rock" and "Grunge" bring "Rock" along, even if no song is called just that.
+        shelf: dict[str, set[int]] = defaultdict(set)
+        for word, spelled in self.new.items():
+            for m in genre_facts.mothers(word):
+                shelf[m].update(*spelled.values())
+        for m, found in shelf.items():
+            if len(found) >= FEW and m not in many and genres.normalize(m) not in self.tree.by_norm:
+                many.append(m)
+                waiting.setdefault(m, 0)
 
         def deep(name: str) -> int:
             return sum(genre_facts.is_kind_of(name, o) for o in many if o != name)
@@ -82,11 +98,11 @@ class _World:
             if not above and top:  # its wider genre isn't there either: that comes along
                 above = [self._genre(top[0], ())]
             gid = self._genre(name, above)
-            self.spelled[gid] = list(self.new[name])
-            for source, raw in self.new[name]:
+            self.spelled[gid] = list(self.new.get(name, ()))
+            for source, raw in self.spelled[gid]:
                 self.mapper.cache[(source, genres.normalize(raw))] = genres.Resolved([gid], "name")
         for name, n in sorted(waiting.items(), key=lambda w: (-w[1], w[0])):
-            if n >= FEW:
+            if name in many:
                 continue
             above = genre_facts.above(name, self.tree.by_norm)
             if above:
@@ -116,11 +132,16 @@ class _World:
         return gid
 
 
-def _levels(tree: genres.Tree, below: Mapping[int, set[int]], total: int) -> list[list[int]]:
-    """Which genres could be the bags, from few to many: the biggest genre in the fullest bag gets
-    a bag of its own, again and again. What is left stays in the wider one ("the rest of House")."""
+def _levels(
+    tree: genres.Tree, below: Mapping[int, set[int]], total: int, mothers: set[int]
+) -> tuple[list[list[int]], int]:
+    """Which genres could be the bags, from few to many, and with which to start. First the worlds
+    ("Electronic"), then the mother genres in them: that is the start. After that the biggest genre
+    in the fullest bag gets a bag of its own, again and again. What is left stays in the wider one
+    ("the rest of House")."""
     least = max(FEW, PART * total)
-    bags = {g for g in tree.names if not tree.parents.get(g) and len(below.get(g, ())) >= least}
+    small = max(FEW, PART_MOTHER * total)
+    bags = {g for g in tree.names if not tree.parents.get(g) and len(below.get(g, ())) >= small}
     out = [sorted(bags)]
 
     def rest(g: int) -> set[int]:
@@ -134,6 +155,14 @@ def _levels(tree: genres.Tree, below: Mapping[int, set[int]], total: int) -> lis
         }  # fmt: skip
         return max(kids, key=lambda c: (kids[c], -c), default=None)
 
+    bags |= {g for g in mothers if len(below.get(g, ())) >= small}
+    for g in sorted(bags, key=lambda b: -len(tree.ancestors.get(b, ()))):  # the finer ones first
+        if len(rest(g)) < small and any(b != g and tree.is_ancestor(g, b) for b in bags):
+            bags.discard(g)
+    if sorted(bags) != out[0]:
+        out.append(sorted(bags))
+    start = len(out) - 1
+
     while len(bags) < MOST_BAGS:
         for g in sorted(bags, key=lambda b: (-len(rest(b)), b)):
             if (kid := next_(g)) is not None:
@@ -144,7 +173,7 @@ def _levels(tree: genres.Tree, below: Mapping[int, set[int]], total: int) -> lis
                 break
         else:
             break
-    return out
+    return out, start
 
 
 def _wider(w: _World, name: str) -> list[int]:
@@ -154,18 +183,26 @@ def _wider(w: _World, name: str) -> list[int]:
     return genre_facts.above(name, w.tree.by_norm)
 
 
+def _mother(name: str) -> str | None:
+    usual = genre_facts.written(name)
+    return usual if usual in genre_facts.MOTHERS else None
+
+
 def _doubtful(w: _World) -> list[dict[str, Any]]:
     """Words with two meanings that occur in the user's songs."""
     out = []
+    wanted = {genres.normalize(word) for word in genre_facts.MEANINGS}
+    spelled: dict[tuple[str, str], set[int]] = defaultdict(set)
+    for t in w.songs:
+        for name in w._names(t):
+            spelled[name].add(t["id"])
+    named: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for name in spelled:
+        if (norm := genres.normalize(name[1])) in wanted:
+            named[norm].append(name)
     for word, choices in genre_facts.MEANINGS.items():
-        ids: set[int] = set()
-        said = []
-        for t in w.songs:
-            for source, raw in w._names(t):
-                if genres.normalize(raw) == genres.normalize(word):
-                    ids.add(t["id"])
-                    if (source, raw) not in said:
-                        said.append((source, raw))
+        said = named[genres.normalize(word)]
+        ids: set[int] = set().union(*(spelled[name] for name in said))
         if len(ids) < FEW:
             continue
         now = sorted({g for s, r in said for g in w.mapper.resolve(s, r).genres})
@@ -211,8 +248,8 @@ def draft(conn: sqlite3.Connection) -> dict[str, Any]:
     placed = set().union(*direct.values()) if direct else set()
     bags = {r[0] for r in conn.execute("SELECT id FROM genres WHERE bag = 1")}
     shown = {g for g in tree.names if below.get(g)} | bags
-    levels = _levels(tree, below, len(placed))
-    usual = min(range(len(levels)), key=lambda i: (abs(len(levels[i]) - USUAL_BAGS), i))
+    mothers = {g: m for g, n in tree.names.items() if (m := _mother(n))}
+    levels, usual = _levels(tree, below, len(placed), set(mothers))
     created = dict(conn.execute("SELECT id, created_by FROM genres").fetchall())
     nodes = []
     for g in sorted(shown, key=lambda g: (-len(below.get(g, ())), tree.names[g])):
@@ -224,6 +261,7 @@ def draft(conn: sqlite3.Connection) -> dict[str, Any]:
             "parents": sorted(tree.parents.get(g, ()), key=lambda p: tree.names[p]),
             "usual": list(genre_facts.wider(tree.names[g])),  # what most people would say
             "own": created.get(g) == genres.USER,
+            "mother": g in mothers, "what": genre_facts.MOTHERS.get(mothers.get(g, "")),
         })  # fmt: skip
     doubtful = _doubtful(w)
     ids = {i for x in (*nodes, *doubtful) for i in x["examples"]}
@@ -238,7 +276,8 @@ def draft(conn: sqlite3.Connection) -> dict[str, Any]:
         "left_out": [{"name": n, "songs": k} for n, k in w.no.most_common()],
         "questions": doubtful,
         "names": [
-            {"name": n, "in": [p for p in _wider(w, n) if p in shown]}
+            {"name": n, "what": genre_facts.MOTHERS.get(n),
+             "in": [p for p in _wider(w, n) if p in shown]}
             for n in sorted(
                 {n for n in (*genre_facts.names(), *(tree.names[g] for g in w.own))
                  if genres.normalize(n) not in there},

@@ -1,4 +1,4 @@
-"""My library against a friend's, and the shopping list (M35 F6)."""
+"""My library against a friend's, and the shopping list."""
 
 from __future__ import annotations
 

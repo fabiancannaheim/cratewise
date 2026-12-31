@@ -1,4 +1,4 @@
-"""Hot cues, loops and memory points on the stick (M34), and what a stick may hold (D-075)."""
+"""Hot cues, loops and memory points on the stick, and what a stick may hold (D-075)."""
 
 from __future__ import annotations
 

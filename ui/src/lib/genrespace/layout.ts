@@ -1,4 +1,4 @@
-// Where everything lies on the new genre maps (PLAN_GENRE_MAGIC 7). Genres form the tree: balls in balls (or circles in
+// Where everything lies on the new genre maps. Genres form the tree: balls in balls (or circles in
 // circles), as big as they have songs. Genres that share songs lie side by side and reach into each other. A song is one
 // light: in its genre, the typical ones in the middle, or between its two genres where it belongs.
 import { packEnclose, packSiblings } from 'd3-hierarchy'

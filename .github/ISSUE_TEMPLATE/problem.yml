@@ -1,0 +1,34 @@
+name: Something is wrong
+description: A fault, a crash, a player that doesn't read the stick, a result that makes no sense
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for telling. Please don't attach music, and look through screenshots for anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what came instead? A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Cratewise
+      description: It is in Settings.
+      placeholder: 0.2.0-beta.1
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your computer
+      options: ["Windows", "macOS", "Linux"]
+    validations:
+      required: true
+  - type: input
+    id: player
+    attributes:
+      label: Player (only for USB sticks)
+      placeholder: XDJ-1000MK2

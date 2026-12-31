@@ -1,5 +1,5 @@
 <script lang="ts">
-  // USB stick for Pioneer players (M18, docs/PLAN_USB.md 5; a page since M22): tick playlists on
+  // USB stick for Pioneer players : tick playlists on
   // the left; on the right the stick, what would happen on it, the export and its report.
   import { CircleCheck, TriangleAlert, Usb } from '@lucide/svelte'
   import { onMount } from 'svelte'
@@ -14,6 +14,7 @@
   import EmptyState from '../components/EmptyState.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import Section from '../components/Section.svelte'
+  import { finds } from '../lib/find'
   import { href } from '../lib/router.svelte'
 
   let lists = $state<Playlist[] | null>(null)
@@ -72,7 +73,7 @@
   // What would happen, worked out again after every change; late answers are dropped.
   let asked = 0
   $effect(() => {
-    const body = { playlists: [...usb.picked], stick: stick?.path ?? null }
+    const body = { playlists: [...usb.picked], stick: stick?.path ?? null, leave_out: usb.leave }
     if (running) return
     const mine = ++asked
     if (!body.playlists.length) {
@@ -96,7 +97,7 @@
     try {
       const j = await api.post<Job>('/api/jobs', {
         kind: 'usb_export',
-        params: { stick: stick.path, stick_id: stick.id, playlists: usb.picked, tags: usb.tags, cues: usb.cues },
+        params: { stick: stick.path, stick_id: stick.id, playlists: usb.picked, tags: usb.tags, cues: usb.cues, leave_out: usb.leave },
       })
       jobId = j.id
     } catch (e) {
@@ -130,7 +131,7 @@
   const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
   const listed = $derived(
     (lists ?? [])
-      .filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()) && (!onlyTicked || usb.picked.includes(p.id)))
+      .filter((p) => finds(p.name, search) && (!onlyTicked || usb.picked.includes(p.id)))
       .toSorted((a, b) => byName(a.name, b.name)),
   )
   $effect(() => {
@@ -200,7 +201,7 @@
     <div class="sides">
       <section aria-label="Playlists">
         {#if !lists}<Loading {error} onretry={loadLists} rows={6} />{/if}
-        {#if lists && lists.length > 8}
+        {#if lists?.length}
           <div class="find">
             <input type="search" placeholder="Find a playlist…" aria-label="Find a playlist" bind:value={search} />
             <label class="muted"><input type="checkbox" bind:checked={onlyTicked} disabled={!usb.picked.length} /> Only chosen ({count(usb.picked.length)})</label>
@@ -293,10 +294,11 @@
 
           {#if preview}
             {@render names(`${plural(preview.swapped.length, 'song')}: your best file won't play on this player (FLAC, ALAC), so another copy is used`, preview.swapped)}
+            {@render names(`${plural(preview.left_out.length, 'song')} left out: the club check found something`, preview.left_out)}
             {@render names(`${plural(preview.unplayable.length, 'song')} left out: the player can't play the format`, preview.unplayable)}
             {@render names(`${plural(preview.without_bpm.length, 'song')} not analyzed yet: no beat grid`, preview.without_bpm)}
           {/if}
-          {#if usb.picked.length}<ClubCheck playlists={usb.picked} />{/if}
+          {#if usb.picked.length}<ClubCheck playlists={usb.picked} leave={usb.leave} onleave={(v) => (usb.leave = v)} />{/if}
           <label class="tags">
             <input type="checkbox" checked={usb.cues} onchange={(e) => setCues(e.currentTarget.checked)} />
             <span>With cues <span class="muted small">Your hot cues A to H, loops and memory points.</span></span>

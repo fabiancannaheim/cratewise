@@ -1,4 +1,4 @@
-// Small helpers shared by the Overview charts (docs/UI_PLAN.md 4.5, D-028).
+// Small helpers shared by the Overview charts (D-028).
 
 import type { Counted } from './api'
 

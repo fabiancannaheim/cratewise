@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Genres (M15, PLAN_GENRES.md 7): the genre map, the editable tree, the names still to
+  // Genres: the genre map, the editable tree, the names still to
   // map, and one page per genre (?g=id).
   import Loading from '../components/Loading.svelte'
   import { onMount, untrack } from 'svelte'

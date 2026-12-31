@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Set cues (M34, PLAN_CUES.md 3): one song at a time. The large waveform runs past a line in the
+  // Set cues: one song at a time. The large waveform runs past a line in the
   // middle; A to H set a hot cue there, or jump to the one that is set.
   import { ArrowLeft, AudioWaveform, ChevronLeft, ChevronRight, Download, Grid2x2, Magnet, Minus, Plus, Repeat, TriangleAlert, Undo2, X } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'

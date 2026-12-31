@@ -82,7 +82,25 @@ def test_forward_and_back(paths: AppPaths, music: Path) -> None:
     backup.restore(paths.db_file, "cratewise-before-restore.sqlite3")
     assert lists(paths) == ["Then"]
     left = {p.name for p in (paths.data_dir / backup.FOLDER).iterdir()}
-    assert left == {made.name, "cratewise-before-restore.sqlite3"}  # nothing half done
+    before = {n for n in left if n.startswith("cratewise-before-restore")}
+    assert left == {made.name, *before} and len(before) == 3  # nothing half done
+
+
+def test_trying_several_copies_keeps_the_way_home(paths: AppPaths, music: Path) -> None:
+    made = backup.daily(paths.db_file)
+    assert made
+    with closing(connect(paths.db_file)) as conn:
+        own_playlists.create(conn, "Now")
+    for _ in range(3):  # three tries: the last copy no longer holds "Now"
+        backup.restore(paths.db_file, made.name)
+    kept = [c for c in backup.listing(paths.db_file) if c["why"] == "restore"]
+    assert kept[0]["name"] == "cratewise-before-restore.sqlite3" and len(kept) == 3
+    backup.restore(paths.db_file, kept[-1]["name"])
+    assert lists(paths) == ["Then", "Now"]
+    for _ in range(6):
+        backup.restore(paths.db_file, made.name)
+    kept = [c for c in backup.listing(paths.db_file) if c["why"] == "restore"]
+    assert len(kept) == backup.RETURNS
 
 
 def test_moved_files_can_still_be_undone(paths: AppPaths, music: Path) -> None:

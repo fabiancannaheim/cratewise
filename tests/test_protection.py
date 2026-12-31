@@ -1,4 +1,4 @@
-"""Protect my files, and development apart from the real data (docs/PLAN_GENRE_MAGIC.md, G0)."""
+"""Protect my files, and development apart from the real data."""
 
 from __future__ import annotations
 

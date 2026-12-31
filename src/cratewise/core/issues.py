@@ -53,7 +53,7 @@ LABELS = {
     "long_silence": "Long silence",
 }
 
-# Share of samples in clipped runs. Loud club masters clip a lot: on the user's test copy
+# Share of samples in clipped runs. Loud club masters clip a lot: on a real library
 # the median was 2.8 % and the top 1 % above 9 %, so only the extreme cases are flagged.
 CLIPPING_RATIO = 0.10
 TINY_FILE_S = 30.0

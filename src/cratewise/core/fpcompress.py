@@ -1,7 +1,7 @@
 """Turn a stored raw Chromaprint fingerprint into the compressed string AcoustID wants.
 
 The compressed form is a lossless re-encoding of the raw values (Chromaprint's
-fingerprint_compressor.cpp), so no audio has to be decoded again (PLAN_ENRICH.md 4):
+fingerprint_compressor.cpp), so no audio has to be decoded again:
 
 - header: 1 byte algorithm (fpcalc's default is 1), 3 bytes value count (big-endian);
 - every value is XOR-ed with the one before; for each, the gaps between its set bits

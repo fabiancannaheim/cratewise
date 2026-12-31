@@ -1,4 +1,4 @@
-"""Spotify connection and playlist import (M8), against a local fake Spotify."""
+"""Spotify connection and playlist import, against a local fake Spotify."""
 
 from __future__ import annotations
 

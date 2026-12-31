@@ -1,4 +1,4 @@
-"""Getting the sound models (M13): downloaded when the user asks, after reading the licence,
+"""Getting the sound models: downloaded when the user asks, after reading the licence,
 from the Essentia project's own site; every file must match the checksum below. They live in
 Cratewise's data folder and never ship with Cratewise.
 """

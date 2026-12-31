@@ -1,4 +1,4 @@
-"""Friends' libraries and sharing the own one (M35, docs/PLAN_SHARE.md).
+"""Friends' libraries and sharing the own one.
 
 A friend's song has no id of the library: nothing here can play, edit, move or export one.
 """

@@ -1,4 +1,4 @@
-"""USB export (M18): files copied unchanged, analysis + database written, Rekordbox
+"""USB export: files copied unchanged, analysis + database written, Rekordbox
 sticks refused, re-export doesn't copy again, FAT32-safe names, Unicode."""
 
 from __future__ import annotations

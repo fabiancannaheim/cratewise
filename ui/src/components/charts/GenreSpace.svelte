@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The new genre maps to try (PLAN_GENRE_MAGIC 7), beside the bubble map that stays: circles of light, a space to fly
+  // The new genre maps to try (D-130), beside the bubble map that stays: circles of light, a space to fly
   // through, islands. Every song is one light, once; between two genres it lies between them. Click a genre to go in, a
   // song to hear it, a bridge to hear what lies on it. The list beside the picture does the same for the keyboard.
   import { Pause, Play } from '@lucide/svelte'

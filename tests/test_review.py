@@ -1,4 +1,4 @@
-"""Review as questions, and an undo that restores exactly (U9, D-063)."""
+"""Review as questions, and an undo that restores exactly (D-063)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-// Hot cues, memory points and loops (M34): their data, and the songs to prepare one after another.
+// Hot cues, memory points and loops: their data, and the songs to prepare one after another.
 import { api } from './api'
 import { navigate } from './router.svelte'
 import type { Section } from './grid'

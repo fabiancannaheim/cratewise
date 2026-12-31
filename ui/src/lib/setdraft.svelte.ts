@@ -1,4 +1,4 @@
-// The draft of a DJ set (M36). It lives here, so it is still there after a look at another page.
+// The draft of a DJ set. It lives here, so it is still there after a look at another page.
 // Nothing is saved until "Use this" makes a playlist of it.
 import { api, errorText, type MatchedFile, type OrderQuality } from './api'
 import { toast } from './toast.svelte'

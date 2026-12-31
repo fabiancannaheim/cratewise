@@ -174,6 +174,41 @@ def test_an_answer_is_never_tested_on_what_it_taught() -> None:
     assert (ear._unseen([ear._Way(x)], pairs) > 0).mean() < 0.62
 
 
+def test_small_kinds_of_songs_are_asked_about_too(conn: sqlite3.Connection) -> None:
+    """Six slow songs of 206: by chance they'd be in one of 17 questions (D-154)."""
+    ids = songs(conn, 206)
+    conn.execute("UPDATE tracks SET bpm = 122, genre_names = 'Tech House'")
+    slow = ids[:6]
+    conn.executemany(
+        "UPDATE tracks SET bpm = 102, genre_names = 'Slow House' WHERE id = ?", [(i,) for i in slow]
+    )
+    conn.commit()
+    pairs = [ear.ask(conn, "groovy", random.Random(n))["pair"] for n in range(200)]
+    with_one = sum(any(s["id"] in slow for s in p) for p in pairs)
+    assert 40 < with_one < 80  # 1 - (1 - 0.15) ** 2 = 28 %
+
+
+def test_own_examples_come_up_and_get_a_place(conn: sqlite3.Connection) -> None:
+    ids = songs(conn)
+    for i in ids[:3]:
+        ear.set_example(conn, "peak", i, True)
+    ear.set_example(conn, "peak", ids[0], False)
+    assert [s["id"] for s in ear.ask(conn, "peak")["examples"]] == ids[1:3]
+    assert ear.ask(conn, "groovy")["examples"] == []
+    listen(conn, 60, 1)
+    seen = [set(r) for r in conn.execute("SELECT left_id, right_id FROM comparisons")]
+    assert 24 <= sum(bool(p & set(ids[1:3])) for p in seen) <= 40  # every second question
+    assert abs(sum(ids[1] in p for p in seen) - sum(ids[2] in p for p in seen)) <= 6
+    r = ear.result(conn, "peak")
+    assert [s["id"] for s in r["examples"]] == ids[1:3] and r["silent"] == 0
+    assert all(0 <= s["place"] <= 1 for s in r["examples"])
+    conn.execute("UPDATE tracks SET duration_s = 4000 WHERE id = ?", (ids[5],))
+    with pytest.raises(ear.EarError):
+        ear.set_example(conn, "peak", ids[5], True)
+    with pytest.raises(LookupError):
+        ear.set_example(conn, "nonsense", ids[6], True)
+
+
 def test_too_few_answers_and_taking_back(conn: sqlite3.Connection) -> None:
     ids = songs(conn)
     done = ear.answer(conn, "peak", ids[0], ids[1], "left")

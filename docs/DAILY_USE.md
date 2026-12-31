@@ -34,7 +34,7 @@ Both can run at the same time. The one from the project folder refuses to open t
 
 ## If something goes wrong
 
-- **Genres or playlists look wrong:** Settings → Backups → "Restore…". Today's state is kept, so you can come back.
+- **Genres or playlists look wrong:** Settings → Backups → "Restore…". Today's state is kept: "Return to where I was…" on the same page brings it back.
 - **"The library can't be opened":** Cratewise shows the copies by itself. Take the newest.
 - **Files moved by mistake:** Activity → History → Undo. This also works after a restore.
 

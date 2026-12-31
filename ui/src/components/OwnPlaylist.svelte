@@ -1,13 +1,15 @@
 <script lang="ts">
-  // One playlist the user made (M22): play it, put it in order, take tracks out.
+  // One playlist the user made: play it, put it in order, take tracks out.
   // Ordering uses pointer events: the desktop window keeps the browser's own drag and drop
   // for files. With the keyboard: focus the grip, then arrow up / down.
-  import { MapPin, Download, Ellipsis, Headphones, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, Usb, WandSparkles, X, Plane } from '@lucide/svelte'
+  import { MapPin, Download, Ellipsis, Headphones, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, TriangleAlert, Usb, WandSparkles, X, Plane } from '@lucide/svelte'
   import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
   import { api, download, errorText, type MatchedItem, type PlaylistDetail } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
   import * as f from '../lib/format'
+  import { clubMarks } from '../lib/clubmarks.svelte'
+  import { finds, songText } from '../lib/find'
   import { fileFormat } from '../lib/match'
   import { fromList, play, player, type Playing } from '../lib/player.svelte'
   import { tracks } from '../lib/playlists'
@@ -16,6 +18,7 @@
   import { ROW, ui } from '../lib/ui.svelte'
   import { exportToUsb } from '../lib/usb.svelte'
   import ClubCheck from './ClubCheck.svelte'
+  import ClubMark from './ClubMark.svelte'
   import EmptyState from './EmptyState.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
@@ -53,11 +56,20 @@
   let hearing = $state(false)
   let checking = $state(false)
   let find = $state('')
-  const fits = (it: MatchedItem) => `${it.artist ?? ''} ${it.title ?? ''} ${it.mix ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())
+  let faulty = $state(false) // only songs the club check found something in
+  const club = clubMarks(() => (detail.items.length ? detail.id : null))
+  const mark = (it: MatchedItem) => (it.match.track ? club.found.get(it.match.track.id) : undefined)
+  const fits = (it: MatchedItem) => (!faulty || !!mark(it)) && finds(songText(it), find)
   let from = $state<number | null>(null) // the row being dragged
   let to = $state(0) // it would land before this row
 
   const items = $derived(detail.items)
+  const marked = $derived(items.filter(mark))
+  const broken = $derived(marked.filter((it) => mark(it)!.level === 'problem'))
+  const partly = $derived(faulty || !!find.trim())
+  $effect(() => {
+    if (!marked.length) faulty = false
+  })
   const here = $derived(items.filter((it) => it.match.track))
   const minutes = $derived(here.reduce((s, it) => s + (it.match.track!.duration_s ?? 0), 0))
   const covers = $derived([...new Set(here.flatMap((it) => (it.match.track!.has_artwork ? [it.match.track!.id] : [])))].slice(0, 4))
@@ -151,23 +163,27 @@
     if (await move(i, b)) requestAnimationFrame(() => list?.querySelectorAll<HTMLElement>('.grip')[target]?.focus())
   }
 
-  async function remove(i: number) {
-    const it = items[i]
-    const id = it.match.track?.id
-    if (!(await arrange(items.filter((_, k) => k !== i).map((x) => x.position)))) return
+  async function remove(gone: MatchedItem[]) {
+    const list = detail.id
+    const places = gone.map((it) => items.indexOf(it)).toSorted((a, b) => a - b)
+    const ids = places.map((i) => items[i].match.track?.id)
+    const text = gone.length === 1 ? `“${gone[0].title}” taken out of the playlist.` : `${tracks(gone.length)} taken out of the playlist.`
+    if (!(await arrange(items.filter((it) => !gone.includes(it)).map((x) => x.position)))) return
     const undo = async () => {
       try {
-        await api.post(`/api/playlists/${detail.id}/tracks`, { track_ids: [id] })
-        const now = await api.get<PlaylistDetail>(`/api/playlists/${detail.id}`)
+        // They come back at the end, then each goes to its old place.
+        await api.post(`/api/playlists/${list}/tracks`, { track_ids: ids })
+        const now = await api.get<PlaylistDetail>(`/api/playlists/${list}`)
         const order = now.items.map((x) => x.position)
-        order.splice(i, 0, order.pop()!)
-        await api.put(`/api/playlists/${detail.id}/tracks`, { positions: order, expected: order.length })
+        const back = order.splice(order.length - ids.length)
+        places.forEach((i, n) => order.splice(i, 0, back[n]))
+        await api.put(`/api/playlists/${list}/tracks`, { positions: order, expected: order.length })
       } catch (e) {
         toast(errorText(e), { tone: 'error' })
       }
       onreload()
     }
-    toast(`“${it.title}” taken out of the playlist.`, id ? { action: { label: 'Undo', run: undo } } : {})
+    toast(text, ids.every((id) => id) ? { timeout: 12000, action: { label: 'Undo', run: undo } } : {})
   }
 
   async function rename() {
@@ -237,12 +253,18 @@
   {#if checking}<div class="check"><ClubCheck playlists={[detail.id]} open /></div>{/if}
   <FlowSection points={flow} onpick={(p) => start(items[p.position])} />
 
-  {#if items.length > 25}
-    <div class="find">
-      <input type="search" placeholder="Find a song…" aria-label="Find a song in this playlist" bind:value={find} />
-      {#if find.trim()}<span class="muted">{tracks(items.filter(fits).length)} found. Clear the search to move songs.</span>{/if}
-    </div>
-  {/if}
+  <div class="find">
+    <input type="search" placeholder="Find a song…" aria-label="Find a song in this playlist" bind:value={find} />
+    {#if marked.length}
+      <button class={{ on: faulty }} aria-pressed={faulty} title="The club check found something in these" onclick={() => (faulty = !faulty)}><TriangleAlert size={15} class="tone-warn" /> May sound wrong <span class="num">{marked.length}</span></button>
+    {/if}
+    {#if faulty}
+      {#if broken.length && broken.length < marked.length}<button disabled={saving} onclick={() => remove(broken)}>Take out the {broken.length} with a problem</button>{/if}
+      <button disabled={saving} onclick={() => remove(marked)}>Take out {marked.length === 1 ? 'this song' : `all ${marked.length}`}</button>
+    {/if}
+    {#if find.trim()}<span class="muted" role="status">{tracks(items.filter(fits).length)} found.</span>{/if}
+    {#if partly}<span class="muted">To move songs, show them all.</span>{/if}
+  </div>
   <div class="fit">
   <ol bind:this={list} style:--thumb="{thumb}px" class={{ dragging: from !== null }}>
     {#each items as it, i (it.position)}
@@ -253,7 +275,7 @@
           class="grip"
           aria-label="Move {it.title}: arrow up or down"
           title="Drag to move (or arrow keys)"
-          disabled={!!find.trim()}
+          disabled={partly}
           onpointerdown={(e) => grab(e, i)}
           onpointermove={(e) => (pointerY = e.clientY)}
           onpointerup={drop}
@@ -269,15 +291,16 @@
             {#if t}<a href={href('playlists', { id: detail.id, track: t.id })} aria-current={shown === t.id || undefined} onclick={(e) => { if (!e.ctrlKey && !e.shiftKey) { e.preventDefault(); onshow(t.id) } }}>{it.title}</a>{:else}{it.title}{/if}
             {#if it.mix}<span class="muted">{it.mix}</span>{/if}
             <HasCues id={t?.id} />
+            {#if !faulty}<ClubMark found={mark(it)} />{/if}
           </div>
-          <div class="muted artist">{it.artist ?? ''}{#if !t}{' '}· <span class="tone-warn">not in your library any more</span>{/if}</div>
+          <div class="muted artist">{it.artist ?? ''}{#if !t}{' '}· <span class="tone-warn">not in your library any more</span>{/if}{#if faulty}{' '}· <ClubMark long found={mark(it)} />{/if}</div>
         </div>
         <span class="num">{t?.bpm ? f.bpm(t.bpm) : ''}</span>
         <span>{#if t?.key_camelot}<KeyChip code={t.key_camelot} />{/if}</span>
         <span class="energy">{#if t?.energy != null}<EnergyMeter value={t.energy} />{/if}</span>
         <span class="muted small fmt">{t ? fileFormat(t) : ''}</span>
         <span class="num muted">{f.duration(it.duration_s)}</span>
-        <button class="icon out" title="Take out of the playlist" aria-label="Take {it.title} out of the playlist" onclick={() => remove(i)}><X size={14} /></button>
+        <button class="icon out" title="Take out of the playlist" aria-label="Take {it.title} out of the playlist" onclick={() => remove([it])}><X size={14} /></button>
       </li>
       {/if}
     {/each}
@@ -351,8 +374,9 @@
     top: calc(-1 * var(--s-7));
     z-index: 5;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s-4);
+    gap: var(--s-3) var(--s-4);
     padding: var(--s-4) 0;
     background: var(--bg);
   }

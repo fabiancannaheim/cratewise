@@ -1,4 +1,4 @@
-"""club: faults that only show on a big system (M20, D-055).
+"""club: faults that only show on a big system (D-055).
 
 - dropouts: the sound is cut to digital silence and comes back, loud on both sides. A
   fade-out or a break that dies away isn't one.

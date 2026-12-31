@@ -1,4 +1,4 @@
-"""Export an imported playlist (M10, docs/PLAN_V2.md).
+"""Export an imported playlist.
 
 - An M3U8 of the owned files in playlist order, for Rekordbox (File -> Import ->
   Import Playlist).

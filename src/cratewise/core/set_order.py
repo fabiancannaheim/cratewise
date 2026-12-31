@@ -1,4 +1,4 @@
-"""Suggest an order for the songs of a playlist (M32, D-061). Pure: no database, no files.
+"""Suggest an order for the songs of a playlist (D-061). Pure: no database, no files.
 
 Two things count. How well neighbours go together (tempo, key, energy, sound, not the same
 artist twice in a row), and, if the user picked a shape, whether the energy follows it. The

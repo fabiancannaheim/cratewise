@@ -1,4 +1,4 @@
-"""Write the per-track analysis files Pioneer players read from the stick (M18):
+"""Write the per-track analysis files Pioneer players read from the stick:
 `PIONEER/USBANLZ/Pxxx/xxxxxxxx/ANLZ0000.DAT` and `.EXT` (big-endian tagged sections,
 crate-digger `rekordbox_anlz.ksy`, Deep Symmetry "Analysis Files").
 

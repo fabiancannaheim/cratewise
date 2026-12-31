@@ -1,4 +1,4 @@
-"""Mood, time of day and set role (M17, docs/PLAN_GENRES.md section 8)."""
+"""Mood, time of day and set role."""
 
 from __future__ import annotations
 

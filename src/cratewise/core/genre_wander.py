@@ -19,13 +19,21 @@ if TYPE_CHECKING:
 ROUNDS = 10
 PER_GENRE = 3  # when it goes through the whole library
 FEWEST = 3
+MOST = 2000  # songs looked at in one go: against 60,000 others that is a few seconds
 
 
 def doubtful(
     conn: sqlite3.Connection, s: _Sounds, genre: int | None
 ) -> list[tuple[float, int, int]]:
+    return look(conn, s, genre)[0]
+
+
+def look(
+    conn: sqlite3.Connection, s: _Sounds, genre: int | None
+) -> tuple[list[tuple[float, int, int]], float]:
     """(doubt, song, genre): the most doubtful first. Doubt is how much more of what is around a
-    song speaks for a genre elsewhere than for its own. What the user confirmed is left out."""
+    song speaks for a genre elsewhere than for its own. What the user confirmed is left out.
+    And which part of them was looked at: in a big library every so many-th song."""
     import numpy as np
 
     from cratewise.core.games import _once
@@ -53,9 +61,10 @@ def doubtful(
         and gs <= real
         and (genre is None or s.tree.is_ancestor(genre, next(iter(gs))))
     }
-    songs = list(pool)
-    if not songs:
-        return []
+    every = sorted(pool)
+    if not every:
+        return [], 1.0
+    songs = every[:: -(-len(every) // MOST)]
     homes = s.homes(songs)
     # A genre above or below its own doesn't speak against it.
     kin = {
@@ -69,7 +78,7 @@ def doubtful(
         out.append((other - float(homes[n][near].sum()), i, pool[i]))
     out.sort(key=lambda x: (-x[0], x[1]))
     kept = set(_once(s, (i for _, i, _ in out), set()))
-    return [x for x in out if x[1] in kept]
+    return [x for x in out if x[1] in kept], len(songs) / len(every)
 
 
 def rounds(

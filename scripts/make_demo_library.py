@@ -50,7 +50,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from cratewise.core import assistant, compare, friends, samples, share, wishlist
 from cratewise.db import open_database
 
-VERSION = 7
+VERSION = 8
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped
@@ -463,7 +463,7 @@ def make_template(out: Path) -> None:
         "playlists.import_csv(c, 'Friday night', sys.stdin.buffer.read().decode('utf-8'));"
         "from cratewise.core import own_playlists;"
         "own_playlists.create(c, 'Warm-up', [r[0] for r in c.execute("
-        "'SELECT id FROM tracks WHERE bpm IS NOT NULL ORDER BY bpm, id LIMIT 9')]);"
+        "'SELECT id FROM tracks WHERE bpm IS NOT NULL ORDER BY bpm, path LIMIT 9')]);"
         "c.close()"
     )
     subprocess.run([sys.executable, "-c", code], input=playlist_csv().encode("utf-8"),
@@ -472,7 +472,7 @@ def make_template(out: Path) -> None:
 
 
 def pretend_to_listen(db_file: Path) -> None:
-    """Fill in what the sound models would hear (M13). The real ones can't be part of the
+    """Fill in what the sound models would hear. The real ones can't be part of the
     demo (licence, size), so this makes it up from genre and energy: alike genres get alike
     sounds. Only ever used on the demo's own database."""
     from cratewise.analyzers.sound import SIZES, SoundAnalyzer, pack
@@ -613,7 +613,7 @@ def change_of_view(conn: sqlite3.Connection) -> None:
 
 
 def pretend_to_ask(conn: sqlite3.Connection) -> None:
-    """Two made-up answers of the AI fact search (M16): one confirmed, one not."""
+    """Two made-up answers of the AI fact search: one confirmed, one not."""
     from cratewise.core import gapfill, values
     from cratewise.db import transaction
 
@@ -708,7 +708,7 @@ def make_samples(folder: Path) -> None:
 def friend_file(
     file: Path, name: str, songs: int, ident: str, mine: sqlite3.Connection | None = None
 ) -> None:
-    """The library of a made-up friend, as they would send it (M35). `mine`: a library they have
+    """The library of a made-up friend, as they would send it. `mine`: a library they have
     some songs of too, one in five as another mix and some with a slip in the title."""
     rng = random.Random(songs)
     who = ["Mira Volant", "Oru Sund", "Kestrel & Fen", "Björk Ås", "夜の列車", "Tidal Works"]
@@ -794,7 +794,7 @@ def main(argv: list[str] | None = None) -> int:
         samples.read(conn)
         conn.close()
         (run / "first").mkdir()
-        for stick in ("STICK", "STICK-view"):  # folders that play the USB stick (M18)
+        for stick in ("STICK", "STICK-view"):  # folders that play the USB stick
             (run / stick).mkdir()
         for p in sorted((out / "music" / "House").glob("*.mp3"))[:5]:
             shutil.copy2(p, run / "first" / p.name)

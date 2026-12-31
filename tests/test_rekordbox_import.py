@@ -1,4 +1,4 @@
-"""Playlists, cues, loops and grids from Rekordbox's export file (M40, D-148). The file is made up
+"""Playlists, cues, loops and grids from Rekordbox's export file (D-148). The file is made up
 after the published description of the format; a real one is compared by hand."""
 
 from __future__ import annotations
@@ -7,6 +7,7 @@ import builtins
 import io
 import sqlite3
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -308,3 +309,17 @@ def test_api(paths: AppPaths, conn: sqlite3.Connection, tmp_path: Path) -> None:
         assert bad.status_code == 422
         assert web.post(f"/api/rekordbox/undo/{done['id']}").json() == {"kept": 0}
         assert web.post(f"/api/rekordbox/undo/{done['id']}").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("rgb", "ours"),
+    [((255, 55, 111), "pink"), ((69, 172, 219), "aqua"), ((125, 193, 61), "green"),
+     ((170, 114, 255), "purple"), ((48, 210, 110), "green"), ((224, 100, 27), "orange"),
+     ((48, 90, 255), "blue"), ((255, 140, 0), "orange"), ((230, 40, 40), "red"),
+     ((195, 175, 4), "yellow")],
+)  # fmt: skip
+def test_the_colours_rekordbox_7_gives_hot_cues(rgb: tuple[int, int, int], ours: str) -> None:
+    mark = ET.Element(
+        "POSITION_MARK", dict(zip(("Red", "Green", "Blue"), map(str, rgb), strict=True))
+    )
+    assert rb._color(mark, 0) == ours

@@ -1,4 +1,4 @@
-"""The shared folder: my file kept up to date, friends' files read, nothing else touched (M35)."""
+"""The shared folder: my file kept up to date, friends' files read, nothing else touched."""
 
 from __future__ import annotations
 

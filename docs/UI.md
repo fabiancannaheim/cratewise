@@ -6,7 +6,7 @@ width. Keyboard friendly.
 
 ## Navigation
 
-A menu on the left (U8, D-063): Library, Playlists, USB stick, **Your ear** (Answer, Shape, Teach, Test), **Clean up** (Duplicates, Issues,
+A menu on the left (D-063): Library, Playlists, USB stick, **Your ear** (Answer, Shape, Teach, Test), **Clean up** (Duplicates, Issues,
 Folders), Overview, Genres · **Activity** (Jobs, History), Settings, Find (command palette), theme. Your ear,
 Clean up and Activity unfold when one of their pages is open. Numbers show what waits; Your ear counts the
 questions under Answer, not songs, and nothing else there is ever owed (D-135). A running job shows its progress at Activity.
@@ -36,11 +36,11 @@ From Song info. One line per attribute: where it comes from, for how many songs 
 
 ## Pack your music (`#/bags`, D-132)
 
-Bags as cards with covers, songs and the genres inside; "Fewer bags / More bags"; drag a genre or use its menu; "New bag" offers names from the own songs first, then known genres, then a free name. Then the words with two meanings, by ear. Then "Make this my genre tree", with "Undo it all".
+Starts with the mother genres (D-152): cards with covers, songs, one line on the origin, and the finer genres inside as a small tree; × leaves one out, "Back to the mother genres"; "Fewer bags / More bags"; drag a genre or use its menu; "New bag" offers names from the own songs first, then known genres, then a free name. Then the words with two meanings, by ear. Then "Make this my genre tree", with "Undo it all".
 
 ## Library
 
-(U10, D-064) A list, and beside it a panel for the song the list stands on.
+(D-064) A list, and beside it a panel for the song the list stands on.
 
 - **Row:** cover (it is the play button), title with the artist below, BPM, key, energy, genre, length. More
   columns under "Columns"; who had chosen their own keeps them. Hover: add to a playlist, more.
@@ -56,7 +56,7 @@ Bags as cards with covers, songs and the genres inside; "Fewer bags / More bags"
 
 ## The song panel (track detail)
 
-(U10, D-064; replaces the deck.) First to hear and to understand: cover, name, waveform, play, tempo, key,
+(D-064; replaces the deck.) First to hear and to understand: cover, name, waveform, play, tempo, key,
 energy, genre, file and sound in one sentence. Folded below, each remembered: other copies, mixes well with,
 sounds like this, playlists, mood and moment, details, sound quality (with the proof), file.
 
@@ -93,28 +93,28 @@ Tabs per issue kind with counts. Table of affected tracks with the issue detail
 (e.g. "cutoff 16.1 kHz → probably 128 kbps MP3"). Actions: ignore, quarantine, open in
 Library.
 
-## Folders (U12, D-068)
+## Folders (D-068)
 
 Two questions (where, and how it looks inside), then "Show what would move" draws the folders before and
 after with their sizes. Only then comes "Move N files…". Every single move is one click further.
 
-## History (U16, D-068)
+## History (D-068)
 
 What waits in the quarantine folder is summed up on top (files, size, "Open the folder"). Below, every
 action by month with "Undo"; open one to see its files and put single ones back.
 
-## Activity: Jobs (U16, D-068)
+## Activity: Jobs (D-068)
 
 What runs is large: progress, time left, Pause, Cancel. What waits stands under "Next". Finished work is a
 diary by day, files with an error unfold with their reason. "Look for new music" scans and then listens;
 "…" has the single steps (scan only, analyze only, try failed songs again, find duplicates).
 
-## Settings (U16, D-068)
+## Settings (D-068)
 
 One topic at a time, listed on the left in three groups: your music, connections, the program. Links go
 to a topic (`#/settings?to=discogs`). Every change is saved right away.
 
-## Long lists (M25, D-056)
+## Long lists (D-056)
 
 Every page must work with thousands of rows. Check with `npm run demo:big`, then
 `npm run shots -- --big --pages bigreview,biggenres,bigplaylists`.
@@ -136,11 +136,11 @@ Every page must work with thousands of rows. Check with `npm run demo:big`, then
 - `npm run build` writes straight into `src/cratewise/static/` (git-ignored), which the
   Python server serves. Without a built UI, `/` shows a short "UI not built" page.
 
-## Library list (U3, D-027; D-044)
+## Library list (D-027; D-044)
 
 Right-click a row for play / details / show in folder / copy paths / analyze again / quarantine.
 
-## Overview (U4, D-028; D-044)
+## Overview (D-028; D-044)
 
 First page of the menu (D-066). On top the whole library in 3D (D-096, the same picture as in
 Explore): as a landscape or every song as a light, by any two to four attributes. Drag cuts a piece out, the right
@@ -149,15 +149,15 @@ play, genres and where each sits in tempo, keys, years in the colours of the gen
 formats, labels, growth. A click opens the Library with that filter. "Show numbers" turns all charts
 into plain tables.
 
-What got filled (M24, D-054): per detail the share in the files, the share now, who added it, what
+What got filled (D-054): per detail the share in the files, the share now, who added it, what
 is missing and how much of that waits on Review.
 
-## Club check (M20, D-055)
+## Club check (D-055)
 
 On a playlist a button, on the USB page by itself: how many tracks are ready, which to look at and
 why, "Listen at 1:05" three seconds before the fault, and "Check now" for tracks not checked yet.
 
-## Duplicates and Issues (U11, U12, D-066)
+## Duplicates and Issues (U12, D-066)
 
 Duplicates: the songs to settle on the left, the chosen one large beside them. Each copy shows its
 format, cover, waveform and only what differs; the one to keep has a frame and says why. Keys: J/K
@@ -174,7 +174,7 @@ get suggestions from another copy or a Beatport link.
 `components/Loading.svelte` stands wherever a list or page will be: grey rows while loading, and what
 went wrong with "Try again" when it failed. "Nothing here" is only said when that is known.
 
-## Playlists (U13, D-067)
+## Playlists (D-067)
 
 Tiles: a click anywhere opens the playlist, the round button on the cover plays it. Below the cover how the
 energy runs, the name, and how many of the songs are there. "…" has open, play, export, delete. A list view remains. Importing (Spotify, Rekordbox, CSV) is a page of
@@ -185,7 +185,10 @@ check; the rest under "…"). Set flow draws the playlist like one long song: en
 with a mark where two neighbours clash, the tempo as a line. One row per song; what your file is gets
 said only where it differs, is uncertain or missing.
 
-## Own playlists and the USB page (M22, D-052)
+Every playlist has a search field. ⚠ marks songs the club check found something in; "May sound wrong" shows only those,
+with the reason and "Listen at …", and the USB page can leave them off the stick (D-155).
+
+## Own playlists and the USB page (D-052)
 
 - **Playlists:** your own on top (**New playlist**), imported ones below with what's missing.
 - **Library:** select tracks → **Add to playlist…** (P), into an own playlist or a new one. Ctrl+A
@@ -196,18 +199,18 @@ said only where it differs, is uncertain or missing.
 - **USB:** playlists to tick on the left; stick, room, export and report on the right. What the
   stick already holds starts ticked.
 
-## Keyboard and accessibility (U7, D-032)
+## Keyboard and accessibility (D-032)
 
 Ctrl+K command palette, `?` shortcut sheet, Undo in the message after quarantining,
 skip link and screen-reader names throughout; axe-core reports no violations.
 
-## Playlist export (M10, D-034)
+## Playlist export (D-034)
 
 Playlist page: **Export for Rekordbox (n)** (M3U8 download), **Copy shopping list**,
 CSV download, refresh from Spotify, "include the ones to check"; each missing row has
 Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for all.
 
-## Genres (M15, D-037)
+## Genres (D-037)
 
 - **Genres page** (sidebar): **Map**, two styles (D-040):
   - **Glow, Space, Islands** (to try out, D-130): every song is one light, between its genres where it has two; drag it to move it.
@@ -240,7 +243,7 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
   with Yes / No, "Not:" list with take-back, the tag text.
 - **Review:** one question per genre, for all its songs (see Review below).
 
-## Identify online (M12, D-038)
+## Identify online (D-038)
 
 - **Settings → Online services:** a switch per service with what it does and what it
   sends; the AcoustID keys (password fields; "saved in the system password store", never
@@ -253,7 +256,7 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
 - **Library:** right-click → **Identify online** for the selection. Palette: "Identify new
   tracks online", "Online services".
 
-## Value editing and review (M11, D-035)
+## Value editing and review (D-035)
 
 - **Track drawer → Details:** each field shows its source ("You", "Other copy",
   "File name"). Hover for the pencil (edit; Enter saves, Esc cancels) and the undo arrow
@@ -268,7 +271,7 @@ Beatport / Bandcamp search links. Playlists page: **Refresh from Spotify** for a
 - **Settings → Music folders → "Switch…":** other folders take the place of one; says what comes along
   before it starts, and how many tracks kept their answers afterwards (D-057).
 
-## Review (U9, D-063)
+## Review (D-063)
 
 One question at a time, by ear and by key. A question is often for many songs with the same answer.
 
@@ -303,7 +306,7 @@ dialog brings it back to where it was looked for.
 wave, with the number of the bar at every "1". The line in the middle is where things are set. `lib/grid.ts` counts the beats as `core/grids.py` does.
 Everything is saved at once; "Done" leads back, with Undo in the message and an offer to move cues that stood on the old beats.
 
-## Friends and sharing (M35, D-074)
+## Friends and sharing (D-074)
 
 - **Friends** (`#/friends`): one row per friend (name, songs, playlists, last update), rename, remove; "Open a
   friend's file…", "Share my library…". With no friends yet, opening a file is the main action.

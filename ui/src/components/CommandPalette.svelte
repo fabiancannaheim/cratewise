@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ctrl+K: jump to a page, find a track, or run an action (U7).
+  // Ctrl+K: jump to a page, find a track, or run an action.
   import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, ChartNetwork, Copy, Ear, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Mountain, Network, Orbit, Package, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, Tags, TriangleAlert, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'

@@ -1,4 +1,4 @@
-"""Sound models (M13, docs/PLAN_ENRICH.md section 8): what a track sounds like.
+"""Sound models: what a track sounds like.
 
 The models come from the Essentia project (Music Technology Group, UPF Barcelona). They are
 for non-commercial use only, so they are never part of Cratewise: the user downloads them in

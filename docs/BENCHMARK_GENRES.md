@@ -1,12 +1,12 @@
 # Which ears hear genres best? (step G2, 2026-12-30)
 
-**Short answer:** no new sound model is clearly better for genres. What helps is the user's own answers together with
+**Short answer:** no new sound model is clearly better for genres. What helps is one's own answers together with
 tempo, artist and the words in the files: from 68 % to 78 % right. The app does that already (D-123). For comparisons by ear
 ("which is more aggressive?") CLAP2 is better, 84 instead of 78 %, but only one scale has been measured.
 
 ## How it was measured
 
-- **Yardstick:** 200 songs of the test copy whose genre the user said by ear, 20 of them twice. 14 of those 20 got the same
+- **Yardstick:** 200 songs of the test copy whose genre one DJ said by ear, 20 of them twice. 14 of those 20 got the same
   answer the second time, so about 70 % is as steady as the ear itself; anything near that has to be read with care.
 - **Never learned from what is measured:** each figure comes from songs held back from the learning. The yardstick teaches the app nothing.
 - Every model hears the same four excerpts of 30 seconds. "Sure" is how often a model is ahead of today's when the songs are drawn again.

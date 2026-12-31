@@ -1,4 +1,4 @@
-"""Is a quote really on the page an AI names (PLAN_ENRICH.md 10.3)? One plain GET, no
+"""Is a quote really on the page an AI names? One plain GET, no
 scripts, a size limit, and only public web addresses: the address comes from web text
 somebody else wrote, so it must never reach the user's own network."""
 

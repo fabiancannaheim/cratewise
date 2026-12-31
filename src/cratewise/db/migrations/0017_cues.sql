@@ -1,4 +1,4 @@
--- 0017_cues (M34, D-065): hot cues, memory points and loops the user set. Times are whole
+-- 0017_cues (D-065): hot cues, memory points and loops the user set. Times are whole
 -- milliseconds from the start of the audio as Cratewise plays it.
 CREATE TABLE cues (
     id             INTEGER PRIMARY KEY,

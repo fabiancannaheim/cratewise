@@ -1,4 +1,4 @@
-"""Which USB sticks are plugged in, and can the player read them (M18)?
+"""Which USB sticks are plugged in, and can the player read them?
 
 Only looks; nothing is written or formatted here.
 """

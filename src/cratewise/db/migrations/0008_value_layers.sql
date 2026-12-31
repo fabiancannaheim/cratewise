@@ -1,4 +1,4 @@
--- 0008_value_layers (M11, D-035, docs/PLAN_ENRICH.md section 3).
+-- 0008_value_layers (D-035).
 --
 -- Three layers per text field: what the file's tags say (`tag_*`, written only by the
 -- tags analyzer), values found elsewhere or set by the user (`track_values`), and the
@@ -46,7 +46,7 @@ CREATE UNIQUE INDEX ux_track_values_user ON track_values (track_id, field)
     WHERE source = 'user';
 
 -- Search finds the shown value and the old tag text ("search for the wrong tag still
--- finds the track", PLAN_ENRICH.md 3.4).
+-- finds the track").
 DROP TRIGGER tracks_fts_ai;
 DROP TRIGGER tracks_fts_ad;
 DROP TRIGGER tracks_fts_au;

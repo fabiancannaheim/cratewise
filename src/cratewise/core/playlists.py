@@ -1,6 +1,6 @@
 """Imported playlists (Spotify, Liked Songs, CSV): storage and CSV parsing.
 
-docs/PLAN_V2.md. Playlists only describe songs; they never point at or change files.
+Playlists only describe songs; they never point at or change files.
 Matching them to the library is M9.
 """
 

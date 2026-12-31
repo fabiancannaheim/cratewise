@@ -1,4 +1,4 @@
-"""AI gap filler (M16, D-050, docs/PLAN_ENRICH.md section 10): an AI looks up missing
+"""AI gap filler (D-050): an AI looks up missing
 label, catalogue number and year on the web, with a source for each.
 
 - Only when the user asks for it, for tracks they picked; off by default (R1).

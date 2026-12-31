@@ -1,4 +1,4 @@
-// Value layers (M11, D-035): what the file's tag says, your own value, values found
+// Value layers (D-035): what the file's tag says, your own value, values found
 // elsewhere. The shown value is: yours > accepted suggestion > tag > found automatically.
 
 export type FieldKind = "text" | "year" | "isrc";

@@ -1,4 +1,4 @@
-// The own genre tree on the client (M15, D-037): loaded once, refreshed after edits.
+// The own genre tree on the client (D-037): loaded once, refreshed after edits.
 
 import { api, errorText } from "./api";
 import { toast } from "./toast.svelte";

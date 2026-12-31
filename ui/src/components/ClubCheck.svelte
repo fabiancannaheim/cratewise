@@ -1,17 +1,31 @@
 <script lang="ts">
-  // Club check (M20): is anything in these playlists going to sound wrong on a big system?
+  // Club check: is anything in these playlists going to sound wrong on a big system?
   import { CircleCheck, OctagonAlert, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
-  import { api, errorText, type ClubCheck, type ClubFound } from '../lib/api'
+  import { api, errorText, type ClubCheck } from '../lib/api'
   import { count, plural } from '../lib/format'
   import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
-  import { fromList, play, player, seek } from '../lib/player.svelte'
+  import { clock, listenAt } from '../lib/clubmarks.svelte'
   import { href } from '../lib/router.svelte'
+  import type { LeaveOut } from '../lib/usb.svelte'
+  import Select from './Select.svelte'
 
-  let { playlists, open = false }: { playlists: number[]; open?: boolean } = $props()
+  let { playlists, open = false, leave, onleave }: {
+    playlists: number[]
+    open?: boolean
+    /** Before an export: which of these songs stay behind. */
+    leave?: LeaveOut
+    onleave?: (v: LeaveOut) => void
+  } = $props()
 
   let result = $state<ClubCheck | null>(null)
   let error = $state<string | null>(null)
+  const problems = $derived(result?.found.filter((t) => t.level === 'problem').length ?? 0)
+  const choices = $derived<{ value: LeaveOut; label: string }[]>([
+    { value: 'none', label: result?.found.length === 1 ? 'Export it anyway' : 'Export them all' },
+    ...(problems && problems < result!.found.length ? [{ value: 'problems' as const, label: `Leave out the ${count(problems)} with a problem` }] : []),
+    { value: 'all', label: result?.found.length === 1 ? 'Leave it out' : `Leave out all ${count(result?.found.length ?? 0)}` },
+  ])
   const key = $derived(playlists.join(','))
 
   let runs = $state(0) // goes up when a job ends: ask again
@@ -39,17 +53,6 @@
       (e) => mine === turn && ((result = null), (error = errorText(e))),
     )
   })
-
-  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-
-  /** Start a little before, so the fault is heard coming. */
-  function listen(t: ClubFound, at: number) {
-    const from = Math.max(0, at - 3)
-    if (player.track?.id === t.id) {
-      seek(from)
-      if (!player.playing) play(t)
-    } else play(t, { startAt: from, list: fromList([t]) })
-  }
 </script>
 
 {#if error}
@@ -67,6 +70,12 @@
       </p>
     {/if}
     {#if result.found.length}
+      {#if leave && onleave}
+        <p>
+          <span>{plural(result.found.length, 'song')} may sound wrong:</span>
+          <Select label="Songs the check found something in" value={choices.some((c) => c.value === leave) ? leave : 'none'} options={choices} onchange={onleave} />
+        </p>
+      {/if}
       <details open={open || result.found.some((t) => t.level === 'problem')}>
         <summary>{plural(result.found.length, 'song')} to look at</summary>
         <ul>
@@ -76,7 +85,7 @@
               <div>
                 <a href={href('library', { track: t.id })}>{t.artist || '?'} – {t.title}{t.mix ? ` (${t.mix})` : ''}</a>
                 {#each t.reasons as r (r.kind)}
-                  <div class="muted">{r.text}{#if r.at != null}{' '}<button class="link" onclick={() => listen(t, r.at!)}>Listen at {clock(r.at)}</button>{/if}</div>
+                  <div class="muted">{r.text}{#if r.at != null}{' '}<button class="link" onclick={() => listenAt(t, r.at!)}>Listen at {clock(r.at)}</button>{/if}</div>
                 {/each}
               </div>
             </li>

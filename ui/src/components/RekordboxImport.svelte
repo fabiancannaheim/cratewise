@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Playlists, cues and beat grids from the file Rekordbox exports (M40, D-148): choose it, see what
+  // Playlists, cues and beat grids from the file Rekordbox exports (D-148): choose it, see what
   // it would bring, decide, and take it all back with one click.
   import { ArrowLeft, FolderOpen, Undo2 } from '@lucide/svelte'
   import { onMount } from 'svelte'

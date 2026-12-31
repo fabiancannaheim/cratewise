@@ -26,7 +26,7 @@
 </script>
 
 <script lang="ts">
-  // Set flow (U6, U13): the playlist drawn like one long song. Three rows share one x-axis, one
+  // Set flow (U13): the playlist drawn like one long song. Three rows share one x-axis, one
   // column per song: energy as a mirrored wave, the keys with a mark where two neighbours clash,
   // the tempo as a line.
   import { niceTicks } from '../../lib/charts'

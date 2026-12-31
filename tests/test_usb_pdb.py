@@ -1,4 +1,4 @@
-"""export.pdb writer (M18): what's written reads back the same; pages, row index and
+"""export.pdb writer: what's written reads back the same; pages, row index and
 strings follow the DeviceSQL layout (crate-digger). During development the writer
 was checked byte for byte against real Rekordbox exports (an empty one, and the track,
 artist, label and key rows of a two-track one)."""

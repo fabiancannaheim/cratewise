@@ -1,4 +1,4 @@
-"""Value layers (M11, D-035): own values win and survive rescans, re-analysis and
+"""Value layers (D-035): own values win and survive rescans, re-analysis and
 resolve/undo; every value has a source; forget per source; review list; search finds
 old tags. Only generated files in temporary folders are touched."""
 

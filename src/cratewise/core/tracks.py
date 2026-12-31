@@ -141,15 +141,15 @@ class TrackQuery:
     year_max: int | None = None
     label: str | None = None
     genre_tag: str | None = None  # the raw tag text (before M15 this was `genre`)
-    # Own genres (M15): in or below any of these / exactly these / not in or below.
+    # Own genres: in or below any of these / exactly these / not in or below.
     genres: list[int] = field(default_factory=list)
     genres_only: list[int] = field(default_factory=list)
     genres_not: list[int] = field(default_factory=list)
     genre_none: bool = False
-    feel: list[int] = field(default_factory=list)  # labels: mood, time of day, set role (M17)
+    feel: list[int] = field(default_factory=list)  # labels: mood, time of day, set role
     root_id: int | None = None
     ids: list[int] = field(default_factory=list)  # only these tracks (e.g. a selection)
-    like: list[int] | None = None  # tracks that sound like one, closest first (M13)
+    like: list[int] | None = None  # tracks that sound like one, closest first
     sound_box: tuple[float, float, float, float] | None = None  # part of the sound map
     # Dimensions: from, and up to but not including (core/dimensions.py).
     dims: list[tuple[str, float | None, float | None]] = field(default_factory=list)

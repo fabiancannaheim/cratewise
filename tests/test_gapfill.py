@@ -1,4 +1,4 @@
-"""AI gap filler (M16, D-050): only for picked tracks, only as suggestions, sources checked
+"""AI gap filler (D-050): only for picked tracks, only as suggestions, sources checked
 by Cratewise, never into the home network, never over the monthly limit. No paid calls:
 everything runs against tests/fake_anthropic.py."""
 

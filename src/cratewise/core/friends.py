@@ -1,4 +1,4 @@
-"""The libraries of friends (M35, docs/PLAN_SHARE.md): loading their file, and reading it.
+"""The libraries of friends: loading their file, and reading it.
 
 Read-only for the user and strictly apart from the own library. A new version replaces the old one
 in one short step; if anything is wrong with the file, what was loaded before stays.

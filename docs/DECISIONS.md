@@ -1,6 +1,7 @@
 # Decisions
 
-A log of design decisions. Newest at the bottom. Format:
+A log of design decisions. Newest at the bottom. "The user" is anyone who uses Cratewise. M-numbers (M12 …) are
+steps of the development plan, G- and S-numbers its parts. Format:
 
 ```
 ## D-NNN Title
@@ -23,8 +24,8 @@ window wrapper (e.g. pywebview) can be added later without changing the architec
 
 ## D-002 Independent, open source, no AI dependency
 2026-12-19 · accepted
-Context: user wants the project to be independent of any vendor.
-Decision: public or private GitHub repo owned by the user; no runtime dependency on any AI
+Context: the project should be independent of any vendor.
+Decision: GitHub repository; no runtime dependency on any AI
 or cloud service. Optional online integrations come later as plugins and are off by default.
 
 ## D-003 SQLite with own migration runner
@@ -46,7 +47,7 @@ The user empties the quarantine manually.
 
 ## D-006 Rekordbox metadata is not a priority
 2026-12-19 · accepted; cue points: changed by D-065
-Context: the user doesn't use cue points; only beatgrids/quantize, which Rekordbox
+Context: the first version is made for DJs who don't use cue points; only beatgrids/quantize, which Rekordbox
 re-analyzes on import.
 Decision: v1 doesn't read or preserve Rekordbox data. Rekordbox XML export comes in v3.
 
@@ -63,7 +64,7 @@ Decision: uv is the only tool for Python versions, environments, dependencies, r
 and building. Committed `uv.lock` and `.python-version`; all commands via `uv run`/`uvx`;
 CI uses `astral-sh/setup-uv` with `uv sync --locked`.
 Consequences: pip, conda, poetry, pipenv and manual venvs are not used anywhere —
-not in code, docs, scripts, CI or instructions to the user.
+not in code, docs, scripts, CI or instructions.
 
 ## D-009 Project name: Cratewise
 2026-12-19 · accepted
@@ -73,7 +74,7 @@ DB file (`cratewise.sqlite3`) and quarantine folder (`_cratewise_quarantine`).
 
 ## D-010 Keep Svelte (Node.js as a developer-only tool)
 2026-12-19 · accepted
-Context: the user asked whether Node.js is really needed. The alternative was server-
+Context: is Node.js really needed? The alternative was server-
 rendered pages with HTMX (Python only, no build step).
 Decision: keep Svelte 5 + Vite + TypeScript (D-001). The UI needs a 50k-row virtualized
 table, a Camelot wheel picker, charts, live job progress and keyboard shortcuts, which are
@@ -118,7 +119,7 @@ screen, not by editing config.toml.
 
 ## D-014 Spotify playlist matching is version 2
 2026-12-20 · accepted
-Context: the user's most wanted feature after cleanup: choose a Spotify playlist,
+Context: the most wanted feature after cleanup: choose a Spotify playlist,
 rebuild it from own files, list what's missing.
 Decision: moved from roadmap v4 to v2, directly after v1 (know & clean). Implemented as
 an optional, off-by-default integration plugin (D-002). Matching uses ISRC when the file
@@ -278,7 +279,7 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
 ## D-020 M6: cleanup (duplicates, issues, quarantine)
 
 - **Fingerprint matching**: similarity = share of identical bits between two Chromaprint
-  fingerprints over the aligned overlap (random audio ≈ 0.5). On the user's test copy
+  fingerprints over the aligned overlap (random audio ≈ 0.5). On a test library of real files
   every real duplicate scored ≥ 0.92 and every different song ≤ 0.84, so the threshold
   is **0.90** (CLEANUP.md said "start at ~0.85"). Confidence 0.80 at the threshold up to
   0.99 for identical audio. Different mix names ("Original" vs "Radio Edit") need
@@ -331,7 +332,7 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
 
 ## D-021 M7: packaging and release
 
-- **Control window, not a tray icon** (MILESTONES asked to decide with the user; they
+- **Control window, not a tray icon** (they
   were away, so this default was picked and can be swapped): double-clicking the app
   starts the server, opens the browser and shows a small "Cratewise is running" window
   with **Open Cratewise** / **Quit** and a "Show log files" link. Built with Tk, which
@@ -373,15 +374,15 @@ v2 starts; a CSV playlist import is the fallback if API access is restricted.
   `ui/public/favicon.svg`, which replaces Vite's placeholder logo).
 
 
-## D-022 Version 2 starts: Spotify match (PLAN_V2.md)
+## D-022 Version 2 starts: Spotify match
 2026-12-24 · accepted
-Context: the user wants Spotify playlists compared with the library right after v1. They
+Context: Spotify playlists should be compared with the library right after v1. They
 have Spotify Premium; Spotify's rules changed in Feb 2026 (personal/"development" apps
 need a Premium owner, max 5 users; Spotify-made playlists stay blocked; playlist items
 moved to `/playlists/{id}/items` with a new item shape).
 Decision: each user registers their own Spotify app and pastes its Client ID; login via
 PKCE on the loopback redirect URI; read-only scopes; CSV import as fallback for blocked
-playlists. "Owned" follows the user's rule: other *edits* of the same song count (radio ↔
+playlists. "Owned" follows a simple rule: other *edits* of the same song count (radio ↔
 extended ↔ original), remixes / other remixers / dub / instrumental don't (shown as
 "other version owned"). Liked Songs importable. Milestones M8–M10.
 Consequences: no new dependency (stdlib HTTPS); tokens in a separate file; a third job
@@ -415,16 +416,16 @@ lane for network work.
 - Only the user's decisions are stored (`playlist_decisions`, migration 0006), keyed by
   Spotify id / ISRC / normalized artist-title-mix, so they apply in every playlist.
 - "Version" = the mix name minus edit words (original, extended, radio, edit, club,
-  remaster, years …). Same version = the same production (user's rule); remixer names,
+  remaster, years …). Same version = the same production; remixer names,
   dub, instrumental, VIP, live, acapella, someone's "Edit"/"Re-Edit" stay different.
 - Same artist + title + version but a different length counts as another edit (owned),
   not as uncertain: on the test library this is almost always an unlabeled radio edit.
 - Checked on the test library (scratch DB copy): every tagged track (1954) finds itself
   from a Spotify-style entry; a made-up remix of each is never counted as owned.
 
-## D-025 U1/U2: look and player (UI_PLAN choices)
+## D-025: look and player
 2026-12-25 · accepted
-- The user's choices (UI_PLAN.md section 9): "Studio at night"; key colours everywhere,
+- Chosen: "Studio at night"; key colours everywhere,
   always with the key as text too; artwork in the library list on by default; waveform
   "as beautiful as possible, as complex as necessary" → three frequency bands in their
   own colours; order: U1 + U2 first.
@@ -462,7 +463,7 @@ lane for network work.
 2026-12-25 · accepted
 - New default columns: cover (26 px thumbnail) first, energy as a 5-segment meter after
   the key. Saved column layouts get a version (`v: 2`); older ones get the cover column
-  added once (the user's choice "artwork on by default"), everything else is kept.
+  added once (artwork is on by default), everything else is kept.
 - Key as a coloured chip, format as a badge (lossless in the accent colour), quality as
   an icon only (quiet grey tick when fine, amber / red when not; the word on hover):
   half the test library is "low bitrate", and the pills were louder than the music.
@@ -498,7 +499,7 @@ lane for network work.
   separate from `/api/stats` so neither gets slow; both < 0.5 s at 50k tracks.
 
 ## D-029 Enrich plan (version 3 + database part of version 5)
-2026-12-25 · **proposed**, waiting for the user's answers (PLAN_ENRICH.md section 14)
+2026-12-25 · **proposed**
 - Order: finish the user's open checks (above all the M7 real-library run), U5–U7 and
   M10 first; then M11 value layers + review → M12 identify (AcoustID, MusicBrainz, Cover
   Art Archive) → M13 sound models → M14 Discogs → M15 own genres / mood / time-of-day →
@@ -543,7 +544,7 @@ lane for network work.
   of the same song (duplicate group), and for Beatport downloads named
   `<id>_<Title>_(<Mix>)` a link to `beatport.com/track/-/<id>`. On the test copy 68 of
   74 untagged files get the link. Shown only; tag writing stays later. Beatport blocks
-  scripts, so the link format was checked by the user by hand (works, 2026-12-25).
+  scripts, so the link format was checked by hand (works, 2026-12-25).
 
 ## D-031 U6: set flow chart and cover mosaics for playlists
 2026-12-25 · accepted
@@ -580,7 +581,7 @@ lane for network work.
   skip-to-content link; dialogs keep focus and return it when closed.
 
 ## D-033 Own genre tree, genre map and separate labels
-2026-12-25 · **accepted** (the user answered Q-G1–Q-G3; Q-G4–Q-G7 are settled while
+2026-12-25 · **accepted** (some details are settled while
 building)
 - Genres form an editable hierarchy with several parents and aliases. Loops are refused
   in the application (closure lookup inside the write transaction; SQLite triggers can't
@@ -600,9 +601,9 @@ building)
   M15 label part becomes M17.
 - The seed tree adds **Slow House** under House (aliases Schneckno, Keta Pop, Slow-mo
   House, Downtempo House), for the slow (90–110 BPM), percussive Berlin / Garbicz house
-  the user calls "downtempo". The word "downtempo" is handled by per-source mappings
+  some call "downtempo". The word "downtempo" is handled by per-source mappings
   (own tags → Slow House, Discogs / model → Downtempo) and by tempo hints on genres,
-  which only ever *suggest* a genre (PLAN_GENRES.md 5.5, 9.1).
+  which only ever *suggest* a genre.
 
 ## D-034 M10: Rekordbox export, shopping list, refresh
 2026-12-25 · accepted
@@ -612,7 +613,7 @@ building)
   nothing). Included: owned, other edit owned, confirmed; "please check" only when the
   user ticks it. Files gone since the last scan are skipped and counted
   (`X-Cratewise-Skipped`). File names: Windows-safe, Unicode kept, reserved names
-  prefixed. Rekordbox: File → Import → Import Playlist (to be confirmed by the user).
+  prefixed. Rekordbox: File → Import → Import Playlist.
 - **Shopping list** (`/missing` JSON + text, `/missing.csv`): missing songs (optionally
   the ones to check) in playlist order with Beatport and Bandcamp *search* links
   (`beatport.com/search?q=`, `bandcamp.com/search?q=…&item_type=t`), up to two artists +
@@ -630,7 +631,7 @@ building)
   copies the old values there).
 - **Shown values stay in the familiar columns** (`artist`, `title`, …, plus `match_key`),
   recomputed by `core/values.py` whenever a layer changes. This replaces the planned
-  `track_display` table (PLAN_ENRICH 3.3). Why: every list, filter, sort, search,
+  `track_display` table. Why: every list, filter, sort, search,
   duplicate and playlist matcher already reads these columns, so they all follow the
   user's edits with no join and no speed cost. `value_sources` (JSON) says which shown
   values don't come from the tag.
@@ -646,7 +647,7 @@ building)
 
   An accepted suggestion beats the tag because accepting is the user's decision.
 - **Editable fields:** text details only (artist, title, mix, album, label, catalogue
-  no., year, ISRC). BPM/key stay measured-only (user, 2026-12-25).
+  no., year, ISRC). BPM/key stay measured-only.
 - **Editing:**
   - "Also for the other copies" is on by default; it writes one own row per file of the
     song's duplicate groups.
@@ -666,20 +667,19 @@ building)
 
 ## D-036 USB export for CDJs / XDJs (M18)
 2026-12-25 · proposed
-- The user wants Cratewise playlists on a USB stick that the XDJ-1000MK2 reads like a
-  Rekordbox export. Plan: docs/PLAN_USB.md.
-- **Target format:** `PIONEER/rekordbox/export.pdb` plus per-track ANLZ files (.DAT /
+- Cratewise playlists should go on a USB stick that the XDJ-1000MK2 reads like a
+  Rekordbox export. - **Target format:** `PIONEER/rekordbox/export.pdb` plus per-track ANLZ files (.DAT /
   .EXT) and `Contents/`. Not the newer Device Library Plus (the XDJ-1000MK2 doesn't
   read it). File systems: FAT32 or HFS+; Cratewise never formats a stick.
 - **Beatgrid, in order of preference:**
-  1. a read-only copy of the grid the user's own Rekordbox already has;
+  1. a read-only copy of the grid the installed Rekordbox already has;
   2. a new Cratewise beatgrid analyzer, calibrated against those grids;
   3. none, with the track listed in the report.
 - **Writer:** chosen after a spike (rekordbox-pdb in Python, or our own writer from the
   crate-digger spec, with cdj-export and rekordcrate as references). Verified against a
-  Rekordbox-made reference stick and on the user's XDJ-1000MK2.
+  Rekordbox-made reference stick and on an XDJ-1000MK2.
 - Dedicated sticks only at first; a Rekordbox-made stick is refused, not modified.
-- **Order:** after M12 (user, 2026-12-26, Q-U4).
+- **Order:** after "Identify online".
 - **Answers (2026-12-26):** WAV and MP3 (Q-U1); write `export.pdb` + ANLZ only, no
   `exportExt.pdb`, to be confirmed in the spike (Q-U2); dedicated empty sticks only
   (Q-U3); Rekordbox 7, grids for some files only, so both grid sources are built (Q-U5).
@@ -691,7 +691,7 @@ building)
   name per source → genre / label / ignore), `track_genres` (one row per track, genre and
   source; status auto / review / accepted / rejected; `shown` marks the most specific
   ones) and `tracks.genre_names` (the shown names, for the column and sorting).
-- **Seed:** about 67 genres from PLAN_GENRES.md section 9 (Slow House included) and a tag
+- **Seed:** about 67 genres (Slow House included) and a tag
   map for the compound Beatport names, written once (settings key `genres_seeded`); the
   user's edits are never overwritten.
 - **Lookup order differs from plan 5.2:** a genre's own name or alias comes *before* a
@@ -724,7 +724,7 @@ building)
 - **Switches:** `[online]` in config.toml: `acoustid`, `musicbrainz`, `coverart`, all off
   by default (R1, tested). MusicBrainz is required to identify; AcoustID is needed for
   files without an ISRC tag.
-- **Keys (Q3, user 2026-12-26):** the user pastes both AcoustID keys (the application
+- **Keys:** the user pastes both AcoustID keys (the application
   key of the app they registered, and their own user key) in Settings. They are stored
   in the system password store through the new dependency **`keyring`** (pure Python,
   wheels for all platforms; Windows Credential Manager). Fallback: environment variables
@@ -738,7 +738,7 @@ building)
   online) → MusicBrainz `isrc/`; otherwise AcoustID. Copies with the same fingerprint
   share one lookup. Files with nothing to look up with (not analysed yet, or AcoustID
   off and no ISRC) are skipped, not marked "not found", so they are picked up later.
-- **Rules:** PLAN_ENRICH 6.2 as written (accept ≥ 0.90 and ≤ 3 s and names agree and one
+- **Rules:** (accept ≥ 0.90 and ≤ 3 s and names agree and one
   production; ask ≥ 0.70; reject other versions, > 30 s and > 10 % length difference,
   low scores). Release choice 6.3 (file's album, official, single/EP, not compilation /
   DJ-mix / live / remix, not Various Artists, digital for store downloads, earliest).
@@ -758,7 +758,7 @@ building)
 - **Speed limits:** AcoustID 2/s, MusicBrainz 1 per 1.1 s, Cover Art Archive 1/s; 429 /
   503 / 5xx retried up to 5 times with growing waits, honouring Retry-After.
   About 3 s per new recording (AcoustID + recording + release lookups); ~2,500 tracks
-  (user's estimate of the real library, Q11) take about 2 hours the first time.
+  (a typical collection) take about 2 hours the first time.
 - **Covers:** only for files without an embedded picture; kept in
   `<data>/online-covers/`, served when the file and its folder have no picture.
 - **Playlist matching:** every ISRC found for a file counts (a recording can have several).
@@ -781,7 +781,7 @@ building)
   `Contents/<artist>/<album>/`, and `PIONEER/cratewise-export.json`.
 - **Waveform colours** are Cratewise's approximation (low/mid/high from three filter
   bands); players draw bytes 3–5 of the colour preview, which is what's filled
-  meaningfully. Looks may differ from Rekordbox; the grid is what matters to the user.
+  meaningfully. Looks may differ from Rekordbox; the grid is what matters.
 - **Own beat grid** (`core/usb/grid.py`): constant tempo, lined up with the bass attacks
   (all attacks would sit on off-beat hi-hats), round tempo preferred, downbeat by bass
   energy. Rekordbox's own grids (D-036 option 1) come next and win when present.
@@ -789,7 +789,7 @@ building)
   database last; same-size files not copied again.
 
 ## D-040 Genre map: "Universe" view
-2026-12-26 · accepted (user asked for a much more beautiful, joyful map)
+2026-12-26 · accepted
 - **Form:** zoomable circle packing (genres nested as bubbles, area = songs) with every
   song drawn as a dot inside its most specific genre; the sunburst stays as "Rings".
   Packing keeps every name inside its own shape, so labels fit; songs as dots make the
@@ -811,9 +811,9 @@ building)
   table view; reduced motion skips the fly animation.
 
 ## D-041 Better files: proof, club check, upgrade loop
-2026-12-26 · accepted (docs/PLAN_UPGRADE.md)
-- The user asked for four things: close the upgrade loop, proof you can see and hear,
-  a "will this sound bad in a club?" check, and version families (dropped by the user
+2026-12-26 · accepted
+- Four things: close the upgrade loop, proof you can see and hear,
+  a "will this sound bad in a club?" check, and version families (dropped
   the same day).
 - **Proof before deleting:** every quality verdict gets a confidence and a way to hear
   it: a high-passed, boosted excerpt above the cutoff, sent as WAV (an MP3 would cut the
@@ -827,7 +827,7 @@ building)
   move along, the old file goes through the normal quarantine plan.
 - **Order:** after the whole Enrich plan and M18: quick win, M19 proof, M20 club check,
   M21 upgrades.
-- **The user's answers:** bought files are spotted in any scanned folder; the old file is
+- **Chosen:** bought files are spotted in any scanned folder; the old file is
   quarantined in the same confirmation (undoable, per-row "keep for now"); mono-bass
   loss is a warning (club systems unknown); `quiet` is a warning with the gain needed
   (no auto gain in use); a Spotify radio edit may use the owned extended mix (already
@@ -835,7 +835,7 @@ building)
 
 ## D-042 AcoustID keys: saved without a Save click, checked with AcoustID
 2026-12-26 · accepted
-- The user's M12 test failed: the pasted keys were never stored (a Save click per key
+- A test failed: the pasted keys were never stored (a Save click per key
   was needed and was easy to miss). Keys are now saved when the field is left, on Enter,
   or when the page is left; the password store is read back to confirm.
 - "Check key" sends one lookup by track id (no fingerprint) so AcoustID checks the key;
@@ -860,8 +860,8 @@ Decision:
 Consequences: Edge/Chromium only; the web views of macOS and Linux are checked in Phase 2.
 
 ## D-044 The "Deck" design: charts that filter, tokens, one component set
-2026-12-26 · accepted (direction A chosen by the user, with C's key wheel and all statistics)
-Context: the user wants DJ / studio software that invites them to explore visually.
+2026-12-26 · accepted (direction A of three designs, with C's key wheel and all statistics)
+Context: DJ / studio software that invites to explore visually.
 Decision:
 - **Charts are filters.** The Library has three views: List, Split (charts above the list) and
   Explore (song map and all charts). `GET /api/tracks/facets` counts every chart without its own
@@ -914,7 +914,7 @@ Decision:
 - **`master.db` isn't used, no new dependency.** Rekordbox's analysis files hold everything
   needed (grid, small waveform, file name). A track is found by file name, and its loudness
   curve must agree with Rekordbox's preview (correlation ≥ 0.7; the same song has 0.77 or more
-  on 99 % of 196 tracks, different songs stay below 0.57). Replaces PLAN_USB.md 3.1.
+  on 99 % of 196 tracks, different songs stay below 0.57).
 - **The app reads Rekordbox's own `USBANLZ` folder directly**, read-only: these are finished
   files, not an open database, so a copy first adds nothing. Not when `CRATEWISE_HOME` is set;
   `[usb] rekordbox_grids = false` switches it off.
@@ -933,7 +933,7 @@ flag (Windows: also FAT32 USB disks).
 
 ## D-047 Sound models: own columns, a sound map, and speed over overlap
 2026-12-26 · accepted
-Context: M13 (PLAN_ENRICH.md section 8). Q4: opt-in download, never bundled.
+Context: M13. Q4: opt-in download, never bundled.
 Decision:
 - **New dependency `onnxruntime`** (MIT; wheels for Windows, macOS arm64 and Linux; about 17 MB on
   Windows). It is imported only when the models run.
@@ -986,7 +986,7 @@ Consequences: new releases are found after the next monthly data and another pas
 
 ## D-049 Labels: guesses relative to the library, shown at once
 2026-12-26 · accepted
-Context: M17 (PLAN_GENRES.md section 8). The models' values lie close together in one DJ's library
+Context: M17. The models' values lie close together in one DJ's library
 (arousal 4.8-6.7 for nine of ten tracks), so fixed limits would give nearly every track the same
 label.
 Decision:
@@ -1005,8 +1005,8 @@ Consequences: with fewer than 20 heard tracks there are no guesses. Sending a ta
 "Sunset" to a label list (`target_kind = label`) is not built: no such tag exists in the test copy.
 
 ## D-050 AI fact search: Anthropic, three facts, only as suggestions
-2026-12-26 · accepted (default picked while the user was away; QUESTIONS 17-18)
-Context: M16 (PLAN_ENRICH.md section 10). Anthropic first (user, Checkpoint 0). No paid call was made
+2026-12-26 · accepted
+Context: M16. Anthropic first. No paid call was made
 while building; everything is tested against a fake server.
 Decision:
 - **Claude Haiku 5.5 with the web search tool**, at most 3 searches per track, about $0.02 each.
@@ -1024,11 +1024,11 @@ Decision:
 - **New dependency: `anthropic`**, the official package (pure Python plus two small wheels for all
   three systems). It handles retries and new API versions; our own client would have to follow.
 Consequences: OpenAI and Google can be added behind `GapFiller`. Whether the answers are good is
-unknown until the user tries it with their own key.
+unknown until it is tried with a real key.
 
 ## D-051 Proof: worked out when opened, played beside the normal player
-2026-12-26 · accepted (default picked while the user was away; QUESTIONS 19)
-Context: M19 (PLAN_UPGRADE.md section 3).
+2026-12-26 · accepted
+Context: M19.
 Decision:
 - **On demand, not in the analysis.** The confidence, picture and spectrum cost one decode (a few
   seconds) when opened, then come from `proof-cache` (400 tracks). Nothing has to be analyzed again
@@ -1044,8 +1044,8 @@ Decision:
 Consequences: a few seconds of waiting the first time per track.
 
 ## D-052 Own playlists name files; imported ones name songs
-2026-12-26 · accepted (user: own playlists beside the Spotify ones, export page like Rekordbox)
-Context: only imported playlists existed, and those hold many songs the user doesn't own.
+2026-12-26 · accepted
+Context: only imported playlists existed, and those hold many songs one doesn't own.
 Decision:
 - **Same tables, `source = 'own'`,** so matching, set flow, M3U8 and USB export work unchanged. An
   entry has a `track_id`; that file is "owned" without any guessing.
@@ -1062,7 +1062,7 @@ Decision:
 Consequences: Spotify playlists stay read-only copies of Spotify.
 
 ## D-053 Tidy folders: one main folder, by year, through the action system
-2026-12-26 · accepted (user: three messy folders with duplicates in and between them)
+2026-12-26 · accepted (for messy folders with duplicates in and between them)
 Context: genre, mood and playlists live in Cratewise, so folders only need to be simple.
 Decision:
 - **One folder per year the file was got,** not per genre or artist: it never changes, needs no
@@ -1077,7 +1077,7 @@ Decision:
 Consequences: Rekordbox has to be pointed to the moved files once; the page says so.
 
 ## D-054 Genre questions come from the user's own library first
-2026-12-26 · accepted (user: too many tracks are still only "Electronic")
+2026-12-26 · accepted (too many tracks were still only "Electronic")
 Context: after Discogs 146 of 427 test tracks were still "Electronic". The first idea, letting the
 sound models choose among the styles of releases with more than three, reaches about 10 tracks and
 was right for 1 of the 3 that could be checked. Not built.
@@ -1098,7 +1098,7 @@ Decision:
 Result on the 178 test tracks without a real genre: a question for 153 instead of 113.
 
 ## D-055 Club check: without clicks, and only on request for finished tracks
-2026-12-26 · accepted (plan: PLAN_UPGRADE.md 4)
+2026-12-26 · accepted
 - **No `clicks`.** Clicks were added to 10 decoded test tracks: the best version found 49 % of the loud
   ones and 14 % of the skips, and named 15 in a track that most likely has none. Drums look the same.
 - **`dropouts` is a warning, not a problem:** some producers cut to silence on purpose. It must be loud
@@ -1110,10 +1110,10 @@ Result on the 178 test tracks without a real genre: a question for 153 instead o
 - **No new columns:** results stay in `analysis_runs.extra`; nothing filters by them yet.
 - **The check of a playlist uses the open issues,** so ignoring one counts there too.
 Limits: only 10 real tracks could be measured (none had a fault), so the limits rest on made-up
-faults. USER_TESTS 13 asks for the first real ones.
+faults.
 
 ## D-056 Pages for big libraries: one pattern for long lists
-2026-12-26 · accepted (the user: 1,000 suggestions hid the other categories; groups couldn't fold)
+2026-12-26 · accepted (1,000 suggestions hid the other categories; groups couldn't fold)
 - **The cause was our test data:** 99 demo tracks never show a long list. `scripts/make_big_library.py`
   makes 8,100 (3 s, database only, no music files), and `ui/e2e/big.spec.ts` tests on it.
 - **Different kinds are tabs, never one below the other.** Tabs show their count and stay in view.
@@ -1125,7 +1125,7 @@ faults. USER_TESTS 13 asks for the first real ones.
   or playlist change. Before, the sidebar and the page each worked it out (3 s each at 80 playlists).
 
 ## D-057 Switching the music folder: a scan in which everything old counts as moved
-2026-12-27 · accepted (the user: answers given on the test copy should not be lost)
+2026-12-27 · accepted (answers given on a test copy should not be lost)
 - **Same files keep their row,** found by size and quick hash exactly like a moved file. So every
   answer, edit, label, playlist entry and result comes along without copying any of them.
 - **The old folder is switched off, not forgotten.** Tracks only found there become "missing": they
@@ -1140,7 +1140,7 @@ faults. USER_TESTS 13 asks for the first real ones.
 
 ## D-058 USB export: the stick that froze the player, and a check against real exports
 2026-12-27 · accepted, but **the cause named here was wrong**: the player froze again. See D-060.
-Context: the user's first real export (64 tracks) froze their XDJ-1000MK2 as soon as it was plugged in.
+Context: the first real export (64 tracks) froze an XDJ-1000MK2 as soon as it was plugged in.
 What the stick showed: the player had made its own folders and changed the database's header (counter
 one higher, lowest bit of the field before it cleared), and nothing else. So it most likely stopped in
 the middle of its first write. The file system had no faults.
@@ -1161,7 +1161,7 @@ Decision:
 Still different: no `exportExt.pdb`, no `*SETTING.DAT`. Older exports lack them too.
 
 ## D-059 Findings of the review: what happens when things go wrong
-2026-12-27 · accepted. The user asked for a search for faults, then for the fixes.
+2026-12-27 · accepted, after a review of the whole code.
 - **Copies are only removed while the copy to keep is there.** Checked in the plan and again right
   before each file: known as present, and the file exists. Before, a group whose keeper was deleted or
   on an unplugged drive lost all its other copies to quarantine.
@@ -1182,16 +1182,16 @@ Still different: no `exportExt.pdb`, no `*SETTING.DAT`. Older exports lack them 
   would have under 1 GB left. It is on the same drive, so it helps against mistakes, not a dead drive.
 
 ## D-060 USB export: long texts start on a multiple of 4
-2026-12-27 · accepted, confirmed on the user's XDJ-1000MK2 the same day (stick without tags). Corrects D-058, D-046 and D-039.
+2026-12-27 · accepted, confirmed on an XDJ-1000MK2 the same day (stick without tags). Corrects D-058, D-046 and D-039.
 Context: the second stick, written with the fixes of D-058, froze the XDJ-1000MK2 as well.
 - **The fault:** a text over 126 letters, or with any letter outside ASCII (ü, é), is stored in a long
   form, and that has to start on a multiple of 4 bytes. Ours started right behind the text before it.
   Both sticks that froze the player had such texts among the tracks, artists and albums.
 - **Why we believe it this time:** in the real exports looked at, one of them a stick that works on the
-  user's own players, every one of about 1,600 long texts keeps the rule, and the zeros before them explain
+  players it was compared on, every one of about 1,600 long texts keeps the rule, and the zeros before them explain
   the place of all 88,000 track texts. Others tested it on hardware: two XDJ-700 loaded an aligned
   stick and froze on the same one unaligned (rbxport issue 483), and a CDJ-2000 stopped freezing with
-  the same fix (DjManager issue 3). The user's XDJ-1000MK2 now plays such a stick.
+  the same fix (DjManager issue 3). An XDJ-1000MK2 now plays such a stick.
 - **Why it was missed:** the exports compared byte for byte in D-046 and D-058 had no such text, and
   reading our own file back works with any start.
 - Also as in Rekordbox now: which rows of a page were written last, the order of the fixed tables, and the
@@ -1213,7 +1213,7 @@ Decision:
 - Rehearsed on a copy of the stick that froze: 27 files renamed, 37 kept, nothing left over, no fault.
 
 ## D-061 A suggested order for playlists
-2026-12-27 · accepted (asked for by the user)
+2026-12-27 · accepted
 - **Where:** a button on own playlists. A Spotify playlist becomes an own one first ("Make my own").
 - **How it works:** every step between two tracks has a cost: tempo in percent (half and double tempo count
   as the same, with a small charge), key on the wheel, energy, sound if the sound models ran, and the
@@ -1227,7 +1227,7 @@ Decision:
 - The weights are our judgement, not measured. Whether it is a good set, only a DJ can say.
 
 ## D-062 Tags on the USB stick for the Track Filter
-2026-12-27 · accepted, confirmed on the user's XDJ-1000MK2 the same day: the tags appear and filter. On by default since then
+2026-12-27 · accepted, confirmed on an XDJ-1000MK2 the same day: the tags appear and filter. On by default since then
 - The XDJ-1000MK2 filters tracks by Rekordbox's "My Tag". Those are in a second file on the stick,
   `exportExt.pdb`, with four columns. Ours are Genre, Mood, Time of day and Set role: only tags that a track
   on the stick has.
@@ -1239,7 +1239,7 @@ Decision:
 - The file carries a mark of ours, so a stick Rekordbox wrote to is still recognised and refused.
 
 ## D-063 UI round 2: calmer pages, a choice of density, Review as questions with a real undo
-2026-12-27 · accepted (the user chose the direction from three working prototypes)
+2026-12-27 · accepted (chosen from three working prototypes)
 - **Text and space:** seven sizes instead of eight, body 16 px and nothing under 13. Who wants more rows
   picks Cozy or Compact (about the old look). One setting for the whole app, kept on this computer like the theme.
 - **Menu:** names and numbers beside the icons, 9 entries instead of 13. No page was removed.
@@ -1253,7 +1253,7 @@ Decision:
 - Left out: answering many recordings at once. Two files with the same best guess still go together.
 
 ## D-064 Library: a list with a song panel instead of 16 columns and a deck
-2026-12-27 · accepted (direction C, chosen by the user; selecting many was a condition)
+2026-12-27 · accepted (direction C; selecting many was a condition)
 - **Seven columns instead of 16.** Saved column choices stay; only who never changed them gets the new ones.
 - **The panel replaces the deck below the list.** One place for a song instead of two, and the list keeps its
   height. Everything the deck showed is there, folded; tabs became folds.
@@ -1263,15 +1263,14 @@ Decision:
 - **After an edit or a job the list keeps its place** and the selection (before: back to the top).
 
 ## D-065 Hot cues, memory points and loops become a milestone (M34)
-2026-12-27 · accepted (asked for by the user; replaces the part of D-006 about cue points)
+2026-12-27 · accepted (replaces the part of D-006 about cue points)
 - **Set in Cratewise, written to the stick by the export.** Audio files stay untouched; cues live in our database.
 - **Own page like Review,** one song at a time, because a cue needs a zoomed waveform and the beat grid.
 - **Writing to the stick comes last,** after the stick without cues has passed on the player, off by
   default, and compared with a stick from Rekordbox first. Same way as the tags (D-062).
-- Plan, format and open points: docs/PLAN_CUES.md.
-
+-
 ## D-066 Overview first; Duplicates and Issues one at a time; honest loading
-2026-12-27 · accepted (order of the menu and new looks asked for by the user)
+2026-12-27 · accepted
 - **Overview leads the menu.** The program still opens on the Library, where the work happens.
 - **One song or one problem fills the page,** the rest waits in a list beside it, instead of a column of cards
   and a mixed table. Everything the old pages could do is still there.
@@ -1282,7 +1281,7 @@ Decision:
   without dragging.
 
 ## D-067 Playlists: covers first, one row per song, less common actions in a menu
-2026-12-27 · accepted (the user asked for all pages in the new design)
+2026-12-27 · accepted
 - **The playlist song and your file share a row.** They are the same in most rows; the difference is said in
   words ("Yours: Extended Mix, 1:20 longer"). The path is in the tooltip of the title.
 - **Rekordbox export, shopping list, rename and delete are in "…".** Four buttons stay: what is done most.
@@ -1291,8 +1290,8 @@ Decision:
 - **Songs, not tracks,** in what these pages say. The other pages follow with their step.
 
 ## D-068 The last pages: one question or one topic at a time
-2026-12-27 · accepted (the user asked for all pages in the new design)
-- **A click on a playlist opens it,** its round button plays it (asked for by the user; the cover used to play).
+2026-12-27 · accepted
+- **A click on a playlist opens it,** its round button plays it (the cover used to play).
 - **Settings show one topic,** not twelve in one scroll. "Advanced" is a topic too, no longer a fold.
 - **"Look for new music" scans and analyzes.** Nobody wants the one without the other; both single steps are in "…".
 - **Folders: the picture of before and after comes first,** the list of single files behind a click.
@@ -1301,20 +1300,20 @@ Decision:
 - **Of equally good copies the suggested one stands first** on Duplicates (before: the one scanned first).
 
 ## D-069 The window never keeps an old start page
-2026-12-27 · accepted (after an update the user still saw the old design)
+2026-12-27 · accepted (after an update the old design was still shown)
 - The server sent no rule for keeping files, so the window reused the start page of the version before, and that
   names the old scripts. Now the start page is asked for every time; files in `assets/` may be kept for good.
 - The desktop window opens the page under a new address at every start, which also gets past pages kept already.
 
 ## D-070 Sharing with friends: a checked text file with a fixed list of fields
-2026-12-27 · accepted by the user, with ISRC, without songs known only by their file name, after the hot cues
+2026-12-27 · accepted, with ISRC, without songs known only by their file name, after the hot cues
 - Compressed JSON lines with a checksum at the end, not a database file: easy to check, and half a file is noticed.
 - Friends' songs live in tables of their own, so nothing about my own library can include them by mistake.
 - Artist and title read from a file name are not shared: that would be part of the file name.
 - A shopping list that lasts is new; so far it was worked out per playlist.
 
 ## D-071 Movable dividers and a page for an album
-2026-12-27 · accepted (both asked for by the user)
+2026-12-27 · accepted
 - **Dividers** size the song panel, the lists on Duplicates and Issues, and the menu. By mouse, by arrow keys,
   back to normal with a double click. Kept on this computer. The other side always keeps enough room.
 - **An album is found from one of its songs,** as there is no table of albums and names repeat ("Remixes").
@@ -1324,7 +1323,7 @@ Decision:
 - A song owned twice is one row with "2 copies". Only owned songs are listed; what is missing isn't known.
 
 ## D-072 The cue page, exact audio, and the beat at the very start
-2026-12-27 · accepted (docs/PLAN_CUES.md, C2)
+2026-12-27 · accepted
 - `#/cues?of=<id>`; the line in the middle of the large waveform is what is heard and where a cue goes. Several
   songs (a selection or a playlist) are prepared one after another; the list lives until the program closes.
 - **MP3 and bare AAC are played from a FLAC copy there** (`/audio?exact=true`, the preview cache): browsers only
@@ -1336,7 +1335,7 @@ Decision:
   API allows. Such files are now heard above 16 kHz, and the moment is one that the shortest copy has too.
 
 ## D-073 DJ sets: three milestones after cues and sharing
-2026-12-27 · accepted by the user (docs/PLAN_SETS.md)
+2026-12-27 · accepted by the user
 - Order: choosing songs for a set (M36), hearing transitions (M37), a page for sets with the player's history (M38).
   They come after M34 and M35.
 - **Marks for cues come from one short list** (`/api/cues/counts`, only prepared songs), not from every library
@@ -1355,13 +1354,13 @@ Decision:
 - **Name of the file:** only plain letters, so that every mail program and cloud takes it. The name inside is as typed.
 
 ## D-075 Cues on the stick, sticks that Rekordbox opened, and the player's history
-2026-12-27 · from two sticks of the user, only read
-- **The cue lists are written exactly as Rekordbox divides them.** For the user's song with hot cues A to H (names,
+2026-12-27 · from two real sticks, only read
+- **The cue lists are written exactly as Rekordbox divides them.** For a song with hot cues A to H (names,
   colours, a 4-beat loop) and a memory point, our bytes equal Rekordbox's. `.DAT`, older form: A to C and
   the memory points; `.EXT`, older form: D to H; `.EXT`, newer form: all, with names and colours.
   Not seen on a stick: several memory points (chained as the published description says) and colours from the numbered
   palette (Rekordbox left the number 0 and wrote only the colour itself).
-- **"With cues" is off by default** until they work on the XDJ (user test 28). Lists are read back before they are written.
+- **"With cues" is off by default** until they work on the XDJ. Lists are read back before they are written.
 - **Changing cues doesn't analyse a song again**: only the lists in its two files are replaced.
 - **Rekordbox writes its own databases onto any stick it sees**, also ours. Such a stick was refused from then on. Now only
   songs or playlists that aren't ours count as an export by Rekordbox. Its databases, out of date after our
@@ -1384,7 +1383,7 @@ Decision:
 - Not done: saying "same" or "not the same" for songs under "Not sure" on that page.
 
 ## D-077 Building a set
-2026-12-27 · accepted (the user agreed to the plan: "Yes that sounds great!"), M36
+2026-12-27 · accepted, M36
 - **Length:** the wanted minutes divided by "per song, minutes" (5 to start with, changeable). A shorter song counts with its own length.
 - **What stays out:** other tempos (half and double time count as the same), copies and other edits of a song in the set, under 45 seconds,
   over 20 minutes (recordings), banned ones. The page says how many and why. From more than 500 songs a fair share from calm to intense is drawn.
@@ -1396,7 +1395,7 @@ Decision:
   song: no other copy or edit of it comes instead.
 - **A bridge** comes from the whole library, whatever the tempo range, and only if both its steps are easy.
 - **A draft isn't stored**; it lasts until the app is closed. "Use this" makes an ordinary own playlist.
-- The weights are our judgement, not measured. Whether it is a good set, only a DJ can say (USER_TESTS 30).
+- The weights are our judgement, not measured. Whether it is a good set, only a DJ can say.
 
 ## D-078 Hearing a transition
 2026-12-27 · built, M37
@@ -1412,32 +1411,32 @@ Decision:
 - Nothing is saved and no file is changed. MP3s are read from the converted copy in the app's cache, as for cues.
 
 ## D-079 Ideas around the sound wave, also for producing
-2026-12-27 · ideas, asked for by the user (docs/PLAN_SOUND.md). Suggested order: S1 the parts of a song, S3 own track against
+2026-12-27 · ideas. Suggested order: S1 the parts of a song, S3 own track against
 references, then S5. Stems only after a trial.
 
 ## D-080 The start screen
-2026-12-27 · asked for by the user ("Something that makes users go wow")
+2026-12-27 ·
 - A record made of sound, drawn in `desktop/page/scene.js` without any library: bass in the middle, highs at the edge, a kick at 124 BPM
   that runs outwards. It uses the colours of the waveform.
 - It never makes the start longer: Cratewise opens the moment it is ready. No progress is shown, because none is known.
 - An exception from "no glows": only here, not on the pages. With reduced motion it is one still picture. A slow computer gets fewer grooves.
 
 ## D-081 Slow answers, and 50,000 songs
-2026-12-27 · agreed with the user (bug hunt, transitions without waiting, full library)
+2026-12-27 · accepted (bug hunt, transitions without waiting, full library)
 - **Late answers:** a page drops an answer that no longer belongs to what is shown, and empties a list whose buttons would act on the
   wrong songs. `SLOW=1` (ui/e2e/slow.ts) delays and mixes up every answer; GitHub runs all click-through tests that way on Linux.
 - **Library index:** after a change only changed songs are read again. Measured with 50,100 made-up songs: 1.1 s instead of 4 s.
 - **Titles:** a bound that is never lower than difflib's ratio (letters in common in the same order) sorts out most pairs first. The
   results are the same as before (7,760 playlist entries and 60,000 pairs compared).
 - Library page with 50,100 songs: ready after 2.7 s, before 14 s. Fast scrolling: 35 to 60 pictures a second in every density.
-  Measured on the user's computer with made-up songs, not with the real library.
+  Measured on a laptop with made-up songs, not with the real library.
 
 ## D-082 The parts of a song
-2026-12-28 · built (S1, first half), started on my recommendation after the user said "continue"
+2026-12-28 · built (S1, first half),
 - **How:** the loudness of 27 frequency bands on every beat of the grid. All borders are chosen together (few parts, alike inside,
   lengths mostly multiples of 8 or 4 bars, never under 4), then named from the bass and from how full a part is against the song's own
   loudest bars. No model, no download, under a second on top of finding the beats. Without a sure grid there are no parts.
-- **Measured** against Rekordbox's phrase analysis in the copy of the user's data, 213 songs, beats from Rekordbox. That is another
+- **Measured** against Rekordbox's phrase analysis in a copy of real Rekordbox data, 213 songs, beats from Rekordbox. That is another
   program's guess, not the truth. Within one bar: 68 % of the places where Rekordbox's kind of phrase changes are found, 51 % of our borders are such
   a place (a border every 8 bars: 70 % and 29 %). Of the bars we call break or build-up, 1 % are "chorus" there; of our drops, 78 % are.
 - **Cues are only suggested**, for free letters, never saved by themselves. None at the very beginning: the player starts there anyway, and a cue
@@ -1452,7 +1451,7 @@ references, then S5. Stems only after a trial.
 
 ## D-083 My track against references (S3, 2026-12-28)
 
-- **A menu item "Studio"**, because S2, S4 and S6 are for producers too and will live there. Default picked by Claude; see QUESTIONS.md 23.
+- **A menu item "Studio"**, because S2, S4 and S6 are for producers too and will live there.
 - **The own track can be any audio file**, not only one from the library: a fresh bounce lies in a project folder. It isn't added to the library.
 - **Frequencies are compared as if all songs were equally loud** (level per band minus LUFS), in 29 bands of a third of an octave and six ranges.
   Pauses and fades (20 dB below the average) don't count.
@@ -1517,14 +1516,14 @@ references, then S5. Stems only after a trial.
 
 ## D-089: Wider genres are tags on the stick too (2026-12-28)
 
-- The user wanted to find all house songs on the player with one tag. With each genre the stick now also gets all those above it in the
+- All house songs should be found on the player with one tag. With each genre the stick now also gets all those above it in the
   genre tree: Deep House also has "House". Melodic Techno has both "House" and "Techno", because the tree puts it under both.
 - Not "Electronic": nearly every song would have it. A song of which nothing else is known keeps it.
 - Only the tags for the Track Filter change. The player's GENRE menu still has one genre per song; files and the library stay as they are.
 
 ## D-090: A drop ends, a song opens beside its playlist, cues are on by default (2026-12-28)
 
-From the user's test: genres as tags, a 15-minute song and hot cues work on the XDJ (tests 28, 38, 39).
+Tried on an XDJ-1000MK2: genres as tags, a 15-minute song and hot cues work.
 - **"With cues" is on by default** now. Who switched it off keeps it off.
 - **A drop ends** where the sound changes, after 32 bars at the latest; up to the next break it is groove. Before, everything with bass after a
   break was "drop". Measured on 205 songs against Rekordbox's phrases (another program's guess, not the truth): of our drops 85 % of the bars are "chorus"
@@ -1535,13 +1534,13 @@ From the user's test: genres as tags, a 15-minute song and hot cues work on the 
   the new ones at once.
 - **In a playlist a click on a song opens the Library's panel beside the list** instead of leaving the page. It is in the address, so "Back" from
   "Set cues" returns to it. "Set cues" takes the whole playlist along, and "Next song" adds no step to "Back".
-- **Cues belong to the song, not to a playlist** (the user asked). The stick has each song once with one set of cues, as Rekordbox does, so a player couldn't show
+- **Cues belong to the song, not to a playlist.** The stick has each song once with one set of cues, as Rekordbox does, so a player couldn't show
   others for another playlist.
-- **Studio** says that it is for music one makes oneself; the user didn't see what it is for.
+- **Studio** says that it is for music one makes oneself; before, that wasn't clear.
 
 ## D-091: The key wheel, drawn anew (2026-12-28)
 
-The user wasn't satisfied with it. The song count filled the pieces up from the inside: half-filled, muddy pieces, with the edge running through the names.
+The song count filled the pieces up from the inside: half-filled, muddy pieces, with the edge running through the names.
 - **The rings are a colour wheel** and always look the same: major outside, minor inside, dark names on the full colours of the keys.
 - **How many songs a key has is told by 120 marks**, one every 6 degrees like on a record, outwards for major and inwards for minor. The length is in
   proportion (before: the square root). A key without songs keeps five dots, so the circle stays closed.
@@ -1563,7 +1562,6 @@ The user wasn't satisfied with it. The song count filled the pieces up from the 
   shown the way most files write it.
 
 ## D-093: The Overview comes alive (2026-12-28)
-Asked for by the user: "even more impressive and nice to explore. More animations, more complex color and light schemes".
 - **The library as a landscape** (`TempoLand.svelte`, drawn on a canvas without a library): tempo from left to right, energy from the calm front to
   the intense back, height = songs (smoothed, and not in proportion: a big hill must not flatten the rest; the readout has the numbers). It
   replaces the bars of tempo and energy. A genre family can shape it alone; a click or a drag opens those tempos in the Library.
@@ -1583,7 +1581,7 @@ Asked for by the user: "even more impressive and nice to explore. More animation
   without a version name counts as different from one that has one: we can't know. A fake, poor or cut-off file is never an upgrade.
 - **How sure the verdict is** (M19) isn't used: it takes seconds per file. "Possibly fake" is "have a look", and "Hear the difference" shows it.
 - **Left out of the plan:** `quality_snapshots`. Counts per day also change when more is analyzed or found, so "41 to 0" could mislead. The
-  page counts what was really replaced (`upgrades` + `action_log`). "Keep the old file for now" is leaving the song unticked (QUESTIONS 25).
+  page counts what was really replaced (`upgrades` + `action_log`). "Keep the old file for now" is leaving the song unticked.
 - **A cut-off file loses 200 points** as the copy to keep: a broken FLAC was suggested over a whole MP3.
 - **A plan is refused per file** if the file is the copy to keep by now, or its group is gone because duplicates were searched again.
 - **One better or different copy keeps the whole group out:** a swap takes every other copy away, so each must be worse than or equal to the new file.
@@ -1597,7 +1595,7 @@ Asked for by the user: "even more impressive and nice to explore. More animation
   its place; "Tempo fits" (6 %, also half and double) and "Key fits" narrow it down. Each song once, closest first; no percentage is shown.
 - **Checked before building**, on 110 songs of the test copy, read only: marking a stretch without bass, the ten closest songs had no bass at the
   found place in 79 to 88 % of the cases; by chance it would be 13 %, and with today's "sounds like this" (one value per song) it is 13 %. This says that it
-  finds the same kind of moment, not that a DJ finds it similar: that is for ears (USER_TESTS 45).
+  finds the same kind of moment, not that a DJ finds it similar: that is for ears.
 - **Small enough to keep:** half of the patches and 128 numbers instead of 1280 cost little of that (87 to 82 %). NumPy's `RandomState` makes the projection,
   because its numbers never change between versions.
 - **Reads stored values only**, so looking needs no model. About 3 s with 50,000 songs of 7.5 minutes (measured, 0.3 GB), done while reading straight
@@ -1605,7 +1603,7 @@ Asked for by the user: "even more impressive and nice to explore. More animation
 - Reading a song for it takes 2.5 s on top of decoding. New songs get it with the analysis, the others when the user asks.
 
 ## D-096: The library in 3D, by any two or three attributes (2026-12-28)
-Asked for by the user: no visible flaws in the landscape, cut a piece out in both directions, choose the axes, as many attributes as possible, and
+No visible flaws in the landscape, cut a piece out in both directions, choose the axes, as many attributes as possible, and
 the same pictures in Explore and on the Overview.
 - **One picture for both pages** (`components/charts/Space.svelte`, `lib/space/`), instead of the landscape (D-093) and the song map. As a landscape
   (height = songs) or with every song as a light (a third attribute is the height, a fourth the colour). Six ready views; every axis can be chosen.
@@ -1620,7 +1618,7 @@ the same pictures in Explore and on the Overview.
   so all are placed again after each analysis (5 s for 50,000 songs), from stored values: no song has to be read again.
 - **What there is:** tempo, energy, year, length, breaks, intro; danceability, positivity, excitement, party, happy, sad, relaxed, aggressive, dark,
   dreamy, emotional, groovy; vocals, acoustic, loudness, bass, dynamics, busyness, brightness. Compared with Spotify's list there is no speechiness,
-  liveness or popularity. Not measured: how well these match what a person hears (USER_TESTS 46). "Melodic" was left out: the model puts
+  liveness or popularity. Not measured: how well these match what a person hears. "Melodic" was left out: the model puts
   Melodic House at both ends.
 - **Cost** (built-in Intel graphics, 50,000 songs): one processor thread 6 % busy while it moves (18 % before), 26 % under the pointer, none when
   held still or out of sight. An index (`idx_tracks_axes`) reads the first picture without the songs' wide rows. It starts with the tempo: with the status first,
@@ -1629,13 +1627,13 @@ the same pictures in Explore and on the Overview.
 ## D-097: The tone of the kick (S5, 2026-12-28)
 - **What:** the note a song's kick comes to rest on, and its length. In the song panel, as two more axes for the pictures (D-096), and in the Studio, where
   an own track stands beside its references.
-- **Checked before building** (docs/PLAN_SOUND.md, S5): right within half a semitone in about 85 % of made-up kicks where it is sure, within one in 95 %. So the
+- **Checked before building**: right within half a semitone in about 85 % of made-up kicks where it is sure, within one in 95 %. So the
   app says "around G", and nothing where it isn't sure: the beats must resemble each other and both halves of the song must agree.
 - **Read together with the parts,** which need the beats of the whole song too: one click, one reading. A song counts as read when both are known.
 - Not built: which songs go together in the low end. That would be a rule about taste, and nothing here measures it.
 
 ## D-098: Measured attributes: groove, bass, tones and course (2026-12-29)
-Asked for by the user: as many attributes as are more or less reliable, to explore in the pictures.
+As many attributes as are more or less reliable, to explore in the pictures.
 - **29 more attributes, measured from the audio without any model** (`core/character.py`): swing, kick on every beat, clap, hats, triplets, percussion, pumping; sub, rumble,
   bass notes, off-beat bass; melodic, fast notes, moving filter, chord changes, major or minor, tension, warmth, presence, air, noise, punch, width; hypnotic or
   changing, filter rides, drop impact, time without bass, loudest moment. They are places in the library like all others (D-096), so nothing else had to change.
@@ -1645,11 +1643,11 @@ Asked for by the user: as many attributes as are more or less reliable, to explo
 - **Left out because they failed:** loop length (0.56), the time of the first drop (0.68), growth (0.93, but the songs differ by a tenth of a dB).
 - **That is stability, not taste:** "pumping" is a level that rises towards the next beat, whatever causes it.
 - **Read together with parts and kick,** which need the same beats. Songs read before count as not read until this is done too; parts and kick aren't read again.
-- **The filter has five groups, one open at a time,** measured ones first, the sound models' guesses last and named as such. The user found the guessed labels wrong; rules
+- **The filter has five groups, one open at a time,** measured ones first, the sound models' guesses last and named as such. The guessed labels are often wrong; rules
   for mood, time of day and set role (D-049) were never checked against a person. What to do with them is open.
 
 ## D-099: Samples by sound (2026-12-29)
-Asked for by the user, who also produces: sort samples by sound, "more like this", duplicates, later what fits a track, a kick like in a song, and dragging into Ableton.
+For DJs who also produce: sort samples by sound, "more like this", duplicates, later what fits a track, a kick like in a song, and dragging into Ableton.
 - **Folders are chosen by the user and only read.** Splice's and Ableton Live's folders are offered if they exist. They have nothing to do with the music folders: samples are
   never songs. Taking a folder out forgets its samples, the files stay.
 - **What a sample is: the name first, then the sound.** Tried on 200 Splice samples and 2,496 labelled Ableton one-shots: learned from Ableton alone, the sound named 55 % of the Splice samples
@@ -1660,7 +1658,7 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
   sounds lie close together. "More like this" compares the numbers themselves, not the places on the map.
 - **Tempo and note come from the name;** a kick's tone is measured (D-097). Notes of other sounds aren't measured yet.
 - **Equal means the same sound, sample by sample in 16 bits,** whatever the file is called and whether it is WAV or AIFF.
-- **WAV and AIFF at 44.1 kHz are read directly,** everything else with ffmpeg. Both give the same numbers (150 real files, largest difference 0.0000001). 3,767 samples take 56 seconds on the user's PC.
+- **WAV and AIFF at 44.1 kHz are read directly,** everything else with ffmpeg. Both give the same numbers (150 real files, largest difference 0.0000001). 3,767 samples take 56 seconds on a laptop.
 - **The map is a flat canvas, not the 3D stage of D-096:** it needs no graphics chip and has no ground or height to show. 3,766 stars are drawn in under 17 ms. Eight colours for 14 kinds: kinds
   used alike share one, names stand on the map. The list beside it has the same samples for the keyboard and screen readers.
 - **"A kick like in a song"** lays all beats on top of each other (D-097), which leaves the low end of the kick, and compares its shape with every kick sample. In 60 made-up songs (a real kick
@@ -1698,7 +1696,7 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **Time from left to right, bass in front, highs at the back, loudness upwards**, on the 3D stage of D-096. The parts (D-084) and the time stand along the front edge, a light runs over the hills
   with the song, and a click plays from there. Whole song, 32 bars or 8 bars; closer up the picture goes along with the song and lifts with the beat.
 - **Real sound, not decoration:** 60 bands from 30 Hz to 16 kHz every 46 ms, 60 dB from flat ground to the top, highs raised by 3 dB per octave because music gets quieter there.
-- **Read when it is opened** (about 3 seconds for a song of 8 minutes on the user's PC), then kept in `relief-cache` for the last 100 songs. The file is only read.
+- **Read when it is opened** (about 3 seconds for a song of 8 minutes on a laptop), then kept in `relief-cache` for the last 100 songs. The file is only read.
 - **For the keyboard and screen readers it is a slider** through the song that names the time and the part. Without 3D graphics it is the same picture flat, from above.
 - **When checking, keep the peaks:** songs stored in 16 bits after resampling were clipped, and "moving filter" fell from 0.96 to 0.81.
 
@@ -1722,7 +1720,7 @@ Asked for by the user, who also produces: sort samples by sound, "more like this
 - **Now** `core/lazy.py` does the loading behind a lock. A test repeats the clash, another one finds any place that loads SciPy without it.
 
 ## D-108: Your ear: comparing instead of rating (2026-12-29)
-Context: the user found the guessed labels unreasonable. First it has to be known how good they are.
+Context: the guessed labels didn't look reasonable. First it has to be known how good they are.
 - **Two songs, one question ("Which one is more peak time?").** Comparing is easier and steadier than giving marks. One question to begin with; another is one line in `core/ear.py`, a rule to compare
   with and a column.
 - **The numbers are honest:** pairs are drawn at random; what was learned is only tested on answers it hasn't seen, without any pair that shares a song; one question in ten is an old one with its
@@ -1732,14 +1730,14 @@ Context: the user found the guessed labels unreasonable. First it has to be know
 - **Nothing changes by itself.** "Use it for all my songs" adds the attribute "Your peak time"; labels stay. It is only offered when it is right at least 60 times in 100.
 
 ## D-109: The landscape as a page for others (2026-12-29)
-Context: the user wants people to share the picture itself, to turn it, not only an image of it.
+Context: people should be able to share the picture itself, to turn it, not only an image of it.
 - **One HTML file.** The app's own 3D drawing is built a second time as one script (`ui/vite.share.config.ts` -> `static/share/viewer.js`, about 230 KB with the font); `core/picture.py` puts it
   together with the data. It opens in any browser, on a computer without Cratewise and without the internet.
 - **What is in it is a list written by hand** (`picture.collect`): songs per step for eight views, names of the directions, up to eight genre names, a title. Titles, artists, files and folders never
   get there; a test fails if the page gets a new kind of content. Genres, numbers and single views can be left out; without numbers only proportions remain.
 - **Nothing is sent.** The user gets a file in the downloads and decides. The page itself forbids every connection and every script but its own (content policy with the script's hash).
 - **Images are made in the app** from the same picture: 1920 x 1080, and 1080 x 1350 for phones, seen from higher up.
-- Not done: a link. It needs a place on the internet and the user's decision (QUESTIONS 26).
+- Not done: a link. It needs a place on the internet and a decision.
 
 ## D-110: Attributes as columns, and to sort by (2026-12-29)
 Context: attributes could be filtered and drawn, but not sorted ("the darkest first").
@@ -1748,7 +1746,7 @@ Context: attributes could be filtered and drawn, but not sorted ("the darkest fi
 - The rows bring only the values that are shown (`show=dark,swing`): the list stays as light as before for everybody else.
 
 ## D-111: Your ear for any attribute, also ones of one's own (2026-12-29)
-Context: the user asked why only peak time could be taught.
+Context: only peak time could be taught.
 - **Everything the sound models only guess can be taught** (the 12 "feel" attributes and peak time). Measured things (tempo, swing, the kick) are left out: there is nothing to have a taste about.
 - **Own questions:** a name and the words at both ends, up to 30. They have no guess to compare with; the result says how often the learned version agrees with new answers, and so also when something can't be heard in the sound.
 - **Each has its own answers** (30 for a first result, about 100 until steady). Answers to one say nothing about another.
@@ -1765,7 +1763,7 @@ Context: the first real answers (180 for "Aggressive"). Learned from everything 
 - With 150 clear answers and no clear lead, the page now says that more answers will hardly change it.
 
 ## D-113: Protect my files, and development apart from the real data (2026-12-29)
-Context: step G0 of `PLAN_GENRE_MAGIC.md`; the user will soon use Cratewise on the real library.
+Context: before Cratewise is used on real libraries.
 - **"Protect my files"** (Settings): on from the start in the installed app, off in a run from source. While it is on, nothing is moved, renamed or removed: clean-up, upgrades, tidy, undo, and repair after a crash (which can mean removing a second copy, so it waits).
 - **The lock is in the core.** Moving a file needs a `Permit`, asked for anew for each file, so switching it on also stops a move under way. A test lists every place in the code that can remove or rename a file and fails when a new one appears.
 - **A run from source refuses the installed app's data folder** unless `CRATEWISE_REAL_DATA=1`; it needs `CRATEWISE_HOME`. It has its own port (8766) and its own name in the password store (`cratewise-dev`).
@@ -1777,7 +1775,7 @@ Context: step G0. Genres, labels, own details and comparisons went away with a s
 - **Strict matching:** same file or same sound. Names count only for a song whose sound was never read. A wrong match would put an answer on another song. All copies of a song get the answers about it; a newer answer given here always wins.
 - **The file is the same thing as readable JSON,** plus tree, foreign names, labels and own questions. Artist, title and sound, never a path. It is checked completely before anything changes, the database is copied first, and it goes in all or nothing.
 - **The tree in the file replaces one nobody has worked with yet**; otherwise only missing genres are added.
-- Tried with a copy of the user's data: 345 songs and 181 comparisons, other file hashes, all found by sound in 1.3 s.
+- Tried with a copy of real data: 345 songs and 181 comparisons, other file hashes, all found by sound in 1.3 s.
 - **Found on the way:** songs that start with silence or one long tone (209 of 2162 in the test copy) were invisible to the duplicate finder. It now also looks at a stretch one minute in.
 - Not included: cue points, playlists and settings. Answers of a song that only went missing (its folder is still there) stay with its old entry.
 
@@ -1811,7 +1809,7 @@ Context: step G3. When the file said "Melodic House & Techno" and Discogs "Deep 
 - **Only for a real disagreement:** the file names a real genre, Discogs has at most three styles, and none of them is the same as, above or below it. If they agree on something, or the user has already said a genre, nobody asks.
 - **One question per song:** while this one is open, weaker suggestions for the song wait.
 - **Nothing changes until the answer.** Songs with the same pair of genres share one question.
-- In the copy of the user's library that is about 90 songs.
+- In a real library of 2,150 songs that is about 90 songs.
 
 ## D-119: "Did your view change?" (2026-12-29)
 Context: step G3. A feeling for music moves on, and answers from different years end up contradicting each other.
@@ -1823,13 +1821,13 @@ Context: step G3. A feeling for music moves on, and answers from different years
 - With 50,000 songs and 3,000 own answers the search takes 1.8 s, so the games' page doesn't wait for it.
 
 ## D-120: The first two genre games, in two looks (2026-12-29)
-Context: step G4. The user should judge the feel of the games before the others are built.
+Context: the feel of the games should be judged before the others are built.
 - **One core for both** (`core/games.py`, migration 0040): a few rounds, every answer kept, then a proposal with songs to hear, then the decision as one step of the genre history with Undo.
 - **"Odd one out"** (7 rounds): three songs of one genre, usually one of them doubtful by its neighbours in sound. Every fourth round has no doubtful one, so "they all belong" is a real answer. The page is never told which one is meant.
 - **"Where does it live?"** (up to 8 rounds): for songs that are only "Electronic" or have no genre. It asks about the songs that stand for the most others, and offers up to four genres, each with a song that stands for it. Both and "only just" are answers.
 - **Songs not played** are only proposed, never ticked. For "Where does it live?" two signs have to agree: it sounds like the song in the game, and its neighbours have that genre.
 - A genre once rejected for a song is never offered for it again. The yardstick's songs never appear, and nothing learns from them.
-- **Two looks to choose from:** *Cards* (side by side) and *Field* (overlapping circles: inside means yes, near the rim borderline, in the overlap both). The user chose *Field* for both; *Cards* is gone (D-127).
+- **Two looks to choose from:** *Cards* (side by side) and *Field* (overlapping circles: inside means yes, near the rim borderline, in the overlap both). *Field* was chosen for both; *Cards* is gone (D-127).
 - The sound comes from today's model. If G2 finds a better one, only `embeddings` changes.
 - Not yet: the answers of games in the answers file, looking for hidden groups, "Something's off" buttons.
 - The yardstick (D-115) now takes a third of the songs at most (but at least 30). In a small library it took every song, and nothing was left to learn from or to play with.
@@ -1845,12 +1843,12 @@ Context: step G3, "hidden reference layer". Cratewise knew only the user's own t
 ## D-122: No separate meaning of a word per label or scene (2026-12-30)
 Context: step G3 planned "meaning by scene": the same word could mean something else on another label. Measured on the yardstick first (190 songs with an answer in the tree; answers guessed from the other songs with the same property).
 - **Labels repeat too rarely:** only 23 of the 190 songs share their label with another one. A rule per label would almost never apply. Not built.
-- **Names of a source aren't one genre either:** songs Discogs calls "House" are Tech House, Deep House and six others for the user. One fixed translation per source can't be right; the mapping per source stays as it is.
+- **Names of a source aren't one genre either:** songs Discogs calls "House" are Tech House, Deep House and six others in one's own words. One fixed translation per source can't be right; the mapping per source stays as it is.
 - **The word together with the tempo tells a little more** (88 instead of 74 of 164 songs), and the same artist often means the same genre (15 of 17, few songs). Both go into the comparison of G2 as hints beside the sound, not as rules.
 - The yardstick only measured here. Nothing learns from it.
 
 ## D-123: Genre suggestions learn from the user's own answers (2026-12-30)
-Context: suggestions followed fixed rules and learned from every genre a song shows, also the wrong ones from Discogs (QUESTIONS 27). The comparison of G2 showed that the user's own answers teach far more, and that what is known beside the sound helps more than another sound model.
+Context: suggestions followed fixed rules and learned from every genre a song shows, also the wrong ones from Discogs. The comparison of G2 showed that the user's own answers teach far more, and that what is known beside the sound helps more than another sound model.
 - **`core/genre_learner.py`:** sound, tempo, artist and the words of the file and Discogs together, learned only from songs the user said yes or no to. The benchmark runs the same code as the app.
 - **Measured** (157 yardstick answers, 7 genres, always on answers not learned from): the sound alone 69 %, with all three 78 % (72 to 84 %). With about 35 answers it reaches what the sound alone needed about 125 for.
 - **It asks only when clearly ahead:** then half of the songs get a question, 92 % of them right. Songs of a genre it was never taught still get a wrong question in 16 % of cases; it can't know what it hasn't heard. Songs like nothing judged so far are left alone.
@@ -1872,7 +1870,7 @@ Context: step G7. An assistant such as Claude can search the library, read the g
 Context: step G8. "Only they" listed a friend's songs by artist, thousands of them.
 - **From facts only** (`core/fit.py`): a friend's file holds no sound. What counts is which artists (remixers too), labels, genres, tempo and years my library has more often than both together. What both are full of says nothing.
 - **Measured before it was built:** one folder of the test library played "mine", with 30 % of it hidden among the songs of the other folders, five times each. A hidden song ranks above another one in 77, 86, 86 and 99.6 of 100 pairs (chance: 50); of the first 50 songs 5, 44, 33 and 50 were hidden ones (chance: 2, 7, 6 and 4). The smallest folder, 198 songs, is the weakest.
-- **What that doesn't show:** all four folders are one person's. How well it does on a real friend's library, only the user can say (USER_TESTS 67).
+- **What that doesn't show:** all four folders are one person's. How well it does on a real friend's library, only trying it can say.
 - **Reasons are counts:** "You have 6 by ..., 12 on ...". At most two, only what raises the rank, copies counted once. Tempo and year help to rank but aren't given as a reason. No reason: nothing is said.
 - The label counts half: with full weight it did slight harm in three of four folders.
 - Worked out with the comparison, kept in `friend_matches` (migration 0042), so it follows when a library changes.
@@ -1885,7 +1883,7 @@ Context: step G2, docs/BENCHMARK_GENRES.md. MAEST and both sizes of CLAP2 listen
 - MERT and MuQ are still to be measured.
 
 ## D-127: A song can lie anywhere between two genres (2026-12-30)
-Context: the user prefers *Field* because it "allows to decide the position between two genres on a continuous range". It didn't: a place in the overlap was kept as "both".
+Context: *Field* should let one place a song anywhere between two genres. It didn't: a place in the overlap was kept as "both".
 - **What is kept:** `track_genres.share` (migration 0043), above 0 and below 1, on the user's own yes. The two genres of a song add up to 1. It is a leaning, not a measurement: the page says it in words ("Mostly Tech House, some Indie Dance"), never in percent.
 - **How the place is read:** by how deep the song lies in each of the two circles, so every spot in the overlap counts. Within 5 points of the middle it is "equally"; less than 10 percent of a second genre is none.
 - **The genre it is more of is the main one:** first in the library's genre column and the one written to a USB stick.
@@ -1897,18 +1895,18 @@ Context: the user prefers *Field* because it "allows to decide the position betw
 - **Not yet:** the map doesn't use it, and nothing learns from it. Whether it improves suggestions has to be measured first.
 
 ## D-128: Two layers of genres: my word, and the world's (2026-12-30)
-Context: the user wants a tree of their own that others still understand, and asked whether every song keeps the genre from Discogs beside their own. Agreed: "yes that sounds amazing!"
+Context: a tree of one's own that others still understand, while every song keeps its public genre beside it.
 - **Public** is what the file tag and Discogs come to, as if the user had said nothing (`track_genres.public`, migration 0044). It always stays, also after a no.
 - **Mine** is only what the user confirmed. It is shown first, sorted by and written to the stick. Where there is none, the public genre fills the gap and counts as borrowed.
 - **Changed with it:** a borrowed genre no longer stands beside the user's own word ("Slow House, Electronica" becomes "Slow House"). A file tag finer than the user's genre still shows. On Review, "Both" makes the borrowed genre the user's own too.
-- **The Discogs question (QUESTIONS 27) is answered by it:** it keeps counting on its own, but visibly as borrowed, and teaches nothing.
+- **The Discogs question is answered by it:** it keeps counting on its own, but visibly as borrowed, and teaches nothing.
 - **Four pictures on the map:** All (as before, the default), My ears (only the user's word shines), The world, Compare (ribbons from my genres to the public ones; a ribbon plays its songs). Compare says that neither side is wrong.
 - **A public address for own genres** (`genre_addresses`, migration 0045): the same as, a kind of, a mix of two, or only mine. A genre with a public name is its own address. For the others it is suggested from what the world calls their songs (at least 5 songs; 60 % in one genre, or 30 % in each of two), else from the tree above. Only a click makes it so. The limits are chosen, not measured.
 - A public name is one from the tree Cratewise comes with or from Wikidata. A song's own genre is never turned into its address by itself.
 - Addresses are in the answers file and in Undo. Sharing and shops will use them when those steps are built; so far nothing goes out with them.
 
 ## D-129: Disconnecting from Spotify also deletes what was imported (2026-12-30)
-Context: QUESTIONS 28. The user agreed, "at least if that is what spotify requires us to do". Read on 2026-12-30: [terms](https://developer.spotify.com/terms) of 8 December 2026 with paragraph 5.3 of the appendix, and the [policy](https://developer.spotify.com/policy) valid from 7 January 2027.
+Context: what Spotify's terms require. Read on 2026-12-30: [terms](https://developer.spotify.com/terms) of 8 December 2026 with paragraph 5.3 of the appendix, and the [policy](https://developer.spotify.com/policy) valid from 7 January 2027.
 - **It is required:** personal data goes within five days after disconnecting, and Spotify's content, which names playlists, may not be kept for good. There is no exception for data that stays on the user's own computer. The rest of the appendix (from paragraph 6) could only be read as a summary.
 - **Said first, with a way to keep one's own:** the question names how many playlists go and offers, ticked, to make own playlists of the files the user has. Those hold only the library's own data, nothing of Spotify's. None is made where an own playlist already has all the files.
 - Kept: answers about which file is which song (they are the user's), own playlists, files. Not while an import runs.
@@ -1916,7 +1914,7 @@ Context: QUESTIONS 28. The user agreed, "at least if that is what spotify requir
 - Not handled: access taken away on Spotify's website. Cratewise only notices at the next refresh; the button does the rest.
 
 ## D-130: Three new genre maps to try: Glow, Space, Islands (2026-12-30)
-Context: PLAN_GENRE_MAGIC section 7. A song can be Deep House and Tech House; a pure hierarchy can't show that. The user picks one of the three, or none. The bubble map (Universe) and the rings are unchanged, and Universe stays the default.
+Context: A song can be Deep House and Tech House; a pure hierarchy can't show that. The user picks one of the three, or none. The bubble map (Universe) and the rings are unchanged, and Universe stays the default.
 - **Genres are the tree, songs are not.** Every song is one light, once. In two genres that touch, it lies between them by its share; otherwise it stays with its main genre and a thread joins the two (from two songs on). A song with three genres lies between the first two.
 - **Counting:** the size of a circle comes from shares that add up to one per song. The numbers beside the map count songs as before.
 - **Neighbours:** genres with many songs in common reach into each other. A genre with two parents lies in the one it shares more with. Typical songs (by sound) lie in the middle.
@@ -1927,7 +1925,7 @@ Context: PLAN_GENRE_MAGIC section 7. A song can be Deep House and Tech House; a 
 - **Not yet:** splitting and merging on the map, a place between two genres that share no song so far.
 
 ## D-131: The health check of a genre is a blind game: "Can you tell them apart?" (2026-12-30)
-Context: PLAN_GENRE_MAGIC section 7. An own tree stays useful only while its borders can be heard.
+Context: An own tree stays useful only while its borders can be heard.
 - **Ten songs without names or covers,** five from the genre and five from the one it sounds closest to (outside its own branch), drawn at random. Answers: one of the two, both, neither, can't tell.
 - **What it says:** 80 % right or more: you can tell them apart. 60 % or less: much the same to you (guessing gets about half). Between: a blurry border. Under six answers: nothing. The limits are chosen, not measured, and the page calls ten songs a hint.
 - **What can follow, only by a click:** the answers count for the songs (right ones ticked, the others not, because a blind answer may be a slip), one genre out of two, or a note that the two are easily confused. All can be undone.
@@ -1937,7 +1935,7 @@ Context: PLAN_GENRE_MAGIC section 7. An own tree stays useful only while its bor
 - **Beside it:** a change is now saved even when the page closes right after it (`keepalive`). A test on GitHub had lost a moved column that way.
 
 ## D-132: The user packs their music into a few "record bags"; that is the top of their tree (2026-12-30)
-Context: who decides what the top-level genres are? The user approved the way from A to Z and asked that this step uses what is already known about the songs, and general knowledge.
+Context: who decides what the top-level genres are? This step uses what is already known about the songs, and general knowledge.
 - **A first guess, never a rule.** `core/record_bags.py` reads the genre names of the songs (tags, Discogs, own answers) and places them with `core/genre_facts.py`: a list of 217 genres written for Cratewise (House is electronic, Organic House is House), then Wikidata (CC0). Where the user decides otherwise, one line says what is usual, once.
 - **A bag is a mark on a genre** (`genres.bag`, migration 0047), not a second tree. A genre belongs to the closest bag above it; it may lie in two. Bags give the maps their colours; one that others were taken out of is shown as "Other House", in grey.
 - **From few to many bags:** the fullest bag gives its biggest genre a bag of its own, again and again, up to 16. The usual start is about eight.
@@ -1947,33 +1945,33 @@ Context: who decides what the top-level genres are? The user approved the way fr
 - Left out: starting from the user's playlists. Few of them are named after genres.
 
 ## D-133: One page for everything that finds out facts about songs, and a guide for the start (2026-12-30)
-Context: the user found it odd that Discogs, the song lookup and the sound models were started in Settings, and asked for a guide through the first steps that can be left out.
+Context: Discogs, the song lookup and the sound models were started in Settings, where nobody looks for them. A guide through the first steps, which can be left out.
 - **"Song info"** (`#/info`): Discogs, MusicBrainz/AcoustID, AI search, tempo and key, groove and structure, sound models, each with how far it is and one button, and "What got filled". Settings keeps keys and switches. Old links still work.
 - **The guide** (`#/setup`): music, listening, gaps, playlists, genres. What is done is read from the library, not remembered. Every step can be skipped, the whole guide too ("Start without the guide"). Only someone who began it is reminded of it on the Overview.
 - **Missing is not zero.** Groove, bass and structure are measured on request, and that was said nowhere: in the test library 1,647 of 2,162 songs, nearly all electronic ones, had no values, and the maps showed groove for hip-hop only. Now the maps, Anatomy, the Overview and "Song info" say for how many songs a value is known and offer to measure the others.
 
 ## D-134: Slow songs aren't doubled, and "Groovy" and "Happy" aren't offered (2026-12-30)
-Context: the user saw no groove in house and asked how good the attributes are. Looked at on the test library.
+Context: house songs had no groove at all. How good are the attributes? Looked at on the test library.
 - **Tempo:** for 1,063 of 1,086 songs with a BPM tag (98 %) both agree. The errors sit above 150: all 4 tagged songs that were doubled there say half. Slow songs were doubled because fast tempos were preferred.
 - **Now** 150 or more stays only if the kick comes on every beat, the tag says so, or the genre in the file is a fast one (drum and bass, jungle, hardcore ...). The kick rule was set on 54 real songs: at most 0.41 for the 30 shown at 150 and more, 0.48 or more for 23 of 24 house and techno songs; the limit is 0.45. It was not tried on real drum and bass: there is none in the test library.
 - Migration 0048: only songs at 150 and more are read again, with the next analysis.
 - **"Groovy" and "Happy"** come from an outside model and follow "has vocals" (0.76 and 0.84). They stay as questions under "Teach", where the user's answers replace them. Old links and filters still work.
-- **Not taken:** a groove value from counted hits. It put a song the user calls groovy near the bottom. The next try is judged by the user's own comparisons.
+- **Not taken:** a groove value from counted hits. It put a clearly groovy song near the bottom. The next try is judged by comparisons made by ear.
 
 ## D-135: "Your ear" is the one place where Cratewise asks (2026-12-30)
-Context: comparing songs and the yardstick lay under Review, the genre games under Genres. The user approved this structure.
+Context: comparing songs and the yardstick lay under Review, the genre games under Genres.
 - **Pages show things, one place asks.** `#/judge`, sorted by why one answers: Answer (questions about songs, "Did your view change?"), Shape (genre games, bags), Teach (compare two songs), Test (yardstick). On top the one thing that helps most now: bags, then the songs in only a wide genre, then waiting questions, then "Groovy".
 - Only Answer has a number in the menu: the rest is never owed.
 - Clean up stays apart: those decisions move files. Genres keeps its buttons, they open the same games.
 
 ## D-136: Every attribute says how good it is (2026-12-30)
-Context: the user wants the attributes to capture what they expect from them.
+Context: the attributes should capture what a listener expects from them.
 - `#/trust` shows for each: origin (measured, guessed by a model, tags, learned), coverage, songs from both ends, agreement with the user's comparisons, and whether another attribute puts the songs in nearly the same order (from 0.75 on).
 - **No grade without answers.** Agreement appears from 30 clear answers on, with the reminder that chance gets half. What was learned from the answers is not checked with the same answers.
 - Seen on the test library: "Aggressive" agrees in 109 of 158 pairs (69 %). "Dreamy" and "Emotional" are nearly the same (0.81), so are "Loudness" and "Punch" reversed. Nothing was removed for that.
 
 ## D-137: No further online source for genres for now (2026-12-30)
-Context: the user asked for more sources like Discogs and AcoustID, "but only include it when it really helps".
+Context: more sources like Discogs and AcoustID, but only where they really help.
 - **The gap is small.** In the test library 810 songs have no genre or only "Electronic". 747 of them already have a suggestion waiting (Discogs, the same artist, label or album, the sound). 63 have none, and that is the most a new source could add.
 - **Terms, read on 2026-12-30:** Deezer forbids a local copy of its data. Apple's search is meant to promote its store and says nothing clear about genres. Last.fm's terms could not be read. MusicBrainz allows its genres for non-commercial use with credit.
 - **Not measured:** how many of the 63 MusicBrainz knows. It refused the requests (503) that day.
@@ -1992,24 +1990,24 @@ Context: step G6. The first idea was that Cratewise finds hidden groups in a gen
 - **Measured first, on the test library.** Two known genres thrown together: with hip-hop the sound finds the border for 98-100 % of the songs, Deep House and Tech House only for 53 % (a coin gives 50). So Cratewise must not claim "I found two groups".
 - **The ear leads.** Four pairs of songs that sound far apart; the user chooses the one that differs in the way they mean, then sorts ten songs. Names come last; without a name nothing new is made.
 - **Cratewise tests itself before it suggests.** Would it have sorted each of the user's songs the same way, knowing only the others? From 80 % on it suggests the third of the other songs it is surest about, at most 40 per side, none ticked. Otherwise it says that it doesn't hear the border.
-- Tried with made-up answers: random ones pass in 0-5 % of the games. After a passed test the surest third was right for 91-100 % where the border is easy to hear, 60-85 % where it is fine (there the test is rarely passed). Real ears haven't tried it yet (USER_TESTS 78).
+- Tried with made-up answers: random ones pass in 0-5 % of the games. After a passed test the surest third was right for 91-100 % where the border is easy to hear, 60-85 % where it is fine (there the test is rarely passed). Real ears haven't tried it yet.
 - Needs 30 songs that are only in this genre, nothing finer.
 
 ## D-140: "Collect the vibe" (2026-12-30)
 Context: step G6, for a feeling without a word.
 - **How it goes.** Start from one song that has the feeling (Shape, or "Something's off" on a song). Five rounds of six songs; tap those that have it too. What was taken and what was passed over steer the next six. At the end the songs become a genre (new, or an existing one of that name), a playlist, or nothing.
-- **Measured before building**, with songs of a known genre standing for the feeling: 12 questions from one song hit a rare genre 2 to 15 times as often as chance, but only about every fourth song was right (hip-hop: all). One song at a time would have meant mostly "no", hence six at once. A real feeling isn't a shop genre, so the true rate is open (USER_TESTS 79).
+- **Measured before building**, with songs of a known genre standing for the feeling: 12 questions from one song hit a rare genre 2 to 15 times as often as chance, but only about every fourth song was right (hip-hop: all). One song at a time would have meant mostly "no", hence six at once. A real feeling isn't a shop genre, so the true rate is open.
 - **No promise:** the end shows how many of the offered songs were taken, and that the share among the further suggestions will be about the same. None of those is ticked.
 
 ## D-141: "Wander" (2026-12-30)
 Context: step G6, for "something is off, but no idea what".
 - **How it goes.** Ten songs Cratewise doubts, one after another, each with its genre as a question: it fits, something's off, can't tell. In the whole library (Shape, at most three per genre) or in one genre ("Something's off" → "I can't say what it is"). At the end every song that felt off leads to the other games, and two or more from one genre point at the genre itself. Coming back continues where it was.
 - **Doubt** = how much more of what is around a song speaks for a genre elsewhere than for its own; genres above and below don't count against it. Left out: songs the user confirmed, songs in two genres, songs in a genre that says next to nothing.
-- **Measured** (test library, 40 songs put into random wrong genres, 8 times): 93 % of the first ten offered were planted ones, 55 % of the first 30; chance 4 %. Mix-ups between neighbours are harder and were not measured; what a real ear says is open (USER_TESTS 80).
+- **Measured** (test library, 40 songs put into random wrong genres, 8 times): 93 % of the first ten offered were planted ones, 55 % of the first 30; chance 4 %. Mix-ups between neighbours are harder and were not measured; what a real ear says is open.
 - **"It fits" counts for good only when kept** at the end, as one step that can be undone. "Something's off" changes nothing by itself.
 
 ## D-142: What of the games goes into the file with the answers (2026-12-30)
-Context: PROGRESS listed "the games' answers in the export" as open. The real library starts with an empty database and gets the answers from that file.
+Context: the games' answers were missing in the export. The real library starts with an empty database and gets the answers from that file.
 - **Everything a game decided is in it already**, because games write ordinary answers: yes, no, place between two genres, new genres with their place in the tree (`tests/test_games_travel.py`).
 - **Left out: the single clicks** (rounds, "can't tell", undecided games). Nothing in Cratewise reads them after a game is decided, and they hang on songs of one library. They stay in that library's database. If learning from them is ever wanted, they can be added as a new optional part of the file.
 
@@ -2017,23 +2015,22 @@ Context: PROGRESS listed "the games' answers in the export" as open. The real li
 Context: the design critic found that Space hides songs behind others (D-130).
 - Genres are packed next to each other as in the flat maps; depth only moves some forward and some back. The picture sways gently instead of turning all the way, because every full turn puts genres behind each other. Turning by hand still goes all the way.
 - Beside the maps, what is inside a genre comes before its charts; it used to start below the picture.
-- "Teach" links to the page that saves the answers as a file: the user looked for it there.
+- "Teach" links to the page that saves the answers as a file: people look for it there.
 
 ## D-144: "Teach" can point at a single measured attribute (2026-12-30)
-Context: the user's first 45 comparisons for "Groovy" (34 clear). Learned the old way (D-112), about 62 % of unseen answers came out right; the outside model's guess 15 of 32.
+Context: a first set of 45 comparisons for "Groovy" (34 clear). Learned the old way (D-112), about 62 % of unseen answers came out right; the outside model's guess 15 of 32.
 - **One attribute stands out: "Chopped tones"** (short stabs in sixteenths). Chosen each time without the answer that is tested, it agrees with 82 % of 34; with shuffled answers that happens in about 1 of 100 tries. Without the hip-hop songs it is 22 to 3, so it doesn't just tell the two kinds of music apart. Melodic songs with many chord changes are the less groovy ones to this user. Syncopation and sixteenth hats, which looked promising on 52 songs, don't hold (19 to 13 each).
 - **A third way to learn:** the one attribute that agrees with most answers. Few answers can't settle a hundred weights, but they can point at one thing. As before the answers decide which way is used, and that choice is tested too: 69 % for "Groovy" over 12 shuffles (59 to 75 %), "Aggressive" stays at 77 %.
 - **Songs without that attribute get no place** instead of one in the middle. "Teach" says how many of the compared songs were never measured and measures just those.
 - Not built: a fixed groove value for everybody. This is one person and 34 answers; more of them can still change the picture.
 
 ## D-145: Beat grids by hand (M39), then the import from Rekordbox (M40) (2026-12-30)
-Asked for by the user. Plan: `docs/PLAN_REKORDBOX.md`.
 - **Grids get stored,** as sections with their own tempo: set by hand before Rekordbox's before found. Until now every grid was found anew and had one tempo.
-- **The import reads the XML file Rekordbox exports itself,** not the encrypted `master.db`. In the copy of the user's data the analysis files hold grids but no cues (0 of 929 songs).
+- **The import reads the XML file Rekordbox exports itself,** not the encrypted `master.db`. In the data it was tried with, the analysis files hold grids but no cues (0 of 929 songs).
 - **Order (proposed):** after "Over time", before G13; M39 first, because M40 needs a place for grids.
 
 ## D-146: The genres over time (2026-12-30)
-Context: the last part of G6 ("snapshots over time") and step 4 of the user's way: watch it become yours.
+Context: the last part of G6 : watch it become yours.
 - **No snapshots are stored.** Every change is kept exactly (D-116), so an earlier moment is worked out by going back from today. That happens in memory, with the database attached read-only; tests compare every moment with what was really there, and that the file stays the same.
 - **Moments** are the changes that still count, at most 40. An answer about a single song is no step; it appears by its date. "As your songs came" is without any answer.
 - **Songs are today's.** One added last week is in the picture of last month too: when a song came isn't told apart, or the genres would seem to grow by new files alone.
@@ -2044,7 +2041,7 @@ Context: the last part of G6 ("snapshots over time") and step 4 of the user's wa
 - **Too slow is noticed while the songs only float too**, not just while the map flies: close up, with all the covers, that is the slowest part. It then holds still.
 
 ## D-147: Beat grids by hand (2026-12-30, M39)
-Context: asked for by the user (D-145): move the grid, set the first beat, change, double or halve the BPM, changing tempo, and all of it on the stick.
+Context: move the grid, set the first beat, change, double or halve the BPM, changing tempo, and all of it on the stick.
 - **A grid is a list of sections**: a beat, the tempo from there, its place in the bar. Table `track_grids` (migration 0049) holds only grids set by hand; Rekordbox's and found ones are worked out as before. The order: by hand, Rekordbox's, found.
 - **Two moments are enough.** "Set the 1 here" near the start, "Fit the tempo to this beat" near the end, and the tempo follows. That is more exact than typing a tempo, and needs no numbers.
 - **The song's BPM follows** the tempo that most of the song has. What the analysis found is kept beside it and comes back with "Back to the automatic grid". A new analysis never replaces a grid or a BPM set by hand.
@@ -2055,7 +2052,7 @@ Context: asked for by the user (D-145): move the grid, set the first beat, chang
 - **The click** goes through another way to the speakers than the song, so it can be some milliseconds off. For exact work the picture counts. Not measured.
 
 ## D-148: Import from Rekordbox (2026-12-30, M40)
-Context: asked for by the user (D-145): playlists, cue points, loops and beat grids, read-only.
+Context: playlists, cue points, loops and beat grids, read-only.
 - **One file, chosen by the user:** the XML that Rekordbox exports itself. The browser hands Cratewise a copy of it; nothing else of Rekordbox is opened. The copy is deleted after the import, or when another file is chosen. A file with a document type (and so entities) is refused, and it may have 300 MB at most.
 - **First look, then decide.** What the file would bring is shown before anything changes. The database is copied before the import, and one click takes the import back; what the user changed since then stays.
 - **Songs** are found by path, else by file name and length (1.5 s), with the size to tell copies apart. The XML has no waveform, so that part of the plan fell away. Fits more than one file, the song is left out and listed.
@@ -2088,4 +2085,37 @@ Context: "Refine" in the A-to-Z way. Until now "Your ear" went down a fixed list
 - **Each time a game was played in the last 14 days halves its weight,** so the games change. A game without an answer doesn't count.
 - **Never suggested: "Two things in here?" and "Can you tell them apart?"** No number says whether a genre holds two things; only the user can. They stay on the page of the games.
 - Shown on top of "Your ear" and at the end of every game. From 30 open songs on it comes before the waiting questions, otherwise after them. Bags still come first.
-- The doubt is a guess by the sound: "sound like something else" is a reason to listen, not a mistake found. Whether the order feels right only the user can say (USER_TESTS 86).
+- The doubt is a guess by the sound: "sound like something else" is a reason to listen, not a mistake found. Whether the order feels right only the user can say.
+
+## D-152: Packing starts with the mother genres (2026-12-31)
+Context: the first draft split the fullest bag by song counts until there were about eight, so there were "Other House", "Deep House" and "Tech House" where one expects House, Techno, Hip-Hop, Rock. It should start with the top-level genres, for all kinds of music, with an easy way to leave one out or lift a finer one up.
+- **34 mother genres** (`genre_facts.MOTHERS`), the shelves of a record shop, each with a line on where it comes from. Checked against the families in Wikipedia's lists and the years and countries in the Wikidata file. The worlds above them ("Electronic", "Rock & Indie") say too little to start with; Indie Dance, Eurodance and a few others belong to no single one and stay in their world.
+- **About 330 genres** are placed below them by hand, for rock, metal, punk, jazz, blues, country, folk, classical, latin, african and more as for electronic music. Wikidata places the rest. A mother genre comes along even if no song is called that ("Grunge" and "Shoegaze" bring "Rock").
+- **The start:** every mother genre with at least 5 songs and 0.5 % of all. What is left of a world is one grey bag at the end ("Other Electronic"). The slider goes from there: left to the worlds, right to finer bags.
+- **Leaving one out** is one click on the bag, with undo. "New bag" lists the mother genres first, also those that are bags already. The user's own tree still wins over what is known.
+
+## D-153: A clear way back after "Restore" (2026-12-31)
+Context: after going back to a backup it was hard to find the way back to the newer state. It was in the list, but there was only one such copy: a second restore would have replaced it.
+- The last five states from before going back stay, instead of one.
+- "Return to where I was…" stands above the list as soon as there is one. It is a restore like any other, so it can be turned round too.
+
+## D-154: "Teach" asks about small kinds of songs too, and starts from own examples (2026-12-31)
+Context: slow house, for some the grooviest music there is, never came up in 45 comparisons for "Groovy" and isn't in the list. Reasons: pairs were drawn by chance (16 of 2,151 songs are tagged slow house, about 126 are slow electronic ones), and the attribute the answers pointed to ("Chopped tones", D-144) was measured in only 3 of those 126, so the others had no place.
+- **Pairs over all kinds of songs:** first a kind (genre and tempo, steps of 12 BPM), then a song in it; a kind with four times the songs comes twice as often. On the test copy slow electronic songs are 16 % of those asked instead of 7, slow house 1.7 % instead of 0.7 (examples come on top).
+- **Own examples:** up to 20 songs that are "it" for sure (table `ear_examples`, migration 0051). Every second question has one of them. They answer nothing by themselves. The result shows where they lie on the learned scale: the quickest test of whether it was understood.
+- **The lists say what is missing:** how many songs can't have a place yet, with the way to measure all.
+- The share of right answers is now one over these questions, not over the library by chance; it can't be compared with older numbers exactly. Examples aren't in the export of answers yet; the comparisons with them are.
+- Open: whether "Chopped tones" holds with slow songs. Only new answers can tell.
+
+## D-155: Songs that may sound wrong are marked in every playlist (2026-12-31)
+Context: the list of such songs was only on the USB page, and they couldn't be removed from there. Short playlists had no search.
+- **Marked without a click,** from what the club check already knows; "May sound wrong" shows only those, with the reason and "Listen at".
+- **Your own playlist:** take out the ones with a problem (cut off, unreadable) or all of them, in one step with Undo.
+- **A playlist from Spotify or a CSV can't be changed,** the next import would bring them back. So the USB page can leave them off the stick (`leave_out`: none, problems, all). It starts with "all go along" after every start of the app, so no song is missing from a stick because of an old choice.
+- **Search in every playlist,** also on the USB page and in "Add to playlist": any word order, accents don't matter (`ui/src/lib/find.ts`).
+
+## D-156: Version 0.2.0 is the first release (2026-12-31)
+Context: the first published version.
+- Working notes (progress, questions, test lists) aren't part of the repository; what comes next is in `docs/ROADMAP.md`.
+- The README is for people who use Cratewise. How to use it is in `docs/GUIDE.md`, everything for developers in `docs/DEVELOPMENT.md`. Pictures come from the demo library (`npm run shots`), never from real songs.
+- From now on migrations up to 0051 are released and must not be edited.

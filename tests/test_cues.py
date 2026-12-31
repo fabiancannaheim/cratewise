@@ -1,4 +1,4 @@
-"""Hot cues, memory points and loops (M34)."""
+"""Hot cues, memory points and loops."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
--- 0020_played (M38, D-075): what players noted as played on a stick. Read before an export replaces
+-- 0020_played (D-075): what players noted as played on a stick. Read before an export replaces
 -- the stick's list, so nothing is lost. Songs are named as on the stick: they may leave the library.
 CREATE TABLE played_lists (
     id       INTEGER PRIMARY KEY,

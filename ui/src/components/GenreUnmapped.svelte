@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Names from tags that don't mean an own genre yet (PLAN_GENRES.md 5.4), most songs first:
+  // Names from tags that don't mean an own genre yet, most songs first:
   // a few answers cover most of the library. The best guess is one click; picking something
   // else shows how many songs would change. Every answer can be undone.
   import { Check, Sparkles, X } from '@lucide/svelte'

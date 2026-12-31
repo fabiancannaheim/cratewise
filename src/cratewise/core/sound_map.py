@@ -1,4 +1,4 @@
-"""Tracks by how they sound (M13): "sounds like this", and the sound map.
+"""Tracks by how they sound: "sounds like this", and the sound map.
 
 Both work on the embeddings the sound models left in `track_blobs`. Read-only except for
 the map's own two columns.
@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from cratewise.analyzers.sound import SIZES, unpack
+from cratewise.analyzers.sound import SIZES, embedding_bytes
 from cratewise.db import transaction
 
 Floats = NDArray[np.float32]
@@ -46,15 +46,15 @@ def embeddings(conn: sqlite3.Connection) -> tuple[NDArray[np.int64], Floats]:
         if _cache is not None and _cache[0] == key:
             return _cache[1], _cache[2]
     ids: list[int] = []
-    vectors: list[Floats] = []
+    packed: list[bytes] = []
     for tid, blob in conn.execute(
         "SELECT b.track_id, b.data FROM track_blobs b JOIN tracks t ON t.id = b.track_id"
         " WHERE b.name = 'sound' AND t.status = 'present' ORDER BY b.track_id"
     ):
-        if (heard := unpack(blob)) is not None:
+        if (part := embedding_bytes(blob)) is not None:
             ids.append(tid)
-            vectors.append(heard.embedding)
-    matrix = np.stack(vectors) if vectors else np.empty((0, SIZES[0]), np.float32)
+            packed.append(part)
+    matrix = np.frombuffer(b"".join(packed), "<f2").reshape(-1, SIZES[0]).astype(np.float32)
     matrix /= np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-9)
     found = np.array(ids, dtype=np.int64)
     with _lock:

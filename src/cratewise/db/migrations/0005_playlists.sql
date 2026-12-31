@@ -1,5 +1,5 @@
 -- 0005_playlists: imported playlists (Spotify, Liked Songs, CSV) and their tracks.
--- docs/PLAN_V2.md, docs/DATA_MODEL.md. Nothing here refers to files on disk.
+-- docs/DATA_MODEL.md. Nothing here refers to files on disk.
 CREATE TABLE playlists (
     id          INTEGER PRIMARY KEY,
     source      TEXT NOT NULL,           -- 'spotify', 'spotify_liked', 'csv'

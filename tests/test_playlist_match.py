@@ -1,4 +1,4 @@
-"""Playlist matching (M9): the user's version rule, tricky names, decisions."""
+"""Playlist matching: the user's version rule, tricky names, decisions."""
 
 from __future__ import annotations
 

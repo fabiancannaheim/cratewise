@@ -38,7 +38,7 @@ _RANK = {k: i for i, k in enumerate(KINDS)}
 DURATION_TOLERANCE_S = 3.0
 DURATION_TOLERANCE_REL = 0.02
 # Fingerprint similarity = share of identical bits over the aligned overlap (random
-# audio gives ~0.5). On the user's test copy every real duplicate scored >= 0.92 and
+# audio gives ~0.5). On a real library every real duplicate scored >= 0.92 and
 # every different song <= 0.84 (D-020); 0.90 sits in that gap.
 FP_THRESHOLD = 0.90
 # Different mix names (e.g. "Original Mix" vs "Radio Edit") need near-identical audio:

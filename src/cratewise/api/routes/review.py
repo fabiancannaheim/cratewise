@@ -1,4 +1,4 @@
-"""Review as questions, answers and undo (U9, D-063). Nothing here touches a music file."""
+"""Review as questions, answers and undo (D-063). Nothing here touches a music file."""
 
 from __future__ import annotations
 

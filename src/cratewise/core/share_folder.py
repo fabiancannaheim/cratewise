@@ -1,4 +1,4 @@
-"""A folder that friends share, synced by kDrive, Dropbox or similar (M35, docs/PLAN_SHARE.md 5).
+"""A folder that friends share, synced by kDrive, Dropbox or similar.
 
 My file there is kept up to date, and newer files of friends I have added are read. Only files
 with our ending directly in that folder are ever opened; only my own is ever written or removed.

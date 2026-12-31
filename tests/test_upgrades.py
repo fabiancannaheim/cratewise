@@ -1,4 +1,4 @@
-"""Better copies (M21): when a file counts as an upgrade, swapping it in, undo, the wanted list.
+"""Better copies: when a file counts as an upgrade, swapping it in, undo, the wanted list.
 Only generated files in temporary folders are moved."""
 
 from __future__ import annotations

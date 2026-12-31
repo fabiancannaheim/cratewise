@@ -1,4 +1,4 @@
-"""The first genre tree (docs/PLAN_GENRES.md section 9, accepted 2026-12-25).
+"""The first genre tree (accepted 2026-12-25).
 
 Seeded once into an empty database; from then on the user edits it. Each entry:
 (name, parents, aliases, bpm hint). Parents must appear earlier in the list.

@@ -115,19 +115,19 @@ class CleanupConfig:
 
 @dataclass
 class SpotifyConfig:
-    # Client ID of the user's own Spotify developer app (docs/PLAN_V2.md). Not a secret:
+    # Client ID of the user's own Spotify developer app. Not a secret:
     # the login uses PKCE, so there is no client secret anywhere.
     client_id: str = ""
 
 
 @dataclass
 class OnlineConfig:
-    # Each online service is off until the user switches it on (R1, PLAN_ENRICH.md 11).
+    # Each online service is off until the user switches it on (R1).
     # The keys themselves live in the system's password store (core/keystore.py).
     acoustid: bool = False
     musicbrainz: bool = False
     coverart: bool = False
-    anthropic: bool = False  # AI web search for missing facts (M16); costs money
+    anthropic: bool = False  # AI web search for missing facts; costs money
     ai_monthly_usd: int = 2  # ... and the most it may cost per month, in US dollars
 
 

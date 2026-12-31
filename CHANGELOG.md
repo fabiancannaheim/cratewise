@@ -2,7 +2,28 @@
 
 What changed for people who use Cratewise. Versions follow [semver](https://semver.org).
 
-## Unreleased (0.2.0)
+## 0.2.0-beta.1 (31 December 2026)
+
+The first published version, a beta. Experimental: beat grids by hand and the import from Rekordbox.
+
+- **Pack your music:** Cratewise starts with the mother genres of your library (House, Techno, Hip-Hop …),
+  and you go finer where you like. Take away what you don't want.
+- **Genre games:** listen and choose. "Where does it live?", "Odd one out", "Two things in here?" and more turn a
+  feeling into genres. Cratewise suggests the game that helps most, and every change can be undone.
+- **Two layers of genres:** what the world calls a song, and what you call it, side by side or compared.
+- **Genre maps:** Universe, Rings, Glow, Space and Islands, and how your genres grew over the years.
+- **More than 50 attributes,** from swing to risers, measured from the sound. Teach Cratewise your own by
+  comparing songs. A page shows how far each one agrees with your ear.
+- **Hot cues, loops and memory points** in the waveform, with suggestions, and on the USB stick.
+- **Beat grids by hand:** move the grid, set the first beat, halve or double the tempo.
+- **Import from Rekordbox:** playlists, cues, loops and beat grids from its XML export. Rekordbox isn't changed.
+- **Build a set** and hear its transitions.
+- **Every playlist can be searched,** in any word order and without accents.
+- **Songs that may sound wrong are marked in the playlist.** Take them out with one click, or leave them off the stick.
+- **Friends:** share a list of your songs (never the music), compare libraries, keep a shopping list.
+- **Samples and Studio:** samples sorted by sound, what fits a song, and the structure of a song as an Ableton set.
+- **Protect my files** is on from the start: nothing can move until you switch it off.
+- **Backups for a year,** with "Restore" in the app and a way back.
 
 - **An app of its own.** Cratewise opens in its own window, with a normal installer. No browser
   tab, no second window. Your library, settings, keys and Spotify login are kept.
@@ -26,17 +47,17 @@ What changed for people who use Cratewise. Versions follow [semver](https://semv
   same files keep your answers, edits and analysis.
 - **Tidy folders:** gather your music in one main folder, sorted by the year you got it. You see every
   move first, nothing is overwritten, and one click undoes it.
-- **Export to USB** (experimental), with its own page: tick playlists, see what fits, and write them
+- **Export to USB,** with its own page: tick playlists, see what fits, and write them
   straight onto a stick for Pioneer players, without Rekordbox. Uses Rekordbox's own beat grids where
   it has them. Exporting again copies only what's new. Sticks written by an earlier test version can
   freeze the player: export to them again before you use them. Long file names are shortened on the stick,
   as Rekordbox does.
-- **Tags on the stick** (a switch, not yet tried on a player): genre, mood, time of day and set role for the
+- **Tags on the stick:** genre, mood, time of day and set role for the
   player's Track Filter.
 - **Safer clean-up:** other copies are only removed while the copy to keep is really there. History shows
   every action, however old, so all of them can be undone.
 - **Daily backup:** Cratewise copies its database (your genres, edits, playlists and decisions) once a
-  day and keeps the newest five.
+  day and keeps older copies in steps.
 - **Steadier analysis:** a file that crashes the analysis is left out instead of stopping it, a scan or
   analysis goes on by itself after you closed the app, and moved files aren't analysed again.
 - **Cratewise can listen** (optional): download the sound models in Settings, and it hears whether a

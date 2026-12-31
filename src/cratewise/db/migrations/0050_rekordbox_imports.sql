@@ -1,4 +1,4 @@
--- 0050_rekordbox_imports (M40, D-148): what came from Rekordbox's own export file, for the undo.
+-- 0050_rekordbox_imports (D-148): what came from Rekordbox's own export file, for the undo.
 CREATE TABLE rekordbox_imports (
     id        INTEGER PRIMARY KEY,
     at        TEXT NOT NULL,

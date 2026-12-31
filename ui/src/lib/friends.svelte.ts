@@ -1,4 +1,4 @@
-// Friends' libraries (M35). Their songs are facts to look at: they have no file and no place in
+// Friends' libraries. Their songs are facts to look at: they have no file and no place in
 // the own library, so nothing here goes near the player, the editor or the playlists.
 import { api, errorText, type Job } from './api'
 import { count } from './format'

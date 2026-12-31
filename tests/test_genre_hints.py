@@ -1,4 +1,4 @@
-"""Genre questions from the library, and "what got filled" (M24)."""
+"""Genre questions from the library, and "what got filled"."""
 
 from __future__ import annotations
 

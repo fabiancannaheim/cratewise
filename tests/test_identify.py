@@ -1,4 +1,4 @@
-"""Identify online (M12, D-038): fingerprint compression, the accept / ask / reject
+"""Identify online (D-038): fingerprint compression, the accept / ask / reject
 rules, values written as found values (never over a real tag or the user's value),
 R1 (nothing online when switched off), R7 (shared speed limit), R8 (no keys in the
 log), retries, the cache, the user's yes / no, covers and found ISRCs in playlist

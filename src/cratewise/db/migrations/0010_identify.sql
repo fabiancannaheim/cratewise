@@ -1,4 +1,4 @@
--- 0010_identify (M12, D-038, docs/PLAN_ENRICH.md sections 5, 6 and 11): online
+-- 0010_identify (D-038): online
 -- identification with AcoustID + MusicBrainz + Cover Art Archive.
 --
 -- Values found this way go into `track_values` (source 'musicbrainz'); this migration

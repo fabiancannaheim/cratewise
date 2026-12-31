@@ -1,4 +1,4 @@
-"""Analysis files for the stick (M18). The fixed tags (header, path, seek index, beat
+"""Analysis files for the stick. The fixed tags (header, path, seek index, beat
 grid, empty cue lists) were checked byte for byte against real Rekordbox files during
 development; here: structure, beat grid round trip and sane waveforms."""
 

@@ -1,4 +1,4 @@
-"""Hearing how one song goes over into the next (M37)."""
+"""Hearing how one song goes over into the next."""
 
 from __future__ import annotations
 

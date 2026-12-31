@@ -1,4 +1,4 @@
-"""Online services API (M12): switches, keys, the request log, identification results
+"""Online services API: switches, keys, the request log, identification results
 and the user's yes / no. Starting an identification is a job (`identify`)."""
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def online_status(conn: Conn, paths: Paths) -> dict[str, Any]:
 
 @router.get("/sound-models")
 def sound_models_status(conn: Conn, paths: Paths) -> dict[str, Any]:
-    """Are the optional sound models here, what do they cost, whose are they (M13)."""
+    """Are the optional sound models here, what do they cost, whose are they."""
     return sound_models.status(conn, paths.data_dir)
 
 
@@ -69,7 +69,7 @@ def sound_models_remove(conn: Conn, paths: Paths) -> dict[str, Any]:
 
 @router.get("/discogs")
 def discogs_status(conn: Conn) -> dict[str, Any]:
-    """Which month of Discogs' free data was read, and how many tracks it knew (M14)."""
+    """Which month of Discogs' free data was read, and how many tracks it knew."""
     return discogs.status(conn)
 
 
@@ -85,7 +85,7 @@ def discogs_forget(conn: Conn) -> dict[str, Any]:
 
 @router.get("/ai")
 def ai_status(conn: Conn, paths: Paths) -> dict[str, Any]:
-    """The AI fact search (M16): on or off, key there or not, what it has cost."""
+    """The AI fact search: on or off, key there or not, what it has cost."""
     return gapfill.status(conn, _config(paths).online)
 
 

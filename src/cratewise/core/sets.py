@@ -1,4 +1,4 @@
-"""Building a set from the library (M36): which songs come into question, and what the page shows.
+"""Building a set from the library: which songs come into question, and what the page shows.
 
 Nothing is stored here. The page saves a draft as an ordinary own playlist.
 """

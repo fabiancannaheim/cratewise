@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The drawer's "Found online" part (M12): which MusicBrainz recording this file is,
+  // The drawer's "Found online" part: which MusicBrainz recording this file is,
   // how sure Cratewise is, and the user's say ("not this recording", "look up again").
   import { ExternalLink, RotateCcw, X } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'

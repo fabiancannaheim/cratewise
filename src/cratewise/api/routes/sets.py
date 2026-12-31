@@ -1,4 +1,4 @@
-"""Building a DJ set (M36). Drafts only: saving one makes an own playlist (routes/playlists.py)."""
+"""Building a DJ set. Drafts only: saving one makes an own playlist (routes/playlists.py)."""
 
 from __future__ import annotations
 
