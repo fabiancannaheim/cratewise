@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import identify, online, sound_models
+from cratewise.core import club, identify, online, sound_models
 from cratewise.core.jobs import (
     ACTIVE_STATUSES,
     JobError,
@@ -109,8 +109,9 @@ class UsbExportParams(BaseModel):
     stick_id: str = Field(max_length=1000)  # as listed by /api/usb/sticks
     playlists: list[int] = Field(min_length=1, max_length=1000)
     uncertain: bool = False
-    cues: bool = False  # hot cues, loops, memory points (M34); not proven on a player yet
-    tags: bool = False  # for the player's Track Filter (M33); not proven on a player yet
+    cues: bool = False  # hot cues, loops, memory points (M34)
+    tags: bool = False  # for the player's Track Filter (M33)
+    leave_out: club.LeaveOut = "none"  # songs the club check found something in
 
 
 class UsbExportJobRequest(BaseModel):

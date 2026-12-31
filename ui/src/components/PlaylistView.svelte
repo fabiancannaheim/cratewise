@@ -2,7 +2,7 @@
   // One playlist. Your own: OwnPlaylist. Imported: matched against the library (M9, docs/PLAN_V2.md).
   // One row per song. What your file is gets said only where it differs or something is to do.
   import Loading from './Loading.svelte'
-  import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, Usb, WandSparkles, Plane } from '@lucide/svelte'
+  import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, TriangleAlert, Usb, WandSparkles, Plane } from '@lucide/svelte'
   import HasCues from './cues/HasCues.svelte'
   import { openCues } from '../lib/cues.svelte'
   import { onMount, tick } from 'svelte'
@@ -21,6 +21,9 @@
     type TrackPage,
   } from '../lib/api'
   import * as f from '../lib/format'
+  import { clubMarks } from '../lib/clubmarks.svelte'
+  import { finds, songText } from '../lib/find'
+  import ClubMark from './ClubMark.svelte'
   import { fileFormat, ORDER, ownedShare, STATUS } from '../lib/match'
   import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
   import ClubCheck from './ClubCheck.svelte'
@@ -48,7 +51,7 @@
 
   let detail = $state<PlaylistDetail | null>(null)
   let error = $state<string | null>(null)
-  let show = $state<MatchStatus | 'all'>('all')
+  let show = $state<MatchStatus | 'all' | 'club'>('all')
   let query = $state('')
   let busy = $state<number | null>(null) // position being saved
   let picking = $state<number | null>(null) // position with the library search open
@@ -207,13 +210,19 @@
     }
   })
 
+  // Songs the club check found something in. Your own playlists ask for themselves.
+  const club = clubMarks(() => (detail && detail.source !== 'own' ? detail.id : null))
+  const mark = (it: MatchedItem) => (it.match.track && it.match.status !== 'missing' ? club.found.get(it.match.track.id) : undefined)
+  const marked = $derived(detail?.items.filter(mark).length ?? 0)
+  $effect(() => {
+    if (show === 'club' && !marked) show = 'all'
+  })
+
   const items = $derived.by(() => {
     if (!detail) return []
-    const q = query.trim().toLowerCase()
     return detail.items.filter(
       (it) =>
-        (show === 'all' || it.match.status === show) &&
-        (!q || `${it.artist} ${it.title} ${it.mix ?? ''}`.toLowerCase().includes(q)),
+        (show === 'all' || (show === 'club' ? !!mark(it) : it.match.status === show)) && finds(songText(it), query),
     )
   })
 
@@ -375,11 +384,19 @@
             </button>
           {/if}
         {/each}
+        {#if marked}
+          <button role="tab" aria-selected={show === 'club'} class={{ on: show === 'club' }} title="The club check found something in these" onclick={() => (show = 'club')}>
+            <TriangleAlert size={15} class="tone-warn" />May sound wrong <span class="n">{marked}</span>
+          </button>
+        {/if}
       </div>
       <span class="spacer"></span>
       <input class="find" type="search" placeholder="Find a song…" aria-label="Find a song in this playlist" bind:value={query} />
     </div>
 
+    {#if show === 'club'}
+      <p class="muted">When you export to USB, you can leave these out. To take them out for good, make your own playlist from this one.</p>
+    {/if}
     {#if show === 'uncertain' && detail.counts.uncertain}
       <p class="hint"><CircleHelp size={17} /> Is it the same song? Listen, then say yes or no. Cratewise remembers the answer for every playlist.</p>
     {/if}
@@ -396,9 +413,9 @@
           {:else}<span class="hole"></span>{/if}
           <div class="want">
             <div class="t">
-              {#if t}<a href={href('playlists', { id, track: t.id })} aria-current={shown === t.id || undefined} title={t.path} onclick={(e) => { if (!e.ctrlKey && !e.shiftKey) { e.preventDefault(); showSong(t.id) } }}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if} <HasCues id={t?.id} />
+              {#if t}<a href={href('playlists', { id, track: t.id })} aria-current={shown === t.id || undefined} title={t.path} onclick={(e) => { if (!e.ctrlKey && !e.shiftKey) { e.preventDefault(); showSong(t.id) } }}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if} <HasCues id={t?.id} /> {#if show !== 'club'}<ClubMark found={mark(it)} />{/if}
             </div>
-            <div class="a">{it.artist}</div>
+            <div class="a">{it.artist}{#if show === 'club'}{' '}· <ClubMark long found={mark(it)} />{/if}</div>
           </div>
 
           <div class="note">

@@ -16,6 +16,7 @@ from cratewise.api.app import create_app
 from cratewise.config import AppPaths
 from cratewise.core import club, issues, own_playlists
 from cratewise.core.library import add_root
+from cratewise.core.usb import library as usb
 from cratewise.db import open_database
 from tests.cleanup_helpers import insert_track, write_file
 from tests.test_audio_analyzers import context
@@ -128,3 +129,25 @@ def test_api(library: tuple[sqlite3.Connection, list[int]]) -> None:
         assert (r.json()["tracks"], len(r.json()["found"])) == (4, 2)
         r = c.post("/api/playlists/check", headers=head, json={"playlists": [999]})
         assert r.status_code == 404
+
+
+def test_songs_with_faults_can_stay_off_the_stick(
+    library: tuple[sqlite3.Connection, list[int]],
+) -> None:
+    conn, (fine, holes, broken, new) = library
+    pid = own_playlists.create(conn, "Friday", [holes, fine, broken, new])
+    sel = usb.gather(conn, [pid], False)
+    assert (sel.ids, sel.left_out) == ([holes, fine, broken, new], [])
+    sel = usb.gather(conn, [pid], False, leave_out="problems")
+    assert (sel.ids, len(sel.left_out)) == ([holes, fine, new], 1)
+    sel = usb.gather(conn, [pid], False, leave_out="all")
+    assert (sel.ids, sel.playlists) == ([fine, new], [("Friday", [0, 1])])
+    assert len(sel.left_out) == 2 and sel.missing == 0
+    conn.commit()
+    with TestClient(create_app(paths=AppPaths.default()), base_url="http://127.0.0.1:8765") as c:
+        head = {"X-Cratewise": "1"}
+        body = {"playlists": [pid], "leave_out": "all"}
+        r = c.post("/api/usb/preview", headers=head, json=body)
+        assert (r.json()["tracks"], len(r.json()["left_out"])) == (2, 2)
+        r = c.post("/api/usb/preview", headers=head, json={**body, "leave_out": "some"})
+        assert r.status_code == 422

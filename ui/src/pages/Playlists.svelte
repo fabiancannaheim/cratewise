@@ -19,6 +19,7 @@
   import { whenJobFinishes } from '../lib/jobs.svelte'
   import { remember, remembered } from '../lib/folds.svelte'
   import { navigate, replaceParams, route } from '../lib/router.svelte'
+  import { finds } from '../lib/find'
   import { ownedShare } from '../lib/match'
   import { askNewPlaylist, playPlaylist, tracks } from '../lib/playlists'
   import Coverage from '../components/Coverage.svelte'
@@ -58,9 +59,8 @@
     size: (a, b) => b.track_count - a.track_count,
     missing: (a, b) => (b.counts?.missing ?? 0) - (a.counts?.missing ?? 0),
   }
-  const has = (name: string, text: string) => name.toLowerCase().includes(text.trim().toLowerCase())
   const listed = $derived(
-    (all ?? []).filter((p) => has(p.name, search)).toSorted((a, b) => compare[order]?.(a, b) || byName(a.name, b.name)),
+    (all ?? []).filter((p) => finds(p.name, search)).toSorted((a, b) => compare[order]?.(a, b) || byName(a.name, b.name)),
   )
   let status = $state<SpotifyStatus | null>(null)
   let remote = $state<SpotifyPlaylist[] | null>(null)
@@ -266,7 +266,7 @@
     loadImported() // decisions may have changed the counts
   }
 
-  const shown = $derived((remote ?? []).filter((p) => has(p.name, filter)))
+  const shown = $derived((remote ?? []).filter((p) => finds(p.name, filter)))
 </script>
 
 {#snippet cover(p: Playlist, size: number | 'fill')}

@@ -13,8 +13,12 @@ export interface Stick {
   problem: string | null
 }
 
+/** Songs the club check found something in: export them, or leave those out? */
+export type LeaveOut = 'none' | 'problems' | 'all'
+
 export interface UsbPreview {
   tracks: number
+  left_out: string[]
   missing: number
   swapped: string[]
   unplayable: string[]
@@ -40,6 +44,8 @@ export interface UsbResult {
   unplayable: string[]
   too_big: string[]
   swapped: string[]
+  /** Not in reports from before 0.2.0. */
+  left_out?: string[]
   failed: number
   missing: number
 }
@@ -47,7 +53,8 @@ export interface UsbResult {
 const TAGS_KEY = 'cratewise.usb.tags'
 const CUES_KEY = 'cratewise.usb.cues'
 
-export const usb = $state({ picked: [] as number[], tags: localStorage.getItem(TAGS_KEY) !== '0', cues: localStorage.getItem(CUES_KEY) !== '0' })
+// What to leave out is asked anew after each start: nothing goes missing from a stick by an old choice.
+export const usb = $state({ picked: [] as number[], leave: 'none' as LeaveOut, tags: localStorage.getItem(TAGS_KEY) !== '0', cues: localStorage.getItem(CUES_KEY) !== '0' })
 
 export function setTags(on: boolean): void {
   usb.tags = on

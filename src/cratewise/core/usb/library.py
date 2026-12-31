@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 
 from cratewise.config import Config
-from cratewise.core import artwork, grids, keys, playlist_match, playlists
+from cratewise.core import artwork, club, grids, keys, playlist_match, playlists
 from cratewise.core.audio import MAX_DECODE_SECONDS, WHOLE_SECONDS
 from cratewise.core.cues import of_track as cues_of
 from cratewise.core.usb import anlz, grid, history, rekordbox, sticks
@@ -46,6 +46,7 @@ class Selection:
     tracks: list[ExportTrack] = field(default_factory=list)
     playlists: list[tuple[str, list[int]]] = field(default_factory=list)
     swapped: list[str] = field(default_factory=list)  # another copy, as the player can't play
+    left_out: list[str] = field(default_factory=list)  # the user wants no songs with faults
     missing: int = 0  # songs of the playlists that aren't in the library
 
 
@@ -107,9 +108,11 @@ def gather(
     analyser: Analyser | None = None,
     cache_dir: Path | None = None,
     cues: bool = False,
+    leave_out: club.LeaveOut = "none",
 ) -> Selection:
     """The files of these playlists, each once, in playlist order."""
     sel = Selection()
+    faulty = club.flagged(conn, leave_out)
     index: dict[int, int] = {}  # track id -> position in sel.tracks
     for pid in dict.fromkeys(playlist_ids):
         p = playlists.get_playlist(conn, pid)
@@ -126,9 +129,13 @@ def gather(
                 continue
             tid, path = int(m["track"]["id"]), m["track"]["path"]
             if not _playable(path) and (other := _playable_copy(conn, tid)) is not None:
-                if other not in index:
+                if other not in index and other not in faulty:
                     sel.swapped.append(_song(it))
                 tid = other
+            if tid in faulty:
+                if (name := _song(it)) not in sel.left_out:
+                    sel.left_out.append(name)
+                continue
             if tid not in index:
                 index[tid] = len(sel.tracks)
                 sel.ids.append(tid)
@@ -289,14 +296,15 @@ def preview(
     playlist_ids: list[int],
     stick: str | None,
     uncertain: bool,
+    leave_out: club.LeaveOut = "none",
 ) -> dict[str, Any]:
-    sel = gather(conn, playlist_ids, uncertain)
+    sel = gather(conn, playlist_ids, uncertain, leave_out=leave_out)
     unplayable = [t.name for t in sel.tracks if not _playable(str(t.source))]
     good = [t for t in sel.tracks if _playable(str(t.source))]
     out: dict[str, Any] = {
         "tracks": len(good), "missing": sel.missing, "swapped": sel.swapped,
         "unplayable": unplayable, "without_bpm": [t.name for t in good if not t.bpm],
-        "changes": None,
+        "left_out": sel.left_out, "changes": None,
     }  # fmt: skip
     if stick:
         found = find_stick(conn, data_dir, stick)
@@ -332,6 +340,7 @@ def run(
         analyser,
         data_dir / "artwork-cache",
         cues=bool(params.get("cues")),
+        leave_out=params.get("leave_out") or "none",
     )
     usb.check_stick(Path(stick.path), protected_folders(conn, data_dir))
     kept = history.keep(conn, Path(stick.path), stick.id)  # the export replaces the list
@@ -354,5 +363,6 @@ def run(
         "with_cues": r.with_cues, "history": kept,
         "grids_rekordbox": r.grids_rekordbox, "grids_own": r.grids_own, "grids_hand": r.grids_hand,
         "without_grid": r.without_grid, "unplayable": r.unplayable, "too_big": r.too_big,
-        "swapped": sel.swapped, "failed": len(r.failed), "missing": sel.missing,
+        "swapped": sel.swapped, "left_out": sel.left_out, "failed": len(r.failed),
+        "missing": sel.missing,
     }  # fmt: skip

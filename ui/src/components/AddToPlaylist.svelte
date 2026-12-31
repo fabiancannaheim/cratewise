@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import { api, errorText, type Playlist } from '../lib/api'
   import { addToPlaylist, createPlaylist, tracks } from '../lib/playlists'
+  import { finds } from '../lib/find'
   import Dialog from './Dialog.svelte'
 
   let { ids, onclose }: { ids: number[]; onclose: () => void } = $props()
@@ -13,7 +14,7 @@
   let name = $state('')
   let busy = $state(false)
   let find = $state('')
-  const listed = $derived((own ?? []).filter((p) => p.name.toLowerCase().includes(find.trim().toLowerCase())))
+  const listed = $derived((own ?? []).filter((p) => finds(p.name, find)))
 
   onMount(async () => {
     try {
@@ -42,7 +43,7 @@
   </form>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if own?.length}
-    {#if own.length > 8}<input class="find" type="search" placeholder="Find a playlist…" aria-label="Find a playlist" bind:value={find} />{/if}
+    <input class="find" type="search" placeholder="Find a playlist…" aria-label="Find a playlist" bind:value={find} />
     <ul>
       {#each listed as p (p.id)}
         <li>

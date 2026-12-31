@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from typing import Any
+from typing import Any, Literal
 
 PROBLEMS = ("unreadable", "missing_file", "truncated")
 LOOK = (
@@ -15,6 +15,18 @@ LOOK = (
     "clipping", "tiny_file",
 )  # fmt: skip
 _BATCH = 500
+
+LeaveOut = Literal["none", "problems", "all"]
+
+
+def flagged(conn: sqlite3.Connection, which: LeaveOut) -> set[int]:
+    """Songs to leave out of an export: those with a problem, or all with something to say."""
+    if which == "none":
+        return set()
+    kinds = PROBLEMS if which == "problems" else PROBLEMS + LOOK
+    marks = ",".join("?" * len(kinds))
+    sql = f"SELECT track_id FROM issues WHERE status = 'open' AND kind IN ({marks})"
+    return {r[0] for r in conn.execute(sql, kinds)}
 
 
 def check(conn: sqlite3.Connection, track_ids: list[int]) -> dict[str, Any]:

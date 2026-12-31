@@ -586,8 +586,10 @@ test('backups: go back to a copy, also when the database is damaged', async ({ p
   })
   await page.goto('/#/settings?to=backups')
   await page.getByRole('button', { name: 'Return to where I was…' }).click()
+  const again = page.waitForEvent('load') // the page loads itself anew after that
   await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
   await expect.poll(() => asked).toBe('cratewise-before-restore.sqlite3')
+  await again
   await page.unroute('**/api/backups')
 
   await page.goto('/#/library')
@@ -672,6 +674,48 @@ test('club check of a playlist', async ({ page }) => {
   await page.goto('/#/usb')
   await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
   await expect(page.getByRole('region', { name: 'Club check' })).toBeVisible()
+})
+
+test('own playlist: songs that may sound wrong are marked, taken out and put back; the stick can go without them', async ({ page }) => {
+  const names = () => page.locator('ol li .title a').allInnerTexts()
+  await page.goto('/#/playlists?id=2')
+  await expect(page.locator('ol li')).toHaveCount(9)
+  const before = await names()
+  await expect(page.locator('ol li').getByRole('img', { name: /^To look at: / })).toHaveCount(1)
+  await page.getByRole('button', { name: /^May sound wrong/ }).click()
+  await expect(page.locator('ol li')).toHaveCount(1)
+  const [song] = await names()
+  await expect(page.getByRole('button', { name: /^Move / })).toBeDisabled()
+  await page.getByRole('button', { name: 'Take out this song' }).click()
+  await expect(page.locator('ol li')).toHaveCount(8) // nothing is left to filter: all are shown again
+  expect(await names()).toEqual(before.filter((n) => n !== song))
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('ol li')).toHaveCount(9)
+  expect(await names()).toEqual(before)
+
+  await page.goto('/#/usb')
+  for (const box of await page.getByRole('checkbox', { name: /^(Friday night|Warm-up)/ }).all()) await box.uncheck()
+  await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
+  await expect(page.getByRole('button', { name: 'Export 9 songs' })).toBeVisible()
+  await page.getByRole('button', { name: /^Songs the check found something in/ }).or(page.getByRole('combobox', { name: /^Songs the check found something in/ })).click()
+  await page.getByRole('option', { name: 'Leave out all 1' }).click()
+  await expect(page.getByRole('button', { name: 'Export 8 songs' })).toBeVisible()
+  await expect(page.getByText('1 song left out: the club check found something')).toBeVisible()
+})
+
+test('every playlist can be searched, however short', async ({ page }) => {
+  for (const id of [1, 2]) {
+    await page.goto(`/#/playlists?id=${id}`)
+    const rows = page.locator('ol li')
+    const title = await rows.nth(2).locator('a').first().innerText()
+    const all = await rows.count()
+    const find = page.getByRole('searchbox', { name: 'Find a song in this playlist' })
+    await find.fill(title.toUpperCase().split(' ').toReversed().join(' ')) // any order, any case
+    await expect.poll(() => rows.count()).toBeLessThan(all)
+    await expect(rows.first()).toContainText(title)
+    await find.fill('')
+    await expect(rows).toHaveCount(all)
+  }
 })
 
 test('switch to a copy of the music folder and back: nothing is lost', async ({ page }, info) => {
