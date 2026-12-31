@@ -142,6 +142,22 @@ Install it:
 - **I2** Free signing for Windows: apply at SignPath Foundation once a release is public (docs/SIGNING.md).
   Until then the guide explains the warning. It fades only slowly, even with a signature.
 
+**Professional appearance (user, 2026-12-31; for later, best right before the first release).** "A true
+state of the art README and everything else that is necessary to give Cratewise a really professional
+appearance." It builds on P1. To cover:
+- **README:** one sentence, a short film of the real app, download button, what it does in pictures (record
+  bags, genre map, cues, USB stick), privacy ("your music never leaves your computer"), honest limits,
+  tested players; developer details move to their own page.
+- **Pictures and film** only from the demo library, never from real songs or covers; made by a script, so
+  they stay up to date.
+- **Name and mark:** logo in all sizes, app icon, social preview picture, one set of colours and words.
+- **The repository:** description, topics, contributing guide, code of conduct, security policy, templates
+  for issues and pull requests, badges that say something, a tidy changelog; working notes for Claude
+  (QUALITY_PROMPT, PROGRESS, QUESTIONS, REPORT ...) out of a visitor's way.
+- **Release page:** what's new in plain words, checksums, signed installers (docs/SIGNING.md).
+- **A small website** with the same pictures, if wanted.
+- Looked at first: how the best comparable projects do it. The design critic judges the result.
+
 Accepted when somebody who has never seen Cratewise gets from the README to a running scan alone.
 
 ## 8. Choices for the user

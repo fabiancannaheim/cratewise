@@ -28,9 +28,10 @@ log = logging.getLogger(__name__)
 FOLDER = "backups"
 DAYS, WEEKS, MONTHS = 7, 5, 12
 UPDATES = 5  # copies made before an update
+RETURNS = 5  # copies made before going back: trying several must not cost the way home
 SPARE_BYTES = 1024**3  # never fill the drive for a copy
 _NAME = re.compile(r"^cratewise-(\d{4}-\d{2}-\d{2})\.sqlite3$")
-_BEFORE = re.compile(r"^cratewise-before-([a-z]+)\.sqlite3$")
+_BEFORE = re.compile(r"^cratewise-before-([a-z]+)(?:-[\d-]+)?\.sqlite3$")
 _UPDATE = re.compile(r"^(.+)\.bak-\d+(-\w+)?$")  # db/migrate.py
 _CORRUPT = {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}
 
@@ -99,15 +100,22 @@ def existing(data_dir: Path) -> list[Path]:
 
 
 def before(db_file: Path, what: str) -> Path:
-    """A copy right before something big, replacing the last one of its kind. Raises when it
-    doesn't work out: then the big thing must not happen."""
+    """A copy right before something big, replacing the last one of its kind; before going back
+    the last few stay (D-153). Raises when it doesn't work out: then the big thing must not happen.
+    """
     target = db_file.parent / FOLDER / f"cratewise-before-{what}.sqlite3"
     target.parent.mkdir(exist_ok=True)
+    if what == "restore" and target.is_file():
+        at = datetime.fromtimestamp(target.stat().st_mtime, UTC)
+        target.replace(target.with_name(f"{target.stem}-{at:%Y%m%d-%H%M%S-%f}.sqlite3"))
     conn = connect(db_file)
     try:
         copy_database(conn, target)
     finally:
         conn.close()
+    if what == "restore":  # the names sort by time
+        for old in sorted(target.parent.glob(f"{target.stem}-*.sqlite3"))[: -(RETURNS - 1)]:
+            old.unlink(missing_ok=True)
     return target
 
 
@@ -163,7 +171,8 @@ def _named(db_file: Path) -> dict[str, tuple[Path, str]]:
 def listing(db_file: Path) -> list[dict[str, Any]]:
     """The copies there are, newest first, with a glance into each."""
     out = []
-    for name, (p, why) in _named(db_file).items():
+    named = _named(db_file).items()
+    for name, (p, why) in sorted(named, key=lambda x: x[1][0].stat().st_mtime_ns, reverse=True):
         st = p.stat()
         at = datetime.fromtimestamp(st.st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         one = {"name": name, "why": why, "at": at, "bytes": st.st_size, "songs": None}
@@ -175,7 +184,7 @@ def listing(db_file: Path) -> list[dict[str, Any]]:
         except sqlite3.Error:
             pass  # shown without a number; `restore` says what is wrong
         out.append(one)
-    return sorted(out, key=lambda x: str(x["at"]), reverse=True)
+    return out
 
 
 def restore(db_file: Path, name: str) -> dict[str, bool]:

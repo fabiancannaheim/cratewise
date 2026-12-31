@@ -577,6 +577,19 @@ test('backups: go back to a copy, also when the database is damaged', async ({ p
   await expect(page.getByText(/^Restored\./)).toBeVisible()
   expect(asked).toMatch(/^cratewise/)
 
+  // After going back, the way home stands on top.
+  await page.goto('/#/library')
+  await page.route('**/api/backups', async (r) => {
+    const got = await (await r.fetch()).json()
+    got.copies.unshift({ ...got.copies[0], name: 'cratewise-before-restore.sqlite3', why: 'restore' })
+    await r.fulfill({ json: got })
+  })
+  await page.goto('/#/settings?to=backups')
+  await page.getByRole('button', { name: 'Return to where I was…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click()
+  await expect.poll(() => asked).toBe('cratewise-before-restore.sqlite3')
+  await page.unroute('**/api/backups')
+
   await page.goto('/#/library')
   await brokenDatabase(page)
   await answer()

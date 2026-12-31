@@ -35,6 +35,8 @@
     }
   }
   onMount(() => void load())
+  // The state before the last time the user went back: the way home, if that was a try.
+  const home = $derived(closed ? undefined : got?.copies.find((c) => c.why === 'restore'))
 
   async function restore(c: Copy) {
     const text = closed
@@ -56,7 +58,7 @@
   onMount(() => {
     if (!location.hash.includes('done=1')) return
     history.replaceState(null, '', '#/settings?to=backups')
-    toast('Restored. The state before it is in the list as “Before you went back”.', { timeout: 10_000 })
+    toast('Restored. To undo that: “Return to where I was”.', { timeout: 10_000 })
   })
 </script>
 
@@ -78,6 +80,12 @@
 {:else if !got.copies.length}
   <p>There is no copy yet. {closed ? 'Please ask for help before you change anything in this folder:' : 'The first one is made the next time Cratewise starts with songs in the library, in:'} <span class="path">{got.folder}</span></p>
 {:else}
+  {#if home}
+    <section class="home" aria-label="The way back">
+      <p><b>You switched to another copy</b> on {day(home.at)}, {time(home.at)}. Everything as it was right before that is kept.</p>
+      <button class="primary" disabled={!!going} onclick={() => restore(home)}>Return to where I was…</button>
+    </section>
+  {/if}
   {#if going}<p role="status">Restoring… This can take a minute. Please leave Cratewise open.</p>{/if}
   <ul>
     {#each got.copies as c, i (c.name)}
@@ -95,6 +103,17 @@
 {/if}
 
 <style>
+  .home {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-6);
+    margin-bottom: var(--s-6);
+    padding: var(--s-5) var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+  }
+  .home button { flex: none; }
   p {
     margin: 0;
   }

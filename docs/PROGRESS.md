@@ -2,7 +2,7 @@
 
 Update at the end of every work session.
 
-## Now (2026-12-30)
+## Now (2026-12-31)
 
 Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too. #75 is merged too ("Something's off" D-138, Split lab "Two things in here?" D-139). #76 "Collect the vibe" (D-140) too. #77 "Wander" (D-141) too. Open: `feat/map-polish` (the button beside the maps, "Space" side by side D-143, "Teach" learns from a single attribute D-144); PR #78 (merged 2026-12-30). With it G6 is complete: the button is beside the maps too. In #73: record bags (D-132), "Song info" and setup guide (D-133), tempo of slow songs and hidden "Groovy"/"Happy" (D-134), "Your ear" (D-135). Fixed on the way: games were offered that couldn't start, because the yardstick keeps its songs for itself. Next, in this order:
 
@@ -14,8 +14,10 @@ Pull request #73 is merged into `next`; #74 (attributes page, design fixes) too.
 6. **M39, beat grids by hand (D-147), is built and merged**: table `track_grids`, `core/grids.py`, `ui/src/lib/grid.ts`, `components/cues/GridEditor.svelte`. Open: the test on the XDJ (USER_TESTS 83), "follow the beats" for live drummers.
 7. **M40, import from Rekordbox (D-148), is built and merged**: `core/rekordbox_import.py`, `api/routes/rekordbox.py`, `RekordboxImport.svelte`, migration 0050. Open: comparing it with the user's real XML export (USER_TESTS 84).
 8. **G13, all but the release:** rotation of copies and "Restore" (D-149; `core/backup.py`, `api/work.py`, `Backups.svelte`). Merged into `next` with pull request 80 (which contains 79), as is D-150: update test from every database version, two side by side, lock before update, guide `docs/DAILY_USE.md`. The proof of the protection on the installed build runs in the desktop workflow (`scripts/smoke_installed.py`). Left in G13: the release, which needs the user's yes. Installer for the user's tests: `dist/Cratewise_0.1.0_daily_x64-setup.exe` (without the last map fix: a too slow map jumps to its end).
-9. **"Refine" (D-151), on `feat/next-game`:** one game is suggested, the one that helps most (`games.helps_most`, `/api/games/next`), on top of "Your ear" and after each game. With it all five steps of the A-to-Z way are built. The user's impression is open (USER_TESTS 86).
-10. **Waiting for the user:** Rekordbox XML export (USER_TESTS 84), beat grid on the XDJ (83), "Measure them" for Groovy, Backups (85), and a restart of the laptop before MERT and MuQ run again (they ran out of memory).
+9. **"Refine" (D-151), merged with pull request 81:** one game is suggested, the one that helps most (`games.helps_most`, `/api/games/next`), on top of "Your ear" and after each game. With it all five steps of the A-to-Z way are built. The user's impression is open (USER_TESTS 86).
+10. **Waiting for the user:** the next game (86) after packing, 75 to 80, 82. Done on 2026-12-31: the moved grid works on the XDJ (83), the XML export is there (84), the laptop was restarted.
+11. **From the user's tests of 2026-12-31**, in this order: mother genres first (D-152, built), the way back after a restore (D-153, built), Groovy (pairs over all tempos and genres on purpose, own examples as a start, measure all songs; slow house never came up), comparing the Rekordbox import with the real export, MERT and MuQ in the genre benchmark.
+12. **For later (user, 2026-12-31):** a state of the art README and everything else for a professional appearance (`docs/PLAN_READY.md`, after P1).
 
 ## Current phase (docs/QUALITY_PROMPT.md)
 

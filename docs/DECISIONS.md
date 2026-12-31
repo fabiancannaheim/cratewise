@@ -2096,3 +2096,8 @@ Context: the first draft split the fullest bag by song counts until there were a
 - **About 330 genres** are placed below them by hand, for rock, metal, punk, jazz, blues, country, folk, classical, latin, african and more as for electronic music. Wikidata places the rest. A mother genre comes along even if no song is called that ("Grunge" and "Shoegaze" bring "Rock").
 - **The start:** every mother genre with at least 5 songs and 0.5 % of all. What is left of a world is one grey bag at the end ("Other Electronic"). The slider goes from there: left to the worlds, right to finer bags.
 - **Leaving one out** is one click on the bag, with undo. "New bag" lists the mother genres first, also those that are bags already. The user's own tree still wins over what is known.
+
+## D-153: A clear way back after "Restore" (2026-12-31)
+Context: the user tried a backup and didn't find the way back to the newer state. It was in the list, but there was only one such copy: a second restore would have replaced it.
+- The last five states from before going back stay, instead of one.
+- "Return to where I was…" stands above the list as soon as there is one. It is a restore like any other, so it can be turned round too.
