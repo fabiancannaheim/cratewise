@@ -22,9 +22,9 @@
   let error = $state<string | null>(null)
   const problems = $derived(result?.found.filter((t) => t.level === 'problem').length ?? 0)
   const choices = $derived<{ value: LeaveOut; label: string }[]>([
-    { value: 'none', label: 'Export them all' },
-    ...(problems ? [{ value: 'problems' as const, label: `Leave out the ${count(problems)} with a problem` }] : []),
-    { value: 'all', label: `Leave out all ${count(result?.found.length ?? 0)}` },
+    { value: 'none', label: result?.found.length === 1 ? 'Export it anyway' : 'Export them all' },
+    ...(problems && problems < result!.found.length ? [{ value: 'problems' as const, label: `Leave out the ${count(problems)} with a problem` }] : []),
+    { value: 'all', label: result?.found.length === 1 ? 'Leave it out' : `Leave out all ${count(result?.found.length ?? 0)}` },
   ])
   const key = $derived(playlists.join(','))
 

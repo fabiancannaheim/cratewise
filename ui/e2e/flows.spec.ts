@@ -696,10 +696,10 @@ test('own playlist: songs that may sound wrong are marked, taken out and put bac
   await page.goto('/#/usb')
   for (const box of await page.getByRole('checkbox', { name: /^(Friday night|Warm-up)/ }).all()) await box.uncheck()
   await page.getByRole('checkbox', { name: /^Warm-up/ }).check()
-  await expect(page.getByRole('button', { name: 'Export 9 songs' })).toBeVisible()
-  await page.getByRole('button', { name: /^Songs the check found something in/ }).or(page.getByRole('combobox', { name: /^Songs the check found something in/ })).click()
-  await page.getByRole('option', { name: 'Leave out all 1' }).click()
-  await expect(page.getByRole('button', { name: 'Export 8 songs' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Export 8 songs' })).toBeVisible() // the player can't play one
+  await page.getByRole('combobox', { name: /^Songs the check found something in/ }).click()
+  await page.getByRole('option', { name: 'Leave it out' }).click()
+  await expect(page.getByRole('button', { name: 'Export 7 songs' })).toBeVisible()
   await expect(page.getByText('1 song left out: the club check found something')).toBeVisible()
 })
 
