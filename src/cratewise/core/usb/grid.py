@@ -1,4 +1,4 @@
-"""Cratewise's own beat grid for tracks Rekordbox never analysed (M18, PLAN_USB.md 3.2).
+"""Cratewise's own beat grid for tracks Rekordbox never analysed.
 
 A constant-tempo grid, like Rekordbox's default for electronic music:
 1. Tempo: the measured BPM (tempo analyzer), fine-tuned here over the whole track,
@@ -9,8 +9,8 @@ A constant-tempo grid, like Rekordbox's default for electronic music:
 3. Downbeat: which beat is "1": where the arrangement changes (new sounds and phrases
    start on the one), helped by the first audible beat, which mostly is a one.
 
-Measured against 196 of the user's own Rekordbox grids (2026-12-26): within 10 ms on
-86 %, the same "1" on 88 %, both on 78 % (docs/PLAN_USB.md 3.2). MP3 files need
+Measured against 196 grids made by Rekordbox: within 10 ms on
+86 %, the same "1" on 88 %, both on 78 %. MP3 files need
 `mp3_offset_s` on top, see there.
 
 `confidence` (0-1) says how well the beats line up with the music; a drifting tempo

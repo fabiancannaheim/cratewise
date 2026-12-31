@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings → AI fact search (M16): switch, key, monthly limit, what it has cost.
+  // Settings → AI fact search: switch, key, monthly limit, what it has cost.
   import { Check, CircleAlert, KeyRound, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { dollars, type AiStatus } from '../lib/ai'

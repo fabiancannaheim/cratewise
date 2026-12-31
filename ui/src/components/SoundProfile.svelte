@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  // How a song feels and sounds (M13, D-096): where it stands in the user's library between two
+  // How a song feels and sounds (D-096): where it stands in the user's library between two
   // opposites, and the styles it sounds like. The place in the library says more than the raw
   // numbers. The most unusual things come first: they are what makes this song special.
   let { heard, traits }: { heard: Heard | null; traits: Trait[] } = $props()

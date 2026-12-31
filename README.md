@@ -92,8 +92,19 @@ the app at any time, it goes on where it stopped.
 
 Something wrong? [Tell me](https://github.com/fabiancannaheim/cratewise/issues/new/choose). Please don't attach music.
 
+## How it is made
+
+Cratewise is "vibe coded": a DJ decides what it should do, listens, and tries it on real players; the code, tests and
+documentation are written by AI ([Claude Code](https://claude.com/claude-code)). You should know that before you trust
+it with your music, so this is what stands behind it:
+
+- About 1,800 tests of the core and 430 of the interface run on Windows, macOS and Linux for every change.
+- Moving a file needs your click, is written down and can be undone. It is locked until you unlock it, and a test
+  fails when code that could move or remove a file appears anywhere else.
+- Decisions and their reasons are [written down](docs/DECISIONS.md), and so are measurements that turned out badly.
+
 ## For developers
 
 Python, SQLite and Svelte in a Tauri window. Start with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Licence: [MIT](LICENSE); the installers also contain ffmpeg and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). [Contributing](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP.md). Licence: [MIT](LICENSE); the installers also contain ffmpeg and
 other programs under their own licences.

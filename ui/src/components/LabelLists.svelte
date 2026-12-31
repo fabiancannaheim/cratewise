@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings → Moods and set roles (M17): the three lists, yours to change.
+  // Settings → Moods and set roles: the three lists, yours to change.
   import { ArrowDown, ArrowUp, Ellipsis, Pencil, Plus, Trash2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'

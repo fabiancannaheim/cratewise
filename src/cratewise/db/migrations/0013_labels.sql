@@ -1,4 +1,4 @@
--- 0013_labels (M17, D-049): mood, time of day and set role as flat, editable lists.
+-- 0013_labels (D-049): mood, time of day and set role as flat, editable lists.
 CREATE TABLE label_sets (
     id   INTEGER PRIMARY KEY,
     key  TEXT NOT NULL UNIQUE,          -- mood | time | role

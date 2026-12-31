@@ -1,4 +1,4 @@
-"""My library against a friend's (M35 F6): what we both have, only they, only I.
+"""My library against a friend's: what we both have, only they, only I.
 
 The same rules as for playlists (core/playlist_match.py), the user's decisions included. For
 large libraries this takes a while, so a job does it and the result is kept until one of the two

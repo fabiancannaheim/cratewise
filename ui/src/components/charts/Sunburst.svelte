@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The genre map (PLAN_GENRES.md 7.1): a zoomable sunburst. The centre is the library or
+  // The genre map: a zoomable sunburst. The centre is the library or
   // the genre zoomed into; the rings are the levels below; arc size = tracks in or below.
   // Colour follows the entity: each genre in the first ring keeps its slot (by id order),
   // genres further out are lighter steps of their first-ring genre. Tracks stored

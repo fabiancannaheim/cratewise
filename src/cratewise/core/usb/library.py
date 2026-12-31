@@ -1,4 +1,4 @@
-"""From playlists to a stick: which files, which values, which beat grid (M18).
+"""From playlists to a stick: which files, which values, which beat grid.
 
 The library and Rekordbox's analysis files are only read. Values are the ones Cratewise
 shows (the user's own edits win); the genre comes from the own genre tree.

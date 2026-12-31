@@ -1,4 +1,4 @@
-"""Picking and ordering songs for a set (M36)."""
+"""Picking and ordering songs for a set."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Suggest an order for an own playlist (M32): pick how the energy should run, see the result
+  // Suggest an order for an own playlist: pick how the energy should run, see the result
   // beside the order of now, take it over or not. Nothing is saved before "Use this order".
   import { api, errorText, type OrderQuality, type PlaylistDetail, type SuggestedOrder } from '../lib/api'
   import * as f from '../lib/format'

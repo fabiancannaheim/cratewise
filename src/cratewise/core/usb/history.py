@@ -1,4 +1,4 @@
-"""What was played from a stick (M38, docs/PLAN_SETS.md): players note it in the stick's own list,
+"""What was played from a stick: players note it in the stick's own list,
 which an export replaces. So it is read and kept first. The stick is only read here."""
 
 from __future__ import annotations

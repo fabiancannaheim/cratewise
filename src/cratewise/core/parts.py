@@ -1,4 +1,4 @@
-"""The parts of a song: intro, groove, break, build-up, drop, outro (S1, docs/PLAN_SOUND.md, D-082).
+"""The parts of a song: intro, groove, break, build-up, drop, outro (D-082).
 
 Pure: no database, no audio. From how loud each frequency band is on every beat:
 1. The bars are cut where the sound changes for good. All cuts are chosen together (dynamic

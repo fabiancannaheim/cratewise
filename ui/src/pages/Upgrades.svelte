@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Better copies that came in (M21, D-094): what you have, what is there now, and both to be heard
+  // Better copies that came in (D-094): what you have, what is there now, and both to be heard
   // at the same moment. One click swaps them; playlists, cues and your edits move along.
   import { ArrowRight, AudioLines, CircleArrowUp, ExternalLink, PanelRightOpen, ShoppingBag, Sparkles } from '@lucide/svelte'
   import { SvelteMap } from 'svelte/reactivity'

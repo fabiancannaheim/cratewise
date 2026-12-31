@@ -1,4 +1,4 @@
-"""Sharing my library (M35): what is in the file, and that broken files do no harm."""
+"""Sharing my library: what is in the file, and that broken files do no harm."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from cratewise.db import open_database
 from .cleanup_helpers import insert_track
 
 HEAD = share.Header("0" * 32, "Mira", "2026-12-27T10:00:00Z", 7)
-# The list in docs/PLAN_SHARE.md, section 2. Changing it is a decision of the user.
+# What may be shared. Adding to it is a decision about privacy, not a detail.
 SONG = {
     "artist", "title", "mix", "album", "label", "year", "genres", "bpm", "key", "energy",
     "duration", "format", "isrc",

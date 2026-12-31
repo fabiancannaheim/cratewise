@@ -1,4 +1,4 @@
-"""Pick songs for a set and order them (M36, D-077). Pure: no database, no files.
+"""Pick songs for a set and order them (D-077). Pure: no database, no files.
 
 Built on core/set_order.py: the same costs for neighbours and for the energy's course. Here most
 songs stay out, so the search also tries other songs, not only other places.

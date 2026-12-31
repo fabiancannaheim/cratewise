@@ -1,4 +1,4 @@
-"""USB export for Pioneer players (M18, docs/PLAN_USB.md): which sticks are there, and
+"""USB export for Pioneer players: which sticks are there, and
 what an export would do. The export itself is a job (`usb_export`)."""
 
 from __future__ import annotations

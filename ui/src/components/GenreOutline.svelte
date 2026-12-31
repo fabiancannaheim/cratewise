@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The genre tree as an editable outline (PLAN_GENRES.md 7.2). Drag a genre onto
+  // The genre tree as an editable outline. Drag a genre onto
   // another to move it there; hold Ctrl (⌘) while dropping to add a second parent
   // instead. A change that would make a loop is refused with the path explained.
   import { ChevronDown, ChevronRight, Ellipsis, GitMerge, Link2, Pencil, Plus, Trash2, X } from '@lucide/svelte'

@@ -1,4 +1,4 @@
-"""Club check (M20): dropouts, silence, bass lost in mono, and the check of a playlist."""
+"""Club check: dropouts, silence, bass lost in mono, and the check of a playlist."""
 
 from __future__ import annotations
 

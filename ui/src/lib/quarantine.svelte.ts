@@ -48,7 +48,7 @@ export function resolveGroups(
   return openPlan(() => api.post<Plan>('/api/duplicates/plan', body), ondone)
 }
 
-/** Plan swapping in the better copy of these groups (M21). */
+/** Plan swapping in the better copy of these groups. */
 export function planUpgrades(groupIds: number[], ondone?: () => void): Promise<void> {
   return openPlan(() => api.post<Plan>('/api/upgrades/plan', { group_ids: groupIds }), ondone)
 }
@@ -80,7 +80,7 @@ export function finishIfDone(): void {
     afterDone?.()
     const r = job.result as { done?: number; failed?: number; bytes?: number; cues_left?: number } | null
     if (job.status === 'completed' && r && !r.failed && quarantine.batchId) {
-      // All went well: no dialog to click away, just a message with Undo (U7).
+      // All went well: no dialog to click away, just a message with Undo.
       const batch = quarantine.batchId
       const n = r.done ?? 0
       quarantine.stage = 'closed'

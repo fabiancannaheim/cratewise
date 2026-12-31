@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Songs to get: noted while looking through friends' libraries (M35), and better copies of
-  // songs that are there already (M21).
+  // Songs to get: noted while looking through friends' libraries, and better copies of
+  // songs that are there already.
   import { ArrowLeft, ArrowRight, ClipboardCopy, ExternalLink, ShoppingBag, X } from '@lucide/svelte'
   import { api, errorText, type WantedCopy } from '../lib/api'
   import * as f from '../lib/format'

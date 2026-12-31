@@ -94,7 +94,7 @@ _EXTRA_COPIES = """
 
 
 def library_insights(conn: sqlite3.Connection) -> dict[str, Any]:
-    """The Overview's second layer (U4): library health, top genres and labels, and how
+    """The Overview's second layer: library health, top genres and labels, and how
     the library grew. Separate from `library_stats` so the first numbers show at once."""
     # One straight pass, counted here, as in `library_stats`.
     cur = conn.cursor()
@@ -175,7 +175,7 @@ FILLED_FIELDS = ("artist", "title", "album", "label", "catalog_no", "year")
 
 def library_filled(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """What the files said themselves, what was filled in since and by whom, what is still
-    missing and for how many of those a suggestion waits (M24). A detail that was only read
+    missing and for how many of those a suggestion waits. A detail that was only read
     from the file name, or is junk ("Unknown Artist"), was missing."""
     cols = ", ".join(f"t.tag_{f}, t.{f}" for f in FILLED_FIELDS)
     waiting = {

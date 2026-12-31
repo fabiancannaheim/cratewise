@@ -1,4 +1,4 @@
-"""Proof you can see and hear (M19, D-051, docs/PLAN_UPGRADE.md section 3): how sure the
+"""Proof you can see and hear (D-051): how sure the
 quality verdict is, a picture of the whole track, and a listen to only the sound above the
 cutoff. Worked out when the user opens it (one decode, a few seconds) and kept in the
 app's cache folder. The music file is only ever read.

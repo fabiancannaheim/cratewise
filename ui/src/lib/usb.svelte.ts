@@ -1,4 +1,4 @@
-/** Export to a USB stick for Pioneer players (M18): what is ticked on its page. */
+/** Export to a USB stick for Pioneer players: what is ticked on its page. */
 import { navigate } from './router.svelte'
 
 export interface Stick {

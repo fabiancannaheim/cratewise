@@ -1,4 +1,4 @@
-"""Which playlist tracks are in the library (docs/PLAN_V2.md, M9).
+"""Which playlist tracks are in the library.
 
 Results are computed when asked for (fast: one index of the library, dictionary
 lookups), so they always reflect the latest scan, clean-up and the user's decisions.
@@ -134,7 +134,7 @@ class LibTrack:
     all: frozenset[str]
     mix_n: str
     version: str
-    # for the set flow chart and covers (U6)
+    # for the set flow chart and covers
     bpm: float | None = None
     key_camelot: str | None = None
     energy: float | None = None

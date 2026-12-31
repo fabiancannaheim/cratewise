@@ -51,7 +51,7 @@ WORDS = [
 ]
 EXTS = ["mp3", "mp3", "mp3", "wav", "flac", "aiff", "m4a"]
 VERDICTS = ["ok", "ok", "ok", "low_bitrate", "fake_lossless", "suspicious", None]
-# Genre tags like the test copy (M15): mostly the catch-all, some real ones, some none.
+# Genre tags like the test copy: mostly the catch-all, some real ones, some none.
 GENRE_TAGS = ["Elektronische Musik"] * 6 + [None, None, "Deep House", "Tech House",
     "Melodic House & Techno", "Organic House / Downtempo", "Afro House", "Indie Dance",
     "Deep House, Organic House", "Mystery Genre"]  # fmt: skip

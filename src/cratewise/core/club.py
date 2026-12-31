@@ -1,4 +1,4 @@
-"""Club check of a list of tracks (M20): ready, have a look, or a problem, with the reasons.
+"""Club check of a list of tracks: ready, have a look, or a problem, with the reasons.
 
 Built from the issues that are open anyway, so ignoring one on the Issues page counts here too.
 """

@@ -1,4 +1,4 @@
-"""Own beat grid (M18, PLAN_USB.md 3.2) on synthetic tracks: kicks on the beat, a louder
+"""Own beat grid on synthetic tracks: kicks on the beat, a louder
 kick on the "1", a chord that comes and goes every 8 bars (always on a "1"), off-beat
 hi-hats (which must not pull the grid off the kicks)."""
 

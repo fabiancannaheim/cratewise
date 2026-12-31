@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Ask AI about missing facts" (M16): says what it asks, what it costs and what leaves
+  // "Ask AI about missing facts": says what it asks, what it costs and what leaves
   // the computer before anything is sent. Answers come back as suggestions on Review.
   import { onMount } from 'svelte'
   import { dollars, MAX_TRACKS, type AiEstimate } from '../lib/ai'

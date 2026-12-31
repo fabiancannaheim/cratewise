@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Hear how one song goes over into the next, one pair after the other (M37). For listening
+  // Hear how one song goes over into the next, one pair after the other. For listening
   // only: nothing is saved, no file is changed.
   import { onMount, untrack } from 'svelte'
   import { ChevronLeft, ChevronRight, SkipBack, SkipForward } from '@lucide/svelte'

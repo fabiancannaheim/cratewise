@@ -1,4 +1,4 @@
-"""Tags on the stick, for the player's Track Filter (M33)."""
+"""Tags on the stick, for the player's Track Filter."""
 
 from __future__ import annotations
 

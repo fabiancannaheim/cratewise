@@ -4,7 +4,7 @@
   import { ask } from '../lib/ask.svelte'
   import PageHeader from '../components/PageHeader.svelte'
   import { toast } from '../lib/toast.svelte'
-  // Playlists: your own (M22), then the imported ones (version 2, docs/PLAN_V2.md): connect Spotify, import playlists / Liked
+  // Playlists: your own, then the imported ones (version 2): connect Spotify, import playlists / Liked
   // Songs / CSV files, and look at an imported playlist. Matching with the library: M9.
   import { onMount } from 'svelte'
   import {

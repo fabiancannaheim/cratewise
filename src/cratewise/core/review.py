@@ -1,4 +1,4 @@
-"""Review as questions (U9, D-063): what waits for the user, put together so that one answer can
+"""Review as questions (D-063): what waits for the user, put together so that one answer can
 settle many songs, and an undo that puts everything back exactly.
 
 A question has a `key`, a kind and the ids of its songs:

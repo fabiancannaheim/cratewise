@@ -1,4 +1,4 @@
-"""Playlists the user makes (M22, D-052): create, rename, add tracks, order, remove.
+"""Playlists the user makes (D-052): create, rename, add tracks, order, remove.
 
 An entry names one file of the library. When that file is removed as a duplicate, the entry
 moves to the kept copy, and back when the removal is undone. Music files are never touched.
@@ -141,7 +141,7 @@ def suggest_order(
     conn: sqlite3.Connection, playlist_id: int, shape: set_order.Shape,
     keep_first: bool = False, keep_last: bool = False,
 ) -> dict[str, Any]:  # fmt: skip
-    """A better order (M32). Changes nothing: the page shows it, and `arrange` applies it.
+    """A better order. Changes nothing: the page shows it, and `arrange` applies it.
     Entries whose file is gone can't be compared; they go to the end."""
     _check_own(conn, playlist_id)
     rows = conn.execute(

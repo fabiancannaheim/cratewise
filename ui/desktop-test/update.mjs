@@ -1,6 +1,6 @@
 // A real update on Windows: node desktop-test/update.mjs <installed Cratewise.exe> <folder>
 // <folder> has stable.json and the new installer; the installed copy was built to look at
-// http://127.0.0.1:9444 with a test key (docs/PROGRESS.md, "Testing an update").
+// http://127.0.0.1:9444 with a test key ("Testing an update").
 import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'

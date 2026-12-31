@@ -1,4 +1,4 @@
--- 0019_friends (M35, D-070): the libraries of friends. Tables of their own on purpose: no page,
+-- 0019_friends (D-070): the libraries of friends. Tables of their own on purpose: no page,
 -- number, search, duplicate finder or export of the own library can pick up a friend's song.
 -- A version is written in small steps under a new `load_id`; `friends.load_id` then switches to it.
 CREATE TABLE friends (

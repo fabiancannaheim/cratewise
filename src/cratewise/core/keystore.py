@@ -16,7 +16,7 @@ SERVICE = "cratewise"
 OWN_SERVICE = "cratewise-dev"  # never the installed app's keys (G0)
 KEYS = {
     "acoustid_client": "AcoustID application key",
-    # Required for lookups from 1 January 2027 (PLAN_ENRICH.md, Q12).
+    # Required for lookups from 1 January 2027.
     "acoustid_user": "AcoustID user key",
     "anthropic": "Anthropic API key",
 }

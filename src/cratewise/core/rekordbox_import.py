@@ -1,4 +1,4 @@
-"""Take playlists, cues, loops and beat grids over from Rekordbox (M40, D-148, PLAN_REKORDBOX.md 4).
+"""Take playlists, cues, loops and beat grids over from Rekordbox (D-148).
 
 The source is the XML file Rekordbox writes itself (File > Export Collection in xml format).
 Cratewise gets a copy of that one file and opens nothing else of Rekordbox. First `plan` says what

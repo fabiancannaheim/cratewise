@@ -1,4 +1,4 @@
-"""The lock on the user's music files (docs/PLAN_GENRE_MAGIC.md, G0).
+"""The lock on the user's music files.
 
 While it is on, Cratewise moves, renames and removes nothing in the library: no clean-up, no
 upgrade, no tidy folders, no undo, no repair after a crash. Everything else works. On from the

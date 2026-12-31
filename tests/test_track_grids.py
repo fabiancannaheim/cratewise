@@ -1,4 +1,4 @@
-"""Beat grids set by hand (M39, D-147): exact, for changing tempo too, and nobody but the user
+"""Beat grids set by hand (D-147): exact, for changing tempo too, and nobody but the user
 changes them."""
 
 from __future__ import annotations

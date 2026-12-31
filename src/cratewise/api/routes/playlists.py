@@ -1,4 +1,4 @@
-"""Spotify connection, imported playlists (docs/PLAN_V2.md) and own playlists (M22).
+"""Spotify connection, imported playlists and own playlists.
 
 Login: POST /api/spotify/login returns Spotify's page; Spotify sends the browser back to
 GET /api/spotify/callback, which stores the token and returns to the Playlists page.
@@ -244,7 +244,7 @@ class CheckBody(BaseModel):
 
 @router.post("/playlists/check")
 def playlists_check(body: CheckBody, conn: Conn) -> dict[str, Any]:
-    """Club check (M20) of the files these playlists would put on a stick."""
+    """Club check of the files these playlists would put on a stick."""
     try:
         sel = library.gather(conn, body.playlists, uncertain=False)
     except library.ExportError as e:
@@ -286,7 +286,7 @@ def playlist_arrange(
 def playlist_suggest_order(
     playlist_id: int, body: Annotated[SuggestOrder, Body()], conn: Conn
 ) -> dict[str, Any]:
-    """An order that mixes better (M32). Nothing is changed until the page saves it."""
+    """An order that mixes better. Nothing is changed until the page saves it."""
     with _friendly():
         return own_playlists.suggest_order(
             conn, playlist_id, body.shape, body.keep_first, body.keep_last

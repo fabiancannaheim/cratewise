@@ -1,4 +1,4 @@
-// Review (U9, D-063): what waits for the user, as questions. One answer often settles many
+// Review (D-063): what waits for the user, as questions. One answer often settles many
 // songs. The page moves on at once; answers go to the server one after the other, and each
 // comes back with a number to undo it with.
 import { SvelteMap } from 'svelte/reactivity'

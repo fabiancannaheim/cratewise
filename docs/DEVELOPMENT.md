@@ -75,13 +75,11 @@ uv run cratewise serve                  # start the browser UI (server only)
 | File | What's in it |
 |---|---|
 | [DAILY_USE.md](DAILY_USE.md) | Short guide: starting with your real library, trying out versions, getting things back |
-| [PLAN.md](PLAN.md) | Vision, users, scope of version 1, roadmap |
+| [ROADMAP.md](ROADMAP.md) | What comes next |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components, plugin system, tech stack, cross-platform rules |
 | [DATA_MODEL.md](DATA_MODEL.md) | SQLite schema and migrations |
 | [ANALYSIS.md](ANALYSIS.md) | How each analyzer works (BPM, key, quality, fingerprint …) |
 | [CLEANUP.md](CLEANUP.md) | Duplicate detection, issue detection, quarantine and undo |
 | [UI.md](UI.md) | Screens and interactions |
-| [MILESTONES.md](MILESTONES.md) | Step-by-step build plan with acceptance criteria |
 | [DECISIONS.md](DECISIONS.md) | Log of design decisions and why |
-| [PROGRESS.md](PROGRESS.md) | Current status, updated as work happens |
-| [CLAUDE.md](../CLAUDE.md) | Working rules for AI coding assistants on this repo |
+| [CLAUDE.md](../CLAUDE.md) | The rules the AI works by in this repository |

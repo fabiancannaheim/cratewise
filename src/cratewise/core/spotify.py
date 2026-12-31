@@ -1,6 +1,6 @@
 """Spotify Web API: login (PKCE), token storage and the read-only calls Cratewise needs.
 
-docs/PLAN_V2.md. Standard library only. Each user registers their own Spotify app and
+Standard library only. Each user registers their own Spotify app and
 pastes its Client ID; there is no client secret (PKCE). Cratewise only reads: playlists,
 their tracks and Liked Songs. The token lives in `spotify-token.json` in the data folder,
 not in the database.

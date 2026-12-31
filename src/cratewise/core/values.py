@@ -1,4 +1,4 @@
-"""Value layers (M11, D-035, docs/PLAN_ENRICH.md section 3).
+"""Value layers (D-035).
 
 Per text field a track has up to three layers:
 
@@ -58,7 +58,7 @@ FIELDS: dict[str, Field] = {
     )
 }
 
-# Found sources in order of trust, per field (PLAN_ENRICH.md 3.3, Q10). Sources not
+# Found sources in order of trust, per field. Sources not
 # listed rank last. 'copy' is trusted least: it's another file's tag.
 _PRIORITY_DEFAULT = ("musicbrainz", "discogs", "llm", COPY)
 _PRIORITY = {
@@ -501,7 +501,7 @@ def forget_source(conn: sqlite3.Connection, source: str) -> int:
 
 def inherit_to_keeper(conn: sqlite3.Connection, group_id: int) -> int:
     """A duplicate group was resolved: copy the removed copies' own values and accepted
-    decisions to the keeper, for fields where the keeper has none (PLAN_ENRICH.md 7).
+    decisions to the keeper, for fields where the keeper has none.
     Copied rows carry `inherited_from`, so undoing the resolve removes them again."""
     g = conn.execute(
         "SELECT keeper_track_id FROM duplicate_groups WHERE id = ?", (group_id,)

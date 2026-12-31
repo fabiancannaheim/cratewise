@@ -1,4 +1,4 @@
--- 0011_sound (M13, D-047, docs/PLAN_ENRICH.md section 8): what the optional sound models
+-- 0011_sound (D-047): what the optional sound models
 -- hear. Written by the `sound` analyzer (analyzers/sound.py), NULL until it has run.
 -- The full model output (embedding, styles, themes) is in `track_blobs` as 'sound'.
 

@@ -1,4 +1,4 @@
-"""Label, catalogue number, year and styles from Discogs' monthly data (M14, D-048).
+"""Label, catalogue number, year and styles from Discogs' monthly data (D-048).
 
 Discogs gives its whole database away once a month (CC0). The releases are one file of about
 11 GB. It is read while it downloads and never stored: only releases with a track the user

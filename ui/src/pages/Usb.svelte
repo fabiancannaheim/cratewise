@@ -1,5 +1,5 @@
 <script lang="ts">
-  // USB stick for Pioneer players (M18, docs/PLAN_USB.md 5; a page since M22): tick playlists on
+  // USB stick for Pioneer players : tick playlists on
   // the left; on the right the stick, what would happen on it, the export and its report.
   import { CircleCheck, TriangleAlert, Usb } from '@lucide/svelte'
   import { onMount } from 'svelte'

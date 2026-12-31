@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Club check (M20): is anything in these playlists going to sound wrong on a big system?
+  // Club check: is anything in these playlists going to sound wrong on a big system?
   import { CircleCheck, OctagonAlert, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText, type ClubCheck } from '../lib/api'

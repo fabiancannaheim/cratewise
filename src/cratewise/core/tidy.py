@@ -1,4 +1,4 @@
-"""Tidy folders: gather the music in one main folder, one folder per year (M23, D-053).
+"""Tidy folders: gather the music in one main folder, one folder per year (D-053).
 
 Only plans. The moves run through core/actions.py like the quarantine: every one is written
 down before it happens, nothing is ever overwritten, and the whole batch can be undone.

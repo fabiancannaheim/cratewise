@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One playlist. Your own: OwnPlaylist. Imported: matched against the library (M9, docs/PLAN_V2.md).
+  // One playlist. Your own: OwnPlaylist. Imported: matched against the library.
   // One row per song. What your file is gets said only where it differs or something is to do.
   import Loading from './Loading.svelte'
   import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, TriangleAlert, Usb, WandSparkles, Plane } from '@lucide/svelte'
@@ -241,7 +241,7 @@
   async function decide(it: MatchedItem, trackId: number, verdict: 'same' | 'not' | 'clear') {
     if (!detail) return
     busy = it.position
-    // Show the answer right away; the reload below brings the server's view (U7).
+    // Show the answer right away; the reload below brings the server's view.
     if (verdict === 'same' && it.match.track?.id === trackId) {
       detail.counts[it.match.status]--
       detail.counts.owned++

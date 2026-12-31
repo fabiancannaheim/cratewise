@@ -282,7 +282,7 @@ class _ResultWriter:
                     genre_input.append(item.track.id)
             # New tags -> recompute the shown values (user values stay on top, D-035).
             values.refresh_shown(self.conn, tagged)
-            # A tempo set by hand stays (M39).
+            # A tempo set by hand stays.
             grids.keep_bpm(
                 self.conn,
                 [
@@ -291,7 +291,7 @@ class _ResultWriter:
                     if any(o.status == "ok" and "bpm" in o.analyzer.columns for o in outcomes)
                 ],
             )
-            # New genre tags or BPM -> the track's own genres (M15).
+            # New genre tags or BPM -> the track's own genres.
             genres.recompute(self.conn, genre_input)
         self.pending = []
 

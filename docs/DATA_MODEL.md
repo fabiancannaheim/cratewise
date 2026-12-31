@@ -199,7 +199,7 @@ One row per user action (migration 0004): `batch_id TEXT PK, action TEXT, label 
 ## Tables (version 2: playlists)
 
 ### playlists
-Imported playlists (migration 0005, docs/PLAN_V2.md) describe songs only; they never point at
+Imported playlists (migration 0005) describe songs only; they never point at
 files. Own playlists (migration 0015, D-052) name one file per entry. Neither changes files.
 
 | Column | Type | Notes |
@@ -241,7 +241,7 @@ tracks(id) ON DELETE CASCADE`, `name` (`waveform`), `data BLOB`; PK `(track_id, 
 The Spotify login itself is **not** in the database: it lives in `spotify-token.json`
 next to it (data folder), so a database backup or copy never carries account access.
 
-## Value layers (migration 0008, M11, D-035)
+## Value layers (migration 0008, D-035)
 
 - `tracks.tag_artist`, `tag_title`, `tag_mix`, `tag_album`, `tag_label`,
   `tag_catalog_no`, `tag_year`, `tag_isrc`: what the file's tags say (owned by the tags
@@ -268,7 +268,7 @@ next to it (data folder), so a database backup or copy never carries account acc
 Because a *file* is the unit in `tracks`, labels in v2 should attach to the duplicate
 group's keeper and be copied/propagated on resolution. Decide details in v2.
 
-## Genres (migration 0009, M15, D-037)
+## Genres (migration 0009, D-037)
 
 - `genres` (id, name, `name_norm` unique, description, `bpm_hint_min/max`, `created_by`
   seed|user) · `genre_parents` (child, parent; never the same; no loops, checked in code)
@@ -281,7 +281,7 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
   Rows with source `user` are only changed by the user.
 - `tracks.genre_names`: the shown names, joined with ", " (column, sorting, search).
 
-## Identify online (migration 0010, M12, D-038)
+## Identify online (migration 0010, D-038)
 
 - `identifications`: one row per file, the latest result: `state` (auto / review /
   accepted / rejected / none / failed), `recording_mbid`, `release_mbid`, `cover` (file
@@ -297,11 +297,11 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
 
 `track_display` isn't needed (D-035).
 
-Labels (migration 0013, M17, D-049): `label_sets` (mood, time, role), `labels` (`rule`: which
+Labels (migration 0013, D-049): `label_sets` (mood, time, role), `labels` (`rule`: which
 built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto`, `accepted`,
 `rejected`; `shown`; `inherited_from` like in `track_values`). `track_genres.inherited_from` too.
 
-## Sound models (migration 0011, M13, D-047)
+## Sound models (migration 0011, D-047)
 
 - `tracks.arousal`, `valence` (1-9), `mood_happy`, `mood_sad`, `mood_relaxed`,
   `mood_aggressive`, `mood_party`, `sound_electronic`, `sound_acoustic`, `danceability`,
@@ -318,7 +318,7 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
 - `idx_tracks_axes` on `tracks` (bpm, energy, status, genre_names): the first picture of the Overview.
 - Filter `dims=dark:0.8:,length:5:7.25`: from, and up to but not including (`core/dimensions.py`).
 
-## Discogs (migration 0012, M14, D-048)
+## Discogs (migration 0012, D-048)
 
 - `discogs_matches`: per track the chosen release (`release_id`), the month of the data (`dump`)
   and what it says (`data`, JSON: title, artist, label, catalog_no, year, styles, country, format,
@@ -327,7 +327,7 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
 - `track_genres.source = 'discogs'`: from the styles, status `auto`.
 - `settings.discogs_dump`: the month read last.
 
-## AI fact search (migration 0014, M16, D-050)
+## AI fact search (migration 0014, D-050)
 
 - `ai_answers`: per track and field `found`, `uncertain` or `not_found`, so a question isn't paid
   for twice. The values are in `track_values` (source `llm`, status `review`; `confidence` 0.6 =
@@ -340,7 +340,7 @@ built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto
 - `review_answers`: one row per answer: `kind` (genre, detail, recording), `changes` (JSON: per track the
   rows before and after), `undone_at`. The last 1,000 are kept.
 
-**0021_compare (M35 F6):** `friend_compares` (last result per friend), `friend_matches` (each of their songs: owned, owned_edit,
+**0021_compare:** `friend_compares` (last result per friend), `friend_matches` (each of their songs: owned, owned_edit,
 uncertain, missing), `friend_only_mine`, `wishlist` (songs to get; `removed_at` keeps a removed one a day for Undo).
 
 **0023_studio_notes (S4, D-086):** `studio_notes`: notes at a moment of an own track. `song` is the name its versions share, `version` the file it was
@@ -354,7 +354,7 @@ folder that matters for matching songs.
 **0042_friend_fit (D-125):** `friend_matches.fit` (how well their song suits my library, higher is better) and `why` (JSON: artist, label or genre and
 how many of my songs share it).
 
-**0026_upgrades (M21, D-094):** `wanted_upgrades` (songs to get a better copy of), `upgrades` (which file replaced which, with the measured
+**0026_upgrades (D-094):** `wanted_upgrades` (songs to get a better copy of), `upgrades` (which file replaced which, with the measured
 numbers of both; whether it still holds is in `action_log`), `playlist_decisions.inherited_from` (the removed copy an answer came from; undo
 deletes it).
 

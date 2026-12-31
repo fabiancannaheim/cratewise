@@ -339,7 +339,7 @@ def _duplicates(ctx: JobContext, cfg: Config) -> dict[str, Any]:
         )
     finally:
         LIBRARY_LOCK.release()
-    # Untagged copies get the tagged copy's details as suggestions (review list, M11).
+    # Untagged copies get the tagged copy's details as suggestions (review list).
     return {**res.to_dict(), "suggestions": suggest_from_copies(ctx.conn)}
 
 
@@ -390,7 +390,7 @@ def _file_action_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> di
 def _spotify_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
     """Import Spotify playlists (and/or Liked Songs) into the database. Read-only on Spotify.
 
-    `only_changed` (refresh, M10): playlists whose snapshot didn't change since the last
+    `only_changed` (refresh): playlists whose snapshot didn't change since the last
     import are skipped without fetching their tracks.
     """
     from cratewise.core import playlists, spotify
@@ -446,7 +446,7 @@ def _spotify_import_job(ctx: JobContext, params: dict[str, Any], cfg: Config) ->
 
 
 def _identify_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
-    """Identify tracks online (M12): AcoustID + MusicBrainz + Cover Art Archive."""
+    """Identify tracks online: AcoustID + MusicBrainz + Cover Art Archive."""
     from cratewise.core import identify, spotify
 
     ctx.phase("Identifying tracks online")
@@ -458,7 +458,7 @@ def _identify_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[
 
 
 def _ai_facts_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
-    """Ask an AI with web search for missing facts (M16): only what the user picked."""
+    """Ask an AI with web search for missing facts: only what the user picked."""
     from cratewise.core import gapfill
 
     ctx.phase("Asking the AI about missing facts")
@@ -469,7 +469,7 @@ def _ai_facts_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[
 
 
 def _usb_export_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
-    """Write playlists to a USB stick for Pioneer players (M18)."""
+    """Write playlists to a USB stick for Pioneer players."""
     from cratewise.core import spotify
     from cratewise.core.usb import library
 
@@ -481,7 +481,7 @@ def _usb_export_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dic
 
 
 def _friend_file_job(ctx: JobContext, params: dict[str, Any], cfg: Config) -> dict[str, Any]:
-    """Read the library a friend shared (M35). A bad file changes nothing."""
+    """Read the library a friend shared. A bad file changes nothing."""
     from cratewise.core import friends, share
 
     ctx.phase("Reading a friend's library")

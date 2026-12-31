@@ -10,7 +10,7 @@ where everything above is flat (within FLAT_DB of its median) and the music 0.5-
 below sits at least CLIFF_DB above that floor; the cutoff is where the level crosses
 halfway. Music that just gets quieter towards the top keeps falling, so it isn't flat and
 isn't flagged; dark or quiet material gives `unknown` instead of a false alarm.
-Tuned on 410 files of the user's test copy (D-018).
+Tuned on 410 files of a real library (D-018).
 
 Verdicts (docs/ANALYSIS.md): lossless with cliff <= 19.5 kHz -> fake_lossless;
 19.5-20.5 kHz -> suspicious; lossy below 256 kbps (or cliff < 17 kHz) -> low_bitrate.

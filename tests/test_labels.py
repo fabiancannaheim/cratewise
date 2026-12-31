@@ -1,4 +1,4 @@
-"""Mood, time of day and set role (M17). The heard values are made up; no models needed."""
+"""Mood, time of day and set role. The heard values are made up; no models needed."""
 
 from __future__ import annotations
 

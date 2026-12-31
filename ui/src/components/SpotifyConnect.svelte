@@ -1,6 +1,6 @@
 <script lang="ts">
   // Spotify setup: Client ID, the redirect URI to register, connect / disconnect.
-  // Used on the Playlists page and in Settings. docs/PLAN_V2.md.
+  // Used on the Playlists page and in Settings.
   import { ArrowRight } from '@lucide/svelte'
   import { ask } from '../lib/ask.svelte'
   import { onDestroy, onMount } from 'svelte'

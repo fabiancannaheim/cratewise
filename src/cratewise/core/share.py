@@ -1,4 +1,4 @@
-"""The file with the facts about my songs that friends can open (M35, docs/PLAN_SHARE.md).
+"""The file with the facts about my songs that friends can open.
 
 Compressed text, one JSON object per line: a header, the songs, the playlists, and an end line
 with a checksum. What may be in it is written down by hand in `clean_song`: a new column of the

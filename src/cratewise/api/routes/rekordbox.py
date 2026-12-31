@@ -1,4 +1,4 @@
-"""/api/rekordbox: playlists, cues and beat grids from Rekordbox's own export file (M40, D-148)."""
+"""/api/rekordbox: playlists, cues and beat grids from Rekordbox's own export file (D-148)."""
 
 from __future__ import annotations
 

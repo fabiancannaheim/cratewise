@@ -1,5 +1,5 @@
 """Write (and read back) `PIONEER/rekordbox/export.pdb`, the device library that Pioneer
-players such as the XDJ-1000MK2 browse (M18, docs/PLAN_USB.md, D-039).
+players such as the XDJ-1000MK2 browse (D-039).
 
 The format is Pioneer's "DeviceSQL" database, reverse-engineered by Deep Symmetry
 (crate-digger, "Rekordbox Export Structure Analysis"). Little-endian, 4096-byte pages:

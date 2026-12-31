@@ -575,7 +575,7 @@ export type PlaylistMatch = {
 
 export type MatchedItem = PlaylistItem & { match: PlaylistMatch }
 
-/** A song to buy (M10): search links and "you own another version". */
+/** A song to buy: search links and "you own another version". */
 export type MissingRow = {
   position: number
   status: MatchStatus
@@ -585,7 +585,7 @@ export type MissingRow = {
   bandcamp: string
   other_version: string | null
 }
-/** How well neighbouring tracks go together, in one order (M32). */
+/** How well neighbouring tracks go together, in one order. */
 export type OrderQuality = { key_clashes: number; tempo_jumps: number; artist_repeats: number; energy_step: number | null }
 export type SuggestedOrder = { positions: number[]; before: OrderQuality; after: OrderQuality }
 export type PlaylistDetail = Playlist & { items: MatchedItem[]; counts: MatchCounts }

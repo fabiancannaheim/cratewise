@@ -1,4 +1,4 @@
-"""Proof you can see and hear (M19): how sure, the excerpt as WAV, the picture, the cache."""
+"""Proof you can see and hear: how sure, the excerpt as WAV, the picture, the cache."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Where one song goes over into the next (M37, D-078): from which moment to which, how long both
+"""Where one song goes over into the next (D-078): from which moment to which, how long both
 play together, and how much faster or slower the second has to run. Only for listening: no file is
 changed, nothing is stored. Pure: no database, no audio.
 

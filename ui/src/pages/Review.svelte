@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Review (U9): what waits for a yes or no, one question at a time, by ear and by key.
+  // Review: what waits for a yes or no, one question at a time, by ear and by key.
   // A question is often for many songs at once. Every answer can be undone (lib/review).
   import { ArrowLeft, Undo2 } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'

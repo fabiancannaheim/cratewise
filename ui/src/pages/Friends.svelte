@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Friends whose libraries I can look through, and the way to share mine (M35).
+  // Friends whose libraries I can look through, and the way to share mine.
   import { FolderSync, Pencil, RefreshCw, Share2, ShoppingBag, Trash2, TriangleAlert, UserPlus, Users } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
   import { ask } from '../lib/ask.svelte'

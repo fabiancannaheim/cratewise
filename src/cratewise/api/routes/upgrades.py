@@ -1,4 +1,4 @@
-"""Better copies (M21): what can be swapped in, what is still wanted. Swapping itself is a
+"""Better copies: what can be swapped in, what is still wanted. Swapping itself is a
 quarantine plan, applied and undone like every other (routes/cleanup.py)."""
 
 from __future__ import annotations

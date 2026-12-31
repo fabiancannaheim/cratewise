@@ -1,4 +1,4 @@
-// The AI fact search (M16): its state, and money in plain words.
+// The AI fact search: its state, and money in plain words.
 
 export type AiStatus = {
   enabled: boolean

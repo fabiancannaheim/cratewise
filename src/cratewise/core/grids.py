@@ -1,4 +1,4 @@
-"""Beat grids set by hand (M39, D-147, docs/PLAN_REKORDBOX.md 3).
+"""Beat grids set by hand (D-147).
 
 A grid is a list of sections: where a beat is, how fast it goes on from there, and which beat of
 the bar it is. Most songs have one; a song that changes its tempo has several. The first section

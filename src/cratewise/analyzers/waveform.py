@@ -1,5 +1,4 @@
-"""waveform: a small overview waveform for the player, the track detail and comparisons
-(docs/UI_PLAN.md 4.1).
+"""waveform: a small overview waveform for the player, the track detail and comparisons.
 
 The decoded audio (already there for the other audio analyzers) is cut into `POINTS`
 equal slices. For each slice we keep the sample peak and the strength of three frequency

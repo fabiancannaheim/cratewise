@@ -1,4 +1,4 @@
-"""Own genre tree (M15, D-037): seed, loops, mapping, most specific, user wins, filters,
+"""Own genre tree (D-037): seed, loops, mapping, most specific, user wins, filters,
 unmapped list, tempo hints, API. Only generated data."""
 
 from __future__ import annotations

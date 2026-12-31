@@ -1,4 +1,4 @@
-"""Write playlists to a USB stick the way Rekordbox does, for Pioneer players (M18).
+"""Write playlists to a USB stick the way Rekordbox does, for Pioneer players.
 
 On the stick:
 - `Contents/<artist>/<album>/<file>`: the audio files, copied unchanged;

@@ -1,4 +1,4 @@
-"""The optional sound models (M13). No test needs the real models or the internet: the
+"""The optional sound models. No test needs the real models or the internet: the
 models are stand-ins, the download comes from a small local server."""
 
 from __future__ import annotations

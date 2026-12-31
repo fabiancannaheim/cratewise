@@ -1,4 +1,4 @@
-"""The beat grids Rekordbox already made (M18, PLAN_USB.md 3.1, D-046). Read-only.
+"""The beat grids Rekordbox already made (D-046). Read-only.
 
 Rekordbox keeps one analysis file per track (`ANLZ0000.DAT`) on this computer. It holds
 the grid and a small waveform, but only the audio file's name, not its folder. So a track

@@ -1,4 +1,4 @@
-// Mood, time of day and set role (M17): the user's lists, and setting them on tracks.
+// Mood, time of day and set role: the user's lists, and setting them on tracks.
 import { api, errorText } from './api'
 import { toast } from './toast.svelte'
 

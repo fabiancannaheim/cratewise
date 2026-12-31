@@ -78,7 +78,7 @@
   })
   const mixList = $derived(fromList(mixes))
 
-  // What the sound models heard (M13), and the closest tracks. Empty until they have run.
+  // What the sound models heard, and the closest tracks. Empty until they have run.
   let heard = $state<Heard | null>(null)
   let traits = $state<Trait[]>([])
   let alike = $state<Track[]>([])

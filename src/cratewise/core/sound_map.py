@@ -1,4 +1,4 @@
-"""Tracks by how they sound (M13): "sounds like this", and the sound map.
+"""Tracks by how they sound: "sounds like this", and the sound map.
 
 Both work on the embeddings the sound models left in `track_blobs`. Read-only except for
 the map's own two columns.

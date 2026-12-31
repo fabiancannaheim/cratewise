@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The genre part of the library filters (PLAN_GENRES.md 6). A genre includes the ones
+  // The genre part of the library filters. A genre includes the ones
   // below it (House finds Deep House); "only" leaves those out. Several genres: any of them.
   import { X } from '@lucide/svelte'
   import { onMount } from 'svelte'

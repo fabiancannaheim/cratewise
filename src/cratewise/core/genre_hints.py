@@ -1,4 +1,4 @@
-"""Genre questions from the user's own library (M24, D-054).
+"""Genre questions from the user's own library (D-054).
 
 A track that is only "Electronic", or has no genre, is compared with tracks whose genre is
 known: another copy of the song, its album, the artist, the label, and the tracks that sound

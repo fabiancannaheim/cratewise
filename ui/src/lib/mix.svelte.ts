@@ -1,4 +1,4 @@
-// Plays one song going over into the next (M37): two pieces on one clock, so their beats stay
+// Plays one song going over into the next: two pieces on one clock, so their beats stay
 // together. The first keeps the bass until the middle, then the second has it, as at the mixer.
 import { api } from './api'
 import { pause as pausePlayer, player } from './player.svelte'

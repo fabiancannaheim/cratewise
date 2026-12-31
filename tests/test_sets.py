@@ -1,4 +1,4 @@
-"""Building a set over the API (M36)."""
+"""Building a set over the API."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
--- 0014_ai_facts (M16, D-050, docs/PLAN_ENRICH.md section 10): facts found by an AI with
+-- 0014_ai_facts (D-050): facts found by an AI with
 -- web search. The values themselves go into `track_values` (source 'llm', always
 -- 'review'); this adds what was asked and what it cost.
 

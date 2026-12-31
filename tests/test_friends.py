@@ -1,4 +1,4 @@
-"""Friends' libraries: loading, updating, and never mixing with the own one (M35)."""
+"""Friends' libraries: loading, updating, and never mixing with the own one."""
 
 from __future__ import annotations
 

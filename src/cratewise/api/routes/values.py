@@ -1,4 +1,4 @@
-"""Track details by layer: own values, found values, the review list (M11, D-035).
+"""Track details by layer: own values, found values, the review list (D-035).
 
 Nothing here touches the music files; tags stay as they are (tag writing is version 4).
 """

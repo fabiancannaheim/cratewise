@@ -1,4 +1,4 @@
--- 0026_upgrades (M21, D-094): songs the user wants a better copy of, and what was replaced by
+-- 0026_upgrades (D-094): songs the user wants a better copy of, and what was replaced by
 -- what. Whether a replacement still counts is read from action_log (an undo takes it back).
 CREATE TABLE wanted_upgrades (
     track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,

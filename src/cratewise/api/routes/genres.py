@@ -1,4 +1,4 @@
-"""The own genre tree, the genre map and track genres (M15, docs/PLAN_GENRES.md 10)."""
+"""The own genre tree, the genre map and track genres."""
 
 from __future__ import annotations
 

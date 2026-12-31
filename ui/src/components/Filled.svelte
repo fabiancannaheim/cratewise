@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Overview → "What got filled" (M24): per detail, what the files said themselves, what was
+  // Overview → "What got filled": per detail, what the files said themselves, what was
   // added since and by whom, and what is still missing.
   import { onMount } from 'svelte'
   import { inview } from '../lib/inview'

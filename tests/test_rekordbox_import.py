@@ -1,4 +1,4 @@
-"""Playlists, cues, loops and grids from Rekordbox's export file (M40, D-148). The file is made up
+"""Playlists, cues, loops and grids from Rekordbox's export file (D-148). The file is made up
 after the published description of the format; a real one is compared by hand."""
 
 from __future__ import annotations

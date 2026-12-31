@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One playlist the user made (M22): play it, put it in order, take tracks out.
+  // One playlist the user made: play it, put it in order, take tracks out.
   // Ordering uses pointer events: the desktop window keeps the browser's own drag and drop
   // for files. With the keyboard: focus the grip, then arrow up / down.
   import { MapPin, Download, Ellipsis, Headphones, GripVertical, ListMusic, Pencil, ShieldCheck, Trash2, TriangleAlert, Usb, WandSparkles, X, Plane } from '@lucide/svelte'

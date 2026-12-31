@@ -1,4 +1,4 @@
-"""Sharing over the API: two separate programs exchange their libraries (M35)."""
+"""Sharing over the API: two separate programs exchange their libraries."""
 
 from __future__ import annotations
 

@@ -171,7 +171,7 @@ after; see CLEANUP.md for crash safety.
 - `JobRunner` runs in the server process. One job runs at a time per kind; scan and
   analyze can queue.
 - Cheap analyzers (file info, tags) run in a small thread pool: they mostly wait for
-  the disk. CPU-heavy analyzer work (M4) runs in a `ProcessPoolExecutor` (workers = half the CPU cores,
+  the disk. CPU-heavy analyzer work runs in a `ProcessPoolExecutor` (workers = half the CPU cores,
   configurable). Each worker decodes and analyzes one track and returns results; the
   main process writes to the DB in batches (e.g. every 50 tracks) in one transaction.
 - Job state (`jobs` table) is persisted: status, totals, done count, errors count,

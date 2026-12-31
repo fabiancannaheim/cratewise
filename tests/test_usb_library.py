@@ -1,4 +1,4 @@
-"""USB export from playlists (M18): sticks found and refused, Rekordbox grids matched by
+"""USB export from playlists: sticks found and refused, Rekordbox grids matched by
 name and waveform, playable copies used, the job and the preview."""
 
 from __future__ import annotations

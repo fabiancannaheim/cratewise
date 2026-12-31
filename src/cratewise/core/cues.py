@@ -1,4 +1,4 @@
-"""Hot cues, memory points and loops (M34, docs/PLAN_CUES.md).
+"""Hot cues, memory points and loops.
 
 They belong to the user: nothing here guesses one. Times are whole milliseconds from the
 start of the audio as Cratewise decodes and plays it; the few milliseconds a player adds in front

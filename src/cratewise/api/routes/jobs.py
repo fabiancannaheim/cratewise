@@ -43,7 +43,7 @@ class AnalyzeParams(BaseModel):
     cheap_only: bool = False
     retry_failed: bool = False
     track_ids: list[int] | None = None
-    club: bool = False  # also read finished tracks again for the club check (M20)
+    club: bool = False  # also read finished tracks again for the club check
     parts: bool = False  # the same for the parts of the songs (S1)
     moments: bool = False  # and for similar moments (S5); needs the sound models
     force: bool = False  # re-run even up-to-date analyzers (only with track_ids)
@@ -109,8 +109,8 @@ class UsbExportParams(BaseModel):
     stick_id: str = Field(max_length=1000)  # as listed by /api/usb/sticks
     playlists: list[int] = Field(min_length=1, max_length=1000)
     uncertain: bool = False
-    cues: bool = False  # hot cues, loops, memory points (M34)
-    tags: bool = False  # for the player's Track Filter (M33)
+    cues: bool = False  # hot cues, loops, memory points
+    tags: bool = False  # for the player's Track Filter
     leave_out: club.LeaveOut = "none"  # songs the club check found something in
 
 

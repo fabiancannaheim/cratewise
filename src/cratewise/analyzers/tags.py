@@ -248,7 +248,7 @@ class Tags(Analyzer):
     version = 3
     cost = "cheap"
     depends_on = ("fileinfo",)
-    # The `tag_*` columns are the tag layer (M11, D-035); core/values.py derives the shown
+    # The `tag_*` columns are the tag layer (D-035); core/values.py derives the shown
     # `artist`, `title`, … and `match_key` from them, so a rescan never overwrites the
     # user's own values.
     columns = (

@@ -1,4 +1,4 @@
-"""The user's own genre tree (M15, D-033, D-037, docs/PLAN_GENRES.md).
+"""The user's own genre tree (D-033, D-037).
 
 - **Tree:** genres with several parents and aliases; no loops (checked here, inside the
   write transaction, because SQLite triggers can't run recursive queries). The closure
@@ -27,14 +27,14 @@ from cratewise.db import transaction, utc_now
 USER = "user"
 TAG = "tag"
 TEMPO = "tempo"
-DISCOGS = "discogs"  # styles of the release (M14)
-MODEL = "model"  # styles heard by the sound models (M13)
+DISCOGS = "discogs"  # styles of the release
+MODEL = "model"  # styles heard by the sound models
 ASSISTANT = "assistant"  # what an AI assistant proposes (core/assistant.py)
 LIBRARY = "library"  # what the user's similar tracks are (core/genre_hints.py)
 SEED_KEY = "genres_seeded"
 SHOWN_NAMES = 2  # the library column shows at most this many names (Q-G6)
 
-# Confidence per source (PLAN_GENRES.md 5.3; later sources add theirs).
+# Confidence per source (later sources add theirs).
 CONFIDENCE = {USER: 1.0, TAG: 0.9, DISCOGS: 0.8, TEMPO: 0.5, ASSISTANT: 0.5}
 # A release with more styles than this says little about one of its tracks.
 MAX_STYLES = 3
@@ -615,7 +615,7 @@ def _map_index(conn: sqlite3.Connection) -> dict[tuple[str, str], list[tuple[str
 
 
 class Mapper:
-    """Resolves outside names for one recompute run (PLAN_GENRES.md 5.2, D-037):
+    """Resolves outside names for one recompute run (D-037):
     1. an explicit mapping for this source; 2. a genre name or alias;
     3. an explicit mapping from another source; otherwise unmapped.
     (Name before other source, so a per-source scene word like the user's "Downtempo"
@@ -665,7 +665,7 @@ def set_mapping(
     kind: str = "genre",
 ) -> int:
     """Replace the mapping of one outside name (per source). kind 'genre' with targets,
-    'ignore' (junk) or 'label' (M17). Returns how many tracks' genres changed."""
+    'ignore' (junk) or 'label'. Returns how many tracks' genres changed."""
     norm = normalize(raw)
     if not norm:
         raise GenreError("Empty name.")
@@ -739,7 +739,7 @@ def _tempo_suggestions(
     tree: Tree, shown: set[int], blocked: set[int], bpm: float | None
 ) -> set[int]:
     """Genres with a tempo hint that fit the BPM and sit next to a genre the track has:
-    its child, sibling, or a sibling of its parent (PLAN_GENRES.md 5.5)."""
+    its child, sibling, or a sibling of its parent."""
     if bpm is None or not _BPM_RANGE[0] <= bpm <= _BPM_RANGE[1] or not shown:
         return set()
     out = set()
@@ -1400,7 +1400,7 @@ def filter_sql(
     none: bool,
     layer: Layer = "shown",
 ) -> tuple[list[str], list[Any]]:
-    """WHERE parts for the track list (t = tracks). PLAN_GENRES.md 6."""
+    """WHERE parts for the track list (t = tracks)."""
     flag = "public" if layer == "public" else "shown"
     where: list[str] = []
     args: list[Any] = []

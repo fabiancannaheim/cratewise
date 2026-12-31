@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Correct the beat grid (M39): two moments are enough. Near the start "the one is here", near the end "a beat is here
+  // Correct the beat grid: two moments are enough. Near the start "the one is here", near the end "a beat is here
   // too", and the tempo follows. The rest is for songs that need more. The page has the waveform and the player.
   import { Check, Metronome, Minus, Plus, Undo2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'

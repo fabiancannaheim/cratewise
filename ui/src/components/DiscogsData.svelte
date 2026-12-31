@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings → Discogs (M14): one pass over Discogs' free monthly data. Starts only here.
+  // Settings → Discogs: one pass over Discogs' free monthly data. Starts only here.
   import { Check, Download, Trash2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'

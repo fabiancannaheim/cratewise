@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Proof of the sound quality (M19): a picture of the whole song, how sure the verdict
+  // Proof of the sound quality: a picture of the whole song, how sure the verdict
   // is, and a listen to only the sound above the cutoff. With several copies, the same
   // 20 seconds of each, so the difference is heard rather than read.
   import { Pause, Play } from '@lucide/svelte'

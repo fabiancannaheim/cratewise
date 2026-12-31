@@ -1,4 +1,4 @@
-"""The suggested order of a playlist (M32)."""
+"""The suggested order of a playlist."""
 
 from __future__ import annotations
 

@@ -48,7 +48,7 @@ def insert_track(
     }
     if fingerprint is not None:
         row["fingerprint"] = to_blob(fingerprint.tolist())
-    # The tag layer (M11): what the file says, unless a test sets it on purpose.
+    # The tag layer: what the file says, unless a test sets it on purpose.
     for f in ("artist", "title", "mix", "album", "label", "catalog_no", "year", "isrc"):
         if f in row and f"tag_{f}" not in row:
             row[f"tag_{f}"] = row[f]

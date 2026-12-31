@@ -1,4 +1,4 @@
-"""The shopping list: songs to get, for now from friends' libraries (M35 F6)."""
+"""The shopping list: songs to get, for now from friends' libraries."""
 
 from __future__ import annotations
 

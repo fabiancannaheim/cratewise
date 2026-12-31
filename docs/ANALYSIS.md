@@ -53,7 +53,7 @@ contains mix/remix/edit/dub/version/rework/bootleg/VIP/instrumental. Keep the ra
 from the filename, mark it as filename-derived in `extra`, and create a `missing_tags`
 issue anyway.
 
-**Real-world cases handled (seen in the user's test copy, see `analyzers/titles.py`):**
+**Real-world cases handled (seen in a real library, see `analyzers/titles.py`):**
 WAVs without ID3 but with RIFF INFO (`IART`, `INAM` …, own small reader); Beatport WAV
 names `<beatport id>_<Title>_(<Mix>).wav` (no artist; id kept in `extra.beatport_id`);
 ` *Beatport*` / ` _Beatport_` markers; leading track numbers (`01 `, `1-02 `,
@@ -65,7 +65,7 @@ names `<beatport id>_<Title>_(<Mix>).wav` (no artist; id kept in `extra.beatport
 
 There is no separate `hashing` analyzer: the scanner already computes the quick hash
 (`tracks.content_hash`, size + 3 × 256 KB) because it needs it to detect moved files.
-Candidate exact duplicates are confirmed with a full-file hash on demand (M6) before
+Candidate exact duplicates are confirmed with a full-file hash on demand before
 they are grouped.
 
 ## loudness
@@ -97,7 +97,7 @@ confidence (margin best vs second best). `core/keys.py` maps key ↔ Camelot ↔
 parses tag values ("Amin", "F#m", "8A", "1m" …). `extra.tag_key_agrees` compares with
 the tag.
 
-Accuracy against Beatport key tags on the user's test copy is limited (see D-018); the
+Accuracy against Beatport key tags on a real library is limited (see D-018); the
 analyzer can be replaced by a better model later by bumping its version.
 
 **Energy (0–1).** Raw features per track in `extra.energy_raw`: RMS level (dB), onset
@@ -105,7 +105,7 @@ density, spectral centroid (brightness). After every analyze job, `core/energy.p
 each feature into a library percentile and stores
 `energy = 0.5·rms + 0.3·onsets + 0.2·brightness`, so it's relative to the user's own music.
 
-## club (M20, D-055)
+## club (D-055)
 
 Dropouts (30 ms to 3 s below -90 dBFS, louder than -40 dB right before and after), silences (3 s
 inside, 5 s at the start) and bass lost in mono, all in `extra`. `on_request`: runs along when a
@@ -176,8 +176,8 @@ Chromaprint via the bundled `fpcalc`, fed with the already decoded audio (s16le 
 mono on stdin, `-raw -json -length 120`), so the file isn't read twice. The result is
 almost the same as letting fpcalc decode the file: same length, 1–3 % of bits differ
 (different decoder and resampler; checked 2026-12-25 on 8 test tracks), which doesn't
-matter for duplicate matching. For AcoustID lookups see PLAN_ENRICH.md section 4. Stored as a little-endian uint32 BLOB plus the
-duration. Matching happens in the duplicate finder (M6), not here.
+matter for duplicate matching. AcoustID lookups are described in D-038. Stored as a little-endian uint32 BLOB plus the
+duration. Matching happens in the duplicate finder, not here.
 
 ## waveform
 

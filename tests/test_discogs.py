@@ -1,4 +1,4 @@
-"""Facts from Discogs' free monthly data (M14). A small local server plays Discogs."""
+"""Facts from Discogs' free monthly data. A small local server plays Discogs."""
 
 from __future__ import annotations
 

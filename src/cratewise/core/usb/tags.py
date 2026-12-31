@@ -1,5 +1,5 @@
 """Write `PIONEER/rekordbox/exportExt.pdb`: the tags a player's Track Filter offers, called
-"My Tag" by Rekordbox (M33, D-062).
+"My Tag" by Rekordbox (D-062).
 
 The same kind of file as `export.pdb`, with nine tables. Three are used: the tags in up to
 four columns (table 3), which track has which tag (table 4, with the track ids of
