@@ -79,6 +79,15 @@ def answer(scale: str, body: Annotated[Answer, Body()], conn: Conn) -> dict[str,
         return {"id": done, **ear.ask(conn, scale)}
 
 
+@router.put("/{scale}/examples/{track}")
+def example(
+    scale: str, track: int, body: Annotated[Use, Body()], conn: Conn
+) -> list[dict[str, Any]]:
+    """A song the user knows is "it" (D-154), or no longer."""
+    with _errors():
+        return ear.set_example(conn, scale, track, body.on)
+
+
 @router.delete("/{scale}/{answer_id}")
 def take_back(scale: str, answer_id: int, conn: Conn) -> dict[str, int]:
     with _errors():

@@ -4,15 +4,18 @@ Comparing two songs is easier and steadier than giving marks. From the answers c
 the whole library: every song gets a number so that the chosen one of a pair lies higher
 (Bradley-Terry), and that number is a weighted sum of what is known about the song.
 
-How good that is gets measured honestly: pairs are drawn at random, and an answer is only ever
-compared with what was learned from the *other* answers, without any pair that has one of its songs.
+Pairs come from all kinds of songs, small ones too, and every second one has a song the user named
+as an example (D-154). How good the scale is gets measured honestly: an answer is only ever compared
+with what was learned from the *other* answers, without any pair that has one of its songs.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import random
 import sqlite3
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -31,6 +34,7 @@ ENOUGH = 30  # answers before anything is said about them
 FEWEST_SONGS = 20
 AGAIN_EVERY = 10  # one in so many questions is an old one with its sides changed
 AGAIN_FROM = 20
+MOST_EXAMPLES = 20
 FOLDS = 10
 SOUNDS = 32  # directions of the sound models' numbers
 TRAITS = 0.3  # how much the single attributes count beside sound, tempo, energy and the guess
@@ -147,7 +151,7 @@ def remove(conn: sqlite3.Connection, key: str) -> None:
     if not _scale(conn, key).own:
         raise EarError("Only questions of your own can be deleted.")
     with transaction(conn):
-        for table in ("comparisons", "track_ears", "kept_comparisons"):
+        for table in ("comparisons", "track_ears", "kept_comparisons", "ear_examples"):
             conn.execute(f"DELETE FROM {table} WHERE scale = ?", (key,))
         conn.execute("DELETE FROM settings WHERE key = ?", (_setting(key),))
         conn.execute("DELETE FROM ear_scales WHERE key = ?", (key,))
@@ -175,21 +179,48 @@ def _fits(conn: sqlite3.Connection, *ids: int) -> bool:
     )
 
 
+def _kinds(conn: sqlite3.Connection) -> list[list[int]]:
+    """The songs by genre and tempo (steps of about 12 %). Drawn just by chance, a kind with few
+    songs would hardly ever be asked about: 16 slow house songs of 2,150 never were (D-154)."""
+    kinds: dict[tuple[str | None, int], list[int]] = defaultdict(list)
+    cur = conn.cursor()
+    cur.row_factory = None
+    for i, bpm, genre in cur.execute(
+        f"SELECT id, bpm, genre_names FROM tracks WHERE {_FIT} ORDER BY id", (SHORT_S, LONG_S)
+    ):
+        kinds[(genre, round(6 * math.log2(max(bpm, 20) / 60)))].append(i)
+    return list(kinds.values())
+
+
 def _draw(conn: sqlite3.Connection, used: set[int], rng: random.Random) -> list[int] | None:
-    """Two songs, each as likely as any other; ones not asked about yet teach more. Throwing dice
-    for the number of a song is quick; only a library full of gaps is read whole."""
-    first, last = conn.execute("SELECT min(id), max(id) FROM tracks").fetchone()
+    """Two songs; ones not asked about yet teach more. A kind with four times the songs comes only
+    twice as often."""
+    kinds = _kinds(conn)
+    fresh = [left for k in kinds if (left := [i for i in k if i not in used])]
+    if sum(map(len, fresh)) < FEWEST_SONGS:
+        fresh = kinds
+    if sum(map(len, fresh)) < FEWEST_SONGS:
+        return None
+    weights = [len(k) ** 0.5 for k in fresh]
     out: list[int] = []
-    for _ in range(400):
-        i = rng.randint(first, last)
-        if i not in used and i not in out and _fits(conn, i):
+    while len(out) < 2:
+        i = rng.choice(rng.choices(fresh, weights)[0])
+        if i not in out:
             out.append(i)
-            if len(out) == 2:
-                return out
-    songs = _songs(conn)
-    fresh = [i for i in songs if i not in used]
-    pool = fresh if len(fresh) >= FEWEST_SONGS else songs
-    return rng.sample(pool, 2) if len(pool) >= FEWEST_SONGS else None
+    return out
+
+
+def _example(conn: sqlite3.Connection, key: str, rng: random.Random) -> int | None:
+    """One of the user's own examples, the least asked one."""
+    asked = conn.execute(
+        "SELECT e.track_id, (SELECT count(*) FROM comparisons c WHERE c.scale = e.scale"
+        " AND e.track_id IN (c.left_id, c.right_id)) FROM ear_examples e"
+        f" JOIN tracks t ON t.id = e.track_id WHERE e.scale = ? AND {_FIT}",
+        (key, SHORT_S, LONG_S),
+    ).fetchall()
+    least = min((r[1] for r in asked), default=0)
+    pool = [int(r[0]) for r in asked if r[1] == least]
+    return rng.choice(pool) if pool else None
 
 
 def ask(conn: sqlite3.Connection, key: str, rng: random.Random | None = None) -> dict[str, Any]:
@@ -205,6 +236,7 @@ def ask(conn: sqlite3.Connection, key: str, rng: random.Random | None = None) ->
     about = {"key": key, "name": scale.name, "question": scale.question, "own": scale.own}
     about |= {"low": scale.low, "high": scale.high, "dim": scale.dim, "shown": scale.shown}
     out: dict[str, Any] = {"answers": len(rows), "enough": ENOUGH, "about": about, "pair": None}
+    out["examples"] = _described(conn, _examples(conn, key))
     few = conn.execute(
         f"SELECT count(*) FROM (SELECT 1 FROM tracks WHERE {_FIT} LIMIT {FEWEST_SONGS})",
         (SHORT_S, LONG_S),
@@ -226,11 +258,14 @@ def ask(conn: sqlite3.Connection, key: str, rng: random.Random | None = None) ->
             return {**out, "pair": _described(conn, (r["right_id"], r["left_id"]))}
     asked = {frozenset(r[:2]) for r in rows}
     used = {i for r in rows for i in r[:2]}
+    own = _example(conn, key, rng) if len(rows) % 2 == 0 else None
     for _ in range(50):
         two = _draw(conn, used, rng)
         if two is None:
             break
         a, b = two
+        if own is not None and own != b:
+            a, b = (own, b) if rng.random() < 0.5 else (b, own)
         names = song_names(conn, [a, b])
         if frozenset((a, b)) not in asked and names.get(a) != names.get(b):
             return {**out, "pair": _described(conn, (a, b))}
@@ -303,6 +338,31 @@ def take_back(conn: sqlite3.Connection, key: str, answer_id: int) -> None:
         )
         if not gone.rowcount:
             raise LookupError("That answer was already taken back.")
+
+
+def _examples(conn: sqlite3.Connection, key: str) -> list[int]:
+    return [
+        int(r[0])
+        for r in conn.execute(
+            "SELECT track_id FROM ear_examples WHERE scale = ? ORDER BY created_at, track_id",
+            (key,),
+        )
+    ]
+
+
+def set_example(conn: sqlite3.Connection, key: str, track: int, on: bool) -> list[dict[str, Any]]:
+    """This one is groovy for sure, or not any more. It answers nothing by itself: it makes sure
+    that this kind of song is asked about. Returns all of them."""
+    scale = _scale(conn, key)
+    with transaction(conn):
+        conn.execute("DELETE FROM ear_examples WHERE scale = ? AND track_id = ?", (key, track))
+        if on:
+            if len(_examples(conn, key)) >= MOST_EXAMPLES:
+                raise EarError(f"{MOST_EXAMPLES} examples are enough. Take one away first.")
+            if not _fits(conn, track):
+                raise EarError("This song can't be used: it isn't analyzed yet, or it is a mix.")
+            conn.execute("INSERT INTO ear_examples VALUES (?, ?, ?)", (scale.key, track, utc_now()))
+    return _described(conn, _examples(conn, key))
 
 
 # ------------------------------------------------------------------------ learning
@@ -573,6 +633,8 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
     weights = [v for v in weights if abs(v["r"]) >= 0.25]
     weights.sort(key=lambda v: -abs(v["r"]))
     playable = np.isin(ids, _songs(conn)) & np.isfinite(score)
+    fits = np.isin(ids, _songs(conn)) & ~np.isnan(known[:, 0])
+    place = {int(i): float(p) for i, p in zip(ids, at[:, -1], strict=True) if np.isfinite(p)}
     order = np.flatnonzero(playable)[np.argsort(-score[playable], kind="stable")]
     return {
         **out,
@@ -585,6 +647,11 @@ def result(conn: sqlite3.Connection, key: str) -> dict[str, Any]:
         "you": _steady(conn, scale),
         "better": _clearly(learned, today),
         "because": weights[:6],
+        "silent": int((fits & ~np.isfinite(score)).sum()),
+        "examples": [
+            {**d, "place": round(place[d["id"]], 3) if d["id"] in place else None}
+            for d in _described(conn, _examples(conn, key))
+        ],
         "high": _described(conn, [int(i) for i in ids[order[:6]]]),
         "low": _described(conn, [int(i) for i in ids[order[::-1][:6]]]),
     }

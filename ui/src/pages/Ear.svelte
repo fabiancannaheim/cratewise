@@ -1,7 +1,7 @@
 <script lang="ts">
   // Your ear (D-108, D-111): first what to teach, then two songs, one question. What the answers say about Cratewise's guesses, and a
   // scale learned from them. No tempo or energy is shown with the songs: they would answer for the user.
-  import { ArrowLeft, Equal, Undo2 } from '@lucide/svelte'
+  import { ArrowLeft, Equal, Plus, Undo2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { api, errorText } from '../lib/api'
@@ -18,13 +18,14 @@
   import EmptyState from '../components/EmptyState.svelte'
   import Loading from '../components/Loading.svelte'
   import PlayCover from '../components/PlayCover.svelte'
+  import SongPicker from '../components/SongPicker.svelte'
   import PlayIcon from '../components/PlayIcon.svelte'
   import Waveform from '../components/Waveform.svelte'
 
   type Song = Playing & { title: string; start_s: number }
   type Side = 'left' | 'right'
   type About = { key: string; name: string; question: string; low: string; high: string; dim: string; shown: string; own: boolean }
-  type Asked = { about: About; answers: number; enough: number; pair: Song[] | null }
+  type Asked = { about: About; answers: number; enough: number; pair: Song[] | null; examples: Song[] }
   type Share = { right: number; of: number } | null
   type Result = {
     answers: number; same: number; clear: number; enough: number; used: boolean; ready: boolean
@@ -33,6 +34,8 @@
     unmeasured: number[]
     because: { key: string; r: number }[]
     high: Song[]; low: Song[]
+    silent: number // songs that can't have a place yet
+    examples: (Song & { place: number | null })[]
   }
   let { scale }: { /** Empty: choose one first. */ scale: string } = $props()
   const URL = $derived(`/api/ear/${scale}`)
@@ -115,6 +118,19 @@
       busy = false
     }
   }
+  // ---- songs the user is sure about (D-154)
+  let choosing = $state(false)
+  async function example(id: number, on: boolean) {
+    try {
+      const examples = await api.put<Song[]>(`${URL}/examples/${id}`, { on })
+      if (asked) asked = { ...asked, examples }
+      if (result?.ready) void look()
+      if (!on) toast('No longer an example.', { action: { label: 'Undo', run: () => void example(id, true) } })
+    } catch (e) {
+      toast(errorText(e), { tone: 'error' })
+    }
+  }
+
   let measuring = $state(false)
   async function measure() {
     if (!result) return
@@ -233,6 +249,17 @@
       <button class="big ghost" disabled={busy || !history.length} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
     </div>
 
+    <section class="sure" aria-label="Your examples">
+      <div>
+        <h2>Songs that are “{about.high}” for sure</h2>
+        <p class="muted">{asked.examples.length ? 'Every second question has one of them.' : 'Name five to ten, from different corners of your music. Then Cratewise asks about songs like these too, not only about what you have most of.'}</p>
+      </div>
+      <div class="own">
+        {#each asked.examples as s (s.id)}{@render small(s, true)}{/each}
+        <button onclick={() => (choosing = true)}><Plus size={18} /> Add a song…</button>
+      </div>
+    </section>
+
     {#if result?.unmeasured.length}
       <p class="gap">
         <span>For {plural(result.unmeasured.length, 'song')} you compared, the rhythm was never measured. Cratewise learns more from your answers once it is.</span>
@@ -269,17 +296,22 @@
               {#each result.because as w (w.key)}{@const end = w.r > 0 ? dim(w.key).high : dim(w.key).low}<li><b>{dim(w.key).name}</b>{end.toLowerCase() === dim(w.key).name.toLowerCase() ? '' : `: ${end}`}<span class="muted">, {Math.abs(w.r) > 0.6 ? 'strongly' : Math.abs(w.r) > 0.4 ? 'clearly' : 'a little'}</span></li>{/each}
             </ul>
           {/if}
+          {#if result.silent}<p class="muted">{plural(result.silent, 'song')} can’t be in these lists yet: what your answers point to was never measured there. <a href={href('info')}>Measure all songs</a></p>{/if}
           {#each [[about.high, result.high], [about.low, result.low]] as [name, songs], i (i)}
             <h3><span class="muted">{i ? 'Least' : 'Most'}:</span> {name}</h3>
             <div class="covers">
-              {#each songs as Song[] as s (s.id)}
-                <div class="one">
-                  <PlayCover trackId={s.id} seed={s.artist} size={40} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />
-                  <span><b class="clip" title={s.title}>{s.title}</b><span class="muted clip">{s.artist ?? 'Unknown artist'}</span></span>
-                </div>
-              {/each}
+              {#each songs as Song[] as s (s.id)}{@render small(s)}{/each}
             </div>
           {/each}
+          {#if result.examples.length}
+            <h3>Your own examples</h3>
+            <ul class="places">
+              {#each result.examples as s (s.id)}
+                <li><span class="clip" title={s.title}>{s.title}</span>{#if s.place === null}<span class="muted">not measured yet</span>{:else}<span class="track plain"><i style:width="{100 * s.place}%"></i></span><span class="muted num">above {Math.round(100 * s.place)} %</span>{/if}</li>
+              {/each}
+            </ul>
+            <p class="muted">They should lie high. If they don’t, Cratewise hasn’t understood yet what you mean.</p>
+          {/if}
         </div>{/if}
       </section>
     {:else if !result && asked.answers >= asked.enough}
@@ -293,7 +325,44 @@
   {/if}
 </div>
 
+{#snippet small(s: Song, mine = false)}
+  <div class={['one', { mine }]}>
+    <PlayCover trackId={s.id} seed={s.artist} size={40} name={s.title} on={here(s) && player.playing} onclick={() => hear(s)} />
+    <span><b class="clip" title={s.title}>{s.title}</b><span class="muted clip">{s.artist ?? 'Unknown artist'}</span></span>
+    {#if mine}<button class="icon ghost" aria-label="{s.title} is no example" title="Not an example" onclick={() => example(s.id, false)}><X size={18} /></button>{/if}
+  </div>
+{/snippet}
+{#if choosing}<SongPicker title="Which song is “{about?.high}” for sure?" start="library" library onpick={(s) => { choosing = false; if ('track_id' in s.source) void example(s.source.track_id, true) }} onclose={() => (choosing = false)} />{/if}
+
 <style>
+  .sure {
+    display: grid;
+    gap: var(--s-5);
+    padding: var(--s-6);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .sure p { margin: 0; }
+  .own {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-5);
+  }
+  .one.mine { max-width: 260px; }
+  .places {
+    display: grid;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
+    font-size: var(--t-2);
+  }
+  .places li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 100px 84px;
+    align-items: center;
+    gap: var(--s-4);
+  }
+  .track.plain::after { content: none; }
   .keep {
     margin-left: auto;
     white-space: nowrap;

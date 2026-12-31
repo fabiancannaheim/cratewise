@@ -412,3 +412,6 @@ with source `assistant` and status `review`.
 
 ## Import from Rekordbox (0050, D-148)
 `rekordbox_imports`: one row per import. `result`: what is shown about it. `before`: JSON with the playlists it made, and the cues and grids of each song as they were and as they became; the undo takes back only what is still as it came. `track_grids.source` is 'user' or 'rekordbox'.
+
+## Examples for the ear (0051, D-154)
+`ear_examples`: songs the user is sure about, per question (`scale`, `track_id`). They steer which pairs are asked and are shown with their place in the result.
