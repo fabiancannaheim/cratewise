@@ -1,9 +1,9 @@
 <script lang="ts">
-  // The deck's Mood tab: every label of the three lists, one click each. Filled = the user
+  // The deck's Mood tab: every label of the lists, one click each. Filled = the user
   // said so, dashed = Cratewise's guess (click to confirm, × to say no).
   import { X } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
-  import { labelColor, labelState, loadLabels, setLabel, type TrackLabelList } from '../lib/labels.svelte'
+  import { labelColor, labelState, loadLabels, ownTag, setLabel, type TrackLabelList } from '../lib/labels.svelte'
   import { href } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
 
@@ -26,12 +26,25 @@
     await setLabel([...new Set([trackId, ...copies])], id, verdict)
     await load(trackId)
   }
+  // A new word goes on this song at once; one that exists already is just set.
+  let word = $state('')
+  async function tag(e: SubmitEvent) {
+    e.preventDefault()
+    if (!word.trim()) return
+    try {
+      const l = await ownTag(word)
+      if (l) await say(l.id, 'accepted')
+      word = ''
+    } catch (err) {
+      toast(errorText(err), { tone: 'error' })
+    }
+  }
   const guessed = $derived([...mine.values()].some(Boolean))
 </script>
 
 <div class="lists">
   {#each labelState.lists as s (s.key)}
-    <div>
+    <div class={{ all: s.key === 'own' }}>
       <h3>{s.name}</h3>
       <div class="chips">
         {#each s.labels as l (l.id)}
@@ -43,6 +56,12 @@
             {#if state}<button class="no" aria-label="Not {l.name}" title="Not {l.name}" onclick={() => say(l.id, 'rejected')}><X size={12} /></button>{/if}
           </span>
         {/each}
+        {#if s.key === 'own'}
+          <form onsubmit={tag}>
+            <input bind:value={word} maxlength="40" placeholder="Your own word" aria-label="Add a tag of your own" />
+            {#if word.trim()}<button class="small">Add</button>{/if}
+          </form>
+        {/if}
       </div>
     </div>
   {/each}
@@ -57,6 +76,16 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--s-7);
+  }
+  .all {
+    grid-column: 1 / -1;
+  }
+  form {
+    display: flex;
+    gap: var(--s-2);
+  }
+  form input {
+    width: 11rem;
   }
   h3 {
     margin: 0 0 var(--s-3);

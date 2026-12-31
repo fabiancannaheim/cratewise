@@ -34,8 +34,21 @@ TREE: tuple[Seed, ...] = (
     Seed("Progressive House", (H,)),
     Seed("Afro House", (H,)),
     Seed("Afro Tech", ("Afro House",)),
-    Seed("Downtempo", (E,), ("Chill Out", "Chillout", "Downbeat")),
-    Seed("Organic House", (H, "Downtempo"), ("Organic",)),
+    Seed(
+        "Downtempo",
+        (E,),
+        (
+            "Chill Out",
+            "Chillout",
+            "Downbeat",
+            "Slow House",
+            "Slow-mo House",
+            "Downtempo House",
+            "Schneckno",
+            "Keta Pop",
+        ),
+    ),
+    Seed("Organic House", (H,), ("Organic",)),
     Seed("Minimal / Microhouse", (H, T), ("Minimal", "Microhouse")),
     Seed("Soulful House", (H,)),
     Seed("Disco House", (H,), ("Funky House",)),
@@ -46,12 +59,6 @@ TREE: tuple[Seed, ...] = (
     Seed("Bass House", (H, "Breaks & Bass")),
     Seed("Amapiano", (H,)),
     Seed("Tribal House", (H,)),
-    Seed(
-        "Slow House",
-        (H,),
-        ("Schneckno", "Keta Pop", "Slow-mo House", "Downtempo House"),
-        (88, 112),
-    ),
     Seed("Peak Time / Driving Techno", (T,), ("Techno (Peak Time / Driving)",)),
     Seed("Raw / Deep / Hypnotic Techno", (T,), ("Techno (Raw / Deep / Hypnotic)",)),
     Seed("Hard Techno", (T,)),
@@ -106,7 +113,4 @@ TAG_MAP: dict[str, tuple[str, ...]] = {
     "Tech House/Deep House": ("Tech House", "Deep House"),
     "Deep House / Tech House": ("Deep House", "Tech House"),
     "Minimal / Deep Tech": ("Minimal / Microhouse", "Deep Tech"),
-    # In the user's scene "downtempo" means slow house (section 9.1); other sources keep
-    # the shop meaning through the genre name "Downtempo".
-    "Downtempo": ("Slow House",),
 }

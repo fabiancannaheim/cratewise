@@ -85,6 +85,9 @@ def of_track(track_id: int, conn: Conn) -> list[dict[str, Any]]:
 
 
 @router.put("/tracks/labels")
-def set_track_labels(body: Annotated[TrackLabel, Body()], conn: Conn) -> dict[str, int]:
+def set_track_labels(body: Annotated[TrackLabel, Body()], conn: Conn) -> dict[str, Any]:
+    """`before`: what the user had said about these tracks, to be able to take it back."""
     with _errors():
-        return {"tracks": labels.set_label(conn, body.track_ids, body.label_id, body.verdict)}
+        before = labels.said(conn, body.track_ids, body.label_id)
+        n = labels.set_label(conn, body.track_ids, body.label_id, body.verdict)
+        return {"tracks": n, "before": before}

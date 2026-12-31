@@ -230,15 +230,18 @@
   </Popover>
 
   {#if labelState.lists.some((s) => s.labels.some((l) => l.tracks)) || feelText}
-    <Popover label="Mood" empty="Any mood" value={feelText} onclear={() => update({ feel: null })}>
+    <Popover label="Mood and tags" empty="Any mood or tag" value={feelText} onclear={() => update({ feel: null, feel_all: null })}>
       <div class="body">
-        {#each labelState.lists as s (s.key)}
+        {#each labelState.lists.filter((s) => s.labels.length) as s (s.key)}
           <h2>{s.name}</h2>
           <div class="feels">
             {#each s.labels as l (l.id)}
               <button class="small" aria-pressed={list('feel').includes(String(l.id))} onclick={() => toggle('feel', String(l.id))}><i style:background={labelColor(l)}></i>{l.name}</button>
             {/each}
           </div>
+          {#if s.key === 'own' && s.labels.filter((l) => list('feel').includes(String(l.id))).length > 1}
+            <label class="opt"><input type="checkbox" checked={params.get('feel_all') === 'true'} onchange={(e) => flag('feel_all', checked(e))} /> Only songs with all of these tags</label>
+          {/if}
         {/each}
       </div>
     </Popover>

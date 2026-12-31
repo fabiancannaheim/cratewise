@@ -54,7 +54,7 @@ export const PAGES = {
   labels: { hash: 'settings?to=labels' },
   mood: { hash: 'library', view: 'list', ready: (page) => openDeck(page, false, 'Mood and moment') },
   moods: { hash: 'library', view: 'explore', ready: (page) => page.getByRole('group', { name: 'Moods' }).scrollIntoViewIfNeeded() },
-  moodfilter: { hash: 'library', ready: (page) => openFilter(page, 'Any mood') },
+  moodfilter: { hash: 'library', ready: (page) => openFilter(page, 'Any mood or tag') },
   askai: { hash: 'library', view: 'list', ready: (page) => openAskAi(page) },
   ai: { hash: 'settings?to=ai' },
   assistants: { hash: 'settings?to=assistants', ready: (page) => page.getByLabel('Let assistants in').check() },

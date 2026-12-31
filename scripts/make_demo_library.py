@@ -50,7 +50,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from cratewise.core import assistant, compare, friends, samples, share, wishlist
 from cratewise.db import open_database
 
-VERSION = 8
+VERSION = 9
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / ".demo"
 MARKER = "cratewise-demo.json"  # only a folder with this file is ever wiped
@@ -92,13 +92,13 @@ STYLES = [
     ("Afro House", 118, 123, "Beatport"),
     ("Techno", 128, 138, "Techno"),
     ("Indie Dance", 110, 122, "House"),
-    ("Slow House", 92, 108, "Slow"),
+    ("Downtempo", 92, 108, "Slow"),
     ("Drum & Bass", 172, 176, "Misc"),
     ("Electronica", 98, 126, "Misc"),
 ]
 # Songs whose genre tag is a name the genre tree doesn't know.
 ODD_NAMES = {
-    **dict.fromkeys((17, 37, 57), "Slow Hause"),
+    **dict.fromkeys((17, 37, 57), "Downtempoo"),
     **dict.fromkeys((29, 49), "Promo Pool"),
 }
 ARTISTS = [

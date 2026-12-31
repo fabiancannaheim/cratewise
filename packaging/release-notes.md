@@ -1,4 +1,8 @@
-**The first published version of Cratewise, a beta.** Your library, the way you hear it.
+**A beta of Cratewise.** Your library, the way you hear it.
+
+New since 0.2.0-beta.1: your own tags, clearer steps when packing your music into bags, and Downtempo without
+"Slow House". Install it over the old version; your data stays.
+
 Pictures and a tour are in the [README](https://github.com/fabiancannaheim/cratewise#readme), everything new is in the
 [changelog](https://github.com/fabiancannaheim/cratewise/blob/main/CHANGELOG.md).
 
