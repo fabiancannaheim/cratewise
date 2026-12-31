@@ -2,11 +2,11 @@
   // The user's base vision (D-132): which few record bags would the music go into? Cratewise lays out a first guess
   // from the songs and from what is commonly known; everything can be moved, by hand or by menu. It becomes the genre
   // tree in one step, and one Undo takes it back.
-  import { ArrowLeft, ArrowRight, Check, Ellipsis, Pencil, Plus, Undo2 } from '@lucide/svelte'
+  import { ArrowLeft, ArrowRight, Check, Ellipsis, Pencil, Plus, Undo2, X } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { ask } from '../lib/ask.svelte'
-  import { add, bagsOf, copy, isAbove, packed, put, same, setBag, setLevel, start, toSend, type Bag, type Choice, type Doubt, type Draft, type Genre, type Meant, type Plan } from '../lib/bags'
+  import { add, bagsOf, branches, copy, isAbove, packed, put, same, setBag, setLevel, start, toSend, type Bag, type Choice, type Doubt, type Draft, type Genre, type Meant, type Plan } from '../lib/bags'
   import { plural } from '../lib/format'
   import { genreChange, seriesColor, undoGenreStep } from '../lib/genres.svelte'
   import type { Song } from '../lib/games'
@@ -69,7 +69,7 @@
     before = before.slice(0, -1)
   }
   /** As the bag is called on this page. */
-  const shownAs = (k: number) => (view?.bags.find((b) => b.key === k)?.split.length ? `Other ${nameOf(k)}` : nameOf(k))
+  const shownAs = (k: number) => (view?.bags.find((b) => b.key === k)?.rest ? `Other ${nameOf(k)}` : nameOf(k))
   const nameOf = (k: number) => plan!.genres.get(k)?.name ?? ''
   /** What most people would say, if this place is another one. */
   function others(g: Genre): string | null {
@@ -117,6 +117,21 @@
     else move(g, to === 'loose' ? null : Number(to))
   }
 
+  /** Are the bags others than the ones Cratewise starts with? */
+  const changed = $derived.by(() => {
+    if (!plan || !draft) return false
+    const first = draft.levels[draft.level] ?? []
+    return first.length > 0 && (plan.bags.size !== first.length || first.some((k) => !plan!.bags.has(k)))
+  })
+  function leaveOut(b: Bag) {
+    const name = shownAs(b.key)
+    if (!change((p) => setBag(p, b.key, false))) return
+    const at = bagsOf(plan!, b.key)
+    toast(`No bag for ${name}. ${at.length ? `Its songs are in ${at.map(shownAs).join(' and ')} now.` : 'Its songs stay in your library.'}`, { action: { label: 'Undo', run: undo } })
+  }
+  /** The finer genres right below a bag that have enough songs for one of their own. */
+  const finer = (b: Bag) => branches(plan!, b).map((x) => x.g).filter((g) => g.direct.length >= 5)
+
   // ---- menus
   let menu = $state.raw<{ x: number; y: number; items: MenuItem[] } | null>(null)
   let choosing = $state.raw<{ title: string; keys: number[]; pick: (k: number) => void } | null>(null)
@@ -146,6 +161,7 @@
       ...below(e),
       items: [
         { label: 'Rename…', onclick: () => rename(b.key) },
+        { label: 'Give each finer genre its own bag', hint: finer(b).slice(0, 3).map((x) => x.name).join(', '), disabled: !finer(b).length, onclick: () => change((p) => finer(b).forEach((x) => setBag(p, x.key, true))) },
         { label: 'Put it into another bag…', disabled: !where.length, onclick: () => (choosing = { title: `Which bag does ${b.name} go into?`, keys: where, pick: (k) => move(b.key, k) }) },
         { label: b.above ? `Back into ${b.above}` : 'No bag of its own', onclick: () => change((p) => setBag(p, b.key, false)) },
         ...(g.parents.length ? [{ label: 'Let it stand by itself', hint: `Not below ${g.parents.map(nameOf).join(', ')}`, onclick: () => change((p) => { p.genres.get(b.key)!.parents = [] }) }] : []),
@@ -166,11 +182,17 @@
     if (!plan || !draft || !making) return []
     const has = (n: string) => n.toLowerCase().includes(typed.trim().toLowerCase())
     const mine = [...plan.genres.values()].filter((g) => !plan!.bags.has(g.key) && has(g.name)).sort((a, b) => b.direct.length - a.direct.length)
-    const known = typed.trim() ? draft.names.filter((n) => has(n.name) && ![...plan!.genres.values()].some((g) => same(g.name, n.name))) : []
+    const there = (n: string) => [...plan!.genres.values()].some((g) => same(g.name, n))
+    // Without a word typed: the mother genres, so that all of them can be seen.
+    const known = draft.names.filter((n) => (typed.trim() ? has(n.name) : n.what) && !there(n.name))
+    const have = [...plan.bags].map((k) => plan!.genres.get(k)!).filter((g) => g.mother && has(g.name))
+    const first = (x: { mother: boolean }) => Number(!x.mother)
+    mine.sort((a, b) => first(a) - first(b))
     return [
+      ...have.map((g) => ({ name: g.name, say: 'is a bag already', run: null })),
       ...mine.map((g) => ({ name: g.name, say: g.direct.length ? plural(g.direct.length, 'song') : '', run: () => change((p) => setBag(p, g.key, true)) })),
-      ...known.map((n) => ({ name: n.name, say: n.in.length ? `a kind of ${n.in.map(nameOf).filter(Boolean).join(' and ')}` : 'known genre', run: () => change((p) => setBag(p, add(p, n.name, n.in), true)) })),
-    ].slice(0, 40)
+      ...known.map((n) => ({ name: n.name, say: n.what ? 'no songs yet' : n.in.length ? `a kind of ${n.in.map(nameOf).filter(Boolean).join(' and ')}` : 'known genre', run: () => change((p) => setBag(p, add(p, n.name, n.in, n.what), true)) })),
+    ].slice(0, 60)
   })
   const free = $derived(typed.trim() && plan && ![...plan.genres.values()].some((g) => same(g.name, typed)) && !draft?.names.some((n) => same(n.name, typed)) ? typed.trim() : null)
   function make(run: () => void) {
@@ -238,7 +260,7 @@
       <a class="button primary big" href={href('info')}>Look up my songs</a>
     </EmptyState>
   {:else if part === 'bags'}
-    <PageHeader title="Which bags would you pack?" subtitle="If all your music had to go into a few record bags, which would they be? This is a first guess from your {draft.total.toLocaleString()} songs. Drag anything elsewhere.">
+    <PageHeader title="Which bags would you pack?" subtitle="The mother genres of your {draft.total.toLocaleString()} songs, with the finer ones inside. Don’t want one? Take it away. Want a finer one at the top? Click it, or drag it to “New bag”.">
       <button class="big" disabled={!before.length} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
       <button class="primary big" disabled={busy || !view.bags.length} onclick={toWords}>These are my bags <ArrowRight size={18} /></button>
     </PageHeader>
@@ -251,6 +273,7 @@
           <span>More bags</span></label>
       {/if}
       <span class="muted num" aria-live="polite">{plural(view.bags.length, 'bag')}</span>
+      {#if changed}<button onclick={() => change((p) => { p.fixed.clear(); setLevel(p, draft!, draft!.level) })}>Back to the mother genres</button>{/if}
     </div>
 
     <ul class="bags" aria-label="Your bags">
@@ -262,15 +285,18 @@
               <span class="four">{#each [0, 1, 2, 3] as i (i)}<Artwork trackId={b.covers[i]?.has_artwork ? b.covers[i].id : null} seed={b.covers[i]?.artist ?? `${b.name}${i}`} size={48} radius="0" />{/each}</span>
             </PlayCover></div>
             <div class="what">
-              <h2 title={b.name}>{b.split.length ? `Other ${b.name}` : b.name}</h2>
+              <h2 title={b.name}>{shownAs(b.key)}</h2>
               <span class="num">{plural(b.songs.size, 'song')}</span>
-              {#if b.split.length}<span class="muted small">What isn’t in {b.split.length > 2 ? `the ${b.split.length} finer bags` : b.split.join(' or ')}</span>
+              {#if b.rest}<span class="muted small">Nothing finer is known about them yet. The games sort them.</span>
+              {:else if b.what}<span class="muted small">{b.what}</span>
               {:else if b.above}<span class="muted small">A kind of {b.above}</span>{/if}
+              {#if b.split.length && !b.rest}<span class="muted small">Without {b.split.length > 3 ? `the ${b.split.length} finer bags` : b.split.join(', ')}</span>{/if}
             </div>
+            <button class="icon ghost more" aria-label="No bag for {b.name}" title="I don’t want this bag. Its songs stay." onclick={() => leaveOut(b)}><X size={18} /></button>
             <button class="icon ghost more" aria-label="Change the bag {b.name}" title="Change this bag" onclick={(e) => forBag(e, b)}><Ellipsis size={18} /></button>
           </div>
           {#if b.inside.length}
-            <div class="chips">{#each b.inside as g (g.key)}{@render chip(g, b.key)}{/each}</div>
+            <div class="tree">{#each branches(plan, b) as x (x.g.key)}<div class="chips">{@render chip(x.g, b.key)}{#each x.finer as g (g.key)}{@render chip(g, b.key, true)}{/each}</div>{/each}</div>
           {/if}
         </li>
       {/each}
@@ -339,9 +365,9 @@
   {/if}
 </div>
 
-{#snippet chip(g: Genre, here?: number)}
+{#snippet chip(g: Genre, here?: number, finer = false)}
   {@const also = plan && here !== undefined ? bagsOf(plan, g.key).filter((k) => k !== here).map(shownAs) : []}
-  <button class={['chip', { held: held?.key === g.key }]} aria-haspopup="menu" title="{g.name}: {plural(g.direct.length, 'song')}. Drag it, or click for more." onpointerdown={(e) => down(e, g.key, g.name)} onclick={(e) => forGenre(e, g)}>{g.name} {#if g.direct.length}<span class="num">{g.direct.length.toLocaleString()}</span>{:else}<Pencil size={13} />{/if}{#if also.length}<span class="also">also in {also.join(' and ')}</span>{/if}</button>
+  <button class={['chip', { finer, held: held?.key === g.key }]} aria-haspopup="menu" title="{g.name}: {plural(g.direct.length, 'song')}. Drag it, or click for more." onpointerdown={(e) => down(e, g.key, g.name)} onclick={(e) => forGenre(e, g)}>{g.name} {#if g.direct.length}<span class="num">{g.direct.length.toLocaleString()}</span>{:else}<Pencil size={13} />{/if}{#if also.length}<span class="also">also in {also.join(' and ')}</span>{/if}</button>
 {/snippet}
 {#snippet listen(songs: Song[])}
   <div class="row">{#each songs.slice(0, 4) as s (s.id)}<PlayCover trackId={s.has_artwork ? s.id : null} seed={s.artist} size={64} name={s.title} on={player.track?.id === s.id && player.playing} onclick={() => hear(songs, s)} />{/each}</div>
@@ -356,10 +382,10 @@
 {/if}
 {#if making}
   <Dialog title="New bag" onclose={() => { making = false; typed = '' }}>
-    <input data-autofocus placeholder="A genre, or a name of your own" aria-label="Name of the bag" bind:value={typed} onkeydown={(e) => { if (e.key === 'Enter' && (offers[0] || free)) { e.preventDefault(); const o = offers.find((x) => same(x.name, typed)) ?? (free ? null : offers[0]); make(o ? o.run : () => change((p) => setBag(p, add(p, free!, []), true))) } }} />
+    <input data-autofocus placeholder="A genre, or a name of your own" aria-label="Name of the bag" bind:value={typed} onkeydown={(e) => { if (e.key === 'Enter' && (offers.some((x) => x.run) || free)) { e.preventDefault(); const o = offers.find((x) => same(x.name, typed)) ?? (free ? null : offers.find((x) => x.run)); if (o && !o.run) return; make(o?.run ?? (() => change((p) => setBag(p, add(p, free!, []), true)))) } }} />
     <div class="list">
       {#if free}<button onclick={() => make(() => change((p) => setBag(p, add(p, free!, []), true)))}><b>“{free}”</b> <span class="muted small">your own name</span></button>{/if}
-      {#each offers as o (o.name)}<button onclick={() => make(o.run)}>{o.name} <span class="muted small">{o.say}</span></button>{/each}
+      {#each offers as o (o.name)}<button disabled={!o.run} onclick={() => o.run && make(o.run)}>{o.name} <span class="muted small">{o.say}</span></button>{/each}
     </div>
   </Dialog>
 {/if}
@@ -445,6 +471,8 @@
     cursor: grab;
     touch-action: none;
   }
+  .tree { display: grid; gap: var(--s-4); }
+  .chip.finer { background: none; border: 1px solid var(--border-strong); }
   .chip .also { color: var(--muted); font-size: var(--t-2); font-weight: 400; }
   .chip .num { color: var(--muted); font-size: var(--t-2); }
   .bags .new { padding: 0; cursor: default; box-shadow: none; background: none; border: 1px dashed var(--border-strong); }

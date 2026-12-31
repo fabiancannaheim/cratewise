@@ -13,6 +13,8 @@ export type DraftNode = {
   parents: number[]
   usual: string[]
   own: boolean
+  mother: boolean // one of the genres everybody names first (D-152)
+  what: string | null
 }
 export type Word = { name: string; songs: number; to: number | null; said: Said[] }
 export type Choice = { name: string; what: string; key: number | null; in: number[] }
@@ -28,15 +30,15 @@ export type Draft = {
   unknown: Word[]
   left_out: { name: string; songs: number }[]
   questions: Doubt[]
-  names: { name: string; in: number[] }[]
+  names: { name: string; what: string | null; in: number[] }[]
 }
 
-export type Genre = { key: number; name: string; parents: number[]; usual: string[]; direct: number[]; examples: Song[]; sources: Record<string, number>; added: boolean }
+export type Genre = { key: number; name: string; parents: number[]; usual: string[]; direct: number[]; examples: Song[]; sources: Record<string, number>; added: boolean; mother: boolean; what: string | null }
 export type Plan = { genres: Map<number, Genre>; bags: Set<number>; fixed: Map<number, boolean>; level: number }
-export type Bag = { key: number; name: string; songs: Set<number>; inside: Genre[]; covers: Song[]; split: string[]; above: string | null }
+export type Bag = { key: number; name: string; songs: Set<number>; inside: Genre[]; covers: Song[]; split: string[]; above: string | null; what: string | null; rest: boolean }
 
 export function start(d: Draft): Plan {
-  const genres = new Map(d.nodes.map((n) => [n.key, { key: n.key, name: n.name, parents: [...n.parents], usual: n.usual, direct: n.direct, examples: n.examples, sources: n.sources, added: false }]))
+  const genres = new Map(d.nodes.map((n) => [n.key, { key: n.key, name: n.name, parents: [...n.parents], usual: n.usual, direct: n.direct, examples: n.examples, sources: n.sources, added: false, mother: n.mother, what: n.what }]))
   // Packed before: start from those bags.
   return { genres, bags: new Set(d.bags.length ? d.bags : d.levels[d.level]), fixed: new Map(), level: d.bags.length ? -1 : d.level }
 }
@@ -65,7 +67,7 @@ export function bagsOf(p: Plan, g: number): number[] {
 }
 
 export function packed(p: Plan): { bags: Bag[]; loose: Genre[] } {
-  const bags = new Map([...p.bags].map((k) => [k, { key: k, name: p.genres.get(k)!.name, songs: new Set<number>(), inside: [] as Genre[], covers: [] as Song[], split: [] as string[], above: null as string | null }]))
+  const bags = new Map([...p.bags].map((k) => [k, { key: k, name: p.genres.get(k)!.name, songs: new Set<number>(), inside: [] as Genre[], covers: [] as Song[], split: [] as string[], above: null as string | null, what: p.genres.get(k)!.what, rest: false }]))
   const loose: Genre[] = []
   for (const g of p.genres.values()) {
     const at = bagsOf(p, g.key)
@@ -88,8 +90,10 @@ export function packed(p: Plan): { bags: Bag[]; loose: Genre[] } {
     b.above = up[0]?.name ?? null
     up.forEach((o) => o.split.push(b.name))
   }
+  // What is left of a world, like "Electronic" without House and Techno.
+  for (const b of bags.values()) b.rest = b.split.length > 0 && !p.genres.get(b.key)!.mother
   return {
-    bags: [...bags.values()].sort((a, b) => Number(!!a.split.length) - Number(!!b.split.length) || b.songs.size - a.songs.size || a.name.localeCompare(b.name)),
+    bags: [...bags.values()].sort((a, b) => Number(a.rest) - Number(b.rest) || b.songs.size - a.songs.size || a.name.localeCompare(b.name)),
     loose: loose.sort((a, b) => b.direct.length - a.direct.length),
   }
 }
@@ -117,10 +121,17 @@ export function setLevel(p: Plan, d: Draft, level: number) {
   p.fixed.forEach((on, k) => on && p.bags.add(k))
 }
 let next = -1e6
-export function add(p: Plan, name: string, parents: number[], usual: string[] = []): number {
+export function add(p: Plan, name: string, parents: number[], what: string | null = null): number {
   const key = next--
-  p.genres.set(key, { key, name, parents: parents.filter((x) => p.genres.has(x)), usual, direct: [], examples: [], sources: {}, added: true })
+  p.genres.set(key, { key, name, parents: parents.filter((x) => p.genres.has(x)), usual: [], direct: [], examples: [], sources: {}, added: true, mother: !!what, what })
   return key
+}
+/** The genres in a bag as a tree: the finer ones under the closest wider one that is in it too. */
+export function branches(p: Plan, b: Bag): { g: Genre; finer: Genre[] }[] {
+  const within = (g: Genre, o: Genre) => o !== g && isAbove(p, o.key, g.key)
+  const top = b.inside.filter((g) => !b.inside.some((o) => within(g, o)))
+  const taken = new Set<number>()
+  return top.map((g) => ({ g, finer: b.inside.filter((x) => within(x, g) && !taken.has(x.key) && taken.add(x.key)) }))
 }
 export const same = (a: string, b: string) => fold(a) === fold(b)
 const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/&/g, 'and').replace(/[\s\-_.,/]+/g, ' ').trim()

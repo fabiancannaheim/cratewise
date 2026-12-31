@@ -151,3 +151,47 @@ def test_an_empty_library(conn: sqlite3.Connection) -> None:  # noqa: F811
     d = record_bags.draft(conn)
     assert d["total"] == 0 and not any(n["direct"] for n in d["nodes"])
     assert record_bags.status(conn)["songs"] == 0
+
+
+def bags_of(d: Row, level: int | None = None) -> set[str]:
+    name = {n["key"]: n["name"] for n in d["nodes"]}
+    return {name[k] for k in d["levels"][d["level"] if level is None else level]}
+
+
+def test_it_starts_with_the_mother_genres(
+    conn: sqlite3.Connection,  # noqa: F811
+    lib: dict[str, list[int]],
+) -> None:
+    """No song is called just "House", and there are more Deep House songs than anything (D-152)."""
+    d = record_bags.draft(conn)
+    assert bags_of(d) == {"House", "Techno", "Hip-Hop", "Electronic"}
+    assert bags_of(d, 0) == {"Electronic", "Hip-Hop & R&B"}
+    assert {"Deep House", "Tech House"} <= bags_of(d, -1)
+    house = next(n for n in d["nodes"] if n["name"] == "House")
+    assert house["mother"] and "Chicago" in house["what"]
+    assert not next(n for n in d["nodes"] if n["name"] == "Deep House")["mother"]
+
+
+def test_mother_genres_nobody_named_come_along(conn: sqlite3.Connection, music: Path) -> None:  # noqa: F811
+    """Three finer genres with too few songs each are still Rock, Metal and Jazz."""
+    tags = ("Grunge", "Shoegaze", "Thrash Metal", "Black Metal", "Bebop", "Hard Bop")
+    songs = {t: [add(conn, music, t) for _ in range(3)] for t in tags}
+    d = record_bags.draft(conn)
+    assert bags_of(d) == {"Rock", "Metal", "Jazz"}
+    record_bags.apply(conn, plan_of(d))
+    metal = gid(conn, "Metal")
+    assert {t for t, g, on in shown(conn) if g == metal and on} == {
+        *songs["Thrash Metal"], *songs["Black Metal"],
+    }  # fmt: skip
+
+
+def test_a_mother_genre_with_few_songs_waits_outside(
+    conn: sqlite3.Connection,  # noqa: F811
+    music: Path,  # noqa: F811
+) -> None:
+    for tag, n in {"Deep House": 20, "Trance": 2}.items():
+        for _ in range(n):
+            add(conn, music, tag)
+    d = record_bags.draft(conn)
+    assert bags_of(d) == {"House"}
+    assert next(n for n in d["nodes"] if n["name"] == "Trance")["mother"]

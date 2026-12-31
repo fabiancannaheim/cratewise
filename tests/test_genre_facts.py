@@ -40,3 +40,29 @@ def test_words_that_are_no_genre() -> None:
     assert facts.no_genre("Instrumental")
     assert not facts.no_genre("House")
     assert facts.written("Pacific Zzyzx") is None and facts.part_of("Pacific Zzyzx") is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "mothers"),
+    [("Deep House", {"House"}), ("House", {"House"}), ("Electronic", set()),
+     ("Melodic House & Techno", {"House", "Techno"}), ("Jungle", {"Drum & Bass"}),
+     ("Boom Bap", {"Hip-Hop"}), ("Grunge", {"Rock"}), ("Thrash Metal", {"Metal"}),
+     ("Hard Bop", {"Jazz"}), ("Bossa Nova", {"Brazilian"}), ("Bachata", {"Latin"}),
+     ("Rocksteady", {"Reggae & Dub"}), ("Bluegrass", {"Country"}), ("Baroque", {"Classical"}),
+     ("Viking Metal", {"Metal"}), ("Crust Punk", {"Punk"}), ("Zzyzx Core", set())],
+)  # fmt: skip
+def test_every_kind_of_music_has_its_mother_genre(raw: str, mothers: set[str]) -> None:
+    """The last ones are only in the file from Wikidata."""
+    assert set(facts.mothers(raw)) == mothers
+
+
+def test_the_lists_hang_together() -> None:
+    assert set(facts.MOTHERS) <= set(facts.names())
+    lost = {n for n in facts.names() if not facts.mothers(n)}
+    # Worlds above the mother genres, and a few that belong to none of them.
+    assert lost == {
+        "Electronic", "Rock & Indie", "Hip-Hop & R&B", "Funk, Soul & Disco", "World & Latin",
+        "Folk & Country", "Classical & Soundtrack",
+        "Indie Dance", "Dark Disco", "Eurodance", "Moombahton", "Balkan", "Fado", "Flamenco",
+        "Polka",
+    }  # fmt: skip
