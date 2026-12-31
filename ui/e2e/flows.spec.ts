@@ -302,6 +302,7 @@ test('bags: pack, move by hand and by menu, make it the tree, undo it all', asyn
   const some = await bags.count()
   await page.getByRole('slider', { name: 'How many bags' }).press('Home')
   await expect.poll(() => bags.count()).not.toBe(some)
+  await expect(house).toBeVisible() // the biggest genres stay (D-159)
   await page.keyboard.press('z')
   await expect.poll(() => bags.count()).toBe(some)
   // A bag with a name of one's own.
@@ -333,6 +334,43 @@ test('bags: pack, move by hand and by menu, make it the tree, undo it all', asyn
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('list', { name: 'Your bags' })).toBeVisible()
   expect((await tree()).some((n) => n.name === 'Sunday morning')).toBe(false)
+})
+
+test('bags: where a genre between two bags goes, or that it is not used', async ({ page }) => {
+  // The demo has too few songs for a question: one more for the genre, and a word with two meanings.
+  await page.route('**/api/record-bags', async (r) => {
+    if (r.request().method() !== 'GET') return r.fallback()
+    const draft = await (await r.fetch()).json()
+    const node = (name: string) => draft.nodes.find((n: { name: string }) => n.name === name)
+    node('Melodic House & Techno').direct.push(node('Deep House').direct[0])
+    draft.questions = [{
+      word: 'Electro', songs: 6, examples: node('Techno').examples, now: [], said: [{ source: 'tag', raw: 'Electro' }],
+      choices: [{ name: 'Electro', what: 'broken beats', key: null, in: [node('Electronic').key] }, { name: 'Electro House', what: 'loud bass', key: null, in: [node('House').key] }],
+    }]
+    await r.fulfill({ json: draft })
+  })
+  await page.goto('/#/bags')
+  await page.getByRole('button', { name: 'These are my bags' }).click()
+  await expect(page.getByRole('heading', { name: 'Where do these go?' })).toBeVisible()
+  const ask = page.getByRole('radiogroup', { name: 'Where Melodic House & Techno goes' })
+  await expect(ask.getByRole('radio', { name: /^In both/ })).toBeChecked()
+  await ask.getByRole('radio', { name: /^Only in Techno/ }).click()
+  await expect(ask.getByRole('radio', { name: /^Only in Techno/ })).toBeChecked()
+  await ask.getByRole('radio', { name: /^I don’t use this genre/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'House', exact: true }).click()
+  await expect(ask.getByRole('radio', { name: /Its songs are just House/ })).toBeChecked()
+  const word = page.getByRole('radiogroup', { name: 'What Electro means' })
+  await expect(word.getByRole('radio', { name: /^Electro House/ })).toContainText('Goes into House')
+  await expect(word.getByRole('radio', { name: /^It depends/ })).toBeChecked()
+  await page.screenshot({ path: test.info().outputPath('words.png') })
+  await page.getByRole('button', { name: 'Make this my genre tree' }).click()
+  await expect(page.getByRole('heading', { name: 'Your music is packed' })).toBeVisible()
+  const names = async () => ((await (await page.request.get('/api/genres')).json()).nodes as { name: string }[]).map((n) => n.name)
+  expect(await names()).not.toContain('Melodic House & Techno')
+  await page.getByRole('button', { name: 'Undo it all' }).click()
+  await expect(page.getByRole('list', { name: 'Your bags' })).toBeVisible()
+  expect(await names()).toContain('Melodic House & Techno')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('explore: charts filter each other and the list', async ({ page }) => {
@@ -682,7 +720,8 @@ test('club check of a playlist', async ({ page }) => {
 })
 
 test('own playlist: songs that may sound wrong are marked, taken out and put back; the stick can go without them', async ({ page }) => {
-  const names = () => page.locator('ol li .title a').allInnerTexts()
+  // Not innerText: that is empty while a row isn't drawn yet.
+  const names = async () => (await page.locator('ol li .title a').allTextContents()).map((x) => x.trim())
   await page.goto('/#/playlists?id=2')
   await expect(page.locator('ol li')).toHaveCount(9)
   const before = await names()
@@ -754,9 +793,9 @@ test('switch to a copy of the music folder and back: nothing is lost', async ({ 
 
 test('genres: explain an unknown name, undo it, and open a genre', async ({ page }) => {
   await page.goto('/#/genres?tab=unmapped')
-  const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Slow Hause' }) })
-  await row.getByRole('button', { name: 'Slow House' }).click()
-  await expect(page.getByText(/^“Slow Hause” is Slow House now: \d+ songs? changed\.$/)).toBeVisible()
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Downtempoo' }) })
+  await row.getByRole('button', { name: 'Downtempo' }).click()
+  await expect(page.getByText(/^“Downtempoo” is Downtempo now: \d+ songs? changed\.$/)).toBeVisible()
   await expect(row).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(row).toBeVisible()

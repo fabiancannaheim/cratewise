@@ -135,10 +135,6 @@ _NO_GENRES = (
 
 # One word, two worlds: which genre it can mean, and what that is.
 MEANINGS: dict[str, tuple[tuple[str, str], ...]] = {
-    "Downtempo": (
-        ("Downtempo", "calm music to listen to, like chill-out and trip-hop"),
-        ("Slow House", "slow music to dance to, about 90 to 112 BPM"),
-    ),
     "Minimal": (
         ("Minimal / Microhouse", "stripped-down house with small sounds and a groove"),
         ("Minimal Techno", "stripped-down techno, colder and more machine-like"),

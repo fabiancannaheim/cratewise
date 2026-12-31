@@ -43,6 +43,7 @@ class Work:
             conn = open_database(db_file)  # create / migrate before serving
             try:
                 genres.ensure_seeded(conn)  # the first genre tree, once
+                genres.drop_slow_house(conn)  # a genre of the first tree nobody else knows (D-160)
                 labels.ensure_seeded(conn)  # mood, time of day, set role
                 genres.ensure_layers(conn)  # what the world calls a song beside my word (D-128)
                 traits.ensure(conn)  # how every song sounds, once (D-096)

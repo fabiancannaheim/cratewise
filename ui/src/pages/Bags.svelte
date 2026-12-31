@@ -37,6 +37,7 @@
       plan = start(draft)
       before = []
       meant = new Map()
+      unused = new Map()
       part = 'bags'
     } catch (e) {
       error = errorText(e)
@@ -203,6 +204,7 @@
 
   // ---- words with two meanings, genres between two bags
   let meant = $state.raw<Meant>(new Map())
+  let unused = $state.raw<Map<number, number>>(new Map()) // genres the user doesn't use -> where their songs go
   const between = $derived(
     plan ? [...plan.genres.values()].filter((g) => !plan!.bags.has(g.key) && g.direct.length >= 10).map((g) => ({ g, at: bagsOf(plan!, g.key) })).filter((x) => x.at.length === 2).sort((a, b) => b.g.direct.length - a.g.direct.length).slice(0, 5) : [],
   )
@@ -216,13 +218,24 @@
   }
   const placeOf = (g: number, at: number[]) => { const now = bagsOf(plan!, g); return now.length === 2 ? 'both' : at.find((k) => k === now[0]) }
   function settle(g: number, at: number[], to: number | 'both') {
+    unused = new Map([...unused].filter(([k]) => k !== g))
     change((p) => { p.genres.get(g)!.parents = to === 'both' ? [...at] : [to] })
+  }
+  /** No such genre: its songs are just the wider one. In that bag alone, or its other place would move along. */
+  function drop(g: number, at: number[]) {
+    choosing = { title: `No ${nameOf(g)}: what are its songs then?`, keys: at, pick: (k) => { settle(g, at, k); unused = new Map(unused).set(g, k) } }
+  }
+  /** The bag the songs end up in when a word means this. */
+  function landsIn(c: Choice) {
+    const from = c.key !== null && plan!.genres.has(c.key) ? [c.key] : c.in
+    const bags = [...new Set(from.flatMap((k) => bagsOf(plan!, k)))].map(shownAs)
+    return bags.length ? `Goes into ${bags.join(' and ')}` : 'In no bag'
   }
   const mean = (q: Doubt, c: Choice | null) => (meant = new Map(meant).set(q.word, c ? [c.name] : null))
 
   async function finish() {
     busy = true
-    const r = await genreChange(() => api.post<{ bags: number; genres: number; step: number }>('/api/record-bags', { ...toSend(copy(plan!), draft!, meant), same: [] }))
+    const r = await genreChange(() => api.post<{ bags: number; genres: number; step: number }>('/api/record-bags', { ...toSend(copy(plan!), draft!, meant), same: [...unused] }))
     if (r) {
       const st = await api.get<{ vague: { id: number; songs: number } | null }>('/api/record-bags/status').catch(() => null)
       result = { ...r, vague: st?.vague ?? null }
@@ -260,7 +273,7 @@
       <a class="button primary big" href={href('info')}>Look up my songs</a>
     </EmptyState>
   {:else if part === 'bags'}
-    <PageHeader title="Which bags would you pack?" subtitle="The mother genres of your {draft.total.toLocaleString()} songs, with the finer ones inside. Don’t want one? Take it away. Want a finer one at the top? Click it, or drag it to “New bag”.">
+    <PageHeader title="Which bags would you pack?" subtitle="The mother genres of your {draft.total.toLocaleString()} songs, with the finer ones inside. Don’t want one? Take it away. Want a finer one at the top? Click it, or drag it to “New bag”. Wider genres like Electronic stay above your bags in the tree.">
       <button class="big" disabled={!before.length} onclick={undo}><Undo2 size={18} /> Undo <kbd>Z</kbd></button>
       <button class="primary big" disabled={busy || !view.bags.length} onclick={toWords}>These are my bags <ArrowRight size={18} /></button>
     </PageHeader>
@@ -322,10 +335,11 @@
       </p>
     {/if}
   {:else if part === 'words'}
-    <PageHeader title="What do you mean by it?" subtitle="{plural(asked.length + draft.questions.length, 'word')} can mean two things. Listen and choose, or leave them as they are.">
+    <PageHeader title="Where do these go?" subtitle="Your answer counts for all songs with that word. Listen to a few of yours and choose. Not sure? Leave it as it is.">
       <button class="big" onclick={() => (part = 'bags')}><ArrowLeft size={18} /> Back to the bags</button>
       <button class="primary big" disabled={busy} onclick={finish}>{busy ? 'Packing…' : 'Make this my genre tree'} <Check size={18} /></button>
     </PageHeader>
+    {#if asked.length}<h2 class="kind">Genres between two of your bags</h2>{/if}
     <ul class="asks">
       {#each asked as x (x.g)}
         <li>
@@ -333,13 +347,18 @@
           <div class="ask">
             <h2>{nameOf(x.g)} <span class="muted small num">{plural(plan.genres.get(x.g)!.direct.length, 'song')}</span></h2>
             <div class="picks" role="radiogroup" aria-label="Where {nameOf(x.g)} goes">
-              {#each [['both', 'In both', 'as most people see it'], ...x.at.map((k) => [k, `Only in ${nameOf(k)}`, ''])] as [k, label, say] (k)}
-                <button role="radio" aria-checked={placeOf(x.g, x.at) === k} class={{ on: placeOf(x.g, x.at) === k }} onclick={() => settle(x.g, x.at, k as number | 'both')}><b>{label}</b>{#if say}<span class="muted small">{say}</span>{/if}</button>
+              {#each [['both', 'In both', `You find it when you filter by ${x.at.map(nameOf).join(' or ')}`], ...x.at.map((k) => [k, `Only in ${nameOf(k)}`, `Not when you filter by ${x.at.filter((o) => o !== k).map(nameOf).join(' or ')}`])] as [k, label, say] (k)}
+                {@const on = !unused.has(x.g) && placeOf(x.g, x.at) === k}
+                <button role="radio" aria-checked={on} class={{ on }} onclick={() => settle(x.g, x.at, k as number | 'both')}><b>{label}</b><span class="muted small">{say}</span></button>
               {/each}
+              <button role="radio" aria-checked={unused.has(x.g)} class={{ on: unused.has(x.g) }} onclick={() => drop(x.g, x.at)}><b>I don’t use this genre</b><span class="muted small">{unused.has(x.g) ? `Its songs are just ${nameOf(unused.get(x.g)!)}` : 'Its songs become part of another'}</span></button>
             </div>
           </div>
         </li>
       {/each}
+    </ul>
+    {#if draft.questions.length}<h2 class="kind">Words with two meanings</h2>{/if}
+    <ul class="asks">
       {#each draft.questions as q (q.word)}
         <li>
           {@render listen(q.examples)}
@@ -347,7 +366,7 @@
             <h2>{q.word} <span class="muted small num">{plural(q.songs, 'song')}</span></h2>
             <div class="picks" role="radiogroup" aria-label="What {q.word} means">
               {#each q.choices as c (c.name)}
-                <button role="radio" aria-checked={meant.get(q.word)?.[0] === c.name} class={{ on: meant.get(q.word)?.[0] === c.name }} onclick={() => mean(q, c)}><b>{c.name}</b><span class="muted small">{c.what}</span></button>
+                <button role="radio" aria-checked={meant.get(q.word)?.[0] === c.name} class={{ on: meant.get(q.word)?.[0] === c.name }} onclick={() => mean(q, c)}><b>{c.name}</b><span class="muted small">{c.what}</span><span class="small">{landsIn(c)}</span></button>
               {/each}
               <button role="radio" aria-checked={!meant.get(q.word)} class={{ on: !meant.get(q.word) }} onclick={() => mean(q, null)}><b>It depends on the song</b><span class="muted small">Leave it as it is{q.now.length ? `: ${q.now.map(nameOf).filter(Boolean).join(' or ')}` : ''}</span></button>
             </div>
@@ -498,6 +517,9 @@
   }
   .loose h2 { margin-bottom: var(--s-5); }
   .foot { margin-top: var(--s-6); max-width: 100ch; }
+  .kind {
+    margin: var(--s-7) 0 var(--s-5);
+  }
   .asks {
     display: grid;
     gap: var(--s-6);
