@@ -62,4 +62,4 @@ def test_where_a_genre_comes_from(conn: sqlite3.Connection) -> None:  # noqa: F8
     r = genres.genre_detail(conn, gid(conn, "Trip-Hop"))["reference"]
     assert r["since"] == 1992 and r["country"] == ["United Kingdom"] and "hip-hop" in r["from"]
     assert r["url"].startswith("https://www.wikidata.org/wiki/Q")
-    assert genres.genre_detail(conn, gid(conn, "Slow House"))["reference"] is None
+    assert genres.genre_detail(conn, genres.create(conn, "My own thing"))["reference"] is None

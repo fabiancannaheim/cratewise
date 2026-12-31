@@ -755,9 +755,9 @@ test('switch to a copy of the music folder and back: nothing is lost', async ({ 
 
 test('genres: explain an unknown name, undo it, and open a genre', async ({ page }) => {
   await page.goto('/#/genres?tab=unmapped')
-  const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Slow Hause' }) })
-  await row.getByRole('button', { name: 'Slow House' }).click()
-  await expect(page.getByText(/^“Slow Hause” is Slow House now: \d+ songs? changed\.$/)).toBeVisible()
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Downtempoo' }) })
+  await row.getByRole('button', { name: 'Downtempo' }).click()
+  await expect(page.getByText(/^“Downtempoo” is Downtempo now: \d+ songs? changed\.$/)).toBeVisible()
   await expect(row).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(row).toBeVisible()

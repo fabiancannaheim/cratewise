@@ -2125,3 +2125,10 @@ Context: below the mother genres the slider went to the worlds above them. With 
 - **One bag fewer takes away the smallest,** down to three. Its songs go to what is left of its world ("Other Electronic"), or to "In no bag". Replaces "left to the worlds" in D-152.
 - **A world can still be a bag:** "New bag" → "Electronic".
 - **Bags and tree are two things,** and the page says so now: House, Techno and Downtempo as bags stay below "Electronic" in the tree.
+
+## D-160: No "Slow House"; Downtempo is one genre (2026-12-31)
+Context: the first tree had "Slow House" for slow music to dance to, and files tagged "Downtempo" went there while Discogs' "Downtempo" went to Downtempo. That asked people about a word they don't use. A web search found no source for it as an established genre; Downtempo has an article on Wikipedia and since 2025 a category of its own on Beatport. Changes D-033 and D-037.
+- **Removed** from the first tree, from the words with two meanings and from the tempo hints. "Slow House", "Schneckno" and the like are other names for Downtempo.
+- **Trees that have it:** it becomes part of Downtempo once, as one step that can be taken back in "Changes". Downtempo stays below Electronic. "Not Slow House" doesn't become "not Downtempo".
+- **Left alone:** one the user made, renamed or gave a bag.
+- A genre in the first tree needs a use outside Cratewise. Everybody can add their own.

@@ -48,7 +48,7 @@
         <label class="opt"><input type="radio" bind:group={mode} value="rejected" /> Not this genre (hide it, even if a tag says so)</label>
         <label class="opt"><input type="radio" bind:group={mode} value="reset" /> Forget what I set (back to automatic)</label>
       </fieldset>
-      <p class="faint small">A more specific genre replaces a broader one: adding Slow House to House songs shows Slow House.</p>
+      <p class="faint small">A more specific genre replaces a broader one: adding Deep House to House songs shows Deep House.</p>
   </form>
   {#snippet buttons()}
     <button type="button" onclick={onclose}>Cancel</button>
