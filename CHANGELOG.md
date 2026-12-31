@@ -2,6 +2,16 @@
 
 What changed for people who use Cratewise. Versions follow [semver](https://semver.org).
 
+## 0.2.0-beta.2 (31 December 2026)
+
+- **Your own tags:** any word you like, such as "organic", on one song or on many at once (T). Filter by one of
+  them or by all, together with genre, tempo and mood. They aren't on the USB stick.
+- **Packing your music is clearer:** with fewer bags your biggest genres stay. The questions afterwards say where
+  the songs go, and "I don't use this genre" is an answer.
+- **"Slow House" is gone.** Its songs are Downtempo now. You can take that back under Genres, "Changes".
+- Organic House starts below House only, in new libraries.
+- An open dialog can't be covered by the edge of the menu any more.
+
 ## 0.2.0-beta.1 (31 December 2026)
 
 The first published version, a beta. Experimental: beat grids by hand and the import from Rekordbox.

@@ -2,7 +2,7 @@
 
 **Your library, the way you hear it. For DJs, on your own computer.**
 
-[**Download the beta**](https://github.com/fabiancannaheim/cratewise/releases/tag/v0.2.0-beta.1) for Windows, macOS and Linux ·
+[**Download the beta**](https://github.com/fabiancannaheim/cratewise/releases/tag/v0.2.0-beta.2) for Windows, macOS and Linux ·
 [What's new](CHANGELOG.md) · [How to use it](docs/GUIDE.md)
 
 ![The start page: every song as a landscape of tempo and energy](docs/pictures/overview.webp)
@@ -53,7 +53,7 @@ music.
 ## Install
 
 Take the file for your computer from the
-[release page](https://github.com/fabiancannaheim/cratewise/releases/tag/v0.2.0-beta.1), under "Assets":
+[release page](https://github.com/fabiancannaheim/cratewise/releases/tag/v0.2.0-beta.2), under "Assets":
 
 | Your computer | File |
 |---|---|
