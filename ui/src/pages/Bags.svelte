@@ -339,7 +339,7 @@
       <button class="big" onclick={() => (part = 'bags')}><ArrowLeft size={18} /> Back to the bags</button>
       <button class="primary big" disabled={busy} onclick={finish}>{busy ? 'Packing…' : 'Make this my genre tree'} <Check size={18} /></button>
     </PageHeader>
-    {#if asked.length}<h2>Genres between two of your bags</h2>{/if}
+    {#if asked.length}<h2 class="kind">Genres between two of your bags</h2>{/if}
     <ul class="asks">
       {#each asked as x (x.g)}
         <li>
@@ -347,7 +347,7 @@
           <div class="ask">
             <h2>{nameOf(x.g)} <span class="muted small num">{plural(plan.genres.get(x.g)!.direct.length, 'song')}</span></h2>
             <div class="picks" role="radiogroup" aria-label="Where {nameOf(x.g)} goes">
-              {#each [['both', 'In both', `You find it in ${x.at.map(nameOf).join(' and in ')}`], ...x.at.map((k) => [k, `Only in ${nameOf(k)}`, `Not when you look for ${x.at.filter((o) => o !== k).map(nameOf).join(' or ')}`])] as [k, label, say] (k)}
+              {#each [['both', 'In both', `You find it when you filter by ${x.at.map(nameOf).join(' or ')}`], ...x.at.map((k) => [k, `Only in ${nameOf(k)}`, `Not when you filter by ${x.at.filter((o) => o !== k).map(nameOf).join(' or ')}`])] as [k, label, say] (k)}
                 {@const on = !unused.has(x.g) && placeOf(x.g, x.at) === k}
                 <button role="radio" aria-checked={on} class={{ on }} onclick={() => settle(x.g, x.at, k as number | 'both')}><b>{label}</b><span class="muted small">{say}</span></button>
               {/each}
@@ -357,7 +357,7 @@
         </li>
       {/each}
     </ul>
-    {#if draft.questions.length}<h2>Words with two meanings</h2>{/if}
+    {#if draft.questions.length}<h2 class="kind">Words with two meanings</h2>{/if}
     <ul class="asks">
       {#each draft.questions as q (q.word)}
         <li>
@@ -517,6 +517,9 @@
   }
   .loose h2 { margin-bottom: var(--s-5); }
   .foot { margin-top: var(--s-6); max-width: 100ch; }
+  .kind {
+    margin: var(--s-7) 0 var(--s-5);
+  }
   .asks {
     display: grid;
     gap: var(--s-6);

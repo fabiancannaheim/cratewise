@@ -337,6 +337,18 @@ test('bags: pack, move by hand and by menu, make it the tree, undo it all', asyn
 })
 
 test('bags: where a genre between two bags goes, or that it is not used', async ({ page }) => {
+  // The demo has too few songs for a question: one more for the genre, and a word with two meanings.
+  await page.route('**/api/record-bags', async (r) => {
+    if (r.request().method() !== 'GET') return r.fallback()
+    const draft = await (await r.fetch()).json()
+    const node = (name: string) => draft.nodes.find((n: { name: string }) => n.name === name)
+    node('Melodic House & Techno').direct.push(node('Deep House').direct[0])
+    draft.questions = [{
+      word: 'Electro', songs: 6, examples: node('Techno').examples, now: [], said: [{ source: 'tag', raw: 'Electro' }],
+      choices: [{ name: 'Electro', what: 'broken beats', key: null, in: [node('Electronic').key] }, { name: 'Electro House', what: 'loud bass', key: null, in: [node('House').key] }],
+    }]
+    await r.fulfill({ json: draft })
+  })
   await page.goto('/#/bags')
   await page.getByRole('button', { name: 'These are my bags' }).click()
   await expect(page.getByRole('heading', { name: 'Where do these go?' })).toBeVisible()
@@ -347,6 +359,9 @@ test('bags: where a genre between two bags goes, or that it is not used', async 
   await ask.getByRole('radio', { name: /^I don’t use this genre/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'House', exact: true }).click()
   await expect(ask.getByRole('radio', { name: /Its songs are just House/ })).toBeChecked()
+  const word = page.getByRole('radiogroup', { name: 'What Electro means' })
+  await expect(word.getByRole('radio', { name: /^Electro House/ })).toContainText('Goes into House')
+  await expect(word.getByRole('radio', { name: /^It depends/ })).toBeChecked()
   await page.screenshot({ path: test.info().outputPath('words.png') })
   await page.getByRole('button', { name: 'Make this my genre tree' }).click()
   await expect(page.getByRole('heading', { name: 'Your music is packed' })).toBeVisible()
@@ -355,6 +370,7 @@ test('bags: where a genre between two bags goes, or that it is not used', async 
   await page.getByRole('button', { name: 'Undo it all' }).click()
   await expect(page.getByRole('list', { name: 'Your bags' })).toBeVisible()
   expect(await names()).toContain('Melodic House & Techno')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('explore: charts filter each other and the list', async ({ page }) => {
