@@ -1,4 +1,4 @@
-"""Analysis files for the stick (M18). The fixed tags (header, path, seek index, beat
+"""Analysis files for the stick. The fixed tags (header, path, seek index, beat
 grid, empty cue lists) were checked byte for byte against real Rekordbox files during
 development; here: structure, beat grid round trip and sane waveforms."""
 
@@ -7,9 +7,10 @@ from __future__ import annotations
 import struct
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
-from cratewise.core.usb import anlz
+from cratewise.core.usb import anlz, pdb
 
 RATE = 44100
 
@@ -43,11 +44,11 @@ def test_files_have_the_rekordbox_tags_in_order() -> None:
 
 def test_waveforms_follow_the_sound() -> None:
     sig = _signal(20)
-    b = anlz.bands(sig, RATE, 400)
+    b, fine = anlz.bands(sig, RATE, 400, 3000)
     assert b.peak.max() == 1.0
     first, second = slice(0, 200), slice(200, 400)
     assert b.high[second].mean() > 5 * b.high[first].mean()  # hats only in the 2nd half
-    tag = anlz.color_detail_tag(anlz.bands(sig, RATE, 3000))
+    tag = anlz.color_detail_tag(fine)
     v = np.frombuffer(tag[24:], dtype=">u2").astype(int)
     red, blue, height = v >> 13 & 7, v >> 7 & 7, v >> 2 & 31
     assert height.max() == 31 and red[:1500].mean() > blue[:1500].mean()
@@ -60,9 +61,19 @@ def test_silence_and_tiny_files_dont_break() -> None:
     assert dict(anlz.read_tags(f.ext))["PWV3"][16:20] == struct.pack(">I", 1)
 
 
-def test_analysis_folder_is_stable_and_valid() -> None:
-    p = anlz.analyze_path("/Contents/a/b.mp3")
-    assert p == anlz.analyze_path("/Contents/a/b.mp3") != anlz.analyze_path("/Contents/a/c.mp3")
-    parts = p.split("/")
-    assert parts[:3] == ["", "PIONEER", "USBANLZ"] and parts[-1] == "ANLZ0000.DAT"
-    assert len(parts[3]) == 4 and len(parts[4]) == 8
+def test_analysis_folder_follows_rekordboxs_rule() -> None:
+    """Paths and folders from real exports: the player works the folder out by itself."""
+    folder = "/Contents/Reboot/www.electronicfresh.com"
+    for file, expected in (
+        ("03. Reboot - Assign The Source (Remaster).mp3", "P002/0000D534"),
+        ("01. Reboot - Bako (Original Mix).mp3", "P01F/00004BC5"),
+    ):
+        found = pdb.analyze_path(f"{folder}/{file}")
+        assert found == f"/PIONEER/USBANLZ/{expected}/ANLZ0000.DAT"
+
+
+def test_pieces_give_the_same_as_the_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    sig = _signal(20)
+    whole = anlz.build("/Contents/x.mp3", sig, RATE, [], len(sig))
+    monkeypatch.setattr(anlz, "BLOCK", 10_007)
+    assert anlz.build("/Contents/x.mp3", sig, RATE, [], len(sig)) == whole

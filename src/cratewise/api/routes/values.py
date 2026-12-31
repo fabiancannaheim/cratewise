@@ -1,4 +1,4 @@
-"""Track details by layer: own values, found values, the review list (M11, D-035).
+"""Track details by layer: own values, found values, the review list (D-035).
 
 Nothing here touches the music files; tags stay as they are (tag writing is version 4).
 """
@@ -12,7 +12,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import db
-from cratewise.core import genres, identify, values
+from cratewise.core import genres, identify, review, values
 
 router = APIRouter(prefix="/api", tags=["values"])
 
@@ -65,12 +65,13 @@ def set_fields(body: Annotated[SetValue, Body()], conn: Conn) -> dict[str, Any]:
 
 
 @router.get("/review")
-def review(
+def review_list(
     conn: Conn,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
+    field: str | None = None,
 ) -> dict[str, Any]:
-    return values.review_items(conn, limit, offset)
+    return values.review_items(conn, limit, offset, field)
 
 
 @router.get("/review/count")
@@ -79,6 +80,7 @@ def review_count(conn: Conn) -> dict[str, int]:
         "tracks": values.review_count(conn),
         "genres": genres.suggestion_count(conn),
         "identify": identify.review_count(conn),
+        "questions": len(review.questions(conn)),  # what the menu shows
     }
 
 

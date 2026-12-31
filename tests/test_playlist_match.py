@@ -1,7 +1,8 @@
-"""Playlist matching (M9): the user's version rule, tricky names, decisions."""
+"""Playlist matching: the user's version rule, tricky names, decisions."""
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from typing import Any
 
@@ -164,6 +165,25 @@ def test_better_copy_is_preferred_and_duplicates_not_listed(conn: Any) -> None:
     assert m["others"] == []  # the MP3 is the same version: a duplicate, not a hint
 
 
+def test_of_equally_good_files_always_the_same(conn: Any) -> None:
+    """The candidates come from sets, whose order changes with every start of the program."""
+    idx = pm.build_index(conn)
+    spec: dict[str, Any] = {"mix": None, "duration_s": 300.0, "ext": "flac", "is_lossless": 1}
+    root_id, folder = conn.execute("SELECT id, path FROM library_roots").fetchone()
+    ids = [
+        insert_track(conn, root_id, write_file(Path(folder) / f"{n}.flac", n.encode()),
+                     root=Path(folder), artist="Robag", title=title, **spec)
+        for n, title in (("one", "Wruhme Song A"), ("two", "Wruhme Song B"))
+    ]  # fmt: skip
+    idx = pm.build_index(conn, idx)
+    want = pm.want_of({"title": "Wruhme Song C", "artist": "Robag"})
+    for turned in (False, True):
+        idx.by_artist["robag"].sort(key=lambda t: t.id, reverse=turned)
+        found = pm.match_item(want, idx, {})
+        assert found.track is not None
+        assert (found.status, found.track.id) == ("uncertain", min(ids))
+
+
 def test_decisions_win_and_can_be_undone(conn: Any) -> None:
     pid = playlists.save_playlist(
         conn, "spotify", PlaylistInfo("p", "P", None, 0),
@@ -230,11 +250,49 @@ def test_overviews_covers_and_flow_fields(conn: Any) -> None:
     (info,) = pm.overviews(conn).values()
     assert info["covers"] == [IDS["strobe"]]
     assert info["counts"]["owned"] == 1
+    assert (info["shape"], info["seconds"]) == ([0.7], 637)
     pid = conn.execute("SELECT id FROM playlists").fetchone()[0]
     pub = pm.match_playlist(conn, pid)[0]["match"]["track"]
     assert (pub["bpm"], pub["key_camelot"], pub["energy"], pub["has_artwork"]) == (
         128.0, "8A", 0.7, 1,
     )  # fmt: skip
+
+
+def test_shape_of_a_playlist() -> None:
+    assert pm.shape([]) == []
+    assert pm.shape([0.1, 0.9]) == [0.1, 0.9]
+    assert pm.shape([0.0, 0.2, 0.8, 1.0], parts=2) == [0.1, 0.9]
+    assert len(pm.shape([0.5] * 900)) == pm.SHAPE
+
+
+def test_overviews_are_kept_until_something_changes(
+    conn: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run(conn, [item(["Moderat"], "A New Error"), item(["Nobody"], "Nothing")])
+    worked: list[int] = []
+    real = pm._overview
+
+    def counted(c: Any, pid: int, idx: Any, decisions: Any) -> Any:
+        worked.append(pid)
+        return real(c, pid, idx, decisions)
+
+    monkeypatch.setattr(pm, "_overview", counted)
+    (first,) = pm.overviews(conn).values()
+    assert pm.overviews(conn) == pm.overviews(conn) and len(worked) == 1
+    pid = conn.execute("SELECT id FROM playlists").fetchone()[0]
+    missing = pm.get_item(conn, pid, 1)
+    assert missing is not None
+    track = conn.execute("SELECT id FROM tracks WHERE status = 'present' LIMIT 1").fetchone()[0]
+    pm.decide(conn, missing, track, "same")  # an answer
+    (second,) = pm.overviews(conn).values()
+    assert second["counts"]["missing"] == first["counts"]["missing"] - 1
+    conn.execute("DELETE FROM playlist_items WHERE position = 1")  # the playlist
+    (third,) = pm.overviews(conn).values()
+    assert sum(third["counts"].values()) == 1
+    conn.execute("UPDATE tracks SET status = 'quarantined'")  # the library
+    (fourth,) = pm.overviews(conn).values()
+    assert fourth["counts"]["missing"] == 1
+    assert len(worked) == 4
 
 
 def test_playlists_with_track(conn: Any) -> None:
@@ -248,3 +306,72 @@ def test_playlists_with_track(conn: Any) -> None:
     )  # fmt: skip
     assert pm.playlists_with_track(conn, IDS["cola"]) == []
     assert pm.playlists_with_track(conn, 99999) == []
+
+
+def test_quick_title_check_says_what_difflib_says() -> None:
+    from difflib import SequenceMatcher
+
+    rng = random.Random(5)
+    titles = ["paper lanterns", "strobe", "jóga", "夜明けの電車", "one more time again", "aa", "ab"]
+    close = 0
+    for _ in range(4000):
+        a = rng.choice(titles)
+        b = list(a)
+        for _ in range(rng.randrange(4)):
+            i = rng.randrange(len(b) + 1)
+            if rng.random() < 0.5:
+                b.insert(i, rng.choice("ab 電1"))
+            else:
+                del b[i : i + 1]
+        other = "".join(b)
+        want = bool(other) and (
+            SequenceMatcher(None, a, other, autojunk=False).ratio() >= pm.TITLE_CLOSE
+        )
+        assert pm._title_close(a, other) == want, (a, other)
+        close += want
+    assert 500 < close < 3500
+
+
+def test_the_index_takes_over_what_is_unchanged(conn: Any) -> None:
+    one, two = [r[0] for r in conn.execute("SELECT id FROM tracks ORDER BY id LIMIT 2")]
+    before = pm.build_index(conn)
+    conn.execute("UPDATE tracks SET title = 'Other' WHERE id = ?", (two,))
+    after = pm.build_index(conn, before)
+    assert after.tracks[one] is before.tracks[one]
+    assert after.tracks == pm.build_index(conn).tracks
+    assert [t.id for t in after.by_title["other"]] == [two]
+    conn.execute("DELETE FROM tracks WHERE id = ?", (one,))
+    assert one not in pm.build_index(conn, after).tracks
+
+
+def test_every_change_is_noticed_and_nothing_else(conn: Any) -> None:
+    """Also one that leaves all lengths and sums as they were, e.g. "Bjork" to "Björk"."""
+    tid = IDS["joga"]
+    first = pm.library_index(conn)
+    assert pm.library_index(conn) is first
+    conn.execute("UPDATE tracks SET last_seen_at = 'later', title = title")  # a scan, nothing new
+    assert pm.library_index(conn) is first
+    title = first.tracks[tid].title
+    conn.execute("UPDATE tracks SET title = ? WHERE id = ?", (title[::-1], tid))
+    assert pm.library_index(conn).tracks[tid].title == title[::-1]
+    conn.execute("UPDATE library_roots SET enabled = 0")
+    assert not pm.library_index(conn).tracks
+    conn.execute("UPDATE library_roots SET enabled = 1")
+    conn.execute(
+        "INSERT INTO track_values (track_id, field, value, source, status, fetched_at)"
+        " VALUES (?, 'isrc', 'GBAYE0601498', 'user', 'accepted', 'x')", (tid,),
+    )  # fmt: skip
+    assert pm.library_index(conn).tracks[tid].isrcs == {"GBAYE0601498"}
+    conn.execute("DELETE FROM tracks WHERE id = ?", (tid,))
+    assert tid not in pm.library_index(conn).tracks
+
+
+def test_what_is_taken_back_is_never_remembered(conn: Any) -> None:
+    tid = IDS["joga"]
+    was = pm.library_index(conn).tracks[tid].title
+    conn.execute("BEGIN")
+    conn.execute("UPDATE tracks SET title = 'Other' WHERE id = ?", (tid,))
+    assert pm.library_index(conn).tracks[tid].title == "Other"
+    conn.execute("ROLLBACK")
+    conn.execute("UPDATE tracks SET energy = 5 WHERE id != ?", (tid,))
+    assert pm.library_index(conn).tracks[tid].title == was

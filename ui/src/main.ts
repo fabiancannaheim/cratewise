@@ -1,5 +1,5 @@
 import { mount } from 'svelte'
-import '@fontsource-variable/inter/wght.css' // bundled: works offline (SIL OFL)
+import '@fontsource-variable/archivo/wdth.css' // bundled: works offline (SIL OFL)
 import './app.css'
 import App from './App.svelte'
 

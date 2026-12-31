@@ -33,7 +33,7 @@ export function showKey(code: string | null | undefined, notation: KeyNotation =
 }
 
 /** Hue of a Camelot number: the 12 positions go once around the colour wheel, so keys
- * that mix well (neighbours on the wheel) also look alike (docs/UI_PLAN.md 4.2). */
+ * that mix well (neighbours on the wheel) also look alike. */
 export function keyHue(code: string): number | null {
   const n = parseInt(code, 10)
   if (!(n >= 1 && n <= 12)) return null

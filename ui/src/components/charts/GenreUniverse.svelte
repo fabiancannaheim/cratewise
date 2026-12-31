@@ -10,6 +10,7 @@
     mix: string
     duration: number | null
     art: boolean
+    own?: boolean // its genre is my own word
   }
   export type Universe = { stars: Star[]; total: number; sampled: boolean }
   export type Pick = { kind: 'genre'; id: number | null } | { kind: 'star'; star: Star }
@@ -37,6 +38,7 @@
     focus = null,
     focusPath = [],
     picked = null,
+    mine = false,
     onfocus,
     onpick,
     onplay,
@@ -46,6 +48,7 @@
     focus?: number | null // genre id the view is zoomed into (null: whole library)
     focusPath?: number[] // the genres above it the way the user came (a genre can have two parents)
     picked?: number | null // highlighted star id
+    mine?: boolean // only my own word shines, the borrowed ones are pale
     onfocus: (id: number | null, path: number[]) => void
     onpick?: (p: Pick | null) => void
     onplay?: (s: Star, siblings: Star[]) => void
@@ -64,7 +67,7 @@
   // ------------------------------------------------------------------ layout
 
   const layout = $derived.by(() => {
-    const byId = genreState.byId
+    const byId = tree === genreState.tree ? genreState.byId : new Map(tree.nodes.map((n) => [n.id, n]))
     const starsOf = new Map<number, Star[]>()
     for (const s of universe?.stars ?? []) {
       const l = starsOf.get(s.genre)
@@ -73,7 +76,8 @@
     }
     const ratio = universe && universe.sampled ? universe.stars.length / Math.max(1, universe.total) : 1
     const roots = tree.nodes.filter((n) => !n.parents.length && n.tracks > 0)
-    const fam = familySlots(tree, byId)
+    // The world's map keeps the colours of mine.
+    const fam = familySlots(genreState.tree ?? tree, genreState.byId)
     // -1 (umbrella) is drawn as neutral starlight: palette index 9
     const slotFor = (id: number, inherited: number) => {
       const s = fam.get(id)
@@ -124,10 +128,10 @@
 
   // ------------------------------------------------------------------ colours
 
-  type Palette = { series: [number, number, number][]; bg: string; text: string; muted: string; surface: [number, number, number]; light: boolean }
+  type Palette = { series: [number, number, number][]; bg: string; text: string; muted: string; surface: [number, number, number]; sky: string[]; light: boolean }
   let pal = $state<Palette | null>(null)
 
-  function rgb(css: string): [number, number, number] {
+  function hex(css: string): [number, number, number] {
     const h = css.trim().replace('#', '')
     const v = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
     return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)]
@@ -138,14 +142,15 @@
     const v = (n: string) => s.getPropertyValue(n)
     pal = {
       series: [
-        ...Array.from({ length: 8 }, (_, i) => rgb(v(`--series-${i + 1}`))),
-        rgb(v('--series-other')),
-        ui.light ? [92, 108, 138] : [190, 204, 232], // starlight: the umbrella genre
+        ...Array.from({ length: 8 }, (_, i) => hex(v(`--series-${i + 1}`))),
+        hex(v('--series-other')),
+        hex(v('--starlight')), // the umbrella genre
       ],
       bg: v('--bg').trim(),
       text: v('--text').trim(),
       muted: v('--muted').trim(),
-      surface: rgb(v('--surface')),
+      surface: hex(v('--surface')),
+      sky: ['--sky-1', '--sky-2', '--sky-3'].map((n) => v(n).trim()),
       light: ui.light,
     }
     dirty = true
@@ -302,14 +307,7 @@
 
     // night sky / paper
     const bg = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H / 2, Math.max(W, H) * 0.75)
-    if (light) {
-      bg.addColorStop(0, '#ffffff')
-      bg.addColorStop(1, '#e8ecf3')
-    } else {
-      bg.addColorStop(0, '#182032')
-      bg.addColorStop(0.6, '#0d121c')
-      bg.addColorStop(1, '#080a10')
-    }
+    pal.sky.forEach((c, i) => bg.addColorStop(i / 2, c))
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, W, H)
     if (!light) drawDust(ctx)
@@ -333,7 +331,9 @@
         const e = s.energy ?? 0.4
         // sequential: calm = soft and small, energetic = vivid and big (towards white at
         // night, deep by day). Close up every song gets the full size for its cover.
-        const c = light ? mix(mix(base, WHITE, 0.6), mix(base, BLACK, 0.25), e) : mix(mix(base, pal.surface, 0.55), mix(base, WHITE, 0.7), e)
+        const vivid = light ? mix(mix(base, WHITE, 0.6), mix(base, BLACK, 0.25), e) : mix(mix(base, pal.surface, 0.55), mix(base, WHITE, 0.7), e)
+        const pale = mine && !s.own
+        const c = pale ? mix(pal.series[8], light ? WHITE : pal.surface, 0.62) : vivid
         const close = r > 13
         const rr = Math.max(0.6, r * (close ? 0.88 : 0.42 + 0.46 * e))
         const j = close ? 0 : r * 0.32
@@ -355,9 +355,9 @@
           ctx.arc(x, y, rr, 0, Math.PI * 2)
           ctx.stroke()
         } else {
-          if (!light && rr > 1 && e > 0.45) {
+          if (!light && !pale && rr > 1 && (e > 0.45 || mine)) {
             const glow = ctx.createRadialGradient(xs, ys, 0, xs, ys, rr * 3)
-            glow.addColorStop(0, css(c, 0.35 * e))
+            glow.addColorStop(0, css(c, mine ? 0.5 : 0.35 * e))
             glow.addColorStop(1, css(c, 0))
             ctx.globalCompositeOperation = 'lighter'
             ctx.fillStyle = glow
@@ -373,7 +373,7 @@
         if (isPlaying || picked === s.id || hoverKey === n) {
           const pulse = isPlaying && player.playing ? 0.5 + 0.5 * Math.sin(now / 180) : 0
           ctx.lineWidth = 2
-          ctx.strokeStyle = light ? 'rgba(10,14,20,0.85)' : 'rgba(255,255,255,0.95)'
+          ctx.strokeStyle = css(light ? BLACK : WHITE, 0.9)
           ctx.beginPath()
           ctx.arc(xs, ys, Math.max(rr, 3) + 3 + pulse * 4, 0, Math.PI * 2)
           ctx.stroke()
@@ -432,13 +432,13 @@
   /** A song without a cover, up close: a small record with a label in its colour. */
   function vinyl(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, base: [number, number, number], c: [number, number, number]) {
     const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r)
-    g.addColorStop(0, '#2a2f3a')
-    g.addColorStop(1, '#0c0e13')
+    g.addColorStop(0, css([48, 52, 55]))
+    g.addColorStop(1, css([13, 14, 15]))
     ctx.fillStyle = g
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)'
+    ctx.strokeStyle = css(WHITE, 0.07)
     ctx.lineWidth = 1
     for (let q = 0.5; q < 0.95; q += 0.09) {
       ctx.beginPath()
@@ -449,7 +449,7 @@
     ctx.beginPath()
     ctx.arc(x, y, r * 0.36, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = '#0c0e13'
+    ctx.fillStyle = css([13, 14, 15])
     ctx.beginPath()
     ctx.arc(x, y, Math.max(1, r * 0.04), 0, Math.PI * 2)
     ctx.fill()
@@ -480,10 +480,10 @@
     const showCount = !atTop && r > 54
     const lh = fs * 1.2
     const extra = (lines.length - 1) * lh
-    const ty = atTop ? y - r + fs * 1.25 : y - (showCount ? fs * 0.35 : 0) - extra / 2
+    const ty = atTop ? Math.max(fs * 1.4, y - r - extra / 2) : y - (showCount ? fs * 0.35 : 0) - extra / 2
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + fs * 1.1
     pill(ctx, x, ty + extra / 2, w, fs * 1.6 + extra)
-    ctx.fillStyle = pal.light ? 'rgba(255,255,255,0.86)' : 'rgba(9,12,18,0.72)'
+    ctx.fillStyle = css(pal.light ? WHITE : BLACK, pal.light ? 0.86 : 0.62)
     ctx.fill()
     ctx.fillStyle = pal.text
     ctx.textAlign = 'center'
@@ -496,7 +496,7 @@
       const cw = ctx.measureText(t).width + cs
       const cy = ty + extra + fs * 1.45
       pill(ctx, x, cy, cw, cs * 1.5)
-      ctx.fillStyle = pal.light ? 'rgba(255,255,255,0.8)' : 'rgba(9,12,18,0.6)'
+      ctx.fillStyle = css(pal.light ? WHITE : BLACK, pal.light ? 0.8 : 0.55)
       ctx.fill()
       ctx.fillStyle = pal.muted
       ctx.fillText(t, x, cy + 0.5)
@@ -512,8 +512,8 @@
     const artist = fit(ctx, s.artist, r * 1.5)
     const ty = y + r * 0.42
     const g = ctx.createLinearGradient(0, y, 0, y + r)
-    g.addColorStop(0, 'rgba(0,0,0,0)')
-    g.addColorStop(0.45, 'rgba(0,0,0,0.62)')
+    g.addColorStop(0, css(BLACK, 0))
+    g.addColorStop(0.45, css(BLACK, 0.62))
     ctx.save()
     ctx.beginPath()
     ctx.arc(x, y, r - 1, 0, Math.PI * 2)
@@ -523,10 +523,10 @@
     ctx.restore()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = css(WHITE)
     ctx.font = `650 ${fs}px ${FONT}`
     if (title) ctx.fillText(title, x, ty)
-    ctx.fillStyle = 'rgba(255,255,255,0.8)'
+    ctx.fillStyle = css(WHITE, 0.8)
     ctx.font = `500 ${fs * 0.9}px ${FONT}`
     if (artist && r > 44) ctx.fillText(artist, x, ty + fs * 1.25)
   }
@@ -541,7 +541,7 @@
     const ox = (view.x / 1000) * 30
     const oy = (view.y / 1000) * 30
     for (const p of dust) {
-      ctx.fillStyle = `rgba(200,215,255,${0.08 + p.s * 0.18})`
+      ctx.fillStyle = css(WHITE, 0.05 + p.s * 0.12)
       const x = (((p.x * (W + 60) - ox) % (W + 60)) + W + 60) % (W + 60)
       const y = (((p.y * (H + 60) - oy) % (H + 60)) + H + 60) % (H + 60)
       ctx.fillRect(x - 30, y - 30, p.s > 0.8 ? 1.6 : 1, p.s > 0.8 ? 1.6 : 1)
@@ -687,6 +687,7 @@
   $effect(() => {
     void ui.light
     void picked
+    void mine
     void player.track
     readPalette()
   })
@@ -758,7 +759,7 @@
     width: 100%;
     height: 100%;
     min-height: 360px;
-    border-radius: var(--radius, 10px);
+    border-radius: var(--radius, var(--radius-lg));
     overflow: hidden;
   }
   canvas {
@@ -775,8 +776,8 @@
   .tip {
     position: absolute;
     pointer-events: none;
-    padding: 0.4rem 0.6rem;
-    font-size: 0.8rem;
+    padding: var(--s-3) var(--s-4);
+    font-size: var(--t-2);
     max-width: 16rem;
     z-index: 5;
   }

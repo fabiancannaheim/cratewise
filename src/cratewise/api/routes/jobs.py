@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cratewise.api.deps import app_paths, db, runner
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import identify, online
+from cratewise.core import club, identify, online, sound_models
 from cratewise.core.jobs import (
     ACTIVE_STATUSES,
     JobError,
@@ -24,6 +24,7 @@ from cratewise.core.jobs import (
     list_job_errors,
     list_jobs,
 )
+from cratewise.core.usb import library as usb
 from cratewise.db import connect
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -42,6 +43,9 @@ class AnalyzeParams(BaseModel):
     cheap_only: bool = False
     retry_failed: bool = False
     track_ids: list[int] | None = None
+    club: bool = False  # also read finished tracks again for the club check
+    parts: bool = False  # the same for the parts of the songs (S1)
+    moments: bool = False  # and for similar moments (S5); needs the sound models
     force: bool = False  # re-run even up-to-date analyzers (only with track_ids)
 
     @model_validator(mode="after")
@@ -66,7 +70,7 @@ class EmptyParams(BaseModel):
 
 
 class FindJobRequest(BaseModel):
-    kind: Literal["find_duplicates", "find_issues"]
+    kind: Literal["find_duplicates", "find_issues", "discogs", "genre_hints", "samples"]
     params: EmptyParams = Field(default_factory=EmptyParams)
 
 
@@ -99,12 +103,51 @@ class IdentifyJobRequest(BaseModel):
     params: IdentifyParams = Field(default_factory=IdentifyParams)
 
 
+class UsbExportParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stick: str = Field(min_length=1, max_length=1000)
+    stick_id: str = Field(max_length=1000)  # as listed by /api/usb/sticks
+    playlists: list[int] = Field(min_length=1, max_length=1000)
+    uncertain: bool = False
+    cues: bool = False  # hot cues, loops, memory points
+    tags: bool = False  # for the player's Track Filter
+    leave_out: club.LeaveOut = "none"  # songs the club check found something in
+
+
+class UsbExportJobRequest(BaseModel):
+    kind: Literal["usb_export"]
+    params: UsbExportParams
+
+
+class SoundModelsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    accept_licence: Literal[True]
+
+
+class SoundModelsJobRequest(BaseModel):
+    kind: Literal["sound_models"]
+    params: SoundModelsParams
+
+
+class AiFactsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(min_length=1, max_length=500)  # gapfill.MAX_TRACKS
+
+
+class AiFactsJobRequest(BaseModel):
+    kind: Literal["ai_facts"]
+    params: AiFactsParams
+
+
 JobRequest = Annotated[
     ScanJobRequest
     | AnalyzeJobRequest
     | FindJobRequest
     | SpotifyImportJobRequest
-    | IdentifyJobRequest,
+    | IdentifyJobRequest
+    | UsbExportJobRequest
+    | SoundModelsJobRequest
+    | AiFactsJobRequest,
     Field(discriminator="kind"),
 ]
 
@@ -128,6 +171,13 @@ def start_job(
         try:
             identify.check_ready(load_config(paths.config_file).online)
         except (online.OnlineError, ConfigError) as e:
+            raise HTTPException(400, str(e)) from e
+    if body.kind == "sound_models":
+        sound_models.accept(conn)
+    if body.kind == "usb_export":
+        try:
+            usb.find_stick(conn, paths.data_dir, body.params.stick, body.params.stick_id)
+        except usb.ExportError as e:
             raise HTTPException(400, str(e)) from e
     params = body.params.model_dump(exclude_none=True)
     job_id = jobs.submit(body.kind, params)

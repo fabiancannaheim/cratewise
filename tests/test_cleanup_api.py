@@ -221,8 +221,40 @@ def test_quarantine_folder_endpoints(
     assert opened
 
 
+def test_tidy_folders(client: TestClient, ids: dict[str, int], music: Path) -> None:
+    target = music.parent / "Library"
+    bad = client.post("/api/actions/tidy/plan", json={"target": str(music.parent)}, headers=WRITE)
+    assert bad.status_code == 400
+    assert "contains your music folder" in bad.json()["detail"]
+    plan = client.post(
+        "/api/actions/tidy/plan", json={"target": str(target), "layout": "single"}, headers=WRITE
+    ).json()
+    assert plan["count"] == 3
+    assert not target.exists()  # nothing happens before the yes
+    res = client.post("/api/actions/apply", json={"plan_id": plan["plan_id"]}, headers=WRITE).json()
+    assert wait_done(client, res["job"]["id"])["result"]["done"] == 3
+    assert len(list(target.iterdir())) == 3
+    assert str(target) in [r["path"] for r in client.get("/api/roots").json()]
+    assert client.get("/api/actions/batches").json()[0]["action"] == "tidy"
+    undo = client.post(
+        f"/api/actions/batches/{res['batch_id']}/undo", json={}, headers=WRITE
+    ).json()
+    assert wait_done(client, undo["job"]["id"])["result"]["done"] == 3
+    assert (music / "Copies" / "song copy.mp3").exists()
+
+
 def test_open_folder_command() -> None:
     p = Path("/x/y")
     assert desktop.open_folder_command(p, "win32") == ["explorer", str(p)]
     assert desktop.open_folder_command(p, "darwin") == ["open", str(p)]
     assert desktop.open_folder_command(p, "linux") == ["xdg-open", str(p)]
+
+
+def test_resolve_is_refused_when_the_copy_to_keep_is_gone(client: TestClient, music: Path) -> None:
+    job = client.post("/api/jobs", json={"kind": "find_duplicates"}, headers=WRITE).json()
+    wait_done(client, job["id"])
+    (music / "A - Song.mp3").unlink()
+    resp = client.post("/api/duplicates/plan", json={"kind": "exact"}, headers=WRITE)
+    assert resp.status_code == 400
+    assert "copy to keep isn't there" in resp.json()["detail"]
+    assert (music / "Copies" / "song copy.mp3").is_file()

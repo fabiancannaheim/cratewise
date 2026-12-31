@@ -12,7 +12,7 @@ PRAGMAS = (
     "PRAGMA journal_mode = WAL",
     "PRAGMA foreign_keys = ON",
     "PRAGMA synchronous = NORMAL",
-    "PRAGMA busy_timeout = 5000",
+    "PRAGMA busy_timeout = 30000",  # another job may be writing a lot at once
 )
 
 
@@ -31,14 +31,29 @@ def connect(db_file: Path, *, any_thread: bool = False) -> sqlite3.Connection:
     db_file.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_file, isolation_level=None, check_same_thread=not any_thread)
     conn.row_factory = sqlite3.Row
-    for pragma in PRAGMAS:
-        conn.execute(pragma)
+    try:
+        for pragma in PRAGMAS:
+            conn.execute(pragma)
+    except sqlite3.Error:
+        conn.close()  # else a damaged file stays open and can't be put aside
+        raise
     return conn
 
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
-    """Run a block in one write transaction; roll back on any exception."""
+    """Run a block in one write transaction; roll back on any exception. Inside another
+    transaction it becomes part of that one (a failure takes back only the inner block)."""
+    if conn.in_transaction:
+        conn.execute("SAVEPOINT inner_block")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK TO inner_block")
+            conn.execute("RELEASE inner_block")
+            raise
+        conn.execute("RELEASE inner_block")
+        return
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn

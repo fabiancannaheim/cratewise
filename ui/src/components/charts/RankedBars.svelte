@@ -8,11 +8,11 @@
 </script>
 
 <ol class="ranked">
-  {#each data as d (d.value)}
+  {#each data as d, i (d.value)}
     <li>
-      <a href={link?.(d.value)} title="{d.value}: {d.n.toLocaleString()} tracks · {pct(d.n, total)}">
+      <a href={link?.(d.value)} title="{d.value}: {d.n.toLocaleString()} songs · {pct(d.n, total)}">
         <span class="name">{d.value}</span>
-        <span class="track"><span class="fill" style:width="{(100 * d.n) / max}%"></span></span>
+        <span class="track"><span class="fill in-side" style:--i={i * 4} style:width="{(100 * d.n) / max}%"></span></span>
         <span class="n">{d.n.toLocaleString()}</span>
       </a>
     </li>
@@ -25,16 +25,17 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 2px;
+    gap: var(--s-1);
   }
   a {
     display: grid;
     grid-template-columns: minmax(0, 11rem) 1fr 3.5rem;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.22rem 0.4rem;
+    gap: var(--s-5);
+    padding: var(--s-2) var(--s-3);
     border-radius: var(--radius-sm);
     color: var(--text);
+    text-decoration: none;
   }
   a:hover {
     background: var(--surface-2);
@@ -52,11 +53,11 @@
     display: block;
     height: 100%;
     min-width: 2px;
-    background: var(--accent);
-    border-radius: 0 4px 4px 0;
+    background: linear-gradient(90deg, color-mix(in oklab, var(--wave-mid) 62%, var(--bg)), var(--wave-mid));
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
   a:hover .fill {
-    background: var(--accent-hover);
+    background: var(--chart-hot);
   }
   .n {
     text-align: right;

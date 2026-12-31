@@ -8,6 +8,8 @@ import threading
 import time
 from pathlib import Path
 
+import numpy as np
+
 from cratewise.analyzers.waveform import Waveform, WaveformAnalyzer, compute, from_blob, to_blob
 from cratewise.core.audio import decode
 from cratewise.db import transaction, utc_now
@@ -63,3 +65,29 @@ def ensure_waveform(conn: sqlite3.Connection, track_id: int) -> Waveform | None:
                  utc_now(), ms),
             )  # fmt: skip
         return w
+
+
+def small_waveforms(
+    conn: sqlite3.Connection, ids: list[int], points: int = 100
+) -> dict[int, bytes]:
+    """Stored waveforms shrunk to `points` columns for the track list: `points` bytes each of
+    low, mid and high. Tracks without a stored one are left out: scrolling through a list
+    must never start decoding audio."""
+    out: dict[int, bytes] = {}
+    for row in conn.execute(
+        "SELECT track_id, data FROM track_blobs WHERE name = 'waveform'"
+        f" AND track_id IN ({', '.join('?' * len(ids))})",
+        ids,
+    ):
+        try:
+            w = from_blob(bytes(row["data"]))
+        except ValueError:
+            continue
+        if w.points < points:
+            continue
+        starts = np.arange(points) * w.points // points
+        out[int(row["track_id"])] = b"".join(
+            np.maximum.reduceat(band, starts).astype(np.uint8).tobytes()
+            for band in (w.low, w.mid, w.high)
+        )
+    return out

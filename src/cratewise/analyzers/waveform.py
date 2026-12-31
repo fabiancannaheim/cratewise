@@ -1,5 +1,4 @@
-"""waveform: a small overview waveform for the player, the track detail and comparisons
-(docs/UI_PLAN.md 4.1).
+"""waveform: a small overview waveform for the player, the track detail and comparisons.
 
 The decoded audio (already there for the other audio analyzers) is cut into `POINTS`
 equal slices. For each slice we keep the sample peak and the strength of three frequency
@@ -21,9 +20,9 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy import fft as sfft
 
 from cratewise.core.audio import Signal
+from cratewise.core.lazy import load
 from cratewise.core.plugins import (
     AnalysisContext,
     Analyzer,
@@ -69,6 +68,9 @@ def compute(x: Signal, rate: int, *, points: int = POINTS, capped: bool = False)
     points = min(points, len(x) // 64)  # at least 64 samples per slice
     size = len(x) // points
     frames = x[: size * points].reshape(points, size)
+    load("scipy.fft")
+    from scipy import fft as sfft  # slow to load, only needed for analysis
+
     n_fft = sfft.next_fast_len(size, real=True)  # odd lengths make the FFT 3-5x slower
     freqs = sfft.rfftfreq(n_fft, 1.0 / rate)
     cut1, cut2 = (int(np.searchsorted(freqs, hz)) for hz in (LOW_HZ, HIGH_HZ))

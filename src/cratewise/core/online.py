@@ -1,4 +1,4 @@
-"""Talking to online services (PLAN_ENRICH.md 11): one place for the rules every
+"""Talking to online services: one place for the rules every
 service keeps.
 
 - R1: a service that is switched off is never called (`ServiceOff`).

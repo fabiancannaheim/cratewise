@@ -1,4 +1,4 @@
-"""Which playlist tracks are in the library (docs/PLAN_V2.md, M9).
+"""Which playlist tracks are in the library.
 
 Results are computed when asked for (fast: one index of the library, dictionary
 lookups), so they always reflect the latest scan, clean-up and the user's decisions.
@@ -22,6 +22,8 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from functools import cached_property, lru_cache
+from itertools import pairwise
 from typing import Any
 
 from cratewise.analyzers.titles import split_mix
@@ -83,6 +85,7 @@ _ALIASES = (
 )
 
 
+@lru_cache(maxsize=20_000)
 def version_of(mix: str | None) -> str:
     """'' for the original production in any edit; otherwise what makes it different.
 
@@ -110,6 +113,9 @@ def durations_agree(a: float | None, b: float | None) -> bool:
 # ---------------------------------------------------------------------- library index
 
 
+_artist_names = lru_cache(maxsize=50_000)(artist_names)
+
+
 @dataclass
 class LibTrack:
     id: int
@@ -122,19 +128,30 @@ class LibTrack:
     is_lossless: int | None
     bitrate_kbps: int | None
     path: str
-    quality: float
+    file: Candidate
     title_n: str
     main: frozenset[str]
     all: frozenset[str]
     mix_n: str
     version: str
-    # for the set flow chart and covers (U6)
+    # for the set flow chart and covers
     bpm: float | None = None
     key_camelot: str | None = None
     energy: float | None = None
     has_artwork: int | None = None
     # ISRCs found online (MusicBrainz, M12): a recording can have several
     isrcs: frozenset[str] = frozenset()
+
+    @cached_property
+    def quality(self) -> float:
+        """Only asked of the few songs that match: for all of them it would take seconds."""
+        return score_track(self.file)[0]
+
+    @property
+    def rank(self) -> tuple[float, int]:
+        """The best first. Of two equally good files always the same one, also after a restart:
+        it decides what goes onto the USB stick."""
+        return -self.quality, self.id
 
     def public(self) -> dict[str, Any]:
         return {
@@ -149,6 +166,7 @@ class LibTrack:
 @dataclass
 class LibraryIndex:
     tracks: dict[int, LibTrack] = field(default_factory=dict)
+    rows: dict[int, tuple[Any, ...]] = field(default_factory=dict)  # what each was made of
     by_isrc: dict[str, list[LibTrack]] = field(default_factory=lambda: defaultdict(list))
     by_title: dict[str, list[LibTrack]] = field(default_factory=lambda: defaultdict(list))
     by_artist: dict[str, list[LibTrack]] = field(default_factory=lambda: defaultdict(list))
@@ -164,75 +182,77 @@ _SQL = """
 """
 
 
-def build_index(conn: sqlite3.Connection) -> LibraryIndex:
+def build_index(conn: sqlite3.Connection, before: LibraryIndex | None = None) -> LibraryIndex:
+    """`before`: the index from before a change; what is still the same is taken from it."""
     idx = LibraryIndex()
-    for row in conn.execute(_SQL):
-        d = dict(row)
-        isrc = (d.pop("isrc") or "").strip().upper() or None
-        bpm, key, energy = d.pop("bpm"), d.pop("key_camelot"), d.pop("energy")
-        cand = Candidate(**d)
-        title, mix = cand.title or "", cand.mix
-        if title and not mix:  # mix still inside the title tag ("Song - Radio Edit")
-            title, mix = split_spotify_title(title)
-        main, every = artist_names(cand.artist or "")
-        version = version_of(mix)
-        t = LibTrack(
-            id=cand.id, artist=cand.artist or "", title=cand.title or "", mix=cand.mix,
-            duration_s=cand.duration_s, isrc=isrc, ext=cand.ext or "",
-            is_lossless=cand.is_lossless, bitrate_kbps=cand.bitrate_kbps, path=cand.path,
-            quality=score_track(cand)[0], title_n=normalize_title(title),
-            main=_without_remixers(main, version), all=_without_remixers(every, version),
-            mix_n=normalize_mix(mix), version=version, bpm=bpm, key_camelot=key,
-            energy=energy, has_artwork=cand.has_artwork,
-        )  # fmt: skip
-        idx.tracks[t.id] = t
-        if isrc:
-            idx.by_isrc[isrc].append(t)
-        if t.title_n and t.main:
-            idx.by_title[t.title_n].append(t)
-            for name in t.all:
-                idx.by_artist[name].append(t)
     extra: dict[int, set[str]] = defaultdict(set)
     for r in conn.execute(
         "SELECT track_id, value FROM track_values WHERE field = 'isrc'"
         " AND (source = 'user' OR status IN ('auto', 'accepted'))"
     ):
         extra[r[0]].add(str(r[1]).upper())
-    for tid, codes in extra.items():
-        lt = idx.tracks.get(tid)
-        if lt is None:
-            continue
-        lt.isrcs = frozenset(codes)
-        for code in codes - {lt.isrc}:
-            idx.by_isrc[code].append(lt)
+    old = before.rows if before else {}
+    for row in conn.execute(_SQL):
+        key = (*row, frozenset(extra.get(row["id"], ())))
+        had = old.get(row["id"])
+        t = before.tracks[row["id"]] if before and had == key else _lib_track(row, key[-1])
+        idx.rows[t.id] = key
+        idx.tracks[t.id] = t
+        if t.isrc:
+            idx.by_isrc[t.isrc].append(t)
+        if t.title_n and t.main:
+            idx.by_title[t.title_n].append(t)
+            for name in t.all:
+                idx.by_artist[name].append(t)
+    for tid in extra:
+        if lt := idx.tracks.get(tid):
+            for code in lt.isrcs - {lt.isrc}:
+                idx.by_isrc[code].append(lt)
     return idx
 
 
+def _lib_track(row: sqlite3.Row, isrcs: frozenset[str]) -> LibTrack:
+    d = dict(row)
+    isrc = (d.pop("isrc") or "").strip().upper() or None
+    bpm, key, energy = d.pop("bpm"), d.pop("key_camelot"), d.pop("energy")
+    cand = Candidate(**d)
+    title, mix = cand.title or "", cand.mix
+    if title and not mix:  # mix still inside the title tag ("Song - Radio Edit")
+        title, mix = split_spotify_title(title)
+    main, every = _artist_names(cand.artist or "")
+    version = version_of(mix)
+    return LibTrack(
+        id=cand.id, artist=cand.artist or "", title=cand.title or "", mix=cand.mix,
+        duration_s=cand.duration_s, isrc=isrc, ext=cand.ext or "",
+        is_lossless=cand.is_lossless, bitrate_kbps=cand.bitrate_kbps, path=cand.path,
+        file=cand, title_n=normalize_title(title),
+        main=_without_remixers(main, version), all=_without_remixers(every, version),
+        mix_n=normalize_mix(mix), version=version, bpm=bpm, key_camelot=key,
+        energy=energy, has_artwork=cand.has_artwork, isrcs=isrcs,
+    )  # fmt: skip
+
+
 _cache_lock = threading.Lock()
-_cache: dict[str, tuple[tuple[Any, ...], LibraryIndex]] = {}
+_cache: dict[str, tuple[int, LibraryIndex]] = {}
+
+
+def library_version(conn: sqlite3.Connection) -> int:
+    """Goes up when a track changes in anything that matters here (triggers, migration 0024)."""
+    return int(conn.execute("SELECT n FROM library_version").fetchone()[0])
 
 
 def library_index(conn: sqlite3.Connection) -> LibraryIndex:
-    """Cached per database until tracks change (scan, analysis, clean-up)."""
+    """Cached per database until tracks change."""
     db = next((f for _s, n, f in conn.execute("PRAGMA database_list") if n == "main"), "")
-    sig = tuple(
-        conn.execute(
-            "SELECT count(*), max(id), max(last_seen_at), sum(status = 'present'),"
-            " total(length(coalesce(artist, '')) + length(coalesce(title, ''))"
-            " + length(coalesce(mix, '')) + length(coalesce(isrc, ''))),"
-            " total(bpm), total(energy), total(length(key_camelot)), total(has_artwork),"
-            " (SELECT count(*) || ':' || coalesce(max(id), 0) FROM track_values"
-            "  WHERE field = 'isrc')"
-            " FROM tracks"
-        ).fetchone()
-    )
+    now = library_version(conn)
     with _cache_lock:
         hit = _cache.get(db)
-        if hit and hit[0] == sig and db:
+        if hit and hit[0] == now and db:
             return hit[1]
-    idx = build_index(conn)
-    with _cache_lock:
-        _cache[db] = (sig, idx)
+    idx = build_index(conn, hit[1] if hit else None)
+    if not conn.in_transaction:  # what isn't final may be taken back
+        with _cache_lock:
+            _cache[db] = (now, idx)
     return idx
 
 
@@ -290,10 +310,45 @@ def _artists(w: Want, t: LibTrack) -> str:
     return "overlap" if w.names & t.all else ""
 
 
+@lru_cache(maxsize=20_000)
+def _places(text: str) -> dict[str, int]:
+    """Per letter, where it stands in the text, as bits."""
+    out: dict[str, int] = {}
+    for i, c in enumerate(text):
+        out[c] = out.get(c, 0) | (1 << i)
+    return out
+
+
+def _in_common(a: str, b: str) -> int:
+    """How many letters both have in the same order (longest common subsequence), worked out
+    for all places of `a` at once with the bits of one number (Hyyrö 2004)."""
+    at = _places(a)
+    full = (1 << len(a)) - 1
+    row = full
+    for c in b:
+        hit = row & at.get(c, 0)
+        row = ((row + hit) | (row - hit)) & full
+    return len(a) - row.bit_count()
+
+
 def _title_close(a: str, b: str) -> bool:
+    """SequenceMatcher's ratio, asked only where it can be high enough: what it counts is never
+    more than the shorter text, nor than the letters in common in the same order."""
     if not a or not b:
         return False
-    return SequenceMatcher(None, a, b, autojunk=False).ratio() >= TITLE_CLOSE
+    if a == b:
+        return True
+    both = len(a) + len(b)
+    if 2.0 * min(len(a), len(b)) / both < TITLE_CLOSE:
+        return False
+    if 2.0 * _in_common(a, b) / both < TITLE_CLOSE:
+        return False
+    return _ratio(a, b) >= TITLE_CLOSE
+
+
+@lru_cache(maxsize=100_000)  # the same titles meet again on every visit to Playlists
+def _ratio(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
 @dataclass
@@ -334,11 +389,15 @@ def match_item(
     w: Want,
     idx: LibraryIndex,
     decisions: dict[str, list[tuple[int, str]]],
+    known: set[int] | None = None,
 ) -> Verdict:
+    """`known` collects every file that is, or may be, this song."""
     said_not: set[int] = set()
     for key in w.keys:
         for track_id, verdict in decisions.get(key, ()):
             if verdict == "same" and track_id in idx.tracks:
+                if known is not None:
+                    known.add(track_id)
                 return Verdict("owned", idx.tracks[track_id], "you confirmed this file", "user")
             if verdict == "not":
                 said_not.add(track_id)
@@ -364,8 +423,10 @@ def match_item(
         if status == "other":
             others.append((t, reason))
             continue
+        if known is not None:
+            known.add(t.id)
         better = _RANK[status] < _RANK[best.status] or (
-            status == best.status and best.track is not None and t.quality > best.track.quality
+            status == best.status and best.track is not None and t.rank < best.track.rank
         )
         if better:
             if best.track is not None:
@@ -375,11 +436,27 @@ def match_item(
             others.append((t, status))
     # One entry per version (duplicates of a file: show the best copy only).
     seen = {(best.track.title_n, best.track.mix_n)} if best.track else set()
-    for t, rel in sorted(others, key=lambda o: -o[0].quality):
+    for t, rel in sorted(others, key=lambda o: o[0].rank):
         if (t.title_n, t.mix_n) not in seen and len(best.others) < MAX_OTHERS:
             seen.add((t.title_n, t.mix_n))
             best.others.append((t, rel))
     return best
+
+
+def match_entry(
+    item: dict[str, Any],
+    idx: LibraryIndex,
+    decisions: dict[str, list[tuple[int, str]]],
+) -> Verdict:
+    """An entry of an own playlist names its file. Everything else is looked up by song."""
+    if item.get("own"):
+        t = idx.tracks.get(item["track_id"] or 0)
+        if t is not None:
+            return Verdict("owned", t, "the file you chose")
+        # The file is gone: only the same recording may stand in, never another edit.
+        v = match_item(want_of(item), idx, {})
+        return v if v.status == "owned" else Verdict("missing")
+    return match_item(want_of(item), idx, decisions)
 
 
 # ---------------------------------------------------------------------- playlists
@@ -395,21 +472,33 @@ def load_decisions(conn: sqlite3.Connection) -> dict[str, list[tuple[int, str]]]
 
 
 def _items(conn: sqlite3.Connection, playlist_id: int) -> list[dict[str, Any]]:
+    own = conn.execute(
+        "SELECT 1 FROM playlists WHERE id = ? AND source = 'own'", (playlist_id,)
+    ).fetchone()
     rows = conn.execute(
         "SELECT position, external_id, artist, artists, title, mix, album, isrc, duration_s,"
-        " url, added_at FROM playlist_items WHERE playlist_id = ? ORDER BY position",
+        " url, added_at, track_id FROM playlist_items WHERE playlist_id = ? ORDER BY position",
         (playlist_id,),
     ).fetchall()
-    return [{**dict(r), "artists": json.loads(r["artists"] or "[]")} for r in rows]
+    return [
+        {**dict(r), "artists": json.loads(r["artists"] or "[]"), "own": own is not None}
+        for r in rows
+    ]
 
 
-def match_playlist(conn: sqlite3.Connection, playlist_id: int) -> list[dict[str, Any]]:
-    """Every item of the playlist with its `match`."""
-    idx = library_index(conn)
+def match_playlist(
+    conn: sqlite3.Connection, playlist_id: int, idx: LibraryIndex | None = None
+) -> list[dict[str, Any]]:
+    """Every item of the playlist with its `match`. `idx`: for many playlists in a row."""
+    idx = idx or library_index(conn)
     decisions = load_decisions(conn)
     out = []
     for item in _items(conn, playlist_id):
-        v = match_item(want_of(item), idx, decisions)
+        v = match_entry(item, idx, decisions)
+        if item["own"] and v.track is not None:  # what the library calls it now
+            t = v.track
+            item |= {"artist": t.artist, "artists": [t.artist], "title": t.title or item["title"],
+                     "mix": t.mix, "duration_s": t.duration_s}  # fmt: skip
         item["match"] = {
             "status": v.status,
             "source": v.source,
@@ -429,32 +518,89 @@ def summarize(items: Iterable[dict[str, Any]]) -> dict[str, int]:
 
 
 COVERS = 4
+SHAPE = 24
+
+# The sidebar, Playlists, USB ... ask for the overviews at the same moment. One works them
+# out, the others wait for that answer; it holds until the library, the user's decisions or
+# the playlist itself change.
+Files = dict[int, list[tuple[int, str]]]  # track -> positions it stands at, with the status
+_overview_lock = threading.Lock()
+_overview_cache: dict[int, tuple[Any, LibraryIndex, dict[str, Any], Files]] = {}
 
 
 def overviews(conn: sqlite3.Connection) -> dict[int, dict[str, Any]]:
     """Per imported playlist: counts per status, and up to four owned files with cover
     art in playlist order (a 2x2 mosaic for playlists without an image, U6)."""
-    idx = library_index(conn)
-    decisions = load_decisions(conn)
-    ids = [r[0] for r in conn.execute("SELECT id FROM playlists")]
-    out: dict[int, dict[str, Any]] = {}
-    for pid in ids:
-        statuses: list[dict[str, Any]] = []
-        covers: list[int] = []
-        for it in _items(conn, pid):
-            v = match_item(want_of(it), idx, decisions)
-            statuses.append({"match": {"status": v.status}})
-            t = v.track
-            if (
-                len(covers) < COVERS
-                and t is not None
-                and v.status in ("owned", "owned_edit")
-                and t.has_artwork
-                and t.id not in covers
-            ):
-                covers.append(t.id)
-        out[pid] = {"counts": summarize(statuses), "covers": covers}
+    return {pid: about for pid, (about, _) in _overviews(conn).items()}
+
+
+def _overviews(conn: sqlite3.Connection) -> dict[int, tuple[dict[str, Any], Files]]:
+    with _overview_lock:
+        idx = library_index(conn)
+        decisions = load_decisions(conn)
+        entries: dict[int, list[tuple[Any, ...]]] = {
+            r[0]: [(r[1],)] for r in conn.execute("SELECT id, source FROM playlists")
+        }
+        for r in conn.execute(
+            "SELECT playlist_id, position, external_id, artist, artists, title, mix, isrc,"
+            " duration_s, track_id FROM playlist_items ORDER BY playlist_id, position"
+        ):
+            entries[r[0]].append(tuple(r))
+        said = sorted(decisions.items())
+        out: dict[int, tuple[dict[str, Any], Files]] = {}
+        for pid, rows in entries.items():
+            hit = _overview_cache.get(pid)
+            if hit is None or hit[1] is not idx or hit[0] != (said, rows):
+                hit = ((said, rows), idx, *_overview(conn, pid, idx, decisions))
+                _overview_cache[pid] = hit
+            out[pid] = hit[2], hit[3]
+        for gone in set(_overview_cache) - set(entries):
+            del _overview_cache[gone]
     return out
+
+
+def _overview(
+    conn: sqlite3.Connection,
+    pid: int,
+    idx: LibraryIndex,
+    decisions: dict[str, list[tuple[int, str]]],
+) -> tuple[dict[str, Any], Files]:
+    statuses: list[dict[str, Any]] = []
+    files: Files = {}
+    covers: list[int] = []
+    energies: list[float] = []
+    seconds = 0.0
+    for it in _items(conn, pid):
+        v = match_entry(it, idx, decisions)
+        statuses.append({"match": {"status": v.status}})
+        t = v.track
+        if t is not None and v.status != "missing":
+            files.setdefault(t.id, []).append((it["position"], v.status))
+        if t is not None and v.status in ("owned", "owned_edit"):
+            seconds += t.duration_s or 0
+            if t.energy is not None:
+                energies.append(t.energy)
+        if (
+            len(covers) < COVERS
+            and t is not None
+            and v.status in ("owned", "owned_edit")
+            and t.has_artwork
+            and t.id not in covers
+        ):
+            covers.append(t.id)
+    return {
+        "counts": summarize(statuses),
+        "covers": covers,
+        "shape": shape(energies),
+        "seconds": round(seconds),
+    }, files
+
+
+def shape(energies: list[float], parts: int = SHAPE) -> list[float]:
+    """How the energy runs through a playlist, in at most `parts` steps (the mean of each)."""
+    n = min(parts, len(energies))
+    cuts = [round(i * len(energies) / n) for i in range(n + 1)] if n else []
+    return [round(sum(energies[a:b]) / (b - a), 2) for a, b in pairwise(cuts)]
 
 
 def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:
@@ -465,18 +611,10 @@ def summaries(conn: sqlite3.Connection) -> dict[int, dict[str, int]]:
 def playlists_with_track(conn: sqlite3.Connection, track_id: int) -> list[dict[str, Any]]:
     """The playlists in which this file stands for a song (owned, other edit or still to
     check), with the song's positions (for the track detail: "in playlists")."""
-    idx = library_index(conn)
-    if track_id not in idx.tracks:
-        return []
-    decisions = load_decisions(conn)
+    known = _overviews(conn)
     out = []
     for pl in conn.execute("SELECT id, name, source, image_url FROM playlists ORDER BY name"):
-        hits = []
-        for it in _items(conn, pl["id"]):
-            v = match_item(want_of(it), idx, decisions)
-            if v.track is not None and v.track.id == track_id and v.status != "missing":
-                hits.append((it["position"], v.status))
-        if hits:
+        if pl["id"] in known and (hits := known[pl["id"]][1].get(track_id)):
             out.append({
                 **dict(pl), "positions": [p for p, _ in hits], "status": hits[0][1],
             })  # fmt: skip
@@ -484,7 +622,8 @@ def playlists_with_track(conn: sqlite3.Connection, track_id: int) -> list[dict[s
 
 
 def decide(conn: sqlite3.Connection, item: dict[str, Any], track_id: int, verdict: str) -> None:
-    """Remember 'this file is / isn't that song' ('clear' forgets the answer)."""
+    """Remember 'this file is / isn't that song' ('clear' forgets the answer). No to a file is no
+    to its duplicates as well, or the same question comes again about the next copy."""
     keys = item_keys(item)
     if not keys:
         raise ValueError("this playlist entry has no artist/title to remember it by")
@@ -499,12 +638,54 @@ def decide(conn: sqlite3.Connection, item: dict[str, Any], track_id: int, verdic
             f"DELETE FROM playlist_decisions WHERE item_key IN ({marks}) AND track_id = ?",
             (*keys, track_id),
         )
+        copies = [
+            int(r[0])
+            for r in conn.execute(
+                "SELECT DISTINCT b.track_id FROM duplicate_members a"
+                " JOIN duplicate_groups g ON g.id = a.group_id AND g.status != 'ignored'"
+                " JOIN duplicate_members b ON b.group_id = g.id AND b.track_id != a.track_id"
+                " WHERE a.track_id = ?",
+                (track_id,),
+            )
+        ]
+        conn.executemany(
+            f"DELETE FROM playlist_decisions WHERE item_key IN ({marks}) AND track_id = ?"
+            " AND verdict = 'not'",
+            [(*keys, c) for c in copies],
+        )
         if verdict in ("same", "not"):
-            conn.execute(
+            # A copy the user confirmed keeps that answer.
+            sure = {
+                r[0]
+                for r in conn.execute(
+                    f"SELECT track_id FROM playlist_decisions WHERE item_key IN ({marks})", keys
+                )
+            }
+            also = [c for c in copies if c not in sure] if verdict == "not" else []
+            conn.executemany(
                 "INSERT INTO playlist_decisions (item_key, track_id, verdict, decided_at)"
                 " VALUES (?, ?, ?, ?)",
-                (keys[0], track_id, verdict, utc_now()),
+                [(keys[0], t, verdict, utc_now()) for t in (track_id, *also)],
             )
+
+
+def inherit(conn: sqlite3.Connection, group_id: int, keeper: int) -> None:
+    """The kept file stands for the songs its removed copies stood for, unless the user said
+    something else about it."""
+    conn.execute(
+        """INSERT OR IGNORE INTO playlist_decisions
+             (item_key, track_id, verdict, decided_at, inherited_from)
+           SELECT d.item_key, :keeper, d.verdict, d.decided_at, d.track_id
+           FROM playlist_decisions d
+           JOIN duplicate_members m ON m.track_id = d.track_id AND m.group_id = :g
+           JOIN tracks t ON t.id = d.track_id AND t.status = 'quarantined'
+           WHERE d.track_id != :keeper ORDER BY d.decided_at DESC""",
+        {"g": group_id, "keeper": keeper},
+    )
+
+
+def drop_inherited(conn: sqlite3.Connection, restored: int) -> None:
+    conn.execute("DELETE FROM playlist_decisions WHERE inherited_from = ?", (restored,))
 
 
 def get_item(conn: sqlite3.Connection, playlist_id: int, position: int) -> dict[str, Any] | None:

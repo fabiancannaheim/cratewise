@@ -2,17 +2,21 @@
   // Beside the genre universe: the song you picked (cover, play, details) and the
   // profile of the genre you're in: tempo, keys, decades, artists. Everything links on
   // to the Library with that filter.
-  import { Library, Pause, Play, Shuffle } from '@lucide/svelte'
+  import type { Snippet } from 'svelte'
+  import { ArrowRight, Shuffle } from '@lucide/svelte'
   import { api, type Counted } from '../lib/api'
-  import { contiguous } from '../lib/charts'
+
   import { duration } from '../lib/format'
-  import { genreState, pathOf } from '../lib/genres.svelte'
+  import { genreState, type GenreNode } from '../lib/genres.svelte'
   import { player } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import EnergyMeter from './EnergyMeter.svelte'
   import KeyChip from './KeyChip.svelte'
   import KeyWheel from './KeyWheel.svelte'
-  import Histogram from './charts/Histogram.svelte'
+  import PlayCover from './PlayCover.svelte'
+  import SomethingOff from './SomethingOff.svelte'
+  import RangeBars from './charts/RangeBars.svelte'
+  import { bins } from '../lib/facets.svelte'
   import type { Star } from './charts/GenreUniverse.svelte'
 
   type Stats = {
@@ -29,30 +33,37 @@
     star,
     total,
     noGenre,
+    byId,
     onplay,
     onshuffle,
+    children,
   }: {
     focus: number | null
     star: Star | null
     total: number
     noGenre: number
+    /** The world's counts instead of mine. */
+    byId?: Map<number, GenreNode>
     onplay: (s: Star) => void
     onshuffle: () => void
+    /** The way on: what is inside. Before the charts, so it is never below the picture. */
+    children?: Snippet
   } = $props()
 
-  const g = $derived(focus ? genreState.byId.get(focus) : undefined)
+  const g = $derived(focus ? (byId ?? genreState.byId).get(focus) : undefined)
   let stats = $state<Stats | null>(null)
   let statsFor = $state<number | null>(null)
 
   $effect(() => {
     const id = focus
+    const layer = byId ? 'public' : 'shown'
     if (!id) {
       stats = null
       statsFor = null
       return
     }
     api
-      .get<Stats>(`/api/genres/${id}/stats`)
+      .get<Stats>(`/api/genres/${id}/stats`, { layer })
       .then((s) => {
         if (focus === id) {
           stats = s
@@ -79,55 +90,49 @@
 
 <div class="panel">
   {#if star}
-    <section class="song card" aria-label="Picked song">
-      <div class="art">
-        {#if star.art}
-          <img src={`/api/tracks/${star.id}/artwork?size=256`} alt="" width="96" height="96" />
-        {:else}
-          <div class="noart" aria-hidden="true">♪</div>
-        {/if}
-        <button class="playbtn" onclick={() => onplay(star)} aria-label={playingThis ? 'Pause' : `Play ${star.title}`}>
-          {#if playingThis}<Pause size={18} />{:else}<Play size={18} />{/if}
-        </button>
-      </div>
+    <section class="song" aria-label="Picked song">
+      <PlayCover trackId={star.art ? star.id : null} seed={star.artist} size={104} name={star.title} on={playingThis} onclick={() => onplay(star)} />
       <div class="meta">
         <strong class="title">{star.title}</strong>
-        {#if star.mix}<span class="muted small">{star.mix}</span>{/if}
-        <span class="small">{star.artist || 'Unknown artist'}</span>
-        <span class="facts small muted">
+        {#if star.mix}<span class="muted">{star.mix}</span>{/if}
+        <span>{star.artist || 'Unknown artist'}</span>
+        <span class="facts muted">
           {#if star.bpm}{Math.round(star.bpm)} BPM{/if}
           {#if star.key}<KeyChip code={star.key} size="sm" />{/if}
           {#if star.duration}{duration(star.duration)}{/if}
         </span>
         <EnergyMeter value={star.energy} />
-        <a class="small" href={href('library', { track: star.id })}>Open in Library</a>
+        <a href={href('library', { track: star.id })}>Show in the library</a>
+        {#if !byId}{#key star.id}<SomethingOff song={star.id} />{/key}{/if}
       </div>
     </section>
   {/if}
 
   {#if g}
     <section class="profile">
-      <p class="muted small crumb">{pathOf(g.id, genreState.byId).slice(0, -1).map((n) => n.name).join(' › ') || 'Top level'}</p>
       <h3>{g.name}</h3>
-      <p class="small">
-        <strong>{g.tracks.toLocaleString()}</strong> songs in or below{g.direct ? ` · ${g.direct.toLocaleString()} directly` : ''}
-        {#if g.parents.length > 1}<br /><span class="muted">Also under {g.parents.map((p) => genreState.byId.get(p)?.name).join(' and ')}</span>{/if}
+      <p class="muted">
+        {g.tracks.toLocaleString()} song{g.tracks === 1 ? '' : 's'}{#if g.parents.length > 1}, under {g.parents.map((p) => genreState.byId.get(p)?.name).join(' and ')}{/if}
       </p>
-      {#if g.description}<p class="small muted">{g.description}</p>{/if}
       <div class="btns">
-        <button class="small" onclick={onshuffle}><Shuffle size={13} /> Surprise me</button>
-        <a class="button small" href={href('library', { genre: g.id })}><Library size={13} /> All songs</a>
-        <a class="button small" href={href('genres', { g: g.id })}>Genre page</a>
+        <a class="button primary" href={href('genres', { g: g.id })}>Open {g.name} <ArrowRight size={15} /></a>
+        <button onclick={onshuffle}><Shuffle size={15} /> Surprise me</button>
+        {#if !byId && g.tracks}{#key g.id}<SomethingOff big genres={[g]} />{/key}{/if}
       </div>
+
+      {@render children?.()}
 
       {#if stats && statsFor === g.id && stats.tracks}
         {#if stats.bpm.length}
           <h4>Tempo {#if bpmTop}<span class="muted small">· most at {bpmTop} BPM</span>{/if}</h4>
-          <Histogram
-            data={contiguous(stats.bpm)}
+          <RangeBars
+            data={bins(stats.bpm, stats.bpm)}
             height={110}
-            ariaLabel={`${g.name}: songs per BPM`}
-            onpick={(lo, hi) => navigate('library', { genre: String(g.id), bpm_min: String(lo), bpm_max: String(hi) })}
+            label="{g.name}: tempo"
+            name={(x) => `${x} BPM`}
+            color={() => 'var(--wave-low)'}
+            mirror
+            onselect={(r) => r && navigate('library', { genre: String(g.id), bpm_min: String(r[0] - 0.5), bpm_max: String(r[1] + 0.49) })}
           />
         {/if}
         {#if stats.keys.length}
@@ -161,73 +166,37 @@
   {:else if focus === 0}
     <section class="profile">
       <h3>No genre</h3>
-      <p class="small"><strong>{noGenre.toLocaleString()}</strong> songs without a genre yet. Map their tags or pick genres in the Library.</p>
-      <div class="btns"><button class="small" onclick={onshuffle}><Shuffle size={13} /> Surprise me</button></div>
+      <p class="muted">{noGenre.toLocaleString()} song{noGenre === 1 ? ' has' : 's have'} no genre yet.</p>
+      <div class="btns">
+        <a class="button primary" href={href('review', { kind: 'genre' })}>See suggestions <ArrowRight size={15} /></a>
+        <button onclick={onshuffle}><Shuffle size={15} /> Surprise me</button>
+      </div>
     </section>
   {:else}
     <section class="profile">
       <h3>{total.toLocaleString()} songs</h3>
-      <p class="small muted">
-        Every bubble is a genre of your own tree, every dot a song: brighter dots have more energy. Click a bubble to fly in,
-        a dot to play it; scroll or pinch to zoom, drag to look around. Up close, songs show their covers.
-      </p>
-      <div class="btns"><button class="small" onclick={onshuffle}><Shuffle size={13} /> Surprise me</button></div>
+      <p class="muted">Every dot is a song, brighter with more energy. Click a genre to fly in, a dot to hear it.</p>
+      <div class="btns"><button class="primary" onclick={onshuffle}><Shuffle size={15} /> Surprise me</button></div>
     </section>
   {/if}
+  {#if !g}{@render children?.()}{/if}
 </div>
 
 <style>
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: var(--s-5);
     min-width: 0;
   }
   .song {
     display: flex;
-    gap: 0.8rem;
-    padding: 0.75rem;
-  }
-  .art {
-    position: relative;
-    flex: none;
-    width: 96px;
-    height: 96px;
-  }
-  .art img,
-  .noart {
-    width: 96px;
-    height: 96px;
-    border-radius: 8px;
-    object-fit: cover;
-    display: block;
-  }
-  .noart {
-    display: grid;
-    place-items: center;
-    background: var(--surface-3);
-    color: var(--muted);
-    font-size: 2rem;
-  }
-  .playbtn {
-    position: absolute;
-    right: 6px;
-    bottom: 6px;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    background: var(--accent);
-    color: var(--accent-text);
-    border: 0;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+    gap: var(--s-5);
   }
   .meta {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: var(--s-1);
     min-width: 0;
   }
   .title {
@@ -235,29 +204,27 @@
   }
   .facts {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
   }
   .profile h3 {
-    margin: 0.1rem 0 0.3rem;
-    font-size: 1.25rem;
+    margin: var(--s-1) 0 var(--s-2);
+    font-size: var(--t-5);
+    line-height: 1.2;
   }
   .profile h4 {
-    margin: 1rem 0 0.35rem;
-    font-size: 0.85rem;
+    margin: var(--s-6) 0 var(--s-2);
+    font-size: var(--t-3);
   }
   .profile p {
-    margin: 0.25rem 0;
-  }
-  .crumb {
-    margin: 0;
+    margin: var(--s-2) 0;
   }
   .btns {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     flex-wrap: wrap;
-    margin-top: 0.6rem;
+    margin-top: var(--s-4);
   }
   .wheel {
     display: flex;
@@ -268,25 +235,25 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.25rem;
+    gap: var(--s-2);
   }
   .decades li {
     display: grid;
     grid-template-columns: 3.2rem 1fr 2.5rem;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .bar {
     height: 8px;
     background: var(--surface-3);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
   }
   .bar span {
     display: block;
     height: 100%;
-    background: var(--accent);
-    border-radius: 0 4px 4px 0;
+    background: var(--wave-mid);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
   .num {
     text-align: right;
@@ -295,20 +262,21 @@
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: var(--s-2);
   }
   .chip {
-    font-size: 0.78rem;
-    padding: 0.15rem 0.55rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-height: var(--control);
+    padding: 0 var(--s-5);
+    border-radius: var(--r-full);
     background: var(--surface-3);
     color: var(--text);
     text-decoration: none;
   }
   .chip:hover {
     background: var(--surface-4);
-  }
-  .small {
-    font-size: 0.82rem;
   }
 </style>

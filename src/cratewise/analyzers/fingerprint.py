@@ -2,7 +2,7 @@
 
 The audio is already decoded, so it is piped into fpcalc as raw 16-bit PCM instead of
 letting fpcalc decode the file a second time (same result, half the work, and no
-problems with very long Windows paths). Matching happens in the duplicate finder (M6).
+problems with very long Windows paths). Matching happens in the duplicate finder.
 """
 
 from __future__ import annotations

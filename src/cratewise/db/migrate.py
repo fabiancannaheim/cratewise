@@ -73,12 +73,20 @@ def backup_database(conn: sqlite3.Connection, version: int) -> Path | None:
     if target.exists():
         stamp = utc_now().replace(":", "").replace("-", "")
         target = db_file.with_name(f"{db_file.name}.bak-{version}-{stamp}")
-    dst = sqlite3.connect(target)
+    copy_database(conn, target)
+    return target
+
+
+def copy_database(conn: sqlite3.Connection, target: Path) -> None:
+    """A complete copy, made next to the target first so an old copy is never half replaced."""
+    part = target.with_name(target.name + ".part")
+    part.unlink(missing_ok=True)
+    dst = sqlite3.connect(part)
     try:
         conn.backup(dst)
     finally:
         dst.close()
-    return target
+    part.replace(target)
 
 
 def migrate(conn: sqlite3.Connection, migrations: list[Migration] | None = None) -> list[int]:

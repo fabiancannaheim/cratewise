@@ -46,6 +46,20 @@ def test_port_free_sees_a_listening_socket() -> None:
         assert not launcher.running_cratewise(port, timeout=0.3)
 
 
+def test_port_is_free_again_right_after_quitting() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        if sys.platform != "win32":  # as every web server does
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind((launcher.HOST, 0))
+        server.listen()
+        port = server.getsockname()[1]
+        client = socket.create_connection((launcher.HOST, port))
+        conn, _ = server.accept()
+        conn.close()  # the server's side closes first: its port stays "waiting"
+        client.close()
+    assert launcher.port_free(port)
+
+
 def test_running_cratewise_false_when_nothing_listens() -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind((launcher.HOST, 0))
@@ -56,7 +70,7 @@ def test_running_cratewise_false_when_nothing_listens() -> None:
 def test_quit_question() -> None:
     assert launcher.quit_question([]) is None
     q = launcher.quit_question(["analyze"])
-    assert q is not None and "an analysis" in q and "continues where it stopped" in q
+    assert q is not None and "an analysis" in q and "goes on by itself" in q
     q = launcher.quit_question(["apply_actions"])
     assert q is not None and "History" in q
 

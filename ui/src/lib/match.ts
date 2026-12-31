@@ -1,29 +1,33 @@
 // Shared wording and colours for playlist matching (one colour per status everywhere).
 import type { MatchCounts, MatchStatus, MatchedFile } from './api'
 
-export const STATUS: Record<MatchStatus, { label: string; short: string; color: string; help: string }> = {
+export const STATUS: Record<MatchStatus, { label: string; short: string; color: string; fill: string; help: string }> = {
   owned: {
     label: 'In your library',
     short: 'Owned',
     color: 'var(--ok)',
+    fill: 'var(--ok-fill)',
     help: 'The same recording is in your library.',
   },
   owned_edit: {
     label: 'Other edit owned',
     short: 'Other edit',
-    color: 'var(--accent)',
+    color: 'color-mix(in oklab, var(--series-1) 60%, var(--text))',
+    fill: 'var(--series-1)',
     help: 'You have the same song in another edit (e.g. Extended Mix instead of Radio Edit). Counts as owned.',
   },
   uncertain: {
     label: 'Please check',
     short: 'Check',
     color: 'var(--warn)',
+    fill: 'var(--warn-fill)',
     help: 'Probably the same song, but artist or title differ a little. Confirm or reject it.',
   },
   missing: {
     label: 'Missing',
     short: 'Missing',
     color: 'var(--missing)',
+    fill: 'var(--bad-fill)',
     help: "Not in your library. Remixes, dubs and other versions don't count (they're shown as hints).",
   },
 }

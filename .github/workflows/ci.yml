@@ -2,8 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   pull_request:
+
+# A newer push to the same branch replaces the run that is still waiting (macOS is scarce).
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   python:
@@ -14,9 +22,9 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv has no floating major tag
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
 
@@ -24,7 +32,7 @@ jobs:
         run: uv sync --locked
 
       - name: Cache ffmpeg / fpcalc
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: src/cratewise/bin
           key: bin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch_binaries.py') }}
@@ -53,9 +61,9 @@ jobs:
       run:
         working-directory: ui
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
@@ -64,3 +72,69 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+
+  e2e:
+    name: Browser tests (${{ matrix.os }}${{ matrix.slow && ', slow answers' || '' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        slow: [false]
+        include:
+          - os: ubuntu-latest
+            slow: true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - run: uv sync --locked
+
+      - name: Cache ffmpeg / fpcalc
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src/cratewise/bin
+          key: bin-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch_binaries.py') }}
+
+      - run: uv run scripts/fetch_binaries.py
+
+      - name: Build the UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install the test browser
+        working-directory: ui
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser and accessibility tests
+        if: ${{ !matrix.slow }}
+        working-directory: ui
+        run: npm run e2e
+
+      # Every answer comes late and out of order: finds pages that act on the wrong thing.
+      - name: The same clicks with slow answers
+        if: ${{ matrix.slow }}
+        working-directory: ui
+        env:
+          SLOW: 1
+        run: npm run demo && npx playwright test --project flows
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: browser-tests-${{ runner.os }}${{ matrix.slow && '-slow' || '' }}
+          path: |
+            ui/playwright-report
+            ui/test-results

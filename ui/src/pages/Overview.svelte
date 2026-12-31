@@ -1,55 +1,70 @@
 <script lang="ts">
-  // The library at a glance (docs/UI_PLAN.md 4.5, D-028): how healthy it is and what to
-  // do next, then the shape of the collection. Every chart answers hover and has a table.
-  import PageHeader from '../components/PageHeader.svelte'
-  import Skeleton from '../components/Skeleton.svelte'
-  import KeyWheel from '../components/KeyWheel.svelte'
-  import ChartCard from '../components/charts/ChartCard.svelte'
-  import Histogram from '../components/charts/Histogram.svelte'
-  import StackedBar from '../components/charts/StackedBar.svelte'
-  import GrowthChart from '../components/charts/GrowthChart.svelte'
-  import RankedBars from '../components/charts/RankedBars.svelte'
+  // The library at a glance: how healthy it is, what to do next, and its shape. The charts
+  // are the Library's own; clicking one opens the Library with that filter.
+  import { ArrowRight, ChartColumn, ChartNetwork, Copy, Gauge, ListChecks, Package, Share2, ShieldAlert, Table2, Tags, TriangleAlert } from '@lucide/svelte'
   import { onMount } from 'svelte'
-  import { ArrowRight, Copy, FileQuestion, Gauge, ShieldAlert, Tags, TriangleAlert } from '@lucide/svelte'
-  import { api, errorText, type Insights, type Stats } from '../lib/api'
+  import { cubicOut } from 'svelte/easing'
+  import { prefersReducedMotion, Tween } from 'svelte/motion'
+  import Filled from '../components/Filled.svelte'
+  import GenreRings from '../components/charts/GenreRings.svelte'
+  import GrowthChart from '../components/charts/GrowthChart.svelte'
+  import LabelFlow from '../components/charts/LabelFlow.svelte'
+  import MoodBloom from '../components/charts/MoodBloom.svelte'
+  import PickBars from '../components/charts/PickBars.svelte'
+  import RangeBars from '../components/charts/RangeBars.svelte'
+  import RankedBars from '../components/charts/RankedBars.svelte'
+  import Space from '../components/charts/Space.svelte'
+  import TempoByGenre from '../components/charts/TempoByGenre.svelte'
+  import Artwork from '../components/Artwork.svelte'
+  import PlayIcon from '../components/PlayIcon.svelte'
+  import KeyWheel from '../components/KeyWheel.svelte'
+  import SharePicture from '../components/SharePicture.svelte'
+  import Skeleton from '../components/Skeleton.svelte'
+  import { api, errorText, type Insights, type Stats, type Track, type TrackPage } from '../lib/api'
+  import { FORMAT_ORDER, formatColor, pct, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
+  import { bins, bpmChange, byValue, energyChange, energyText, facets, loadFacets, yearChange } from '../lib/facets.svelte'
   import { bytes, longDuration, VERDICTS } from '../lib/format'
+  import { familyOf, familySlots, genreState, loadGenres, seriesColor, slotOf } from '../lib/genres.svelte'
+  import { inview } from '../lib/inview'
   import { whenJobFinishes } from '../lib/jobs.svelte'
-  import { href, navigate } from '../lib/router.svelte'
-  import { contiguous, FORMAT_ORDER, formatColor, pct, QUALITY_COLOR, QUALITY_ORDER } from '../lib/charts'
+  import { showKey } from '../lib/keys'
+  import { labelState, loadLabels } from '../lib/labels.svelte'
+  import { fromList, play, player } from '../lib/player.svelte'
+  import { guide, loadSources, sources, stepDone, STEPS } from '../lib/sources.svelte'
+  import { href, navigate, replaceParams, route } from '../lib/router.svelte'
 
   let s = $state<Stats | null>(null)
   let ins = $state<Insights | null>(null)
   let error = $state<string | null>(null)
-  let topGenres = $state<{ id: number; name: string; n: number }[]>([])
+  let fresh = $state<Track[]>([])
 
   async function load() {
+    error = null
     try {
-      const [a, b, g] = await Promise.all([
-        api.get<Stats>('/api/stats'),
-        api.get<Insights>('/api/stats/insights'),
-        api.get<{ id: number; name: string; n: number }[]>('/api/genres-overview').catch(() => []),
-      ])
-      topGenres = g
+      const [a, b] = await Promise.all([api.get<Stats>('/api/stats'), api.get<Insights>('/api/stats/insights'), loadFacets('', true), loadGenres(), loadLabels()])
       s = a
       ins = b
+      void loadSources()
+      fresh = (await api.get<TrackPage>('/api/tracks?sort=added&desc=true&limit=16')).items
     } catch (e) {
       error = errorText(e)
     }
   }
   onMount(() => {
     load()
-    return whenJobFinishes(load)
+    return whenJobFinishes(() => (reload++, load()))
   })
 
-  const ZONES = [
-    { from: 118, to: 126, label: 'House' },
-    { from: 128, to: 140, label: 'Techno' },
-    { from: 170, to: 180, label: 'DnB' },
-  ]
-
-  const keyCounts = $derived(s ? Object.fromEntries(s.keys.map((k) => [k.value, k.n])) : {})
   const total = $derived(s?.totals.tracks ?? 0)
   const score = $derived(ins && ins.health.tracks ? Math.round((100 * ins.health.clean) / ins.health.tracks) : 0)
+  const f = $derived(facets.all)
+  const feel = $derived(new Map((f?.feel ?? []).map((d) => [d.value, d.n])))
+  const labelsOf = (key: string) => labelState.lists.find((l) => l.key === key)?.labels ?? []
+
+  /** Open the Library with these filters. */
+  function open(changes: Record<string, string | null>) {
+    navigate('library', Object.fromEntries(Object.entries(changes).filter((x): x is [string, string] => x[1] !== null)))
+  }
 
   type Step = { n: number; text: string; detail: string; action: string; icon: typeof Copy; tone: string; go: () => void }
   const steps = $derived.by((): Step[] => {
@@ -60,7 +75,7 @@
         n: p.duplicate_groups,
         text: `${p.duplicate_groups.toLocaleString()} songs you have more than once`,
         detail: p.reclaimable_bytes ? `${bytes(p.reclaimable_bytes)} to free` : 'extra copies',
-        action: 'Review',
+        action: 'Clean up',
         icon: Copy,
         tone: 'warn',
         go: () => navigate('duplicates'),
@@ -111,343 +126,579 @@
         go: () => navigate('issues'),
       },
     ]
-    return all.filter((x) => x.n > 0)
+    // First the way to one's own genres: everything else gets better with it.
+    const b = sources.bags
+    const start: Step[] = [
+      { n: guide.at === 'on' && !!b && !STEPS.every(stepDone) ? 1 : 0, text: 'Finish setting up', detail: `${STEPS.filter(stepDone).length} of ${STEPS.length} steps done`, action: 'Go on', icon: ListChecks, tone: 'info', go: () => navigate('setup') },
+      { n: guide.at !== 'on' && b && !b.bags && b.songs - b.none >= 50 ? 1 : 0, text: 'Pack your music into bags', detail: 'your own top-level genres, about ten minutes', action: 'Pack', icon: Package, tone: 'info', go: () => navigate('bags') },
+    ]
+    const m = sources.measured
+    const rest = m ? m.songs - m.done : 0
+    if (rest) all.push({ n: rest, text: `${rest.toLocaleString()} without groove, bass and structure`, detail: 'not measured yet, so the maps leave them out', action: 'Measure', icon: Gauge, tone: 'info', go: () => navigate('info') })
+    return [...start, ...all].filter((x) => x.n > 0)
   })
 
   const formats = $derived.by(() => {
-    if (!s) return []
-    const known = FORMAT_ORDER.map((f) => s!.formats.find((x) => x.value === f)).filter((x) => !!x)
-    const rest = s.formats.filter((x) => !FORMAT_ORDER.includes(x.value))
-    const parts: { key: string; label: string; n: number; color: string; link?: Record<string, string> }[] = known.map((f) => ({
-      key: f.value,
-      label: f.value.toUpperCase(),
-      n: f.n,
-      color: formatColor(f.value),
-      link: { format: f.value },
+    const n = byValue(f?.format)
+    const known = FORMAT_ORDER.filter((x) => n[x])
+    return [...known, ...Object.keys(n).filter((x) => !known.includes(x))].map((x) => ({
+      value: x, label: x.toUpperCase(), all: n[x], now: n[x], color: formatColor(x),
     }))
-    const other = rest.reduce((a, b) => a + b.n, 0)
-    if (other)
-      parts.push({
-        key: 'other',
-        label: rest.length === 1 ? rest[0].value.toUpperCase() : 'Other',
-        n: other,
-        color: 'var(--series-other)',
-        link: rest.length === 1 ? { format: rest[0].value } : undefined,
-      })
-    return parts
   })
-  const quality = $derived(
-    s
-      ? QUALITY_ORDER.map((q) => ({
-          key: q,
-          label: VERDICTS[q]?.label ?? q,
-          n: s!.quality.find((x) => x.value === q)?.n ?? 0,
-          color: QUALITY_COLOR[q],
-          ink: q === 'unknown' ? 'var(--text)' : 'var(--on-status)',
-          link: { verdict: q },
-        }))
-      : [],
-  )
-  const years = $derived(s ? contiguous(s.year_released) : [])
-  const bpmRange = (lo: number, hi: number) => navigate('library', { bpm_min: String(lo - 0.5), bpm_max: String(hi + 0.49) })
+  const quality = $derived.by(() => {
+    const n = byValue(f?.quality)
+    return QUALITY_ORDER.filter((q) => n[q]).map((q) => ({ value: q, label: VERDICTS[q]?.label ?? q, all: n[q], now: n[q], color: QUALITY_COLOR[q] }))
+  })
+  /** The same charts as plain rows. */
+  let numbers = $state(false)
+  const tables = $derived.by(() => {
+    if (!f || !ins) return []
+    const rows = (x: { value: string | number; n: number }[], name: (v: string | number) => string = String): [string, number][] => x.map((d) => [name(d.value), d.n])
+    let sum = 0
+    return [
+      { title: 'Tempo', head: 'BPM', rows: rows(f.bpm) },
+      { title: 'Keys', head: 'Key', rows: rows(f.key, (k) => showKey(String(k))) },
+      { title: 'Energy', head: 'Energy', rows: rows(f.energy, (x) => energyText([Number(x), Number(x)])) },
+      { title: 'Year released', head: 'Year', rows: rows(f.year) },
+      { title: 'Genres', head: 'Genre', rows: f.genre.map((g): [string, number] => [genreState.byId.get(Number(g.value))?.name ?? String(g.value), g.n]) },
+      { title: 'How it grew', head: 'Month, songs so far', rows: ins.added_by_month.map((m): [string, number] => [m.value, (sum += m.n)]) },
+      { title: 'Sound quality', head: 'Quality', rows: quality.map((q): [string, number] => [q.label, q.all]) },
+      { title: 'Formats', head: 'Format', rows: formats.map((q): [string, number] => [q.label, q.all]) },
+      { title: 'Labels', head: 'Label', rows: rows(ins.labels) },
+    ]
+  })
+  // ---- the genre families, and the one the pointer is on in any chart
+  const slots = $derived(genreState.tree ? familySlots(genreState.tree, genreState.byId) : new Map<number, number>())
+  const familyId = (genre: number) => familyOf(genre, slots, genreState.byId)?.id
+  const families = $derived.by(() => {
+    const n = new Map<number, number>()
+    for (const [genre, , , k] of ins?.tempo ?? []) {
+      const id = familyId(genre)
+      if (id !== undefined) n.set(id, (n.get(id) ?? 0) + k)
+    }
+    return [...n]
+      .map(([id, k]) => ({ id, n: k, name: genreState.byId.get(id)?.name ?? '', color: seriesColor(slots.get(id) ?? 8) }))
+      .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+      .slice(0, 8)
+  })
+  let focus = $state<number | null>(null)
+  const focusColor = $derived(focus === null ? null : seriesColor(slots.get(focus) ?? 8))
+  const tempoByGenre = $derived((ins?.tempo ?? []).map(([genre, bpm, , n]): [number, number, number] => [genre, bpm, n]))
+  /** Years by genre family, in the colours of the genre rings. */
+  const byFamily = $derived.by(() => {
+    const out = new Map<number, { n: number; color: string }[]>()
+    if (!genreState.tree) return out
+    for (const [genre, year, n] of ins?.year_genre ?? []) {
+      const slot = genre ? slotOf(genre, slots, genreState.byId) : 8
+      const color = slot < 0 ? 'var(--series-other)' : seriesColor(slot)
+      const list = out.get(year) ?? []
+      const same = list.find((x) => x.color === color)
+      if (same) same.n += n
+      else list.push({ n, color })
+      out.set(year, list)
+    }
+    for (const list of out.values()) list.sort((a, b) => a.color.localeCompare(b.color))
+    return out
+  })
+  const partsOfYear = (x: number) =>
+    (byFamily.get(x) ?? []).map((p) => (focusColor && p.color !== focusColor ? { ...p, color: 'var(--chart-rest)' } : p))
+
+  // ---- numbers that count up once
+  const counted = new Tween(0, { easing: cubicOut })
+  $effect(() => {
+    if (s) void counted.set(1, { duration: prefersReducedMotion.current ? 0 : 1100 })
+  })
+  const up = (n: number) => Math.round(n * counted.current)
+
+  let family = $state<number | null>(null) // the genre family that shapes the landscape
+  let reload = $state(0)
+  let screen = $state(900)
+  // Also from the command palette: #/overview?share=1
+  const sharing = $derived(route.page === 'overview' && route.params.has('share'))
+  const share = (on: boolean) => replaceParams(new URLSearchParams(on ? { share: '1' } : {}))
+  let wheelSeen = $state(prefersReducedMotion.current)
+  function wheel(node: HTMLElement) {
+    const eye = new IntersectionObserver(([e]) => (wheelSeen ||= e.isIntersecting))
+    eye.observe(node)
+    return () => eye.disconnect()
+  }
+  /** A cover leans towards the pointer, and the light on it follows. */
+  function lean(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement
+    const r = el.getBoundingClientRect()
+    el.style.setProperty('--x', ((e.clientX - r.left) / r.width).toFixed(3))
+    el.style.setProperty('--y', ((e.clientY - r.top) / r.height).toFixed(3))
+  }
+  const energies = Array.from({ length: 5 }, (_, i) => `var(--energy-${i + 1})`)
 </script>
 
+<svelte:window bind:innerHeight={screen} />
+
+{#if sharing && s && ins}
+  <SharePicture families={families.map((x) => ({ id: x.id, name: x.name, color: slots.get(x.id) ?? 8 }))} onclose={() => share(false)} />
+{/if}
+
 <div class="page">
-  <PageHeader title="Overview" subtitle="Your library at a glance, and what to do next." />
   {#if error}
-    <p class="error">{error}</p>
-  {:else if !s || !ins}
-    <div class="card health"><Skeleton height="120px" /></div>
-    <div class="grid">
-      {#each [1, 2, 3, 4] as i (i)}<div class="card"><Skeleton height="180px" /></div>{/each}
-    </div>
+    <h1>Overview</h1>
+    <p class="error" role="alert">The numbers didn't load: {error}</p>
+    <button onclick={load}>Try again</button>
+  {:else if !s || !ins || !f}
+    <h1>Overview</h1>
+    <div class="wait" aria-busy="true"><Skeleton height="220px" radius="var(--radius-lg)" /><Skeleton height="240px" radius="var(--radius-lg)" /></div>
   {:else}
-    <section class="card health">
-      <div class="score">
-        <svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="{score} % of tracks in good shape">
-          <circle class="ring-bg" cx="60" cy="60" r="50" />
-          <circle
-            class="ring"
-            cx="60"
-            cy="60"
-            r="50"
-            stroke-dasharray="{(314.16 * score) / 100} 314.16"
-            transform="rotate(-90 60 60)"
-          />
-          <text x="60" y="58" class="score-n">{score}<tspan class="score-p"> %</tspan></text>
-          <text x="60" y="80" class="score-l">in good shape</text>
-        </svg>
-        <p class="why">
-          <strong>{ins.health.clean.toLocaleString()}</strong> of {ins.health.tracks.toLocaleString()} tracks are analyzed,
-          sound as good as their format, have artist and title, and aren't an extra copy.
+    {@const land = !numbers && ins.tempo.length > 0}
+    <div class={{ hero: land }}>
+    <header class="top">
+      <div>
+        <h1>Your library</h1>
+        <p class="facts">
+          <span><b><span class="sr-only">{total.toLocaleString()}</span><span aria-hidden="true">{up(total).toLocaleString()}</span></b> songs</span>
+          <span><b>{longDuration(s.totals.duration_s)}</b> of music</span>
+          <span><b>{bytes(s.totals.size_bytes)}</b> on disk</span>
+          <span><b>{pct(s.totals.lossless, total)}</b> lossless</span>
         </p>
       </div>
-
-      <div class="next">
-        <h2>Next steps</h2>
-        {#if steps.length}
-          <ul>
-            {#each steps.slice(0, 3) as st (st.text)}
-              <li>
-                <span class={['ico', `tone-${st.tone}`]}><st.icon size={16} /></span>
-                <span class="what"><strong>{st.text}</strong><span class="muted">{st.detail}</span></span>
-                <button class="small" onclick={st.go}>{st.action} <ArrowRight size={14} /></button>
-              </li>
-            {/each}
-          </ul>
-          {#if steps.length > 3}
-            <p class="more">
-              Also:
-              {#each steps.slice(3) as st, i (st.text)}{i ? ' · ' : ''}<button class="link" onclick={st.go}>{st.text}</button>{/each}
-            </p>
-          {/if}
-        {:else}
-          <p class="muted">Nothing to do. Your library is in great shape.</p>
-        {/if}
+      <div class="acts">
+        <a class="button" href={href('anatomy', family === null ? {} : { genre: family })}><ChartNetwork size={16} /> Anatomy</a>
+        <button onclick={() => share(true)}><Share2 size={16} /> Share</button>
+        <button aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{#if numbers}<ChartColumn size={16} /> Show charts{:else}<Table2 size={16} /> Show numbers{/if}</button>
       </div>
+    </header>
+    {#if land}
+      <Space
+        store="overview"
+        query={family === null ? '' : `genre=${family}`}
+        params={new URLSearchParams()}
+        {reload}
+        top={118}
+        tint={families.find((x) => x.id === family)?.color ?? null}
+        height={Math.round(Math.max(400, Math.min(640, screen * 0.62)))}
+        onopen={(c) => open({ ...c, genre: family === null ? null : String(family) })}
+        onsong={(id) => open({ track: String(id) })}
+      />
+      <div class="picks" role="group" aria-label="Which music">
+        <button aria-pressed={family === null} onclick={() => (family = null)}>All</button>
+        {#each families as f (f.id)}
+          <button aria-pressed={family === f.id} onclick={() => (family = family === f.id ? null : f.id)} style:--c={f.color}><i></i>{f.name} <span class="num">{f.n.toLocaleString()}</span></button>
+        {/each}
+      </div>
+    {/if}
+    </div>
 
-      <dl class="facts">
-        <div><dt>Tracks</dt><dd><a href="#/library">{total.toLocaleString()}</a></dd></div>
-        <div><dt>On disk</dt><dd>{bytes(s.totals.size_bytes)}</dd></div>
-        <div><dt>Music</dt><dd>{longDuration(s.totals.duration_s)}</dd></div>
+    <section class="health" {@attach inview}>
+      <div class="shape">
+        <svg viewBox="0 0 128 128" width="172" height="172" role="img" aria-label="{score} % in good shape">
+          {#each { length: 100 } as _, i (i)}
+            <g transform="rotate({i * 3.6} 64 64)"><line x1="64" x2="64" y1="3" y2="15" />{#if i < score}<line class="lit in-up" style:--i={i * 0.9} style:--p="{i}%" x1="64" x2="64" y1="3" y2="15" />{/if}</g>
+          {/each}
+          <text x="64" y="66" dy="0.32em">{up(score)} %</text>
+        </svg>
         <div>
-          <dt>Lossless</dt>
-          <dd><a href={href('library', { lossless: true })}>{pct(s.totals.lossless, total)}</a></dd>
+          <h2>in good shape</h2>
+          <p>{ins.health.clean.toLocaleString()} of {ins.health.tracks.toLocaleString()} songs are analyzed, sound as good as their format, have an artist and a title, and are no extra copy.</p>
         </div>
-      </dl>
+      </div>
+      <div class="next">
+        <h2>{steps.length ? 'What to do next' : 'Nothing to do'}</h2>
+        {#each steps as st, i (st.text)}
+          <button class={{ first: !i }} onclick={st.go}>
+            <span class="tone-{st.tone}"><st.icon size={20} /></span>
+            <span class="what"><strong>{st.text}</strong><span>{st.detail}</span></span>
+            <span class="go">{st.action} <ArrowRight size={16} /></span>
+          </button>
+        {:else}<p>Your library is in great shape.</p>{/each}
+      </div>
     </section>
 
-    <div class="grid">
-      <ChartCard
-        title="Tempo"
-        subtitle="Tracks per BPM. Drag across columns to open that range."
-        wide
-        head={['BPM', 'Tracks']}
-        rows={s.bpm.filter((b) => b.n > 0).map((b) => [b.value, b.n])}
-      >
-        <Histogram data={s.bpm} zones={ZONES} onpick={bpmRange} ariaLabel="Tracks per BPM" height={200} />
-      </ChartCard>
+    {#if fresh.length}
+      <section {@attach inview}>
+        <div class="line"><h2>Latest in your library</h2><a href={href('library', { sort: 'added', desc: 'true' })}>Show all, newest first</a></div>
+        <ul class="covers">
+          {#each fresh as t, i (t.id)}
+            {@const on = player.track?.id === t.id && player.playing}
+            <li class="in-fade" style:--i={i * 4}>
+              <button class={{ on }} onpointermove={lean} aria-label="{on ? 'Pause' : 'Listen to'} {t.title ?? t.filename}" onclick={() => play(t, { list: fromList(fresh) })}>
+                <Artwork trackId={t.id} size="fill" seed={t.artist} radius="var(--radius)" /><span class="shine"></span><span class="disc"><PlayIcon playing={on} size={20} /></span>
+              </button>
+              <a class="clip" href={href('library', { track: t.id })} title={t.title ?? t.filename}>{t.title ?? t.filename}</a>
+              <span class="clip">{t.artist ?? 'Unknown artist'}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
-      <ChartCard
-        title="Keys"
-        subtitle="Brighter = more tracks. Click a key to open it."
-        head={['Key', 'Tracks']}
-        rows={s.keys.toSorted((a, b) => b.n - a.n).map((k) => [k.value, k.n])}
-      >
-        <div class="wheel">
-          <KeyWheel counts={keyCounts} size={280} onpick={(code) => navigate('library', { key: code })} />
+    {#if numbers}
+      <section class="tables">
+        {#each tables as t (t.title)}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div class="table" role="region" aria-label={t.title} tabindex="0">
+            <h2>{t.title}</h2>
+            <table class="plain">
+              <thead><tr><th>{t.head}</th><th class="num">Songs</th></tr></thead>
+              <tbody>{#each t.rows as [name, n] (name)}<tr><td>{name}</td><td class="num">{n.toLocaleString()}</td></tr>{/each}</tbody>
+            </table>
+          </div>
+        {/each}
+      </section>
+    {:else}
+      <section class="two" {@attach inview}>
+        <div>
+          <div class="line"><h2>Genres</h2><a href={href('genres')}>Genre map</a></div>
+          <GenreRings counts={new Map(f.genre.map((g) => [g.value, g.n]))} onpick={(id) => open({ genre: String(id) })} size={300} rows={8} {focus} onfocus={(id) => (focus = id)} />
         </div>
-      </ChartCard>
-
-      <ChartCard
-        title="Formats and quality"
-        subtitle="Click a part to open those tracks."
-        head={['', 'Kind', 'Tracks']}
-        rows={[
-          ...formats.map((f) => ['Format', f.label, f.n]),
-          ...quality.filter((q) => q.n).map((q) => ['Quality', q.label, q.n]),
-        ]}
-      >
-        <div class="stacks">
+        <div>
+          <div class="line"><h2>Where each genre sits in tempo</h2></div>
+          <TempoByGenre data={tempoByGenre} {focus} onfocus={(id) => (focus = id)} />
+        </div>
+      </section>
+      {#if feel.size}
+        <section class="feel" {@attach inview}>
+          <div><h2>Mood</h2><MoodBloom items={labelsOf('mood')} all={feel} now={feel} selected={[]} onpick={(id) => open({ feel: String(id) })} /></div>
+          <div><h2>Time of day</h2><LabelFlow label="Time of day" height={212} items={labelsOf('time')} all={feel} now={feel} selected={[]} onpick={(id) => open({ feel: String(id) })} /></div>
+          <div><h2>Set role</h2><LabelFlow label="Set role" height={212} items={labelsOf('role')} all={feel} now={feel} selected={[]} onpick={(id) => open({ feel: String(id) })} /></div>
+        </section>
+      {/if}
+      <section class="two keys" {@attach inview}>
+        <div>
+          <h2>Keys</h2>
+          <div class="wheel" {@attach wheel}><KeyWheel counts={byValue(f.key)} grown={wheelSeen} size={340} onpick={(key) => open({ key })} /></div>
+        </div>
+        <div class="stack">
           <div>
-            <h3>Formats</h3>
-            <StackedBar parts={formats} ariaLabel="Tracks per format" />
+            <div class="line"><h2>Year released</h2><p>in the colours of the genres</p></div>
+            {#if f.year.length}
+              <RangeBars data={bins(f.year, f.year)} onselect={(r) => open(yearChange(r))} label="Year released" color={() => 'var(--series-other)'} parts={partsOfYear} height={150} every={f.year.length > 40 ? 10 : 5} />
+            {:else}<p>No year tags.</p>{/if}
           </div>
           <div>
-            <h3>Quality</h3>
-            <StackedBar parts={quality} ariaLabel="Tracks per quality verdict" />
+            <h2>Energy</h2>
+            <RangeBars data={bins(f.energy, f.energy, 0, 9)} onselect={(r) => open(energyChange(r))} label="Energy" name={(x) => `energy ${energyText([x, x])}`} color={(x) => energies[Math.floor(x / 2)]} leds thick={120} every={3} ticks={(x) => (x === 0 ? 'calm' : x === 9 ? 'intense' : '')} height={138} />
           </div>
         </div>
-      </ChartCard>
+      </section>
+      <section class="three" {@attach inview}>
+        <div>
+          <h2>Sound quality</h2>
+          <PickBars items={quality} onpick={(verdict) => open({ verdict })} label="Sound quality" />
+        </div>
+        <div>
+          <h2>Formats</h2>
+          <PickBars items={formats} onpick={(format) => open({ format })} label="Formats" />
+        </div>
+        <div>
+          <h2>Labels you have most of</h2>
+          {#if ins.labels.length}<RankedBars data={ins.labels.slice(0, 7)} {total} link={(label) => href('library', { label })} />{:else}<p>No label tags.</p>{/if}
+        </div>
+      </section>
+      {#if ins.added_by_month.length > 1}
+        <section {@attach inview}>
+          <h2>How it grew</h2>
+          <GrowthChart data={ins.added_by_month} height={240} />
+        </section>
+      {/if}
+    {/if}
 
-      <ChartCard
-        title="How the library grew"
-        subtitle="Tracks in total, by the files' dates on disk."
-        head={['Month', 'Added']}
-        rows={ins.added_by_month.map((m) => [m.value, m.n])}
-      >
-        {#if ins.added_by_month.length}
-          <GrowthChart data={ins.added_by_month} />
-        {:else}<p class="muted">No file dates.</p>{/if}
-      </ChartCard>
-
-      <ChartCard
-        title="Year released"
-        subtitle="From the tags. Drag across years to open them."
-        head={['Year', 'Tracks']}
-        rows={s.year_released.map((y) => [y.value, y.n])}
-      >
-        {#if years.length}
-          <Histogram
-            data={years}
-            tickEvery={years.length > 24 ? 10 : 5}
-            onpick={(lo, hi) => navigate('library', { year_min: String(lo), year_max: String(hi) })}
-            ariaLabel="Tracks per release year"
-          />
-        {:else}<p class="muted">No year tags.</p>{/if}
-      </ChartCard>
-
-      <ChartCard title="Genres" subtitle="Your top-level genres; a track counts once per genre." head={['Genre', 'Tracks']} rows={topGenres.map((g) => [g.name, g.n])}>
-        {#if topGenres.length}
-          <RankedBars
-            data={topGenres.map((g) => ({ value: g.name, n: g.n }))}
-            {total}
-            link={(v) => href('genres', { g: topGenres.find((g) => g.name === v)?.id ?? '' })}
-          />
-          <p class="small"><a href={href('genres')}>Genre map <ArrowRight size={12} /></a></p>
-        {:else}<p class="muted"><FileQuestion size={14} /> No genres yet. <a href={href('genres', { tab: 'unmapped' })}>Map your genre tags</a></p>{/if}
-      </ChartCard>
-
-      <ChartCard title="Labels" subtitle="The 12 you own the most of." head={['Label', 'Tracks']} rows={ins.labels.map((g) => [g.value, g.n])}>
-        {#if ins.labels.length}
-          <RankedBars data={ins.labels} {total} link={(v) => href('library', { label: v })} />
-        {:else}<p class="muted">No label tags.</p>{/if}
-      </ChartCard>
-    </div>
+    <Filled />
   {/if}
 </div>
 
 <style>
-  .health {
-    display: grid;
-    grid-template-columns: minmax(220px, 280px) 1fr auto;
-    gap: 1.5rem 2rem;
-    align-items: center;
-    padding: 1.25rem 1.5rem;
-    background:
-      radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 55%),
-      var(--surface);
-  }
-  @media (max-width: 1100px) {
-    .health {
-      grid-template-columns: 1fr;
-    }
-  }
-  .score {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-  .score svg {
-    flex: none;
-  }
-  .ring-bg {
-    fill: none;
-    stroke: var(--surface-3);
-    stroke-width: 10;
-  }
-  .ring {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 10;
-    stroke-linecap: round;
-    transition: stroke-dasharray 0.8s var(--ease);
-  }
-  .score-n {
-    fill: var(--text);
-    font-size: 30px;
-    font-weight: 700;
-    text-anchor: middle;
-    letter-spacing: -0.02em;
-  }
-  .score-p {
-    font-size: 16px;
-    font-weight: 600;
-    fill: var(--muted);
-  }
-  .score-l {
-    fill: var(--muted);
-    font-size: 11px;
-    text-anchor: middle;
-  }
-  .why {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-  .why strong {
-    color: var(--text);
-  }
-  .next h2 {
-    margin: 0 0 0.5rem;
-    font-size: 0.98rem;
-  }
-  .next ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.35rem;
-  }
-  .next li {
-    display: grid;
-    grid-template-columns: 30px 1fr auto;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.4rem 0.5rem;
-    border-radius: var(--radius);
-    background: var(--surface-2);
-  }
-  .ico {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: color-mix(in srgb, currentColor 14%, transparent);
-  }
-  .what {
+  .page {
     display: flex;
     flex-direction: column;
-    line-height: 1.3;
+    gap: var(--s-9);
+  }
+  .page > :global(*) {
+    flex: none;
     min-width: 0;
   }
-  .what .muted {
-    font-size: 0.82rem;
-  }
-  .more {
-    margin: 0.5rem 0 0;
-    font-size: 0.83rem;
+  p {
+    margin: 0;
     color: var(--muted);
   }
-  .facts {
+  h1 {
+    margin: 0;
+    font-size: var(--t-6);
+  }
+  h2 {
+    margin: 0 0 var(--s-5);
+    font-size: var(--t-4);
+  }
+  .wait {
     display: grid;
-    grid-template-columns: repeat(2, auto);
-    gap: 0.9rem 1.6rem;
-    margin: 0;
+    gap: var(--s-7);
   }
-  .facts dt {
-    color: var(--muted);
-    font-size: 0.78rem;
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s-6);
   }
-  .facts dd {
-    margin: 0;
-    font-size: 1.3rem;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-  }
-  .facts dd a {
+  .top b {
+    font-weight: 600;
     color: var(--text);
   }
-  .grid {
+  .line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-6);
+    margin-bottom: var(--s-5);
+  }
+  .line h2 {
+    margin: 0;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-7);
+    margin-top: var(--s-4);
+  }
+  .facts b {
+    font-size: var(--t-4);
+    font-variant-numeric: tabular-nums;
+  }
+  /* The landscape goes from edge to edge; the title stands in its sky. */
+  .hero {
+    position: relative;
+    margin: calc(var(--s-7) * -1) calc(var(--s-8) * -1) 0;
+  }
+  .hero .top {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    align-items: flex-start;
+    padding: var(--s-7) var(--s-8) 0;
+    pointer-events: none;
+  }
+  .acts {
+    display: flex;
+    gap: var(--s-4);
+  }
+  .hero .top :is(button, a) {
+    pointer-events: auto;
+  }
+  .picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
+    padding: var(--s-5) var(--s-8) 0;
+  }
+  .picks button {
+    background: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-full);
+    font-weight: 500;
+  }
+  .picks button:hover {
+    background: var(--surface-2);
+  }
+  .picks button[aria-pressed='true'] {
+    border-color: var(--text);
+    background: var(--surface-3);
+  }
+  .picks i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+  .picks .num {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .feel {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-    gap: 1rem;
-    margin-top: 1rem;
+    grid-template-columns: 1fr 1.2fr 1.3fr;
+    gap: var(--s-8);
+  }
+  .health {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    gap: var(--s-9);
+  }
+  .shape {
+    display: flex;
+    align-items: center;
+    gap: var(--s-7);
+  }
+  .shape svg {
+    flex: none;
+  }
+  .shape h2 {
+    margin-bottom: var(--s-3);
+    font-size: var(--t-5);
+  }
+  line {
+    stroke: var(--chart-rest);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  line.lit {
+    stroke: color-mix(in oklab, var(--ok-fill) var(--p), var(--energy-1));
+  }
+  text {
+    fill: var(--text);
+    font-size: var(--t-5);
+    font-weight: 700;
+    text-anchor: middle;
+  }
+  .next button {
+    display: flex;
+    width: 100%;
+    min-height: var(--control-l);
+    padding: 0 var(--s-5);
+    margin-left: calc(var(--s-5) * -1);
+    gap: var(--s-5);
+    background: none;
+    font-weight: 400;
+  }
+  .next button:hover {
+    background: var(--surface-2);
+  }
+  .next button > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-3);
+  }
+  .next .what {
+    flex: 1;
+    min-width: 0;
+    gap: var(--s-4);
+    text-align: left;
+  }
+  .what strong {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .what span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .what span,
+  .go {
+    color: var(--muted);
+  }
+  .next .first .go {
+    min-height: var(--control);
+    padding: 0 var(--s-5);
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  .covers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: 0;
+    gap: 0 var(--s-6);
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .covers li {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    overflow: hidden;
+    padding: var(--s-2);
+    font-size: var(--t-2);
+    color: var(--muted);
+  }
+  .covers button {
+    position: relative;
+    padding: 0;
+    margin-bottom: var(--s-3);
+    background: none;
+    border-radius: var(--radius);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .covers button {
+      transition: transform var(--slow) var(--ease);
+    }
+    .covers button:hover {
+      transform: perspective(420px) rotateX(calc((0.5 - var(--y, 0.5)) * 16deg)) rotateY(calc((var(--x, 0.5) - 0.5) * 16deg)) scale(1.03);
+    }
+  }
+  .shine {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    background: radial-gradient(circle at calc(var(--x, 0.5) * 100%) calc(var(--y, 0.5) * 100%), color-mix(in oklab, white 34%, transparent), transparent 60%);
+    opacity: 0;
+    transition: opacity var(--slow) var(--ease);
+  }
+  .covers button:hover .shine {
+    opacity: 1;
+  }
+  .covers a {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .covers a:hover {
+    text-decoration: underline;
+  }
+  .disc {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--picture);
+    color: var(--picture-text);
+    opacity: 0;
+    transition: opacity var(--fast) var(--ease);
+  }
+  .covers button:hover .disc,
+  .covers button:focus-visible .disc,
+  .on .disc {
+    opacity: 0.92;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-9);
+  }
+  .keys {
+    grid-template-columns: 340px minmax(0, 1fr);
   }
   .wheel {
     display: flex;
-    justify-content: center;
   }
-  .stacks {
+  .stack {
     display: grid;
-    gap: 1.25rem;
-    padding-top: 0.75rem;
+    align-content: space-between;
+    gap: var(--s-7);
   }
-  .stacks h3 {
-    margin: 0 0 0.45rem;
-    font-size: 0.82rem;
-    color: var(--muted);
-    font-weight: 560;
+  .three {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-9);
+  }
+  .tables {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: var(--s-7) var(--s-8);
+  }
+  .table {
+    max-height: 320px;
+    overflow: auto;
+  }
+  .num {
+    text-align: right;
+  }
+  @media (max-width: 1240px) {
+    .two:not(.keys) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

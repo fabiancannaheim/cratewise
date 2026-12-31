@@ -11,6 +11,8 @@ export const jobState = $state<{ jobs: Job[]; connected: boolean }>({
 
 type Listener = (finished: Job) => void
 const onFinish: Listener[] = []
+// Told as soon as their job is in the list as finished, also if that is the very first list.
+const awaited = new Set<{ id: number; fn: Listener }>()
 
 /** Call `fn` whenever a job finishes (e.g. to reload the track list after a scan). */
 export function whenJobFinishes(fn: Listener): () => void {
@@ -19,6 +21,19 @@ export function whenJobFinishes(fn: Listener): () => void {
     const i = onFinish.indexOf(fn)
     if (i >= 0) onFinish.splice(i, 1)
   }
+}
+
+/** Call `fn` once when this job has finished, also if that was before we knew its number:
+ * a quick job can be done before the answer to "start it" arrives. */
+export function whenJobDone(id: number, fn: Listener): () => void {
+  const known = jobState.jobs.find((j) => j.id === id)
+  if (known && !ACTIVE.includes(known.status)) {
+    fn(known)
+    return () => {}
+  }
+  const one = { id, fn }
+  awaited.add(one)
+  return () => void awaited.delete(one)
 }
 
 let source: EventSource | null = null
@@ -37,11 +52,15 @@ export function connectJobs(): void {
       const was = before.get(j.id)
       // Finished since the last update; quick jobs may never be seen running at all.
       const finished = was ? ACTIVE.includes(was) : !first
-      if (finished) onFinish.forEach((fn) => fn(j))
+      if (finished) [...onFinish].forEach((fn) => fn(j))
     }
     first = false
     jobState.jobs = next
     jobState.connected = true
+    for (const one of [...awaited]) {
+      const j = next.find((x) => x.id === one.id)
+      if (j && !ACTIVE.includes(j.status) && awaited.delete(one)) one.fn(j)
+    }
   })
 }
 
@@ -62,11 +81,23 @@ export function eta(job: Job): string {
 
 export const JOB_LABELS: Record<string, string> = {
   scan: 'Scan',
+  samples: 'Read samples',
+  switch: 'Switch music folder',
   analyze: 'Analysis',
   find_duplicates: 'Find duplicates',
   find_issues: 'Check for issues',
   spotify_import: 'Import from Spotify',
-  apply_actions: 'Move to quarantine',
+  apply_actions: 'Move files',
   undo_actions: 'Undo (put files back)',
   identify: 'Identify online',
+  usb_export: 'Export to USB',
+  sound_models: 'Download sound models',
+  discogs: 'Look up in Discogs',
+  genre_hints: 'Suggest genres',
+  ai_facts: 'Ask AI about missing facts',
+  answers_file: 'Take in your answers',
+  friend_file: "Read a friend's library",
+  rekordbox_read: 'Read a file from Rekordbox',
+  rekordbox_import: 'Import from Rekordbox',
+  friend_compare: "Compare with a friend's library",
 }

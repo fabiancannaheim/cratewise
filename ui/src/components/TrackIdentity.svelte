@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The drawer's "Found online" part (M12): which MusicBrainz recording this file is,
+  // The drawer's "Found online" part: which MusicBrainz recording this file is,
   // how sure Cratewise is, and the user's say ("not this recording", "look up again").
   import { ExternalLink, RotateCcw, X } from '@lucide/svelte'
   import { api, errorText } from '../lib/api'
@@ -102,7 +102,7 @@
     </div>
   {:else if id.state === 'review'}
     <p class="small">Not certain: {id.reason}</p>
-    <a class="button small" href={href('review')}>Answer on Review</a>
+    <a class="button small" href={href('review', { kind: 'recording', track: trackId })}>Answer</a>
   {:else}
     <p class="small muted">
       {#if id.state === 'failed'}The lookup failed: {id.reason} It's tried again next time.{:else}{id.reason}{/if}
@@ -113,13 +113,10 @@
 
 <style>
   p {
-    margin: 0 0 0.35rem;
+    margin: 0 0 var(--s-2);
   }
   .btns {
     display: flex;
-    gap: 0.4rem;
-  }
-  .small {
-    font-size: 0.82rem;
+    gap: var(--s-3);
   }
 </style>

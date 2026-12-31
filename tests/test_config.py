@@ -15,7 +15,7 @@ from cratewise.config import (
 def test_missing_file_gives_defaults(tmp_path: Path) -> None:
     cfg = load_config(tmp_path / "nope.toml")
     assert cfg == Config()
-    assert cfg.server.port == 8765
+    assert cfg.server.port == 8766  # a run from source; the installed app has 8765
     assert cfg.analysis.workers == 0
     assert "**/_cratewise_quarantine/**" in cfg.library.exclude_globs
 
@@ -78,6 +78,7 @@ def test_app_home_override(isolated_app_home: Path) -> None:
 
 def test_platform_default_locations(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("CRATEWISE_HOME")
+    monkeypatch.setenv("CRATEWISE_REAL_DATA", "1")
     paths = AppPaths.default()
     assert "cratewise" in str(paths.config_dir).lower()
     assert paths.db_file.name == "cratewise.sqlite3"

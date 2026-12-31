@@ -3,7 +3,8 @@
 
 import { api, errorText, type Job, type Plan } from './api'
 import { bytes, count } from './format'
-import { jobState, whenJobFinishes } from './jobs.svelte'
+import { jobState, whenJobDone } from './jobs.svelte'
+import { player, stop } from './player.svelte'
 import { route } from './router.svelte'
 import { toast } from './toast.svelte'
 
@@ -47,10 +48,17 @@ export function resolveGroups(
   return openPlan(() => api.post<Plan>('/api/duplicates/plan', body), ondone)
 }
 
+/** Plan swapping in the better copy of these groups. */
+export function planUpgrades(groupIds: number[], ondone?: () => void): Promise<void> {
+  return openPlan(() => api.post<Plan>('/api/upgrades/plan', { group_ids: groupIds }), ondone)
+}
+
 export async function confirmPlan(): Promise<void> {
   const plan = quarantine.plan
   if (!plan?.plan_id) return
   quarantine.stage = 'moving'
+  // The browser keeps the loaded track's file open, and Windows won't move an open file.
+  if (plan.moves.some((m) => m.track_id === player.track?.id)) stop()
   try {
     const res = await api.post<{ batch_id: string; job: Job }>('/api/actions/apply', { plan_id: plan.plan_id })
     quarantine.jobId = res.job.id
@@ -70,14 +78,14 @@ export function finishIfDone(): void {
   const job = moveJob()
   if (quarantine.stage === 'moving' && job && !['queued', 'running', 'paused'].includes(job.status)) {
     afterDone?.()
-    const r = job.result as { done?: number; failed?: number; bytes?: number } | null
+    const r = job.result as { done?: number; failed?: number; bytes?: number; cues_left?: number } | null
     if (job.status === 'completed' && r && !r.failed && quarantine.batchId) {
-      // All went well: no dialog to click away, just a message with Undo (U7).
+      // All went well: no dialog to click away, just a message with Undo.
       const batch = quarantine.batchId
       const n = r.done ?? 0
       quarantine.stage = 'closed'
       quarantine.plan = null
-      toast(`Moved ${count(n)} file${n === 1 ? '' : 's'} (${bytes(r.bytes ?? 0)}) to quarantine.`, {
+      toast(`Moved ${count(n)} file${n === 1 ? '' : 's'} (${bytes(r.bytes ?? 0)}) to quarantine.${r.cues_left ? ` The cues or beat grid of ${count(r.cues_left)} song${r.cues_left === 1 ? '' : 's'} could not move to the kept file: the two don’t line up.` : ''}`, {
         action: { label: 'Undo', run: () => void undoBatch(batch) },
         timeout: 12000,
       })
@@ -85,21 +93,19 @@ export function finishIfDone(): void {
   }
 }
 
-const undoJobs = new Set<number>()
-
 /** Put every file of a batch back where it was (same as Undo in History). */
 export async function undoBatch(batchId: string): Promise<void> {
   try {
     const res = await api.post<{ job: Job }>(`/api/actions/batches/${encodeURIComponent(batchId)}/undo`, {})
-    undoJobs.add(res.job.id)
     toast('Putting the files back…', { tone: 'info' })
+    whenJobDone(res.job.id, reportUndo)
   } catch (e) {
     toast(errorText(e), { tone: 'error' })
   }
 }
 
-whenJobFinishes((job) => {
-  if (!undoJobs.delete(job.id) || route.page === 'history') return // History reports it itself
+function reportUndo(job: Job): void {
+  if (route.page === 'history') return // History reports it itself
   const r = job.result as { done?: number; failed?: number } | null
   if (job.status !== 'completed' || !r) toast(job.message ?? `Undo ${job.status}.`, { tone: 'error' })
   else if (r.failed)
@@ -108,7 +114,7 @@ whenJobFinishes((job) => {
       action: { label: 'History', run: () => (location.hash = '#/history') },
     })
   else toast(`Put back ${count(r.done ?? 0)} file${r.done === 1 ? '' : 's'} where they were.`)
-})
+}
 
 export function closeDialog(): void {
   if (quarantine.stage === 'moving') return // keep it visible until the files are moved

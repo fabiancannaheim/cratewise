@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cratewise</title>
+    <link rel="stylesheet" href="start.css" />
+  </head>
+  <body>
+    <main id="starting">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <h1>Cratewise</h1>
+      <p role="status" id="note">Opening your library…</p>
+    </main>
+    <main id="failed" hidden>
+      <h1>Cratewise couldn't start</h1>
+      <p id="message"></p>
+      <p class="quiet">Your music and your library data are untouched.</p>
+      <div class="row">
+        <button id="retry" class="primary">Try again</button>
+        <button id="logs">Show log files</button>
+      </div>
+    </main>
+    <script src="scene.js"></script>
+    <script src="start.js"></script>
+  </body>
+</html>

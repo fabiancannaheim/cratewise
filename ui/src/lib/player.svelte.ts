@@ -43,15 +43,23 @@ audio.addEventListener('timeupdate', () => (player.time = audio.currentTime))
 audio.addEventListener('durationchange', () => {
   if (Number.isFinite(audio.duration) && audio.duration > 0) player.duration = audio.duration
 })
+let sounded = false // up to now, without a pause in between
 audio.addEventListener('playing', () => {
+  sounded = true
   player.playing = true
   player.loading = false
 })
-audio.addEventListener('pause', () => (player.playing = false))
+audio.addEventListener('pause', () => {
+  player.playing = false
+  if (!audio.ended) sounded = false
+})
 audio.addEventListener('waiting', () => (player.loading = true))
 audio.addEventListener('ended', () => {
   player.playing = false
-  if (!next()) player.time = 0
+  // A paused song moved to its end also "ended": it stays where it was put.
+  if (!sounded) return
+  sounded = false
+  if (!next()) seek(0)
 })
 audio.addEventListener('error', async () => {
   player.loading = false
@@ -99,6 +107,28 @@ export function play(track: Playing, opts: { startAt?: number; list?: Neighbours
     /* reported by the error event */
   })
   updateNeighbours()
+}
+
+/** Put a song in the player without starting it, as audio that can jump to an exact moment. */
+export function load(track: Playing): void {
+  audio.pause()
+  neighbours = null
+  player.track = track
+  player.error = null
+  player.loading = false
+  player.playing = false
+  player.time = 0
+  player.duration = track.duration_s ?? 0
+  audio.src = `/api/tracks/${track.id}/audio?exact=true`
+  updateNeighbours()
+}
+
+export function pause(): void {
+  audio.pause()
+}
+
+export function resume(): void {
+  if (player.track) audio.play().catch(() => {})
 }
 
 export function toggle(): void {

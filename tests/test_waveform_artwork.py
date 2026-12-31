@@ -148,6 +148,22 @@ def test_waveform_api_computes_once_then_reads(
     assert client.get("/api/tracks/9999/waveform").status_code == 404
 
 
+def test_small_waveforms_for_the_list_never_decode(
+    client: TestClient, paths: AppPaths, tmp_path: Path, fixtures_dir: Path
+) -> None:
+    music = tmp_path / "m"
+    music.mkdir()
+    a = Path(shutil.copy(fixtures_dir / "tempo" / "kick_124bpm.flac", music / "a.flac"))
+    b = Path(shutil.copy(fixtures_dir / "tempo" / "kick_128bpm.flac", music / "b.flac"))
+    first, second = add_tracks(paths, music, [a, b])
+    assert client.get(f"/api/tracks/{first}/waveform").status_code == 200  # stores it
+    got = client.get("/api/tracks/waveforms", params={"ids": f"{first},{second},999"}).json()
+    assert list(got) == [str(first)]  # the other one isn't computed just for a list
+    data = base64.b64decode(got[str(first)])
+    assert len(data) == 300 and max(data[:100]) > 200  # low, mid, high; kicks are lows
+    assert client.get("/api/tracks/waveforms", params={"ids": "x"}).status_code in (400, 422)
+
+
 def test_waveform_api_unreadable_audio(client: TestClient, paths: AppPaths, tmp_path: Path) -> None:
     music = tmp_path / "Music"
     music.mkdir()
@@ -250,6 +266,13 @@ def test_thumbnail_is_remade_when_the_file_changes(tmp_path: Path) -> None:
     assert first is not None and first.is_file()
     second = artwork.thumbnail(cache, 7, src, 2, 64)
     assert second is not None and second != first and not first.exists()
+
+
+def test_no_comment_is_copied_into_a_cover() -> None:
+    out = io.BytesIO()
+    Image.new("RGB", (300, 300), (9, 99, 200)).save(out, "JPEG", comment=b"made by someone")
+    small = artwork.make_thumbnail(out.getvalue(), 80)
+    assert small and b"made by" in out.getvalue() and b"made by" not in small
 
 
 def test_not_an_image_is_no_artwork() -> None:

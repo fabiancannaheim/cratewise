@@ -1,4 +1,4 @@
-"""Identify files online (M12, PLAN_ENRICH.md sections 5 and 6, D-038).
+"""Identify files online (D-038).
 
 For each file (copies with the same fingerprint share one lookup):
 1. ISRC tag → MusicBrainz `isrc/` lookup (cheap, needs no AcoustID);
@@ -36,7 +36,7 @@ from cratewise.db import transaction, utc_now
 SOURCE = "musicbrainz"
 COVER_DIR = "online-covers"
 
-# Section 6.2 (calibrated on the test copy in M12).
+# Calibrated on a real library (D-038).
 AUTO_SCORE = 0.90
 ASK_SCORE = 0.70
 AUTO_DIFF_S = 3.0

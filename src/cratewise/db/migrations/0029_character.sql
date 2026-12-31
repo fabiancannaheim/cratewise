@@ -1,0 +1,31 @@
+-- 0029_character (D-098): groove, bass, tones and course, as places in the library like the
+-- other traits. The measured numbers are in analysis_runs.extra (analyzer `character`).
+ALTER TABLE track_traits ADD COLUMN swing REAL;
+ALTER TABLE track_traits ADD COLUMN straight REAL;
+ALTER TABLE track_traits ADD COLUMN clap REAL;
+ALTER TABLE track_traits ADD COLUMN off_beat_hats REAL;
+ALTER TABLE track_traits ADD COLUMN sixteenths REAL;
+ALTER TABLE track_traits ADD COLUMN triplets REAL;
+ALTER TABLE track_traits ADD COLUMN density REAL;
+ALTER TABLE track_traits ADD COLUMN pumping REAL;
+ALTER TABLE track_traits ADD COLUMN sub REAL;
+ALTER TABLE track_traits ADD COLUMN bass_fill REAL;
+ALTER TABLE track_traits ADD COLUMN bass_notes REAL;
+ALTER TABLE track_traits ADD COLUMN off_beat_bass REAL;
+ALTER TABLE track_traits ADD COLUMN melodic REAL;
+ALTER TABLE track_traits ADD COLUMN fast_notes REAL;
+ALTER TABLE track_traits ADD COLUMN acid REAL;
+ALTER TABLE track_traits ADD COLUMN harmony REAL;
+ALTER TABLE track_traits ADD COLUMN major REAL;
+ALTER TABLE track_traits ADD COLUMN tension REAL;
+ALTER TABLE track_traits ADD COLUMN warmth REAL;
+ALTER TABLE track_traits ADD COLUMN presence REAL;
+ALTER TABLE track_traits ADD COLUMN air REAL;
+ALTER TABLE track_traits ADD COLUMN noise REAL;
+ALTER TABLE track_traits ADD COLUMN punch REAL;
+ALTER TABLE track_traits ADD COLUMN width REAL;
+ALTER TABLE track_traits ADD COLUMN change REAL;
+ALTER TABLE track_traits ADD COLUMN filter REAL;
+ALTER TABLE track_traits ADD COLUMN drop_jump REAL;
+ALTER TABLE track_traits ADD COLUMN without_bass REAL;
+ALTER TABLE track_traits ADD COLUMN peak_at REAL;

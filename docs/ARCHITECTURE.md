@@ -171,12 +171,15 @@ after; see CLEANUP.md for crash safety.
 - `JobRunner` runs in the server process. One job runs at a time per kind; scan and
   analyze can queue.
 - Cheap analyzers (file info, tags) run in a small thread pool: they mostly wait for
-  the disk. CPU-heavy analyzer work (M4) runs in a `ProcessPoolExecutor` (workers = half the CPU cores,
+  the disk. CPU-heavy analyzer work runs in a `ProcessPoolExecutor` (workers = half the CPU cores,
   configurable). Each worker decodes and analyzes one track and returns results; the
   main process writes to the DB in batches (e.g. every 50 tracks) in one transaction.
 - Job state (`jobs` table) is persisted: status, totals, done count, errors count,
   started/finished. On restart, interrupted jobs are shown as "interrupted" and can be
-  resumed; resuming simply re-runs the pipeline, which skips work already done.
+  resumed; resuming simply re-runs the pipeline, which skips work already done. A scan or
+  analysis that ran when the app was closed normally goes on by itself (D-059).
+- One program at a time works on a library: a lock on `cratewise.lock` in the data folder.
+- A track that crashes its worker process is found, marked `failed` and left out (D-059).
 - Progress is pushed to the UI with Server-Sent Events (`/api/jobs/stream`).
 - Pause/cancel are cooperative (checked between tracks).
 - On Windows, `ProcessPoolExecutor` uses spawn: all worker functions must be top-level
@@ -238,7 +241,9 @@ The DB lives in `platformdirs.user_data_dir("cratewise")/cratewise.sqlite3`; log
 - **Binaries:** `ffmpeg` and `fpcalc` are looked up in this order: bundled `bin/` →
   configured path → system PATH. The settings screen shows which one is used.
 - **Locked files:** Windows may refuse to move a file that's open (e.g. in Rekordbox).
-  Report it clearly ("file is in use"), skip it, let the user retry.
+  Cratewise unloads the track from its own player first, then keeps trying for 6 seconds (it is
+  often a virus scanner, kDrive or its own listening). After that: report it clearly ("file is
+  in use"), skip it, let the user retry.
 - **Cloud placeholders:** OneDrive/Dropbox/kDrive (Lite Sync) "online-only" files must not be force-
   downloaded by a scan. Detect via file attributes on Windows
   (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` / `FILE_ATTRIBUTE_OFFLINE`) and mark them

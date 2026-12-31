@@ -19,10 +19,11 @@ then the expensive ones. The UI shows which tracks still lack audio analysis.
 
 - One ffmpeg run per track (bundled binary, argument list, 180 s timeout), decoding at
   most the first 600 s (`MAX_DECODE_SECONDS`; DJ mixes are capped, `capped=True`).
-  `asplit` sends the audio two ways:
+  `asplit` sends the audio three ways:
   - `ebur128=peak=sample` on the original channels → integrated LUFS and sample peak,
     parsed from ffmpeg's log (stereo-correct; no pyloudnorm needed). True peak would cost
     ~1.2 s per track, more than everything else together;
+  - 4 of every 20 s below 150 Hz, once per channel and once added up → `astats` levels in the log (`club`);
   - mono float32 at 44.1 kHz to stdout → numpy (quality needs the full band). **Not
     clipped**: loud masters go above 1.0, and clipping adds distortion that hides cutoffs.
 - Decoded once per track per job (`AnalysisContext.audio()`), shared by all audio
@@ -52,7 +53,7 @@ contains mix/remix/edit/dub/version/rework/bootleg/VIP/instrumental. Keep the ra
 from the filename, mark it as filename-derived in `extra`, and create a `missing_tags`
 issue anyway.
 
-**Real-world cases handled (seen in the user's test copy, see `analyzers/titles.py`):**
+**Real-world cases handled (seen in a real library, see `analyzers/titles.py`):**
 WAVs without ID3 but with RIFF INFO (`IART`, `INAM` …, own small reader); Beatport WAV
 names `<beatport id>_<Title>_(<Mix>).wav` (no artist; id kept in `extra.beatport_id`);
 ` *Beatport*` / ` _Beatport_` markers; leading track numbers (`01 `, `1-02 `,
@@ -64,7 +65,7 @@ names `<beatport id>_<Title>_(<Mix>).wav` (no artist; id kept in `extra.beatport
 
 There is no separate `hashing` analyzer: the scanner already computes the quick hash
 (`tracks.content_hash`, size + 3 × 256 KB) because it needs it to detect moved files.
-Candidate exact duplicates are confirmed with a full-file hash on demand (M6) before
+Candidate exact duplicates are confirmed with a full-file hash on demand before
 they are grouped.
 
 ## loudness
@@ -96,7 +97,7 @@ confidence (margin best vs second best). `core/keys.py` maps key ↔ Camelot ↔
 parses tag values ("Amin", "F#m", "8A", "1m" …). `extra.tag_key_agrees` compares with
 the tag.
 
-Accuracy against Beatport key tags on the user's test copy is limited (see D-018); the
+Accuracy against Beatport key tags on a real library is limited (see D-018); the
 analyzer can be replaced by a better model later by bumping its version.
 
 **Energy (0–1).** Raw features per track in `extra.energy_raw`: RMS level (dB), onset
@@ -104,12 +105,38 @@ density, spectral centroid (brightness). After every analyze job, `core/energy.p
 each feature into a library percentile and stores
 `energy = 0.5·rms + 0.3·onsets + 0.2·brightness`, so it's relative to the user's own music.
 
-## Planned: stereo, full-length checks, verdict confidence
+## club (D-055)
 
-docs/PLAN_UPGRADE.md (M19, M20): a confidence for the quality verdict (cliff sharpness,
-floor distance, the same cliff in every part of the track); a `stereo` analyzer from a
-tiny extra output of the same ffmpeg run (both channels low-passed, 2 kHz) for bass lost
-in mono; dropouts, clicks and long silences over the whole decode.
+Dropouts (30 ms to 3 s below -90 dBFS, louder than -40 dB right before and after), silences (3 s
+inside, 5 s at the start) and bass lost in mono, all in `extra`. `on_request`: runs along when a
+track is decoded anyway; finished tracks are read again only when the user asks (`club: true`).
+
+## parts (S1, D-082)
+
+Intro, groove, break, build-up, drop and outro (`core/parts.py`), on Cratewise's own beat grid. Columns `intro_bars`, `bass_in_bars`,
+`breaks`, `outro_bars`; the parts with their times in `extra.parts`, or `extra.no_beat` without a sure grid. `on_request` like `club` (`parts: true`),
+and again whenever the tempo is measured again.
+
+## Attributes (not an analyzer, D-096)
+
+`core/traits.py` turns stored results into places in the user's library (table `track_traits`, 0 to 1, equal songs share a place): the sound models' values
+and four of their themes, loudness (LUFS), notes per second and brightness from `tempo_key`, and from the small waveform the share of the song with full bass
+("Bass") and the distance between its quiet and loud parts ("Dynamics"). Made again after every analysis; once at the start for older libraries.
+
+## kick (S5, D-097)
+
+Tone and length of the kick (`core/kick.py`): all beats laid on top of each other, then a tone that glides down to its resting pitch fitted to what is left.
+Columns `kick_hz`, `kick_ms`, NULL when not sure. Runs with `parts: true`, on the same beat grid.
+
+## character (D-098, D-103)
+
+Groove, bass, tones and course in 38 numbers (`core/character.py`), kept in `extra`, and the column `tuning` (cents from 440 Hz, NULL when not sure). Runs with `parts: true` on the same beat grid; without a sure grid only the numbers
+that need no beats. Stereo width needs a second, short ffmpeg run. `core/traits.py` turns them into places in the library.
+
+## moments (S5, D-095)
+
+What every 8.2 seconds sound like: the EffNet embedding of two of its four patches, averaged and made smaller by a fixed random projection
+(1280 to 128 numbers, one byte each). Blob `moments`, about 5 KB per song. Only with the optional sound models; `on_request` (`moments: true`).
 
 ## quality
 
@@ -149,8 +176,8 @@ Chromaprint via the bundled `fpcalc`, fed with the already decoded audio (s16le 
 mono on stdin, `-raw -json -length 120`), so the file isn't read twice. The result is
 almost the same as letting fpcalc decode the file: same length, 1–3 % of bits differ
 (different decoder and resampler; checked 2026-12-25 on 8 test tracks), which doesn't
-matter for duplicate matching. For AcoustID lookups see PLAN_ENRICH.md section 4. Stored as a little-endian uint32 BLOB plus the
-duration. Matching happens in the duplicate finder (M6), not here.
+matter for duplicate matching. AcoustID lookups are described in D-038. Stored as a little-endian uint32 BLOB plus the
+duration. Matching happens in the duplicate finder, not here.
 
 ## waveform
 
@@ -183,3 +210,10 @@ line). Computed on demand by `/api/tracks/{id}/waveform` if the analysis hasn't 
 
 Tests assert: BPM within ±0.5, key correct for clear synthetic cases, fake lossless
 detected, real lossless not flagged, duplicates grouped correctly.
+
+## Sound models (`sound`, optional, M13, D-047)
+
+Only when the user downloaded them (Settings → Sound models). Three excerpts of 30 s, 16 kHz,
+log-mel (96 bands) → EffNet-Discogs (embedding, 400 styles) → small heads (moods, voice), and
+MusiCNN → arousal, valence. About 1.2 s per track plus decoding. After the job, new tracks get
+their place on the sound map. "Sounds like this" is the cosine similarity of the embeddings.

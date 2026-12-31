@@ -1,28 +1,46 @@
 <script lang="ts">
-  // The genre tree as an editable outline (PLAN_GENRES.md 7.2). Drag a genre onto
+  // The genre tree as an editable outline. Drag a genre onto
   // another to move it there; hold Ctrl (⌘) while dropping to add a second parent
   // instead. A change that would make a loop is refused with the path explained.
-  import { ChevronDown, ChevronRight, GitMerge, Link2, Pencil, Plus, Trash2, X } from '@lucide/svelte'
+  import { ChevronDown, ChevronRight, Ellipsis, GitMerge, Link2, Pencil, Plus, Trash2, X } from '@lucide/svelte'
   import { api } from '../lib/api'
-  import { genreChange, genreState, type GenreNode, type GenreTree } from '../lib/genres.svelte'
+  import { familySlots, genreChange, genreState, seriesColor, slotOf, type GenreNode, type GenreTree } from '../lib/genres.svelte'
   import { href } from '../lib/router.svelte'
   import GenrePicker from './GenrePicker.svelte'
+  import Menu, { below, type MenuItem } from './Menu.svelte'
 
   let { tree }: { tree: GenreTree } = $props()
 
-  let open = $state(new Set<number>())
+  // svelte-ignore state_referenced_locally
+  let open = $state(new Set<number>(tree.nodes.filter((n) => !n.parents.length && n.tracks).map((n) => n.id)))
   let editing = $state<number | null>(null)
   let draft = $state('')
   let panel = $state<{ id: number; kind: 'alias' | 'child' | 'parent' | 'merge' | 'delete' } | null>(null)
   let aliasDraft = $state('')
+  let menu = $state<{ x: number; y: number; n: GenreNode } | null>(null)
+  const changes = (n: GenreNode): MenuItem[] => [
+    { label: 'Rename', icon: Pencil, onclick: () => ((editing = n.id), (draft = n.name)) },
+    { label: 'Add a genre inside…', icon: Plus, onclick: () => (panel = { id: n.id, kind: 'child' }) },
+    { label: 'Other names and places…', icon: Link2, onclick: () => (panel = { id: n.id, kind: 'alias' }) },
+    { label: 'Merge into another…', icon: GitMerge, onclick: () => (panel = { id: n.id, kind: 'merge' }) },
+    'separator',
+    { label: 'Delete…', icon: Trash2, danger: true, onclick: () => (panel = { id: n.id, kind: 'delete' }) },
+  ]
   let dragging = $state<{ id: number; from: number | null } | null>(null)
   let dropOn = $state<number | null>(null)
   let filter = $state('')
+  let used = $state(false) // only genres with songs
 
   const byId = $derived(genreState.byId)
   const rootNodes = $derived(
-    tree.nodes.filter((n) => !n.parents.length).sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name)),
+    tree.nodes.filter((n) => !n.parents.length && (!used || n.tracks > 0)).sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name)),
   )
+  const slots = $derived(familySlots(tree, byId))
+  const colour = (id: number) => {
+    const s = slotOf(id, slots, byId)
+    return s < 0 ? 'var(--series-other)' : seriesColor(s)
+  }
+  const most = $derived(Math.max(1, ...tree.nodes.map((n) => n.tracks)))
   const matches = $derived.by(() => {
     const q = filter.trim().toLowerCase()
     if (!q) return null
@@ -47,7 +65,7 @@
   function kids(n: GenreNode): GenreNode[] {
     return n.children
       .map((c) => byId.get(c))
-      .filter((c): c is GenreNode => !!c && (!visible || visible.has(c.id)))
+      .filter((c): c is GenreNode => !!c && (!visible || visible.has(c.id)) && (!used || !!visible || c.tracks > 0))
       .sort((a, b) => b.tracks - a.tracks || a.name.localeCompare(b.name))
   }
 
@@ -82,7 +100,7 @@
   async function addAlias(n: GenreNode) {
     const alias = aliasDraft.trim()
     aliasDraft = ''
-    if (alias) await genreChange(() => api.post(`/api/genres/${n.id}/aliases`, { alias }))
+    if (alias) await genreChange(() => api.post(`/api/genres/${n.id}/aliases`, { alias }), `“${alias}” means ${n.name} now.`)
   }
 
   async function dropTo(target: GenreNode, e: DragEvent) {
@@ -115,21 +133,24 @@
   }
 </script>
 
+{#if menu}<Menu x={menu.x} y={menu.y} items={changes(menu.n)} onclose={() => (menu = null)} />{/if}
 <div class="bar">
   <input class="filter" bind:value={filter} placeholder="Filter genres…" aria-label="Filter genres" />
+  <label class="used"><input type="checkbox" class="switch" bind:checked={used} /> Only genres with songs</label>
   <button class="small" onclick={expandAll}>Expand all</button>
   <button class="small" onclick={() => (open = new Set())}>Collapse all</button>
   <span class="spacer"></span>
   <div class="newroot"><GenrePicker label="New top-level genre" placeholder="+ New top-level genre…" onpick={() => {}} oncreate={addRoot} exclude={tree.nodes.map((n) => n.id)} /></div>
 </div>
-<p class="faint small hint">
-  Drag a genre onto another to move it there; hold Ctrl while dropping to add a second parent instead.
+<p class="muted hint">
+  Drag a genre onto another to move it there. Hold Ctrl while dropping and it is in both places.
   {#if dragging && dragging.from !== null}Drop here to make it top-level:{/if}
 </p>
 {#if dragging && dragging.from !== null}
   <div class="toplevel" role="region" aria-label="Drop to make top-level" ondragover={(e) => e.preventDefault()} ondrop={makeTop}>Make it a top-level genre</div>
 {/if}
 
+<div class="row columns" aria-hidden="true"><span class="spacer"></span><span class="num">Songs</span><span class="num">Only here</span><span class="actspace"></span></div>
 <ul class="tree" role="tree" aria-label="Genre tree">
   {#each rootNodes.filter((n) => !visible || visible.has(n.id)) as n (n.id)}
     {@render node(n, null, 0)}
@@ -139,7 +160,7 @@
 {#snippet node(n: GenreNode, parent: GenreNode | null, depth: number)}
   <li role="treeitem" aria-expanded={n.children.length ? open.has(n.id) || !!visible : undefined} aria-selected="false">
     <div
-      class={['row', { drop: dropOn === n.id, hit: matches?.has(n.id) }]}
+      class={['row', { drop: dropOn === n.id, hit: matches?.has(n.id), none: !n.tracks }]}
       style:padding-left={`${depth * 1.25 + 0.25}rem`}
       draggable="true"
       role="group"
@@ -165,7 +186,7 @@
       }}
     >
       {#if n.children.length}
-        <button class="icon tiny" onclick={() => toggle(n.id)} aria-label={open.has(n.id) ? `Collapse ${n.name}` : `Expand ${n.name}`}>
+        <button class="icon" onclick={() => toggle(n.id)} aria-label={open.has(n.id) ? `Collapse ${n.name}` : `Expand ${n.name}`}>
           {#if open.has(n.id) || visible}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
         </button>
       {:else}<span class="tiny-space"></span>{/if}
@@ -199,18 +220,14 @@
       {#if parent && n.redundant_parents.includes(parent.id)}
         <span class="warn small" title="This genre is already below it through another parent; this link changes nothing.">redundant</span>
       {/if}
-      {#each n.aliases.slice(0, 4) as a (a)}<span class="chip">{a}</span>{/each}
-      {#if n.aliases.length > 4}<span class="faint small">+{n.aliases.length - 4}</span>{/if}
+      {#each n.aliases.slice(0, 2) as a (a)}<span class="chip">{a}</span>{/each}
+      {#if n.aliases.length > 2}<span class="faint small" title={n.aliases.slice(2).join(', ')}>+{n.aliases.length - 2}</span>{/if}
       {#if n.bpm_hint}<span class="faint small">{n.bpm_hint[0]}–{n.bpm_hint[1]} BPM</span>{/if}
       <span class="spacer"></span>
-      <span class="num muted small" title="Tracks in or below · directly">{n.tracks.toLocaleString()}{#if n.direct !== n.tracks}{' '}<span class="faint">· {n.direct.toLocaleString()}</span>{/if}</span>
-      <span class="acts">
-        <button class="icon tiny" title="Rename" aria-label={`Rename ${n.name}`} onclick={() => ((editing = n.id), (draft = n.name))}><Pencil size={13} /></button>
-        <button class="icon tiny" title="Add a genre below" aria-label={`Add a genre below ${n.name}`} onclick={() => (panel = { id: n.id, kind: 'child' })}><Plus size={14} /></button>
-        <button class="icon tiny" title="Other names, parents" aria-label={`Other names and parents of ${n.name}`} onclick={() => (panel = { id: n.id, kind: 'alias' })}><Link2 size={13} /></button>
-        <button class="icon tiny" title="Merge into another genre" aria-label={`Merge ${n.name} into another genre`} onclick={() => (panel = { id: n.id, kind: 'merge' })}><GitMerge size={13} /></button>
-        <button class="icon tiny danger" title="Delete" aria-label={`Delete ${n.name}`} onclick={() => (panel = { id: n.id, kind: 'delete' })}><Trash2 size={13} /></button>
-      </span>
+      <span class="weight" aria-hidden="true"><i style:width="{(100 * n.tracks) / most}%" style:background={colour(n.id)}></i></span>
+      <span class="num muted" title="Songs in this genre or below it">{n.tracks ? n.tracks.toLocaleString() : ""}</span>
+      <span class="num faint" title="Songs directly in this genre">{n.direct ? n.direct.toLocaleString() : ""}</span>
+      <button class="icon" aria-haspopup="menu" title="Change…" aria-label={`Change ${n.name}`} onclick={(e) => (menu = { ...below(e), n })}><Ellipsis size={16} /></button>
     </div>
     {#if panel?.id === n.id}
       <div class="panel card" style:margin-left={`${depth * 1.25 + 1.8}rem`}>
@@ -225,28 +242,28 @@
           <div class="line">
             <strong class="small">Other names</strong>
             {#each n.aliases as a (a)}
-              <span class="chip">{a} <button class="icon tiny" aria-label={`Remove the name ${a}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/aliases?alias=${encodeURIComponent(a)}`))}><X size={11} /></button></span>
+              <span class="chip">{a} <button class="icon" aria-label={`Remove the name ${a}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/aliases?alias=${encodeURIComponent(a)}`), `“${a}” is no name for ${n.name} any more.`)}><X size={14} /></button></span>
             {/each}
             <input bind:value={aliasDraft} placeholder="Add another name…" aria-label={`Add another name for ${n.name}`} onkeydown={(e) => e.key === 'Enter' && addAlias(n)} />
           </div>
           <div class="line">
-            <strong class="small">Parents</strong>
+            <strong class="small">Sits under</strong>
             {#each n.parents as p (p)}
-              <span class="chip">{byId.get(p)?.name} <button class="icon tiny" aria-label={`Remove parent ${byId.get(p)?.name}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/parents/${p}`))}><X size={11} /></button></span>
-            {:else}<span class="faint small">none (top level)</span>{/each}
-            <div class="pick"><GenrePicker label={`Add a parent to ${n.name}`} placeholder="Add a parent…" exclude={[n.id, ...n.parents]} onpick={(g) => genreChange(() => api.post(`/api/genres/${n.id}/parents/${g.id}`), `${n.name} is now also under ${g.name}.`)} /></div>
+              <span class="chip">{byId.get(p)?.name} <button class="icon" aria-label={`Remove parent ${byId.get(p)?.name}`} onclick={() => genreChange(() => api.del(`/api/genres/${n.id}/parents/${p}`), `${n.name} is no longer under ${byId.get(p)?.name}.`)}><X size={14} /></button></span>
+            {:else}<span class="faint small">nothing (top level)</span>{/each}
+            <div class="pick"><GenrePicker label={`Add a parent to ${n.name}`} placeholder="Also put it under…" exclude={[n.id, ...n.parents]} onpick={(g) => genreChange(() => api.post(`/api/genres/${n.id}/parents/${g.id}`), `${n.name} is now also under ${g.name}.`)} /></div>
           </div>
           <button class="small" onclick={() => (panel = null)}>Done</button>
         {:else if panel.kind === 'merge'}
-          <p class="small">Merge <strong>{n.name}</strong> into… Its tracks, other names, mappings and sub-genres move there; “{n.name}” stays as another name.</p>
+          <p class="small">Merge <strong>{n.name}</strong> into… Its songs, other names, mappings and sub-genres move there; “{n.name}” stays as another name.</p>
           <GenrePicker label="Merge into" autofocus exclude={[n.id]} onpick={(g) => { panel = null; genreChange(() => api.post(`/api/genres/${n.id}/merge`, { into: g.id }), `Merged ${n.name} into ${g.name}.`) }} />
         {:else if panel.kind === 'delete'}
           <p class="small">
-            Delete <strong>{n.name}</strong>? Its sub-genres move up to {n.parents.length ? n.parents.map((p) => byId.get(p)?.name).join(' and ') : 'the top level'}. Names mapped to it show up as unmapped again.
+            Delete <strong>{n.name}</strong>? Its sub-genres move up to {n.parents.length ? n.parents.map((p) => byId.get(p)?.name).join(' and ') : 'the top level'}. Names mapped to it show up under “Unknown names” again.
           </p>
           <div class="line">
-            <button class="small danger" onclick={() => { panel = null; genreChange(() => api.del(`/api/genres/${n.id}?tracks=up`), `Deleted ${n.name}.`) }}>Delete; tracks you set move up</button>
-            <button class="small" onclick={() => { panel = null; genreChange(() => api.del(`/api/genres/${n.id}?tracks=drop`), `Deleted ${n.name}.`) }}>Delete; forget what you set</button>
+            <button class="small danger" onclick={() => { panel = null; genreChange(() => api.del(`/api/genres/${n.id}?tracks=up`), `Deleted ${n.name}.`) }}>Delete, my songs move up</button>
+            <button class="small" onclick={() => { panel = null; genreChange(() => api.del(`/api/genres/${n.id}?tracks=drop`), `Deleted ${n.name}.`) }}>Delete, forget what I set</button>
             <button class="small link" onclick={() => (panel = null)}>Cancel</button>
           </div>
         {/if}
@@ -265,9 +282,15 @@
 <style>
   .bar {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
+  }
+  .used {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin: 0 var(--s-4);
   }
   .filter {
     width: 14rem;
@@ -279,15 +302,15 @@
     flex: 1;
   }
   .hint {
-    margin: 0.4rem 0;
+    margin: var(--s-3) 0;
   }
   .toplevel {
     border: 1px dashed var(--accent);
     border-radius: var(--radius);
-    padding: 0.5rem;
+    padding: var(--s-3);
     text-align: center;
     color: var(--accent);
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--s-3);
   }
   ul {
     list-style: none;
@@ -297,10 +320,10 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.2rem 0.4rem;
-    border-radius: 6px;
-    min-height: 2rem;
+    gap: var(--s-3);
+    padding: var(--s-1) var(--s-3);
+    border-radius: var(--radius);
+    min-height: calc(var(--control) + var(--s-2));
   }
   .row:hover {
     background: var(--surface-2);
@@ -312,9 +335,24 @@
   .row.hit .name {
     color: var(--accent);
   }
+  .none .name {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .columns {
+    min-height: 0;
+    color: var(--faint);
+  }
+  .columns:hover {
+    background: none;
+  }
+  .actspace {
+    width: var(--control);
+    flex: none;
+  }
   .name {
     color: var(--text);
-    font-weight: 550;
+    font-weight: 500;
     text-decoration: none;
   }
   .name:hover {
@@ -323,58 +361,54 @@
   .rename {
     width: 14rem;
   }
-  .tiny {
-    width: 1.5rem;
-    height: 1.5rem;
-  }
   .tiny-space {
-    width: 1.5rem;
+    width: var(--control);
     flex: none;
   }
   .chip {
-    font-size: 0.72rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
+    font-size: var(--t-2);
+    padding: 0 var(--s-4);
+    border-radius: var(--r-full);
     background: var(--surface-3);
     color: var(--muted);
     display: inline-flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: var(--s-1);
   }
   .also {
     display: inline-flex;
-    gap: 0.2rem;
+    gap: var(--s-1);
     align-items: center;
   }
   .warn {
     color: var(--warn);
   }
-  .small {
-    font-size: 0.78rem;
+  .weight {
+    width: 180px;
+    flex: none;
+  }
+  .weight i {
+    display: block;
+    height: 6px;
+    min-width: 0;
+    border-radius: var(--radius-sm);
   }
   .num {
+    width: 80px;
+    text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  .acts {
-    display: inline-flex;
-    gap: 0.1rem;
-    opacity: 0;
-  }
-  .row:hover .acts,
-  .row:focus-within .acts {
-    opacity: 1;
-  }
   .panel {
-    padding: 0.6rem 0.75rem;
-    margin: 0.2rem 0 0.4rem;
+    padding: var(--s-4) var(--s-5);
+    margin: var(--s-1) 0 var(--s-3);
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--s-3);
     max-width: 42rem;
   }
   .line {
     display: flex;
-    gap: 0.4rem;
+    gap: var(--s-3);
     align-items: center;
     flex-wrap: wrap;
   }
@@ -383,10 +417,5 @@
   }
   p {
     margin: 0;
-  }
-  @media (hover: none) {
-    .acts {
-      opacity: 1;
-    }
   }
 </style>

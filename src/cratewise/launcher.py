@@ -25,9 +25,12 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from cratewise import __version__
-from cratewise.config import HOME_ENV, AppPaths, ConfigError, load_config
+from cratewise.config import HOME_ENV, AppPaths, ConfigError, library_id, load_config
+from cratewise.core.jobs import CONTINUE_KINDS
 
 HOST = "127.0.0.1"
+# An open page keeps a connection for job progress; don't wait for it when stopping.
+CLOSE_CONNECTIONS_AFTER_S = 1
 APP_ID = "cratewise"
 PORT_TRIES = 20
 LOG_FILENAME = "cratewise.log"
@@ -73,15 +76,20 @@ def setup_logging(log_dir: Path, to_console: bool) -> Path:
 # --- finding a port ---------------------------------------------------------------
 
 
-def running_cratewise(port: int, timeout: float = 1.0) -> bool:
-    """Does a Cratewise server already answer on this port?"""
+def running_cratewise(port: int, timeout: float = 5.0) -> bool:
+    """Does a Cratewise server with the same data already answer on this port? One with other
+    data, such as a run from source beside the installed app, is just another program. Patient:
+    one that is busy with an analysis can take a moment."""
     url = f"http://{HOST}:{port}/api/health"
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except (OSError, ValueError, urllib.error.URLError):
         return False
-    return isinstance(data, dict) and data.get("app") == APP_ID
+    if not isinstance(data, dict) or data.get("app") != APP_ID:
+        return False
+    # Older versions don't say which data they have.
+    return data.get("library") in (None, library_id(AppPaths.default()))
 
 
 def port_free(port: int) -> bool:
@@ -89,6 +97,10 @@ def port_free(port: int) -> bool:
         if sys.platform == "win32":
             # Windows otherwise lets a second program bind a port that is in use.
             s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            # Right after quitting, the port counts as used for a minute; the server itself
+            # doesn't mind. Another port would break the Spotify login address.
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind((HOST, port))
         except OSError:
@@ -120,18 +132,33 @@ def choose_port(
 class Server:
     """uvicorn in a background thread, so the main thread can run the window."""
 
-    def __init__(self, port: int, paths: AppPaths) -> None:
+    def __init__(self, port: int, paths: AppPaths, desktop: bool = False) -> None:
         import uvicorn
 
         from cratewise.api.app import create_app
 
         self.port = port
         self.paths = paths
+        self._app = create_app(paths=paths, desktop=desktop)
         config = uvicorn.Config(
-            create_app(paths=paths), host=HOST, port=port, log_config=None, log_level="info"
+            self._app,
+            host=HOST,
+            port=port,
+            log_config=None,
+            log_level="info",
+            timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
         )
         self._server = uvicorn.Server(config)
-        self._thread = threading.Thread(target=self._server.run, name="cw-server", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="cw-server", daemon=True)
+        self.error: str | None = None  # why the server ended, if it failed
+
+    def _run(self) -> None:
+        try:
+            self._server.run()
+        except (Exception, SystemExit) as e:
+            log.exception("The server failed")
+            self.error = str(e)
+        self.error = self._app.state.problem or self.error
 
     @property
     def url(self) -> str:
@@ -180,6 +207,7 @@ class Server:
 
 JOB_WORDS = {
     "scan": "a scan",
+    "switch": "switching the music folder",
     "analyze": "an analysis",
     "apply_actions": "moving files to quarantine",
     "undo_actions": "an undo",
@@ -193,8 +221,10 @@ def quit_question(kinds: list[str]) -> str | None:
     what = ", ".join(dict.fromkeys(JOB_WORDS.get(k, k.replace("_", " ")) for k in kinds))
     if any(k in ("apply_actions", "undo_actions") for k in kinds):
         detail = "Files already moved stay recorded in History and can still be undone."
+    elif all(k in CONTINUE_KINDS for k in kinds):
+        detail = "Work already done is kept; it goes on by itself next time."
     else:
-        detail = "Work already done is kept; it continues where it stopped next time."
+        detail = "Work already done is kept. You can resume it on the Jobs page next time."
     return f"Cratewise is busy ({what}).\n\nQuit anyway? {detail}"
 
 
@@ -266,7 +296,8 @@ def run_window(server: Server, log_file: Path, open_browser: bool = True) -> Non
         elif not server.alive:
             messagebox.showerror(
                 "Cratewise stopped",
-                f"The server stopped unexpectedly. Details are in the log file:\n{log_file}",
+                server.error
+                or f"The server stopped unexpectedly. Details are in the log file:\n{log_file}",
                 parent=root,
             )
             root.destroy()
@@ -406,14 +437,40 @@ def self_test(out: Path | None = None) -> int:
 # --- entry point --------------------------------------------------------------------
 
 
+def assistant_door() -> int:
+    """Talk to an AI assistant over input and output (assistant_server.py). Nothing else may be
+    printed there, and nobody is there to click a message away."""
+    from cratewise.assistant_server import run
+
+    # The packaged app has no console and may start without these, although they are connected.
+    if sys.stdin is None:
+        sys.stdin = open(0, encoding="utf-8", closefd=False)  # noqa: SIM115
+    if sys.stdout is None:
+        sys.stdout = open(1, "w", encoding="utf-8", closefd=False)  # noqa: SIM115
+    paths = AppPaths.default()
+    setup_logging(paths.log_dir, to_console=False)
+    run(paths.db_file)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--self-test"]:
         return self_test(Path(args[1]) if len(args) > 1 else None)
+    if args[:1] == ["--shell"]:
+        from cratewise.desktop_backend import run
+
+        return run()
+    if args[:1] == ["--assistant"]:
+        return assistant_door()
     headless = "--no-window" in args
 
-    paths = AppPaths.default()
     has_console = headless or (sys.stdout is not None and not frozen())
+    try:
+        paths = AppPaths.default()
+    except ConfigError as e:
+        show_error(f"Cratewise can't start.\n\n{e}")
+        return 1
     log_file = setup_logging(paths.log_dir, to_console=has_console)
     log.info("Cratewise %s starting (frozen=%s)", __version__, frozen())
 

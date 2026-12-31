@@ -128,6 +128,10 @@ def test_builtin_plugins() -> None:
         "quality",
         "fingerprint",
         "waveform",
+        "club",
+        "parts",
+        "kick",
+        "character",
     }
 
 
@@ -153,6 +157,26 @@ def test_runs_everything_once(conn: sqlite3.Connection, library: Path) -> None:
     res = run_analysis(conn, [Info(), Words()])
     assert res.tracks_analyzed == 0
     assert Info.calls == []
+
+
+def test_on_request_runs_along_or_when_asked(conn: sqlite3.Connection, library: Path) -> None:
+    class Later(Words):
+        name = "later"
+        on_request = True
+
+        def analyze(self, ctx: AnalysisContext) -> AnalyzerResult:
+            return AnalyzerResult()
+
+    run_analysis(conn, [Info(), Words()])
+    both = [Info(), Words(), Later()]
+    assert run_analysis(conn, both).tracks_analyzed == 0  # finished tracks stay finished
+    one = conn.execute("SELECT id FROM tracks WHERE filename = 'a.mp3'").fetchone()[0]
+    asked = run_analysis(conn, both, track_ids=[one], also=["later"])
+    assert list(asked.by_analyzer) == ["later"]
+    conn.execute("UPDATE tracks SET mtime_ns = mtime_ns + 1 WHERE filename != 'a.mp3'")
+    again = run_analysis(conn, both)  # changed files are read anyway
+    assert again.by_analyzer["later"].ok == 2
+    assert run_analysis(conn, both, also=["later"]).tracks_analyzed == 0
 
 
 def test_version_bump_reruns_only_that_analyzer(conn: sqlite3.Connection, library: Path) -> None:

@@ -1,10 +1,13 @@
 <script lang="ts">
-  // One imported playlist, matched against the library (M9, docs/PLAN_V2.md).
-  // Left: the song as Spotify has it. Right: your file, with one-click fixes.
-  import { ClipboardList, Download, FileSpreadsheet, RefreshCw } from '@lucide/svelte'
-  import { onMount } from 'svelte'
+  // One playlist. Your own: OwnPlaylist. Imported: matched against the library.
+  // One row per song. What your file is gets said only where it differs or something is to do.
+  import Loading from './Loading.svelte'
+  import { MapPin, ArrowLeft, Check, CircleHelp, ClipboardList, Download, Ellipsis, FileSpreadsheet, ListPlus, RefreshCw, ShieldCheck, TriangleAlert, Usb, WandSparkles, Plane } from '@lucide/svelte'
+  import HasCues from './cues/HasCues.svelte'
+  import { openCues } from '../lib/cues.svelte'
+  import { onMount, tick } from 'svelte'
   import { toast } from '../lib/toast.svelte'
-  import { jobState, whenJobFinishes } from '../lib/jobs.svelte'
+  import { jobState, whenJobDone } from '../lib/jobs.svelte'
   import {
     api,
     download,
@@ -18,20 +21,37 @@
     type TrackPage,
   } from '../lib/api'
   import * as f from '../lib/format'
+  import { clubMarks } from '../lib/clubmarks.svelte'
+  import { finds, songText } from '../lib/find'
+  import ClubMark from './ClubMark.svelte'
   import { fileFormat, ORDER, ownedShare, STATUS } from '../lib/match'
   import { play, player, type Neighbours, type Playing } from '../lib/player.svelte'
+  import ClubCheck from './ClubCheck.svelte'
+  import OwnPlaylist from './OwnPlaylist.svelte'
   import PlayIcon from './PlayIcon.svelte'
   import Coverage from './Coverage.svelte'
-  import Mosaic from './Mosaic.svelte'
-  import ChartCard from './charts/ChartCard.svelte'
-  import SetFlow, { type FlowPoint } from './charts/SetFlow.svelte'
-  import { showKey } from '../lib/keys'
+  import EnergyMeter from './EnergyMeter.svelte'
+  import KeyChip from './KeyChip.svelte'
+  import Menu, { below, type MenuItem } from './Menu.svelte'
+  import PlayCover from './PlayCover.svelte'
+  import PlaylistHead from './PlaylistHead.svelte'
+  import FlowSection from './charts/FlowSection.svelte'
+  import { flowOf, type FlowPoint } from './charts/SetFlow.svelte'
+  import { ROW, ui } from '../lib/ui.svelte'
+  import { paneWidth } from '../lib/panes.svelte'
+  import { href, navigate, replaceParams, route } from '../lib/router.svelte'
+  import PlaylistSong from './PlaylistSong.svelte'
+  import Splitter from './Splitter.svelte'
+  import { exportToUsb } from '../lib/usb.svelte'
+  import { EDITED } from '../lib/values'
+  import { ask } from '../lib/ask.svelte'
+  import { createPlaylist, tracks } from '../lib/playlists'
 
   let { id, onback }: { id: number; onback: () => void } = $props()
 
   let detail = $state<PlaylistDetail | null>(null)
   let error = $state<string | null>(null)
-  let show = $state<MatchStatus | 'all'>('all')
+  let show = $state<MatchStatus | 'all' | 'club'>('all')
   let query = $state('')
   let busy = $state<number | null>(null) // position being saved
   let picking = $state<number | null>(null) // position with the library search open
@@ -39,31 +59,38 @@
   let pickResults = $state<Track[]>([])
 
   $effect(() => {
+    void id
+    checking = false
+    detail = null
+    shop = new Map()
+    picking = null
     load(id)
   })
 
   let shop = $state<Map<number, MissingRow>>(new Map())
-  let withUncertain = $state(false)
+  let checking = $state(false)
+  const thumb = $derived(ROW[ui.density] - 12)
   let exporting = $state(false)
 
   async function load(pid: number) {
     error = null
     try {
-      detail = await api.get<PlaylistDetail>(`/api/playlists/${pid}`)
+      const got = await api.get<PlaylistDetail>(`/api/playlists/${pid}`)
+      if (pid !== id) return // another one was opened meanwhile
+      detail = got
+      if (got.source === 'own') return
       const m = await api.get<{ items: MissingRow[] }>(`/api/playlists/${pid}/missing`)
-      shop = new Map(m.items.map((r) => [r.position, r]))
+      if (pid === id) shop = new Map(m.items.map((r) => [r.position, r]))
     } catch (e) {
-      error = errorText(e)
+      if (pid === id) error = errorText(e)
     }
   }
 
   // ---- M10: export for Rekordbox, shopping list, refresh
 
-  const exportCount = $derived(
-    detail ? detail.counts.owned + detail.counts.owned_edit + (withUncertain ? detail.counts.uncertain : 0) : 0,
-  )
+  const mine = $derived(detail ? detail.counts.owned + detail.counts.owned_edit : 0)
 
-  async function exportM3u8() {
+  async function exportM3u8(withUncertain = false) {
     if (!detail) return
     exporting = true
     try {
@@ -71,7 +98,7 @@
       const n = Number(h.get('X-Cratewise-Tracks') ?? 0)
       const skipped = Number(h.get('X-Cratewise-Skipped') ?? 0)
       toast(
-        `Saved ${n} track${n === 1 ? '' : 's'} to your Downloads folder. In Rekordbox: File → Import → Import Playlist.` +
+        `Saved ${tracks(n)} to your Downloads folder. In Rekordbox: File → Import → Import Playlist.` +
           (skipped ? ` ${skipped} file${skipped === 1 ? ' was' : 's were'} not found (moved?): scan again.` : ''),
         { tone: skipped ? 'error' : 'ok', timeout: 12000 },
       )
@@ -82,20 +109,20 @@
     }
   }
 
-  async function copyShopping() {
+  async function copyShopping(withUncertain = false) {
     if (!detail) return
     try {
       const m = await api.get<{ text: string; items: MissingRow[] }>(`/api/playlists/${detail.id}/missing`, {
         uncertain: withUncertain,
       })
       await navigator.clipboard.writeText(m.text)
-      toast(`Copied ${m.items.length} track${m.items.length === 1 ? '' : 's'} to buy.`)
+      toast(`Copied ${tracks(m.items.length)} to buy.`)
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
   }
 
-  async function downloadCsv() {
+  async function downloadCsv(withUncertain = false) {
     if (!detail) return
     try {
       await download(`/api/playlists/${detail.id}/missing.csv`, { uncertain: withUncertain })
@@ -103,6 +130,19 @@
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
+  }
+
+  /** An own playlist with the songs of this one that are in the library. */
+  async function makeOwn() {
+    if (!detail) return
+    const n = mine
+    const name = await ask({
+      title: 'Make your own playlist',
+      text: `It starts with the ${n} song${n === 1 ? '' : 's'} you own. You can add, remove and reorder songs there; this one stays as it is.`,
+      action: 'Create',
+      input: { label: 'Name', value: detail.name },
+    })
+    if (name) await createPlaylist(name, { from_playlist: detail.id }, true)
   }
 
   let refreshJob = $state<number | null>(null)
@@ -119,58 +159,89 @@
         params: { playlists: liked ? [] : [detail.source_id], liked, only_changed: true },
       })
       refreshJob = job.id
+      stopWaiting = whenJobDone(job.id, () => {
+        refreshJob = null
+        if (detail) load(detail.id)
+      })
     } catch (e) {
       toast(errorText(e), { tone: 'error' })
     }
   }
 
-  onMount(() =>
-    whenJobFinishes((job) => {
-      if (job.id === refreshJob && detail) {
-        refreshJob = null
-        load(detail.id)
-      }
-    }),
-  )
+  // The less common things sit in a menu; with songs still to check there is a second way.
+  let menu = $state<{ x: number; y: number } | null>(null)
+  const more = $derived.by<MenuItem[]>(() => {
+    if (!detail) return []
+    const { missing, uncertain } = detail.counts
+    const list: MenuItem[] = [{ label: 'See it as a flight', icon: Plane, onclick: () => navigate('flight', { playlist: String(id) }), disabled: playable.length < 2 }, { label: 'Build a set from it…', icon: WandSparkles, onclick: () => navigate('set', { playlist: String(id) }), disabled: mine < 3 }, { label: `Export for Rekordbox (${mine})`, icon: Download, onclick: () => exportM3u8(), disabled: exporting || !mine }]
+    if (uncertain) list.push({ label: `…with the ${uncertain} to check (${mine + uncertain})`, onclick: () => exportM3u8(true), disabled: exporting })
+    list.push({ label: 'Set cues in these songs', icon: MapPin, onclick: () => openCues(playable[0].id, playable.map((t) => t.id)), disabled: !playable.length })
+    list.push('separator', { label: 'Copy the shopping list', icon: ClipboardList, onclick: () => copyShopping(), disabled: !missing })
+    list.push({ label: 'Shopping list as a file (CSV)', icon: FileSpreadsheet, onclick: () => downloadCsv(), disabled: !missing })
+    if (uncertain) {
+      list.push({ label: `Copy it with the ${uncertain} to check`, onclick: () => copyShopping(true) })
+      list.push({ label: `File with the ${uncertain} to check`, onclick: () => downloadCsv(true) })
+    }
+    if (detail.source !== 'csv') list.push('separator', { label: refreshing ? 'Looking for changes…' : 'Get changes from Spotify', icon: RefreshCw, onclick: refresh, disabled: refreshing })
+    return list
+  })
+
+  /** What differs in your file: the mix, else the title or the artist. */
+  function differs(it: MatchedItem): string {
+    const t = it.match.track
+    if (!t) return ''
+    const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').toLowerCase().trim() === (b ?? '').toLowerCase().trim()
+    const plain = (m: string | null | undefined) => (same(m, 'Original Mix') || same(m, 'Original') ? '' : m)
+    const out: string[] = []
+    if (it.match.status === 'uncertain' || !same(t.title, it.title)) out.push(`${t.artist} – ${t.title}${t.mix ? ` (${t.mix})` : ''}`)
+    else if (!same(plain(t.mix), plain(it.mix))) out.push(t.mix ?? 'Original Mix')
+    const d = lengthDiff(it)
+    if (d) out.push(`${d.slice(1)} ${d[0] === '+' ? 'longer' : 'shorter'}`)
+    return out.join(', ')
+  }
+
+  let stopWaiting = () => {}
+  onMount(() => {
+    const edited = () => void load(id)
+    window.addEventListener(EDITED, edited)
+    return () => {
+      window.removeEventListener(EDITED, edited)
+      stopWaiting()
+    }
+  })
+
+  // Songs the club check found something in. Your own playlists ask for themselves.
+  const club = clubMarks(() => (detail && detail.source !== 'own' ? detail.id : null))
+  const mark = (it: MatchedItem) => (it.match.track && it.match.status !== 'missing' ? club.found.get(it.match.track.id) : undefined)
+  const marked = $derived(detail?.items.filter(mark).length ?? 0)
+  $effect(() => {
+    if (show === 'club' && !marked) show = 'all'
+  })
 
   const items = $derived.by(() => {
     if (!detail) return []
-    const q = query.trim().toLowerCase()
     return detail.items.filter(
       (it) =>
-        (show === 'all' || it.match.status === show) &&
-        (!q || `${it.artist} ${it.title} ${it.mix ?? ''}`.toLowerCase().includes(q)),
+        (show === 'all' || (show === 'club' ? !!mark(it) : it.match.status === show)) && finds(songText(it), query),
     )
   })
 
   const total = $derived(detail ? detail.items.length : 0)
 
   // Set flow: every song in playlist order, with your file's BPM / key / energy.
-  const flow = $derived<FlowPoint[]>(
-    (detail?.items ?? []).map((it) => {
-      const t = it.match.status !== 'missing' ? it.match.track : null
-      return {
-        position: it.position,
-        label: `${it.artist ?? '?'} – ${it.title ?? ''}`,
-        trackId: t?.id ?? null,
-        bpm: t?.bpm ?? null,
-        key: t?.key_camelot ?? null,
-        energy: t?.energy ?? null,
-      }
-    }),
-  )
+  const flow = $derived(flowOf(detail?.items ?? []))
   const covers = $derived(
     [...new Set((detail?.items ?? []).flatMap((it) => (it.match.status !== 'missing' && it.match.track?.has_artwork ? [it.match.track.id] : [])))].slice(0, 4),
   )
   function playPoint(p: FlowPoint) {
-    const it = detail?.items.find((x) => x.position === p.position)
+    const it = detail?.items[p.position]
     if (it?.match.track && it.match.status !== 'missing') playFile(it.match.track)
   }
 
   async function decide(it: MatchedItem, trackId: number, verdict: 'same' | 'not' | 'clear') {
     if (!detail) return
     busy = it.position
-    // Show the answer right away; the reload below brings the server's view (U7).
+    // Show the answer right away; the reload below brings the server's view.
     if (verdict === 'same' && it.match.track?.id === trackId) {
       detail.counts[it.match.status]--
       detail.counts.owned++
@@ -203,7 +274,8 @@
       const q = pickQuery.trim()
       if (!q) return (pickResults = [])
       try {
-        pickResults = (await api.get<TrackPage>('/api/tracks', { q, limit: 8 })).items
+        const found = (await api.get<TrackPage>('/api/tracks', { q, limit: 8 })).items
+        if (q === pickQuery.trim()) pickResults = found
       } catch (e) {
         error = errorText(e)
       }
@@ -225,6 +297,40 @@
     play(asPlaying(file), { list: neighbours })
   }
 
+  const playable = $derived((detail?.items ?? []).flatMap((it) => (it.match.track && it.match.status !== 'missing' ? [it.match.track] : [])))
+
+  // ---- the song beside the list. It is in the address, so it is still there after setting cues.
+  const shown = $derived(Number(route.params.get('track')) || null)
+  let page = $state<HTMLElement>()
+  function showSong(song: number | null) {
+    const p = new URLSearchParams(route.params)
+    if (song) p.set('track', String(song))
+    else p.delete('track')
+    replaceParams(p)
+  }
+  function closeSong() {
+    left = shown
+    showSong(null)
+  }
+  // Closed: the focus goes back to the song, once the list is there, unless it is somewhere else by then.
+  let left = $state<number | null>(null)
+  $effect(() => {
+    if (!left || !detail) return
+    const song = left
+    left = null
+    void tick().then(() => {
+      const now = document.activeElement
+      if (!now || now === document.body) page?.querySelector<HTMLElement>(`li a[href$="track=${song}"]`)?.focus({ preventScroll: true })
+    })
+  })
+  // The row stays in view: when stepping through the list, and when coming back.
+  $effect(() => {
+    if (!shown || !detail) return
+    void tick().then(() => page?.querySelector('.shown')?.scrollIntoView({ block: 'nearest' }))
+  })
+  /** The songs of the list as it is shown, for previous and next. */
+  const songs = $derived((detail?.source === 'own' ? playable : items.flatMap((it) => (it.match.track && it.match.status !== 'missing' ? [it.match.track] : []))).map(asPlaying))
+
   const isPlaying = (fileId: number) => player.track?.id === fileId && player.playing
 
   function lengthDiff(it: MatchedItem): string {
@@ -235,173 +341,137 @@
   }
 </script>
 
-<div class="view">
-  <button class="link back" onclick={onback}>← All playlists</button>
+<div class={['desk', { beside: shown }]} style:--side={paneWidth('song', 'clamp(320px, 26vw, 420px)', 280, 560)}>
+<div class="page" bind:this={page}>
+  <button class="ghost back" onclick={onback}><ArrowLeft size={14} /> All playlists</button>
 
-  {#if error}<p class="error">{error}</p>{/if}
+  {#if error && detail}<p class="error" role="alert">{error}</p>{/if}
 
-  {#if detail}
-    <header>
-      {#if detail.image_url}
-        <img class="cover" src={detail.image_url} alt="" />
-      {:else if covers.length}
-        <div class="cover mosaic"><Mosaic ids={covers} size={112} radius="10px" /></div>
-      {:else}
-        <div class="cover placeholder">{detail.source === 'spotify_liked' ? '♥' : '♫'}</div>
-      {/if}
-      <div class="head-text">
-        <div class="kicker">{detail.source === 'csv' ? 'CSV playlist' : 'Spotify playlist'}</div>
-        <h1>{detail.name}</h1>
-        <div class="muted meta">
-          {detail.owner ? `by ${detail.owner} · ` : ''}{f.count(total)} tracks · imported {f.date(detail.imported_at)}
-          {#if detail.url}· <a href={detail.url} target="_blank" rel="noreferrer">open in Spotify ↗</a>{/if}
+  {#if detail?.source === 'own'}
+    <OwnPlaylist {detail} {shown} onshow={showSong} onchange={(d) => { if (d.id === id) detail = d }} onreload={() => load(id)} ondeleted={onback} />
+  {:else if detail}
+    <PlaylistHead {detail} {covers}>
+      {#snippet facts()}
+        {detail!.source === 'csv' ? 'From a CSV file' : 'From Spotify'}{detail!.owner ? `, by ${detail!.owner}` : ''}, {tracks(total)}, imported {new Date(detail!.imported_at).toLocaleDateString()}{#if detail!.url}, <a href={detail!.url} target="_blank" rel="noreferrer">open in Spotify</a>{/if}
+        <div class="have-it">
+          <span><b>{mine}</b> of {total} in your library</span>
+          <div><Coverage counts={detail!.counts} height={8} /></div>
         </div>
-      </div>
-      <div class="actions">
-        <button class="primary" onclick={exportM3u8} disabled={exporting || !exportCount}
-          title="An M3U8 playlist file with your files in playlist order"
-          ><Download size={15} /> Export for Rekordbox ({exportCount})</button
-        >
-        <button onclick={copyShopping} disabled={!(detail.counts.missing || (withUncertain && detail.counts.uncertain))}
-          title="Copy the tracks to buy as text"><ClipboardList size={15} /> Copy shopping list</button
-        >
-        <button class="icon" onclick={downloadCsv} title="Shopping list as CSV (with Beatport / Bandcamp links)"
-          aria-label="Download the shopping list as CSV"><FileSpreadsheet size={16} /></button
-        >
-        {#if detail.source !== 'csv'}
-          <button class="icon" onclick={refresh} disabled={refreshing} title="Get changes from Spotify"
-            aria-label="Refresh from Spotify"><RefreshCw size={16} class={refreshing ? 'spin' : ''} /></button
-          >
-        {/if}
-        {#if detail.counts.uncertain}
-          <label class="small muted check"
-            ><input type="checkbox" bind:checked={withUncertain} /> include the {detail.counts.uncertain} to check</label
-          >
-        {/if}
-      </div>
-      <div class="score">
-        <div class="pct">{Math.round(ownedShare(detail.counts) * 100)}<span>%</span></div>
-        <div class="muted small">in your library</div>
-      </div>
-    </header>
+      {/snippet}
+      {#snippet actions()}
+        <button class="primary big" disabled={!playable.length} onclick={() => playFile(playable[0])}><PlayIcon playing={false} size={16} /> Play</button>
+        <button class="big" onclick={() => exportToUsb([detail!.id])} disabled={!mine} title="Write this playlist to a USB stick for Pioneer players, without Rekordbox"><Usb size={17} /> Export to USB…</button>
+        <button class="big" onclick={makeOwn} disabled={!mine} title="A copy you can edit, with the songs you own"><ListPlus size={17} /> Make my own…</button>
+        <button class="big" disabled={checking || !mine} onclick={() => (checking = true)} title="Looks for cut-off files, dropouts, weak sound and bass that disappears in mono"><ShieldCheck size={17} /> Check for the club</button>
+        <button class="big icon" aria-haspopup="menu" title="More" aria-label="More for this playlist" onclick={(e) => (menu = below(e))}><Ellipsis size={18} /></button>
+      {/snippet}
+    </PlaylistHead>
+    {#if menu}<Menu {...menu} items={more} onclose={() => (menu = null)} />{/if}
 
-    <div class="summary card">
-      <Coverage counts={detail.counts} height={12} active={show === 'all' ? null : show} onpick={(s) => (show = show === s ? 'all' : s)} />
-      <div class="tabs">
-        <div class="tablist" role="tablist" aria-label="Show">
+    {#if checking}<div class="clubcheck"><ClubCheck playlists={[detail.id]} open /></div>{/if}
+    <FlowSection points={flow} onpick={playPoint} />
+    
+    <div class="stick">
+      <div class="tabs" role="tablist" aria-label="Show">
         <button role="tab" aria-selected={show === 'all'} class={{ on: show === 'all' }} onclick={() => (show = 'all')}>
           All <span class="n">{total}</span>
         </button>
         {#each ORDER as s (s)}
-          <button
-            role="tab"
-            aria-selected={show === s}
-            class={{ on: show === s }}
-            title={STATUS[s].help}
-            onclick={() => (show = s)}
-            disabled={!detail.counts[s]}
-          >
-            <span class="dot" style:background={STATUS[s].color}></span>{STATUS[s].label}
-            <span class="n">{detail.counts[s]}</span>
-          </button>
+          {#if detail.counts[s]}
+            <button role="tab" aria-selected={show === s} class={{ on: show === s }} title={STATUS[s].help} onclick={() => (show = s)}>
+              <span class="dot" style:background={STATUS[s].fill}></span>{STATUS[s].label}
+              <span class="n">{detail.counts[s]}</span>
+            </button>
+          {/if}
         {/each}
-        </div>
-        <span class="spacer"></span>
-        <input class="find" placeholder="Filter…" aria-label="Filter the tracks" bind:value={query} />
+        {#if marked}
+          <button role="tab" aria-selected={show === 'club'} class={{ on: show === 'club' }} title="The club check found something in these" onclick={() => (show = 'club')}>
+            <TriangleAlert size={15} class="tone-warn" />May sound wrong <span class="n">{marked}</span>
+          </button>
+        {/if}
       </div>
+      <span class="spacer"></span>
+      <input class="find" type="search" placeholder="Find a song…" aria-label="Find a song in this playlist" bind:value={query} />
     </div>
 
-    {#if flow.some((p) => p.bpm !== null)}
-      <div class="flowcard">
-        <ChartCard
-          title="Set flow"
-          subtitle="Your files in playlist order: tempo, key and energy. Handy to turn a playlist into a DJ set."
-          head={['#', 'Track', 'BPM', 'Key', 'Energy']}
-          rows={flow.map((p) => [
-            p.position + 1,
-            p.label,
-            p.bpm !== null ? Math.round(p.bpm) : '–',
-            p.key ? showKey(p.key) : '–',
-            p.energy !== null ? (p.energy * 10).toFixed(1) : '–',
-          ])}
-        >
-          <SetFlow points={flow} onpick={playPoint} />
-        </ChartCard>
-      </div>
+    {#if show === 'club'}
+      <p class="muted">When you export to USB, you can leave these out. To take them out for good, make your own playlist from this one.</p>
     {/if}
-
     {#if show === 'uncertain' && detail.counts.uncertain}
-      <p class="hint">Is it the same song? Click <strong>Yes</strong> or <strong>No</strong>. Cratewise remembers the answer for every playlist.</p>
+      <p class="hint"><CircleHelp size={17} /> Is it the same song? Listen, then say yes or no. Cratewise remembers the answer for every playlist.</p>
     {/if}
 
-    <ol class="rows">
+    <div class="fit">
+    <ol class="rows" style:--thumb="{thumb}px">
       {#each items as it (it.position)}
-        <li class={['row', it.match.status]} style:--tone={STATUS[it.match.status].color}>
-          <span class="pos muted">{it.position + 1}</span>
+        {@const st = it.match.status}
+        {@const t = st === 'missing' ? null : it.match.track}
+        {@const diff = differs(it)}
+        <li class={['row', st, { sounds: !!t && player.track?.id === t.id, shown: !!t && shown === t.id }]} style:--tone={STATUS[st].color}>
+          <span class="pos">{it.position + 1}</span>
+          {#if t}<PlayCover trackId={t.has_artwork ? t.id : null} seed={it.artist} size={thumb} name={it.title ?? ''} on={isPlaying(t.id)} onclick={() => playFile(t)} />
+          {:else}<span class="hole"></span>{/if}
           <div class="want">
-            <div class="t">{it.title}{#if it.mix}<span class="mix"> {it.mix}</span>{/if}</div>
-            <div class="a muted">{it.artist}</div>
+            <div class="t">
+              {#if t}<a href={href('playlists', { id, track: t.id })} aria-current={shown === t.id || undefined} title={t.path} onclick={(e) => { if (!e.ctrlKey && !e.shiftKey) { e.preventDefault(); showSong(t.id) } }}>{it.title}</a>{:else}{it.title}{/if}{#if it.mix}{' '}<span class="mix">{it.mix}</span>{/if} <HasCues id={t?.id} /> {#if show !== 'club'}<ClubMark found={mark(it)} />{/if}
+            </div>
+            <div class="a">{it.artist}</div>
           </div>
-          <span class="len muted">{f.duration(it.duration_s)}</span>
 
-          <div class="have">
-            <span class="pill" title={STATUS[it.match.status].help}>{it.match.source === 'user' ? 'Confirmed' : STATUS[it.match.status].short}</span>
-            {#if it.match.track}
-              <button class={['play', { playing: isPlaying(it.match.track.id) }]} title="Play your file" aria-label="Play" onclick={() => playFile(it.match.track!)}
-                ><PlayIcon playing={isPlaying(it.match.track.id)} size={13} /></button
-              >
-              <div class="file" title={it.match.track.path}>
-                <div class="t">
-                  {it.match.track.title}{#if it.match.track.mix}<span class="mix"> {it.match.track.mix}</span>{/if}
-                </div>
-                <div class="a muted">
-                  {it.match.track.artist} · <span class="fmt">{fileFormat(it.match.track)}</span>
-                  · {f.duration(it.match.track.duration_s)}{#if lengthDiff(it)}<span class="diff"> ({lengthDiff(it)})</span>{/if}
-                  {#if it.match.status !== 'owned' || it.match.source === 'user'}<span class="why"> · {it.match.reason}</span>{/if}
-                </div>
-              </div>
-            {:else if it.match.others.length}
-              <div class="file">
-                <div class="a muted">You own another version:</div>
+          <div class="note">
+            {#if show === 'club'}<ClubMark long found={mark(it)} />
+            {:else if st === 'missing'}
+              {#if it.match.others.length}
+                <div class="a">You own another version:</div>
                 {#each it.match.others.slice(0, 2) as o (o.id)}
                   <div class="other">
-                    <button class="play small" aria-label="Play" onclick={() => playFile(o)}><PlayIcon playing={isPlaying(o.id)} size={11} /></button>
-                    <span>{o.title} <span class="mix">{o.mix ?? 'Original'}</span></span>
-                    <button class="small" disabled={busy === it.position} onclick={() => decide(it, o.id, 'same')}
-                      title="Count this file for the playlist">Use it</button
-                    >
+                    <button class="icon" aria-label="Listen to {o.title} {o.mix ?? ''}" title="Listen" onclick={() => playFile(o)}><PlayIcon playing={isPlaying(o.id)} size={13} /></button>
+                    <span class="clip">{o.title} <span class="mix">{o.mix ?? 'Original'}</span></span>
+                    <button class="small" disabled={busy === it.position} onclick={() => decide(it, o.id, 'same')} title="Count this file for the playlist">Use it</button>
                   </div>
                 {/each}
-              </div>
-            {:else}
-              <div class="file muted">Not found</div>
-            {/if}
-            {#if it.match.status === 'missing' && shop.get(it.position)}
-              {@render buy(shop.get(it.position)!)}
+              {:else}
+                <span class="state">Missing</span>
+                {#if shop.get(it.position)}{@render buy(shop.get(it.position)!)}{/if}
+              {/if}
+            {:else if st === 'uncertain'}
+              <span class="state">Is it this one?</span>
+              <span class="a" title={it.match.reason}>{diff}</span>
+            {:else if it.match.source === 'user'}
+              <span class="state ok"><Check size={15} /> Confirmed by you</span>
+              {#if diff}<span class="a">{diff}</span>{/if}
+            {:else if diff}
+              <span class="a" title={it.match.reason}>{#if st === 'owned_edit'}<span class="state">Other edit</span>{' '}{/if}Yours: {diff}</span>
             {/if}
           </div>
 
+          <span class="num">{t?.bpm ? f.bpm(t.bpm) : ''}</span>
+          <span>{#if t?.key_camelot}<KeyChip code={t.key_camelot} />{/if}</span>
+          <span class="energy">{#if t?.energy != null}<EnergyMeter value={t.energy} />{/if}</span>
+          <span class="muted fmt">{t ? fileFormat(t) : ''}</span>
+          <span class="num muted">{f.duration(it.duration_s)}</span>
+
           <div class="acts">
-            {#if it.match.status === 'uncertain' && it.match.track}
-              <button class="small yes" disabled={busy === it.position} onclick={() => decide(it, it.match.track!.id, 'same')}>Yes</button>
-              <button class="small no" disabled={busy === it.position} onclick={() => decide(it, it.match.track!.id, 'not')}>No</button>
-            {:else if it.match.source === 'user' && it.match.track}
-              <button class="link small" disabled={busy === it.position} onclick={() => decide(it, it.match.track!.id, 'clear')}>Undo</button>
-            {:else if it.match.track}
-              <button class="link small quiet" disabled={busy === it.position} title="This file is not that song"
-                onclick={() => decide(it, it.match.track!.id, 'not')}>Wrong file?</button
+            {#if st === 'uncertain' && t}
+              <button class="small yes" disabled={busy === it.position} onclick={() => decide(it, t.id, 'same')}>Yes</button>
+              <button class="small" disabled={busy === it.position} onclick={() => decide(it, t.id, 'not')}>No</button>
+            {:else if it.match.source === 'user' && t}
+              <button class="small ghost" disabled={busy === it.position} onclick={() => decide(it, t.id, 'clear')}>Undo</button>
+            {:else if t}
+              <button class="small ghost quiet" disabled={busy === it.position} title="This file is not that song"
+                onclick={() => decide(it, t.id, 'not')}>Wrong file?</button
               >
             {:else}
-              <button class="link small" onclick={() => openPick(it)}>{picking === it.position ? 'Close' : 'Pick a file…'}</button>
+              <button class="small ghost" aria-expanded={picking === it.position} onclick={() => openPick(it)}>{picking === it.position ? 'Close' : 'Pick a file…'}</button>
             {/if}
           </div>
 
           {#if picking === it.position}
             <div class="picker card">
-              <input placeholder="Search your library" bind:value={pickQuery} oninput={search} />
+              <input type="search" placeholder="Search your library" aria-label="Search your library" bind:value={pickQuery} oninput={search} />
               {#each pickResults as t (t.id)}
                 <div class="pick">
-                  <button class="play small" aria-label="Play" onclick={() => play(t)}><PlayIcon playing={isPlaying(t.id)} size={11} /></button>
+                  <button class="icon" aria-label="Listen to {t.title}" title="Listen" onclick={() => play(t)}><PlayIcon playing={isPlaying(t.id)} size={13} /></button>
                   <span class="grow">{t.artist} – {t.title}{#if t.mix}<span class="mix"> {t.mix}</span>{/if}</span>
                   <span class="muted small">{f.duration(t.duration_s)}</span>
                   <button class="small primary" onclick={() => decide(it, t.id, 'same')}>This one</button>
@@ -413,151 +483,77 @@
           {/if}
         </li>
       {:else}
-        <li class="muted empty">Nothing here.</li>
+        <li class="muted empty">{query.trim() ? `No song here matches “${query.trim()}”.` : 'Nothing here.'}</li>
       {/each}
     </ol>
-  {:else if !error}
-    <p class="muted">Matching with your library…</p>
+    </div>
+  {:else}
+    <Loading {error} onretry={() => load(id)} rows={8} />
   {/if}
+</div>
+{#if shown}
+  <Splitter name="song" label="Width of the song panel" sizes="after" min={280} rest={560} />
+  <PlaylistSong id={shown} {songs} onopen={showSong} onclose={closeSong} />
+{/if}
 </div>
 
 {#snippet buy(r: MissingRow)}
-  <span class="buy small">
-    <a href={r.beatport} target="_blank" rel="noopener noreferrer" title="Search on Beatport: {r.query}">Beatport ↗</a>
-    <a href={r.bandcamp} target="_blank" rel="noopener noreferrer" title="Search on Bandcamp: {r.query}">Bandcamp ↗</a>
+  <span class="buy">
+    <a href={r.beatport} target="_blank" rel="noopener noreferrer" title="Search on Beatport: {r.query}">Beatport</a>
+    <a href={r.bandcamp} target="_blank" rel="noopener noreferrer" title="Search on Bandcamp: {r.query}">Bandcamp</a>
   </span>
 {/snippet}
 
 <style>
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    align-items: center;
-    align-self: flex-end;
-    justify-content: flex-end;
-    max-width: 440px;
+  .desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
   }
-  .actions button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
+  .desk.beside {
+    grid-template-columns: minmax(0, 1fr) 1px var(--side);
   }
-  .check {
-    display: inline-flex;
-    gap: 0.3rem;
-    align-items: center;
-  }
-  .buy {
-    display: inline-flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-  .actions :global(.spin) {
-    animation: spin 1s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .view {
-    max-width: 1200px;
+  .fit {
+    container-type: inline-size;
   }
   .back {
-    margin-bottom: 0.8rem;
+    margin: 0 0 var(--s-5) calc(var(--s-5) * -1);
   }
-  header {
+  .have-it {
     display: flex;
-    gap: 1.2rem;
-    align-items: flex-end;
-    margin-bottom: 1rem;
-  }
-  .cover {
-    width: 112px;
-    height: 112px;
-    border-radius: 10px;
-    object-fit: cover;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-    flex-shrink: 0;
-  }
-  .mosaic {
-    overflow: hidden;
-  }
-  .flowcard {
-    margin-bottom: 0.8rem;
-  }
-  .placeholder {
-    display: grid;
-    place-items: center;
-    font-size: 2.6rem;
-    color: var(--accent-text);
-    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #4c3fbf));
-  }
-  .head-text {
-    flex: 1;
-    min-width: 0;
-  }
-  .kicker {
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-size: 0.72rem;
-    color: var(--muted);
-  }
-  h1 {
-    font-size: 1.9rem;
-    margin: 0.15rem 0 0.35rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .score {
-    text-align: right;
-  }
-  .pct {
-    font-size: 2.6rem;
-    font-weight: 700;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    color: var(--ok);
-  }
-  .pct span {
-    font-size: 1.2rem;
-    margin-left: 0.1rem;
-  }
-  .summary {
-    padding: 0.9rem 1rem 0.6rem;
-    margin-bottom: 0.8rem;
-  }
-  .tabs {
-    display: flex;
-    gap: 0.25rem;
     align-items: center;
-    margin-top: 0.7rem;
-    flex-wrap: wrap;
+    gap: var(--s-5);
+    margin-top: var(--s-4);
   }
-  .tablist {
-    display: contents;
-  }
-  .tabs button {
-    background: none;
-    border: 1px solid transparent;
-    color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .tabs button.on {
-    background: var(--surface-2);
-    border-color: var(--border);
+  .have-it b {
     color: var(--text);
+  }
+  .have-it > div {
+    width: 220px;
+  }
+  .clubcheck {
+    margin: var(--s-5) 0;
+  }
+  /* The filter stays in view: hundreds of songs, and always one click to "Missing". */
+  .stick {
+    position: sticky;
+    top: calc(-1 * var(--s-7));
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) 0;
+    padding: var(--s-4) 0;
+    background: var(--bg);
+  }
+  .stick .tabs {
+    margin: 0;
+    border: 0;
   }
   .n {
     font-variant-numeric: tabular-nums;
-    font-size: 0.8rem;
-    opacity: 0.8;
+    font-size: var(--t-2);
   }
   .dot {
     width: 8px;
@@ -568,10 +564,13 @@
     flex: 1;
   }
   .find {
-    width: 12rem;
+    width: 14rem;
   }
   .hint {
-    margin: 0 0 0.6rem;
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin: var(--s-3) 0 var(--s-4);
     color: var(--warn);
   }
   .rows {
@@ -580,116 +579,181 @@
     padding: 0;
   }
   .row {
+    position: relative;
     display: grid;
-    grid-template-columns: 2.2rem minmax(0, 1fr) 3.2rem minmax(0, 1.25fr) 7rem;
-    gap: 0.8rem;
+    grid-template-columns: 32px var(--thumb) minmax(0, 1fr) minmax(0, 1fr) 48px 48px 40px 80px 48px 7.5rem;
+    gap: 0 var(--s-5);
     align-items: center;
-    padding: 0.45rem 0.6rem 0.45rem 0.4rem;
+    min-height: var(--row);
+    padding: var(--s-1) 0;
     border-bottom: 1px solid var(--border);
-    border-left: 3px solid var(--tone);
+    /* Rows far outside the window cost nothing. */
+    content-visibility: auto;
+    contain-intrinsic-height: auto var(--row);
   }
   .row:hover {
-    background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+    background: var(--surface);
   }
-  .row.missing .want .t {
-    color: color-mix(in srgb, var(--text) 75%, var(--muted));
+  .row.shown {
+    background: var(--accent-row);
+  }
+  /* A click anywhere on the row shows the song: the title's link is stretched over it. What can
+     be pressed lies above that. */
+  .t a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .t a:focus-visible {
+    outline: none;
+  }
+  .t a:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .row > :global(button),
+  .other,
+  .buy,
+  .acts,
+  .picker {
+    position: relative;
+    z-index: 1;
+  }
+  /* Beside the song panel: what the panel says anyway goes, and the note moves below the title. */
+  @container (max-width: 940px) {
+    .row {
+      grid-template-columns: 32px var(--thumb) minmax(0, 1fr) 48px 48px 48px 7.5rem;
+    }
+    .note {
+      grid-area: 2 / 3 / 3 / -1;
+    }
+    .picker {
+      grid-row: 3;
+    }
+    .energy,
+    .fmt {
+      display: none;
+    }
+  }
+  /* A small window: the title needs the room, so the answers move below it too. */
+  @container (max-width: 600px) {
+    .row {
+      grid-template-columns: 24px var(--thumb) minmax(0, 1fr) 40px 44px 44px;
+      gap: 0 var(--s-4);
+    }
+    .row .acts {
+      grid-area: 3 / 3 / 4 / -1;
+      justify-content: flex-start;
+    }
+    .row .picker {
+      grid-row: 4;
+    }
+    .row .quiet {
+      display: none;
+    }
   }
   .pos {
     text-align: right;
     font-variant-numeric: tabular-nums;
-    font-size: 0.85rem;
+    color: var(--faint);
   }
-  .t {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 500;
+  .hole {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
   }
+  .t,
   .a {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.85rem;
+  }
+  .t {
+    font-weight: 600;
+  }
+  .t a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .t a:hover {
+    text-decoration: underline;
+  }
+  .sounds .t a {
+    color: var(--accent);
+  }
+  .missing .t {
+    color: var(--muted);
+  }
+  .a {
+    min-width: 0;
+    color: var(--muted);
+    font-size: var(--t-2);
   }
   .mix {
     color: var(--muted);
     font-weight: 400;
-    margin-left: 0.35em;
   }
-  .len {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    font-size: 0.85rem;
-  }
-  .have {
+  :global([data-density='compact']) .want {
     display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    min-width: 0;
+    gap: var(--s-4);
+    align-items: baseline;
   }
-  .pill {
-    flex-shrink: 0;
-    width: 5.4rem;
-    text-align: center;
-    font-size: 0.75rem;
-    padding: 0.05rem 0;
-    border-radius: 999px;
-    color: var(--tone);
-    background: color-mix(in srgb, var(--tone) 14%, transparent);
-  }
-  .file {
-    min-width: 0;
-    flex: 1;
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   .fmt {
-    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    font-size: 0.78rem;
+    font-size: var(--t-2);
+    white-space: nowrap;
   }
-  .diff,
-  .why {
-    color: var(--muted);
-    font-style: italic;
+  .note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--s-5);
+    min-width: 0;
+    font-size: var(--t-2);
   }
-  .play {
-    width: 1.9rem;
-    height: 1.9rem;
-    border-radius: 50%;
-    padding: 0;
-    flex-shrink: 0;
-    font-size: 0.7rem;
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    font-weight: 600;
+    color: var(--tone);
   }
-  .play.small {
-    width: 1.5rem;
-    height: 1.5rem;
-    font-size: 0.6rem;
+  .state.ok {
+    color: var(--ok);
   }
-  .play.playing {
-    background: var(--accent);
-    color: var(--accent-text);
-    border-color: var(--accent);
+  .buy {
+    display: inline-flex;
+    gap: var(--s-4);
+  }
+  .buy a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
   }
   .other {
     display: flex;
-    gap: 0.5rem;
     align-items: center;
-    font-size: 0.85rem;
-    margin-top: 0.15rem;
+    gap: var(--s-2);
+    width: 100%;
+    min-width: 0;
   }
   .acts {
     display: flex;
-    gap: 0.35rem;
+    gap: var(--s-2);
     justify-content: flex-end;
   }
   .yes {
-    border-color: var(--ok);
-    color: var(--ok);
+    background: var(--accent);
+    color: var(--accent-text);
   }
-  .no {
-    border-color: var(--missing);
-    color: var(--missing);
+  .yes:hover:not(:disabled) {
+    background: var(--accent-hover);
   }
   .quiet {
-    color: var(--muted);
     opacity: 0;
   }
   .row:hover .quiet,
@@ -697,14 +761,15 @@
     opacity: 1;
   }
   .picker {
-    grid-column: 2 / -1;
-    padding: 0.6rem;
+    grid-column: 3 / -1;
     display: grid;
-    gap: 0.3rem;
+    gap: var(--s-2);
+    margin: var(--s-3) 0 var(--s-5);
+    padding: var(--s-5);
   }
   .pick {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
   }
   .grow {
@@ -714,10 +779,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .small {
-    font-size: 0.85rem;
-  }
   .empty {
-    padding: 1rem;
+    padding: var(--s-6) 0;
   }
 </style>

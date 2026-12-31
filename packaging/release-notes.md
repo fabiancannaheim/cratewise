@@ -1,20 +1,44 @@
+**The first published version of Cratewise, a beta.** Your library, the way you hear it.
+Pictures and a tour are in the [README](https://github.com/fabiancannaheim/cratewise#readme), everything new is in the
+[changelog](https://github.com/fabiancannaheim/cratewise/blob/main/CHANGELOG.md).
+
 ## Download
 
 | Your computer | File |
 |---|---|
-| Windows 10/11 (64-bit) | `Cratewise-…-windows-x86_64.zip` |
-| Mac with Apple chip (M1 or newer) | `Cratewise-…-macos-arm64.zip` |
-| Linux (64-bit) | `Cratewise-…-linux-x86_64.tar.gz` |
+| Windows 10/11 (64-bit) | `Cratewise_…_x64-setup.exe` |
+| Mac with Apple chip (M1 or newer) | `Cratewise_…_aarch64.dmg` |
+| Linux (64-bit) | `Cratewise_…_amd64.AppImage` or `.deb` |
 
-No Python or anything else needed. Unzip it anywhere and start Cratewise. Cratewise
-opens in your web browser; a small "Cratewise is running" window stays open while
-you use it.
+Nothing else is needed. No administrator rights on Windows.
 
-**Windows:** "Windows protected your PC"? The app isn't signed with a paid
-certificate. Click **More info → Run anyway**.
+**The installers are not signed** with a paid certificate, so your computer warns you.
 
-**macOS:** right-click `Cratewise.app` → **Open** → **Open**. On newer macOS: open it
-once, then System Settings → Privacy & Security → **Open Anyway**.
+**Windows says "Windows protected your PC"?**
+Click **More info → Run anyway**.
 
-Cratewise never deletes music: files you remove go to a quarantine folder and can be
-put back from the History page. Full guide: see the README.
+**macOS refuses to open it?** Open it once, then System Settings → Privacy & Security →
+**Open Anyway**.
+
+Cratewise never deletes music: files you remove go to a quarantine folder and can be put back
+from the History page.
+
+## Experimental
+
+Look at the result before you rely on it:
+
+- **Beat grids set by hand:** a moved grid arrived correctly on an XDJ-1000MK2. Songs whose tempo changes haven't been
+  tried on a player.
+- **Import from Rekordbox:** playlists, cues and grids were compared with one real XML export. The imported cues haven't
+  been tried on a player.
+
+## Good to know
+
+- Tested most on Windows. On macOS and Linux only automatic tests have run, no person has tried it.
+- Players that need the OneLibrary format aren't supported yet.
+- Tempo, key, mood and the other attributes are calculated and can be wrong.
+
+Something wrong? [Tell me](https://github.com/fabiancannaheim/cratewise/issues/new/choose).
+
+**Before you start:** keep a copy of your music on another drive. Cratewise doesn't back it up. USB sticks have been
+tried on an XDJ-1000MK2; try every new stick before a gig.

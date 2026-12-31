@@ -37,9 +37,17 @@ export function num(v: number | null | undefined, digits = 1): string {
 }
 
 /** Energy is stored 0–1 (rank within the library); shown as 0–10. */
+/** Energy in a word: what it feels like next to the rest of the library. */
+export function feel(e: number): string {
+  return e < 0.25 ? 'Calm' : e < 0.5 ? 'Easy' : e < 0.75 ? 'Driving' : 'Intense'
+}
+
 export function energy(v: number | null | undefined): string {
   return v === null || v === undefined ? '' : (v * 10).toFixed(1)
 }
+
+/** "1 track", "12 tracks" */
+export const plural = (n: number, one: string) => `${count(n)} ${one}${n === 1 ? '' : 's'}`
 
 export function count(n: number): string {
   return n.toLocaleString()
@@ -60,7 +68,27 @@ export function bitrate(t: {
 export function date(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+/** "14:05" */
+export function time(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { timeStyle: 'short' })
+}
+
+/** "Today", "Yesterday", "Monday, 21 December" */
+export function day(iso: string): string {
+  const d = new Date(iso)
+  const today = new Date()
+  const ago = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000)
+  if (ago === 0) return 'Today'
+  if (ago === 1) return 'Yesterday'
+  return d.toLocaleDateString('en-GB', {
+    weekday: ago < 7 ? 'long' : undefined,
+    day: 'numeric',
+    month: 'long',
+    year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+  })
 }
 
 export function fileDate(ns: number | null | undefined): string {
@@ -90,4 +118,9 @@ export const VERDICTS: Record<string, { label: string; tone: string; help: strin
 
 export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
+}
+
+/** The note nearest to a frequency: 49 is "G" (A = 440 Hz). */
+export function note(hz: number): string {
+  return ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'][Math.round(69 + 12 * Math.log2(hz / 440)) % 12]
 }

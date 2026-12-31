@@ -1,6 +1,7 @@
 <script lang="ts">
   // Settings → "Your edits and found details": how many values each source supplied,
   // and a way to forget all of one source at once (R11). Files are never touched.
+  import { ask } from '../lib/ask.svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
   import { refreshCounts } from '../lib/counts.svelte'
@@ -25,9 +26,9 @@
   async function forget(r: SourceCount) {
     const question =
       r.source === 'user'
-        ? `Remove all ${r.n.toLocaleString()} of your own edits? The tracks show their tags again. This can't be undone.`
+        ? `Remove all ${r.n.toLocaleString()} of your own edits? The songs show their tags again. This can't be undone.`
         : `Forget all ${r.n.toLocaleString()} values from ${sourceName(r.source)}, including the ones you accepted?`
-    if (!confirm(question)) return
+    if (!(await ask({ title: r.source === 'user' ? 'Remove your own edits?' : `Forget ${sourceName(r.source)}?`, text: question, action: r.source === 'user' ? 'Remove edits' : 'Forget values', danger: true }))) return
     try {
       const { removed } = await api.del<{ removed: number }>(`/api/value-sources/${encodeURIComponent(r.source)}`)
       toast(`Removed ${removed.toLocaleString()} values from ${sourceName(r.source)}.`)
@@ -41,11 +42,11 @@
 </script>
 
 {#if loaded && !rows.length}
-  <p class="muted small">Nothing yet. Edit a detail in a track's drawer, or accept suggestions on the Review page.</p>
+  <p class="muted small">Nothing yet. Change a detail beside a song in the Library, or accept suggestions under Your ear.</p>
 {:else}
   <table class="plain">
     <thead>
-      <tr><th>Source</th><th class="num">Values</th><th class="num">Tracks</th><th class="num">To review</th><th>Latest</th><th><span class="sr-only">Forget</span></th></tr>
+      <tr><th>Source</th><th class="num">Values</th><th class="num">Songs</th><th class="num">To review</th><th>Latest</th><th><span class="sr-only">Forget</span></th></tr>
     </thead>
     <tbody>
       {#each rows as r (r.source)}
@@ -71,8 +72,5 @@
   }
   .right {
     text-align: right;
-  }
-  .small {
-    font-size: 0.8rem;
   }
 </style>

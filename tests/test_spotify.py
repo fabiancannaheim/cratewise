@@ -1,4 +1,4 @@
-"""Spotify connection and playlist import (M8), against a local fake Spotify."""
+"""Spotify connection and playlist import, against a local fake Spotify."""
 
 from __future__ import annotations
 
@@ -228,7 +228,9 @@ def test_connect_list_import_and_disconnect(
     assert lists["items"][1]["imported_id"] == pl0["id"]
 
     assert client.delete(f"/api/playlists/{pl0['id']}", headers=WRITE).json() == {"deleted": True}
-    assert client.post("/api/spotify/disconnect", headers=WRITE).json() == {"removed": True}
+    gone = client.post("/api/spotify/disconnect", headers=WRITE).json()
+    assert gone == {"removed": True, "deleted": 1, "made": 0}  # none of its songs is here
+    assert client.get("/api/playlists").json() == []
     assert client.get("/api/spotify/status").json()["connected"] is False
     assert client.get("/api/spotify/playlists").status_code == 409
 

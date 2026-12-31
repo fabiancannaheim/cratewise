@@ -26,22 +26,15 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 3rem 1rem;
+    padding: var(--s-9) var(--s-5);
     animation: cw-fade-in var(--slow) var(--ease);
   }
   .halo {
-    display: grid;
-    place-items: center;
-    width: 68px;
-    height: 68px;
-    border-radius: 50%;
-    color: var(--accent);
-    background: radial-gradient(circle, var(--accent-soft), transparent 70%);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
-    margin-bottom: 0.9rem;
+    color: var(--faint);
+    margin-bottom: var(--s-4);
   }
   h2 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 var(--s-2);
   }
   p {
     margin: 0;
@@ -49,8 +42,8 @@
     max-width: 440px;
   }
   .actions {
-    margin-top: 1.1rem;
+    margin-top: var(--s-6);
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
   }
 </style>

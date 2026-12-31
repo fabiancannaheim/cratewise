@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The genre map (PLAN_GENRES.md 7.1): a zoomable sunburst. The centre is the library or
+  // The genre map: a zoomable sunburst. The centre is the library or
   // the genre zoomed into; the rings are the levels below; arc size = tracks in or below.
   // Colour follows the entity: each genre in the first ring keeps its slot (by id order),
   // genres further out are lighter steps of their first-ring genre. Tracks stored
@@ -40,7 +40,7 @@
     parent: GenreNode | null
   }
 
-  const byId = $derived(genreState.byId)
+  const byId = $derived(tree === genreState.tree ? genreState.byId : new Map(tree.nodes.map((n) => [n.id, n])))
   const centreNode = $derived(centre === null ? null : (byId.get(centre) ?? null))
 
   function kids(ids: number[]): GenreNode[] {
@@ -213,11 +213,11 @@
   }
 
   function describe(arc: Arc): string {
-    if (arc.kind === 'none') return `${arc.n.toLocaleString()} tracks with no genre yet`
-    if (arc.kind === 'rest') return `${arc.n.toLocaleString()} ${arc.parent?.name ?? ''} tracks with no more specific genre`
+    if (arc.kind === 'none') return `${arc.n.toLocaleString()} songs with no genre yet`
+    if (arc.kind === 'rest') return `${arc.n.toLocaleString()} ${arc.parent?.name ?? ''} songs with no more specific genre`
     const n = arc.node!
     const also = n.parents.filter((p) => p !== arc.parent?.id).map((p) => byId.get(p)?.name).filter(Boolean)
-    return `${n.name}: ${n.tracks.toLocaleString()} tracks in or below, ${n.direct.toLocaleString()} directly${also.length ? ` · also under ${also.join(', ')}` : ''}`
+    return `${n.name}: ${n.tracks.toLocaleString()} songs in or below, ${n.direct.toLocaleString()} directly${also.length ? ` · also under ${also.join(', ')}` : ''}`
   }
 
   const centreLabel = $derived(centreNode ? centreNode.name : 'Library')
@@ -278,7 +278,7 @@
 {#snippet centreBody()}
   <circle cx={C} cy={C} r={R0 - 4}></circle>
   <text x={C} y={C - 6} text-anchor="middle" class="cname">{centreLabel.length > 16 ? centreLabel.slice(0, 15) + '…' : centreLabel}</text>
-  <text x={C} y={C + 14} text-anchor="middle" class="ccount">{centreCount.toLocaleString()} tracks</text>
+  <text x={C} y={C + 14} text-anchor="middle" class="ccount">{centreCount.toLocaleString()} songs</text>
 {/snippet}
 
 {#snippet ring1Arc(arc: Arc, i: number)}
@@ -317,7 +317,7 @@
     stroke: var(--surface);
     stroke-width: 1.5;
     cursor: pointer;
-    transition: opacity 0.12s;
+    transition: opacity var(--fast);
   }
   .arc:hover,
   .arc:focus-visible {
@@ -354,17 +354,17 @@
   }
   .cname {
     fill: var(--text);
-    font-weight: 650;
-    font-size: 15px;
+    font-weight: 700;
+    font-size: var(--t-3);
   }
   .ccount,
   .chint {
     fill: var(--muted);
-    font-size: 12px;
+    font-size: var(--t-2);
   }
   .lbl {
-    fill: #0b0e14;
-    font-weight: 650;
+    fill: var(--on-series);
+    font-weight: 700;
     pointer-events: none;
   }
   .lbl.d2 {
@@ -378,8 +378,8 @@
   .tip {
     position: absolute;
     pointer-events: none;
-    padding: 0.4rem 0.6rem;
-    font-size: 0.8rem;
+    padding: var(--s-3) var(--s-4);
+    font-size: var(--t-1);
     max-width: 18rem;
     z-index: 5;
   }

@@ -30,7 +30,7 @@ from cratewise.analyzers.tempo_key import (
 from cratewise.core import keys
 from cratewise.core.audio import decode, excerpt, resample
 from cratewise.core.usb import grid
-from cratewise.core.usb.export import ExportError, ExportTrack, export
+from cratewise.core.usb.export import Analysis, ExportError, ExportTrack, export
 
 
 def rekordbox_key(text: str | None) -> str:
@@ -57,6 +57,9 @@ def prepare(path: Path) -> ExportTrack:
     audio = decode(path)
     bpm = parse_bpm(raw.bpm) or measure_bpm(audio.samples, audio.sample_rate)
     g = grid.find(audio.samples, audio.sample_rate, bpm)
+    offset = grid.mp3_offset_s(path)
+    g = grid.shifted(g, offset) if g else None
+    late = np.concatenate([np.zeros(round(offset * audio.sample_rate), np.float32), audio.samples])
     length = float(getattr(info, "length", 0.0) or audio.seconds)
     rate = int(getattr(info, "sample_rate", 0) or 44100)
     t = ExportTrack(
@@ -74,8 +77,9 @@ def prepare(path: Path) -> ExportTrack:
         sample_rate=rate,
         sample_depth=int(getattr(info, "bits_per_sample", 0) or 16),
         total_samples=round(length * rate),
-        beats=g.beats(length) if g else (),
-        audio=lambda: (audio.samples, audio.sample_rate),
+        analyse=lambda: Analysis(
+            late, audio.sample_rate, g.beats(length) if g else (), g.bpm if g else bpm, "own"
+        ),
     )
     grid_text = (
         f"grid {g.bpm} BPM, first beat {g.first_beat_s:.3f} s (beat {g.first_number}), "

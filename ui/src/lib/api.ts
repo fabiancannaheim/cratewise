@@ -27,11 +27,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const headers: Record<string, string> = {}
   // Every request that changes something carries this header (CSRF guard, D-017).
   if (method !== 'GET') headers['X-Cratewise'] = '1'
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const raw = body instanceof Blob
+  if (body !== undefined) headers['Content-Type'] = raw ? 'application/octet-stream' : 'application/json'
+  const text = body === undefined || raw ? undefined : JSON.stringify(body)
   const resp = await fetch(path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: raw ? body : text,
+    // A change is still saved when the page closes right after it. Browsers allow that up to 64 KB.
+    keepalive: method !== 'GET' && !raw && (text?.length ?? 0) < 20_000,
   })
   if (!resp.ok) {
     let msg = `${resp.status} ${resp.statusText}`
@@ -54,12 +58,23 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
+  /** The bytes of a file. */
+  send: <T>(path: string, file: Blob) => request<T>('POST', path, file),
 }
 
 /** Fetch a file from the API and hand it to the browser as a download (saved in the
  * Downloads folder). Returns the response headers (counts the server reports). */
 export async function download(path: string, params: Params = {}): Promise<Headers> {
-  const resp = await fetch(path + queryString(params))
+  return save(await fetch(path + queryString(params)))
+}
+
+/** The same for a file that is made from what is sent along. */
+export async function saveFrom(path: string, body: unknown): Promise<Headers> {
+  const headers = { 'X-Cratewise': '1', 'Content-Type': 'application/json' }
+  return save(await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) }))
+}
+
+async function save(resp: Response): Promise<Headers> {
   if (!resp.ok) {
     let msg = `${resp.status} ${resp.statusText}`
     try {
@@ -75,7 +90,12 @@ export async function download(path: string, params: Params = {}): Promise<Heade
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)
   const plain = /filename="([^"]+)"/i.exec(cd)
   const name = star ? decodeURIComponent(star[1]) : (plain?.[1] ?? 'download')
-  const url = URL.createObjectURL(await resp.blob())
+  saveBlob(await resp.blob(), name)
+  return resp.headers
+}
+/** Puts it into the downloads folder. */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -83,7 +103,6 @@ export async function download(path: string, params: Params = {}): Promise<Heade
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return resp.headers
 }
 
 export function errorText(e: unknown): string {
@@ -94,6 +113,8 @@ export function errorText(e: unknown): string {
 
 export type Track = {
   id: number
+  /** Measured values, if the list asked for them (`show`). */
+  dims?: Record<string, number | null>
   root_id: number
   path: string
   rel_path: string | null
@@ -118,6 +139,10 @@ export type Track = {
   year: number | null
   genre_tag: string | null
   genre_names: string | null
+  /** 1: the genres are my own word. 0: borrowed from the file or Discogs, or none. */
+  genre_own?: number | null
+  /** What the file and Discogs call it, whatever I said. */
+  genre_public?: string | null
   tag_bpm: number | null
   tag_key: string | null
   has_artwork: number | null
@@ -127,6 +152,14 @@ export type Track = {
   lufs: number | null
   quality_verdict: string | null
   cutoff_hz: number | null
+  intro_bars: number | null
+  kick_hz: number | null
+  kick_ms: number | null
+  /** Cents from 440 Hz. */
+  tuning: number | null
+  bass_in_bars: number | null
+  breaks: number | null
+  outro_bars: number | null
 }
 
 export type TrackPage = { items: Track[]; total: number; limit: number; offset: number }
@@ -191,6 +224,53 @@ export type DuplicateSummary = {
   freed_bytes: number
 }
 
+/** One file of an upgrade: what decides which is better. */
+export type UpgradeFile = {
+  id: number
+  path: string
+  filename: string
+  ext: string | null
+  is_lossless: number | null
+  bitrate_kbps: number | null
+  bitrate_mode: string | null
+  bit_depth: number | null
+  duration_s: number | null
+  artist: string | null
+  title: string | null
+  mix: string | null
+  cutoff_hz: number | null
+  quality_verdict: string | null
+  problems: string[]
+}
+export type Upgrade = {
+  group_id: number
+  level: 'ready' | 'look' | 'no'
+  gains: string[]
+  against: string[]
+  wanted: boolean
+  new: UpgradeFile
+  old: UpgradeFile[]
+}
+/** A song the user has, but wants a better copy of. */
+export type WantedCopy = {
+  id: number
+  artist: string | null
+  title: string
+  mix: string | null
+  duration_s: number | null
+  bpm: number | null
+  key_camelot: string | null
+  ext: string | null
+  bitrate_kbps: number | null
+  is_lossless: number | null
+  problems: string[]
+  found: Upgrade['level'] | null
+  text: string
+  query: string
+  beatport: string
+  bandcamp: string
+}
+
 export type IssueItem = {
   id: number
   track_id: number
@@ -214,6 +294,20 @@ export type IssueItem = {
     beatport_id?: string
   }
 }
+
+/** Club check of playlists (POST /api/playlists/check). */
+export type ClubFound = {
+  id: number
+  artist: string | null
+  title: string
+  mix: string | null
+  duration_s: number | null
+  level: 'problem' | 'look'
+  /** The playlist's own file, when the player can't play that and this copy goes on the stick. */
+  instead_of: number | null
+  reasons: { kind: string; text: string; at: number | null }[]
+}
+export type ClubCheck = { tracks: number; ready: number; unchecked: number[]; found: ClubFound[] }
 
 export type IssueKind = { kind: string; label: string; severity: string; open: number; ignored: number }
 
@@ -355,6 +449,21 @@ export type Insights = {
   genres: Counted[]
   labels: Counted[]
   added_by_month: Counted[]
+  /** [genre id (0 = none), BPM, energy step 0-9 or null, tracks]: each track once, for its strongest genre */
+  tempo: [number, number, number | null, number][]
+  /** [genre id (0 = none), year, tracks] */
+  year_genre: [number, number, number][]
+}
+
+/** One detail over the whole library (GET /api/stats/filled). */
+export type FilledRow = {
+  field: string
+  label: string
+  total: number
+  file: number
+  filled: Record<string, number>
+  missing: number
+  waiting: number
 }
 
 export type Config = {
@@ -362,6 +471,7 @@ export type Config = {
   analysis: { workers: number; analyze_seconds: number }
   cleanup: { preferred_formats: string[]; preferred_folders: string[] }
   server: { port: number; open_browser: boolean }
+  updates: { check: boolean }
 }
 
 export type Settings = {
@@ -376,6 +486,7 @@ export type FolderList = {
   path: string | null
   parent: string | null
   folders: { name: string; path: string }[]
+  files: { name: string; path: string }[]
 }
 
 // ------------------------------------------------------------------- playlists (v2)
@@ -401,7 +512,8 @@ export type SpotifyPlaylist = {
 
 export type Playlist = {
   id: number
-  source: 'spotify' | 'spotify_liked' | 'csv'
+  /** `own`: made in Cratewise, each entry names one file. */
+  source: 'own' | 'spotify' | 'spotify_liked' | 'csv'
   source_id: string | null
   name: string
   owner: string | null
@@ -414,6 +526,10 @@ export type Playlist = {
   counts?: MatchCounts | null
   /** Up to four owned files with artwork, for a cover mosaic. */
   covers?: number[]
+  /** Energy of the owned songs in order, 0 to 1, at most 24 steps. */
+  shape?: number[]
+  /** Length of the owned songs together. */
+  seconds?: number
 }
 
 export type PlaylistItem = {
@@ -459,7 +575,7 @@ export type PlaylistMatch = {
 
 export type MatchedItem = PlaylistItem & { match: PlaylistMatch }
 
-/** A song to buy (M10): search links and "you own another version". */
+/** A song to buy: search links and "you own another version". */
 export type MissingRow = {
   position: number
   status: MatchStatus
@@ -469,4 +585,7 @@ export type MissingRow = {
   bandcamp: string
   other_version: string | null
 }
+/** How well neighbouring tracks go together, in one order. */
+export type OrderQuality = { key_clashes: number; tempo_jumps: number; artist_repeats: number; energy_step: number | null }
+export type SuggestedOrder = { positions: number[]; before: OrderQuality; after: OrderQuality }
 export type PlaylistDetail = Playlist & { items: MatchedItem[]; counts: MatchCounts }

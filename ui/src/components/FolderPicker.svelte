@@ -1,6 +1,10 @@
 <script lang="ts">
-  // Browsers can't hand a web page the full path of a folder, so the server lists folders.
+  // The desktop app shows the system's folder dialog. Browsers can't hand a web page the
+  // full path of a folder, so there the server lists folders.
+  import { ArrowUp, Folder } from '@lucide/svelte'
   import { api, errorText, type FolderList } from '../lib/api'
+
+  import { inDesktopApp, pickFolder } from '../lib/desktop'
 
   let { value = $bindable(''), onpick }: { value?: string; onpick?: (path: string) => void } = $props()
 
@@ -17,7 +21,16 @@
     }
   }
 
-  function browse() {
+  async function browse() {
+    if (inDesktopApp) {
+      try {
+        const picked = await pickFolder(value.trim() || null)
+        if (picked) choose(picked)
+        return
+      } catch {
+        // No system dialog (some Linux desktops): use our own.
+      }
+    }
     open = true
     load(value.trim() || null)
   }
@@ -30,7 +43,7 @@
 </script>
 
 <div class="row">
-  <input bind:value placeholder="e.g. D:\Music" spellcheck="false" />
+  <input bind:value placeholder="D:\Music" aria-label="Folder" spellcheck="false" />
   <button onclick={browse}>Browse…</button>
 </div>
 
@@ -38,7 +51,7 @@
   <div class="picker card">
     <div class="head">
       {#if listing?.path}
-        <button class="small" disabled={!listing.parent} onclick={() => load(listing?.parent ?? null)}>↑ Up</button>
+        <button class="small" disabled={!listing.parent} onclick={() => load(listing?.parent ?? null)}><ArrowUp size={13} /> Up</button>
         <button class="small" onclick={() => load(null)}>Drives</button>
         <span class="mono path" title={listing.path}>{listing.path}</span>
       {:else}
@@ -48,7 +61,7 @@
     {#if error}<p class="error">{error}</p>{/if}
     <ul>
       {#each listing?.folders ?? [] as f (f.path)}
-        <li><button class="link" onclick={() => load(f.path)}>📁 {f.name}</button></li>
+        <li><button class="ghost" onclick={() => load(f.path)}><Folder size={14} /> {f.name}</button></li>
       {:else}
         <li class="muted">No subfolders</li>
       {/each}
@@ -65,20 +78,20 @@
 <style>
   .row {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
   }
   .row input {
     flex: 1;
   }
   .picker {
-    margin-top: 0.5rem;
-    padding: 0.75rem;
+    margin-top: var(--s-3);
+    padding: var(--s-5);
   }
   .head {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--s-3);
     align-items: center;
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--s-3);
   }
   .path {
     overflow: hidden;
@@ -88,7 +101,7 @@
   ul {
     list-style: none;
     margin: 0;
-    padding: 0.25rem;
+    padding: var(--s-2);
     max-height: 280px;
     overflow: auto;
     border: 1px solid var(--border);
@@ -96,7 +109,7 @@
     background: var(--bg);
   }
   li {
-    padding: 0.15rem 0.25rem;
+    padding: var(--s-1) var(--s-2);
   }
   li button {
     color: var(--text);
@@ -105,7 +118,7 @@
   .foot {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 0.6rem;
+    gap: var(--s-3);
+    margin-top: var(--s-4);
   }
 </style>

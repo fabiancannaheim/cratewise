@@ -1,4 +1,4 @@
--- 0009_genres (M15, D-033, D-037, docs/PLAN_GENRES.md section 3): the user's own genre
+-- 0009_genres (D-033, D-037): the user's own genre
 -- tree, the map from outside names to it, and the resolved genres per track.
 -- The first tree is seeded by core/genres.ensure_seeded (Python), once.
 
@@ -56,7 +56,7 @@ CREATE TABLE genre_map (
 );
 CREATE UNIQUE INDEX ux_genre_map ON genre_map (source, raw_norm, target_kind, IFNULL(target_id, 0));
 
--- Resolved genres per track (PLAN_GENRES.md 3.1). Rows from sources are recomputed;
+-- Resolved genres per track. Rows from sources are recomputed;
 -- user rows (accepted / rejected) never are. `shown` = part of the most specific set.
 CREATE TABLE track_genres (
     track_id   INTEGER NOT NULL REFERENCES tracks (id) ON DELETE CASCADE,

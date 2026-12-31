@@ -248,6 +248,16 @@ def test_stats_insights(client: TestClient, library: list[int]) -> None:
     assert {g["value"]: g["n"] for g in s["genres"]} == {"Electronic": 1, "Melodic House": 1}
     assert [x["value"] for x in s["labels"]] == ["Afterlife", "One Little Indian"]
     assert s["added_by_month"] == [{"value": "2020-09", "n": 4}]
+    # Every analyzed track once: by energy step, and by its strongest genre (0 = none).
+    bpm = {b["value"]: b["n"] for b in client.get("/api/stats").json()["bpm"] if b["n"]}
+    per: dict[int, int] = {}
+    for _, tempo, _, n in s["tempo"]:
+        per[tempo] = per.get(tempo, 0) + n
+    assert per == bpm
+    assert all(step is None or 0 <= step <= 9 for _, _, step, _ in s["tempo"])
+    assert sum(n for _, _, n in s["year_genre"]) == len(
+        [t for t in client.get("/api/tracks").json()["items"] if t["year"] is not None]
+    )
 
 
 def test_stats_on_empty_library(client: TestClient) -> None:
@@ -309,14 +319,14 @@ def test_aiff_is_converted_for_the_browser(
 
 
 @pytest.mark.skipif(find_tool("ffmpeg") is None, reason="ffmpeg not available")
-def test_spectrum_shows_the_cutoff(client: TestClient, paths: AppPaths, fixtures_dir: Path) -> None:
+def test_proof_of_a_fake(client: TestClient, paths: AppPaths, fixtures_dir: Path) -> None:
     src = fixtures_dir / "formats" / "same_song_fake_lossless.wav"
     track_id = _track_for(paths, src, "wav", "pcm_s16le")
-    data = client.get(f"/api/tracks/{track_id}/spectrum").json()
+    data = client.get(f"/api/tracks/{track_id}/proof").json()
     assert len(data["hz"]) == len(data["db"]) > 200
     db = dict(zip(data["hz"], data["db"], strict=True))
     assert db[19050] < db[5050] - 30  # nothing above the fake file's ~16 kHz cutoff
-    assert client.get("/api/tracks/9999/spectrum").status_code == 404
+    assert client.get("/api/tracks/9999/proof").status_code == 404
 
 
 def test_audio_of_missing_file_is_404(client: TestClient, paths: AppPaths, tmp_path: Path) -> None:
@@ -450,3 +460,28 @@ def test_folder_picker(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/fs/folders", params={"path": "relative"}).status_code == 400
     missing = {"path": str(tmp_path / "nope")}
     assert client.get("/api/fs/folders", params=missing).status_code == 404
+
+
+def test_only_estimated_formats_are_converted_for_cues() -> None:
+    assert not preview.seeks_exactly("mp3", "mp3")
+    assert not preview.seeks_exactly(None, "mp3")
+    assert preview.seeks_exactly("flac", "flac")
+    assert preview.seeks_exactly("wav", "wav")
+
+
+def test_songs_with_and_without_cues(client: TestClient, library: list[int]) -> None:
+    ids = {t["title"]: t["id"] for t in client.get("/api/tracks").json()["items"]}
+    assert client.get("/api/cues/counts").json() == {}
+    cue = {"kind": "hot", "slot": 0, "time_ms": 5, "color": "green"}
+    more = [cue, {**cue, "slot": 1, "time_ms": 9}]
+    client.put(
+        f"/api/tracks/{ids['Jóga']}/cues", json={"cues": [cue]}, headers={"X-Cratewise": "1"}
+    ).raise_for_status()
+    client.put(
+        f"/api/tracks/{ids['Other']}/cues", json={"cues": more}, headers={"X-Cratewise": "1"}
+    ).raise_for_status()
+    assert titles(client, has_cues=True) == ["Other", "Jóga"]
+    assert titles(client, has_cues=False) == ["Guru", "No Analysis"]
+    assert titles(client, sort="cues")[:2] == ["Jóga", "Other"]
+    assert titles(client, sort="cues", desc=True)[:2] == ["Other", "Jóga"]
+    assert client.get("/api/cues/counts").json() == {str(ids["Jóga"]): 1, str(ids["Other"]): 2}

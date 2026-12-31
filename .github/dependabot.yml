@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: next
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /ui
+    target-branch: next
+    schedule: { interval: monthly }
+    groups: { ui: { patterns: ["*"] } }
+  - package-ecosystem: uv
+    directory: /
+    target-branch: next
+    schedule: { interval: monthly }
+    groups: { python: { patterns: ["*"] } }
+  - package-ecosystem: cargo
+    directory: /desktop
+    target-branch: next
+    schedule: { interval: monthly }
+    groups: { window: { patterns: ["*"] } }

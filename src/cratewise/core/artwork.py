@@ -98,6 +98,7 @@ def make_thumbnail(data: bytes, size: int) -> bytes | None:
     except Exception:  # not an image, truncated, too large (decompression bomb) …
         return None
     out = io.BytesIO()
+    img.info.clear()  # else a comment in the picture is copied too; Rekordbox writes none
     img.save(out, "JPEG", quality=85 if size > 100 else 80, optimize=True)
     return out.getvalue()
 

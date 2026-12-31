@@ -248,6 +248,16 @@ def test_find_duplicates_writes_groups_and_reasons(conn: sqlite3.Connection) -> 
     assert json.loads(members[1]["reasons"])[0] == {"text": "320 kbps", "points": 32.0}
 
 
+def test_the_suggested_copy_comes_first(conn: sqlite3.Connection) -> None:
+    """Equally good copies: the order on screen follows the suggestion, not the scan."""
+    _add(conn, "Old laptop/Downloads/Song.mp3", content_hash="same")
+    keep = _add(conn, "House/Song.mp3", content_hash="same")
+    d.find_duplicates(conn)
+    (group,), _ = d.list_groups(conn)
+    assert group["keeper_track_id"] == keep
+    assert group["members"][0]["id"] == keep
+
+
 def test_quarantined_and_disabled_tracks_are_ignored(conn: sqlite3.Connection) -> None:
     _add(conn, "a.mp3", content_hash="h", size_bytes=10)
     _add(conn, "b.mp3", content_hash="h", size_bytes=10, status="quarantined")
@@ -321,3 +331,17 @@ def test_review_helpers(conn: sqlite3.Connection) -> None:
         d.set_group_status(conn, items[0]["id"], "resolved")
     with pytest.raises(d.ReviewError):
         d.list_groups(conn, status="nope")
+
+
+def test_a_song_that_starts_with_silence_is_found() -> None:
+    fp = make_fp(12)
+    fp[:200] = fp[0]  # 25 seconds of the same
+    other = make_fp(13)
+    other[:200] = fp[0]
+    tracks = [
+        cand(1, fingerprint=fp),
+        cand(2, fingerprint=noisy(fp, 0.02)),
+        cand(3, fingerprint=other),
+    ]
+    assert [(p.a, p.b) for p in d.audio_pairs(tracks)] == [(1, 2)]
+    assert [(p.a, p.b) for p in d.audio_pairs(tracks, wanted={2})] == [(1, 2)]

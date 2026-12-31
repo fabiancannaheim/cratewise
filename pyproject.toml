@@ -1,16 +1,19 @@
 [project]
 name = "cratewise"
-version = "0.1.0"
+version = "0.2.0-beta.1"
 description = "Local music library manager for DJs"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.25.0",
     "fastapi>=0.168.3",
     "keyring>=25.7.0",
+    "mcp>=2.4.1",
     "mutagen>=1.48.1",
     "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "pillow>=13.0.0",
     "platformdirs>=4.16.0",
     "rich>=15.0.0",
@@ -57,8 +60,17 @@ strict = true
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-# Tests write tags with mutagen, whose writer API has no type hints.
-module = ["tests.test_analyzers", "tests.test_values", "tests.test_waveform_artwork"]
+module = ["onnxruntime"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# scripts/bench/listen.py brings its own packages (PEP 723); they aren't part of the project.
+module = ["torch", "transformers", "open_clip", "huggingface_hub", "muq", "psutil"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# These write tags with mutagen, whose writer API has no type hints.
+module = ["make_demo_library", "tests.test_analyzers", "tests.test_values", "tests.test_waveform_artwork"]
 disallow_untyped_calls = false
 
 [tool.pytest.ini_options]

@@ -1,4 +1,4 @@
-"""Value layers (M11, D-035, docs/PLAN_ENRICH.md section 3).
+"""Value layers (D-035).
 
 Per text field a track has up to three layers:
 
@@ -58,7 +58,7 @@ FIELDS: dict[str, Field] = {
     )
 }
 
-# Found sources in order of trust, per field (PLAN_ENRICH.md 3.3, Q10). Sources not
+# Found sources in order of trust, per field. Sources not
 # listed rank last. 'copy' is trusted least: it's another file's tag.
 _PRIORITY_DEFAULT = ("musicbrainz", "discogs", "llm", COPY)
 _PRIORITY = {
@@ -350,19 +350,25 @@ def decide(conn: sqlite3.Connection, value_ids: Iterable[int], accept: bool) -> 
     return n
 
 
-def review_items(conn: sqlite3.Connection, limit: int = 200, offset: int = 0) -> dict[str, Any]:
-    """Suggestions waiting for the user, grouped per track (oldest first)."""
-    total = conn.execute(
-        "SELECT COUNT(DISTINCT v.track_id) FROM track_values v JOIN tracks t ON t.id = v.track_id"
-        " WHERE v.status = 'review' AND t.status = 'present'"
-    ).fetchone()[0]
+def review_items(
+    conn: sqlite3.Connection, limit: int = 200, offset: int = 0, field: str | None = None
+) -> dict[str, Any]:
+    """Suggestions waiting for the user, grouped per track (oldest first); `field`: only
+    this detail. `fields` counts the tracks per detail, for the filter."""
+    total = review_count(conn, field)
+    counts = conn.execute(
+        "SELECT v.field, COUNT(DISTINCT v.track_id) FROM track_values v"
+        " JOIN tracks t ON t.id = v.track_id WHERE v.status = 'review' AND t.status = 'present'"
+        " GROUP BY v.field"
+    ).fetchall()
+    n = {r[0]: r[1] for r in counts}
     tracks = conn.execute(
         """SELECT t.id, t.artist, t.title, t.mix, t.filename, t.rel_path, t.duration_s,
                   t.has_artwork, t.value_sources, MIN(v.id) AS first
            FROM track_values v JOIN tracks t ON t.id = v.track_id
-           WHERE v.status = 'review' AND t.status = 'present'
+           WHERE v.status = 'review' AND t.status = 'present' AND (? IS NULL OR v.field = ?)
            GROUP BY t.id ORDER BY first LIMIT ? OFFSET ?""",
-        (limit, offset),
+        (field, field, limit, offset),
     ).fetchall()
     items = []
     for t in tracks:
@@ -371,8 +377,9 @@ def review_items(conn: sqlite3.Connection, limit: int = 200, offset: int = 0) ->
                       v.quote, v.fetched_at, s.filename AS ref_filename
                FROM track_values v
                LEFT JOIN tracks s ON v.source = 'copy' AND s.id = CAST(v.source_ref AS INTEGER)
-               WHERE v.track_id = ? AND v.status = 'review' ORDER BY v.id""",
-            (t["id"],),
+               WHERE v.track_id = ? AND v.status = 'review' AND (? IS NULL OR v.field = ?)
+               ORDER BY v.id""",
+            (t["id"], field, field),
         ).fetchall()
         current = conn.execute(
             f"SELECT {', '.join(FIELDS)}, {', '.join(f'tag_{f}' for f in FIELDS)}"
@@ -391,14 +398,24 @@ def review_items(conn: sqlite3.Connection, limit: int = 200, offset: int = 0) ->
                 for s in sugg if s["field"] in FIELDS
             ],
         })  # fmt: skip
-    return {"items": items, "total": total}
+    return {
+        "items": items,
+        "total": total,
+        "fields": [
+            {"field": f.name, "label": f.label, "tracks": n[f.name]}
+            for f in FIELDS.values()
+            if f.name in n
+        ],
+    }
 
 
-def review_count(conn: sqlite3.Connection) -> int:
+def review_count(conn: sqlite3.Connection, field: str | None = None) -> int:
     return int(
         conn.execute(
             "SELECT COUNT(DISTINCT v.track_id) FROM track_values v JOIN tracks t"
             " ON t.id = v.track_id WHERE v.status = 'review' AND t.status = 'present'"
+            " AND (? IS NULL OR v.field = ?)",
+            (field, field),
         ).fetchone()[0]
     )
 
@@ -467,6 +484,15 @@ def forget_source(conn: sqlite3.Connection, source: str) -> int:
         ]
         cur = conn.execute("DELETE FROM track_values WHERE source = ?", (source,))
         refresh_shown(conn, ids)
+        if source == "llm":  # its questions can be asked again
+            conn.execute("DELETE FROM ai_answers")
+        if source == "discogs":  # its genres come from the matched releases
+            from cratewise.core import genres
+
+            matched = [int(r[0]) for r in conn.execute("SELECT track_id FROM discogs_matches")]
+            conn.execute("DELETE FROM discogs_matches")
+            conn.execute("DELETE FROM settings WHERE key = 'discogs_dump'")
+            genres.recompute(conn, matched)
     return cur.rowcount
 
 
@@ -475,7 +501,7 @@ def forget_source(conn: sqlite3.Connection, source: str) -> int:
 
 def inherit_to_keeper(conn: sqlite3.Connection, group_id: int) -> int:
     """A duplicate group was resolved: copy the removed copies' own values and accepted
-    decisions to the keeper, for fields where the keeper has none (PLAN_ENRICH.md 7).
+    decisions to the keeper, for fields where the keeper has none.
     Copied rows carry `inherited_from`, so undoing the resolve removes them again."""
     g = conn.execute(
         "SELECT keeper_track_id FROM duplicate_groups WHERE id = ?", (group_id,)
@@ -483,6 +509,9 @@ def inherit_to_keeper(conn: sqlite3.Connection, group_id: int) -> int:
     if g is None or g[0] is None:
         return 0
     keeper = int(g[0])
+    from cratewise.core import labels
+
+    labels.inherit(conn, group_id, keeper)  # labels and genres the user set
     rows = conn.execute(
         """SELECT v.* FROM track_values v JOIN duplicate_members m ON m.track_id = v.track_id
            JOIN tracks t ON t.id = v.track_id
@@ -530,6 +559,9 @@ def inherit_to_keeper(conn: sqlite3.Connection, group_id: int) -> int:
 
 def drop_inherited(conn: sqlite3.Connection, restored_track_id: int) -> int:
     """A quarantined copy came back (undo): remove what its resolve copied to keepers."""
+    from cratewise.core import labels
+
+    labels.drop_inherited(conn, restored_track_id)
     keepers = [
         int(r[0])
         for r in conn.execute(

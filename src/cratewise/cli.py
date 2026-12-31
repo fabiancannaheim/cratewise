@@ -15,6 +15,7 @@ from rich.table import Table
 
 from cratewise import __version__
 from cratewise.config import AppPaths, Config, ConfigError, load_config
+from cratewise.core.instance import AlreadyRunning, InstanceLock
 from cratewise.core.library import (
     RootError,
     add_root,
@@ -47,6 +48,13 @@ def fail(message: str) -> typer.Exit:
     return typer.Exit(code=1)
 
 
+def get_paths() -> AppPaths:
+    try:
+        return AppPaths.default()
+    except ConfigError as e:
+        raise fail(str(e)) from e
+
+
 def get_config(paths: AppPaths) -> Config:
     try:
         return load_config(paths.config_file)
@@ -56,7 +64,7 @@ def get_config(paths: AppPaths) -> Config:
 
 @contextmanager
 def database() -> Iterator[sqlite3.Connection]:
-    paths = AppPaths.default()
+    paths = get_paths()
     try:
         conn = open_database(paths.db_file)
     except MigrationError as e:
@@ -65,6 +73,20 @@ def database() -> Iterator[sqlite3.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+@contextmanager
+def alone() -> Iterator[None]:
+    """Not while the app, or another terminal, works on the same library."""
+    lock = InstanceLock(get_paths().data_dir)
+    try:
+        lock.acquire()
+    except AlreadyRunning as e:
+        raise fail(str(e)) from e
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 @app.command()
@@ -87,8 +109,9 @@ def serve(
     import uvicorn
 
     from cratewise.api.app import create_app
+    from cratewise.launcher import CLOSE_CONNECTIONS_AFTER_S
 
-    cfg = get_config(AppPaths.default())
+    cfg = get_config(get_paths())
     port = cfg.server.port if port is None else port
     open_browser = cfg.server.open_browser if open_browser is None else open_browser
 
@@ -96,7 +119,16 @@ def serve(
     console.print(f"Cratewise running at {url}  (Ctrl+C to stop)")
     if open_browser:
         webbrowser.open(url)
-    uvicorn.run(create_app(), host=DEFAULT_HOST, port=port, log_level="info")
+    server = create_app()
+    uvicorn.run(
+        server,
+        host=DEFAULT_HOST,
+        port=port,
+        log_level="info",
+        timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
+    )
+    if server.state.problem:
+        raise fail(server.state.problem)
 
 
 @app.command(name="app")
@@ -112,9 +144,17 @@ def desktop_app(
 
 
 @app.command()
+def assistant() -> None:
+    """The door for AI assistants (MCP). Their program starts this; see Settings."""
+    from cratewise.assistant_server import run
+
+    run(get_paths().db_file)
+
+
+@app.command()
 def status() -> None:
     """Show where Cratewise keeps its data and what's in the library."""
-    paths = AppPaths.default()
+    paths = get_paths()
     get_config(paths)  # report a broken config.toml early
     with database() as conn:
         st = library_status(conn)
@@ -146,7 +186,7 @@ def run_cli_job(
 
     from cratewise.core.jobs import JobContext, create_job, get_job, run_job
 
-    cfg = get_config(AppPaths.default())
+    cfg = get_config(get_paths())
     job_id = create_job(conn, kind, params)
     with Progress(
         TextColumn("{task.description}"),
@@ -209,7 +249,7 @@ def scan(
     ] = None,
 ) -> None:
     """Find audio files in the music folders. Read-only: never changes your files."""
-    with database() as conn:
+    with alone(), database() as conn:
         params: dict[str, Any] = {}
         if folders:
             root_ids = []
@@ -273,7 +313,7 @@ def analyze(
     Read-only: never changes your files. Only new or changed files are analyzed, so
     running it again is quick. Stop anytime with Ctrl+C; finished tracks are kept.
     """
-    with database() as conn:
+    with alone(), database() as conn:
         (present,) = conn.execute(
             "SELECT COUNT(*) FROM tracks WHERE status IN ('present', 'unreadable')"
         ).fetchone()
@@ -336,7 +376,7 @@ def roots_remove(
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask for confirmation.")] = False,
 ) -> None:
     """Stop managing a music folder. Your files are not touched."""
-    with database() as conn:
+    with alone(), database() as conn:
         root = find_root(conn, ref)
         if root is None:
             raise fail(f"No music folder matches '{ref}'. See: cratewise roots list")

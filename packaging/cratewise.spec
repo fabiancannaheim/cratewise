@@ -1,4 +1,4 @@
-# PyInstaller spec for the downloadable app (one-folder build). Run via:
+# PyInstaller spec for the backend inside the desktop app (one-folder build). Run via:
 #   uv run --group build scripts/build_app.py
 # ruff: noqa
 import sys
@@ -21,7 +21,6 @@ datas = [
 hiddenimports = (
     collect_submodules("cratewise")
     + collect_submodules("uvicorn")
-    + ["tkinter", "tkinter.ttk", "tkinter.messagebox"]
 )
 
 a = Analysis(
@@ -30,7 +29,7 @@ a = Analysis(
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["pytest", "mypy", "ruff", "IPython", "matplotlib", "PyInstaller"],
+    excludes=["tkinter", "pytest", "mypy", "ruff", "IPython", "matplotlib", "PyInstaller"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
@@ -40,21 +39,9 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="Cratewise",
+    name="Cratewise-server",
     console=False,  # no black console window; logs go to the log folder
     icon=str(ROOT / "packaging" / ("icon.icns" if sys.platform == "darwin" else "icon.ico")),
     upx=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="Cratewise", upx=False)
-
-if sys.platform == "darwin":
-    from cratewise import __version__
-
-    app = BUNDLE(
-        coll,
-        name="Cratewise.app",
-        icon=str(ROOT / "packaging" / "icon.icns"),
-        bundle_identifier="io.github.cratewise",
-        version=__version__,
-        info_plist={"NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0"},
-    )
+coll = COLLECT(exe, a.binaries, a.datas, name="Cratewise-server", upx=False)

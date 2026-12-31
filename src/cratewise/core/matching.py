@@ -27,9 +27,10 @@ _TRANSLIT = str.maketrans(
 
 def fold(text: str) -> str:
     """Lowercase, without accents, punctuation or extra spaces."""
-    decomposed = unicodedata.normalize("NFKD", text.translate(_TRANSLIT))
-    no_marks = "".join(c for c in decomposed if not unicodedata.combining(c))
-    words = _NON_WORD.sub(" ", no_marks.casefold().replace("_", " "))
+    if not text.isascii():  # most are, and have nothing to take off
+        decomposed = unicodedata.normalize("NFKD", text.translate(_TRANSLIT))
+        text = "".join(c for c in decomposed if not unicodedata.combining(c))
+    words = _NON_WORD.sub(" ", text.casefold().replace("_", " "))
     return _SPACES.sub(" ", words).strip()
 
 

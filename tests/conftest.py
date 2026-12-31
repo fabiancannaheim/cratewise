@@ -7,6 +7,10 @@ from typing import Any
 
 import pytest
 
+# Never the developer's real keys: set before anything imports keyring, and passed on to
+# the processes some tests start.
+os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+
 FIXTURES_GEN = Path(__file__).resolve().parent / "fixtures" / "gen"
 
 
@@ -27,6 +31,14 @@ def isolated_app_home(
     home = tmp_path_factory.mktemp("cratewise-home")
     monkeypatch.setenv("CRATEWISE_HOME", str(home))
     return home
+
+
+@pytest.fixture(autouse=True)
+def no_real_rekordbox(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never the Rekordbox data of the person who runs the tests."""
+    from cratewise.core.usb import rekordbox
+
+    monkeypatch.setattr(rekordbox, "default_folder", lambda: None)
 
 
 @pytest.fixture(scope="session")

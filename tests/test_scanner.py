@@ -184,6 +184,16 @@ def test_move_between_music_folders(conn: sqlite3.Connection, tmp_path: Path) ->
     assert rows(conn)["x.flac"]["root_id"] == root_b.id != root_a.id
 
 
+def test_a_damaged_file_stays_marked_after_a_move(conn: sqlite3.Connection, music: Path) -> None:
+    f = make(music / "bad.mp3")
+    add_root(conn, music)
+    run(conn)
+    conn.execute("UPDATE tracks SET status = 'unreadable'")  # as the analysis does
+    f.rename(music / "renamed.mp3")
+    assert run(conn).moved == 1
+    assert rows(conn)["renamed.mp3"]["status"] == "unreadable"
+
+
 def test_copy_is_new_not_moved(conn: sqlite3.Connection, music: Path) -> None:
     f = make(music / "a.mp3")
     add_root(conn, music)

@@ -1,5 +1,6 @@
-"""Own beat grid (M18, PLAN_USB.md 3.2) on synthetic tracks: kicks on the beat, a louder
-kick on the "1", off-beat hi-hats (which must not pull the grid off the kicks)."""
+"""Own beat grid on synthetic tracks: kicks on the beat, a louder
+kick on the "1", a chord that comes and goes every 8 bars (always on a "1"), off-beat
+hi-hats (which must not pull the grid off the kicks)."""
 
 from __future__ import annotations
 
@@ -26,6 +27,11 @@ def synth(
         x[s : s + len(kick)] += ((1.0 if k % 4 == one_at else 0.6) * kick).astype(np.float32)
         h = s + int(period / 2 * R)
         x[h : h + 800] += (0.2 * rng.standard_normal(800)).astype(np.float32)
+        if (k - one_at) % 64 == 32:  # the chord plays for 8 bars, then rests for 8
+            chord = x[s : s + int(32 * period * R)]
+            at = np.arange(len(chord)) / R
+            for hz in (220.0, 277.2, 329.6):
+                chord += (0.08 * np.sin(2 * np.pi * hz * at)).astype(np.float32)
         k += 1
     return x
 
@@ -62,3 +68,15 @@ def test_no_grid_without_music() -> None:
     noise = np.random.default_rng(3).standard_normal(R * 30).astype(np.float32) * 0.3
     g = grid.find(noise, R, 120.0)
     assert g is None or g.confidence < 0.6
+
+
+@pytest.mark.parametrize("bpm", [100.0, 108.0, 124.0, 128.0, 174.0])
+def test_a_file_cut_on_its_first_beat_keeps_it(bpm: float) -> None:
+    """Measured a few ms before 0, the first beat was dropped and the bar counted from the
+    second one."""
+    x = synth(bpm, 0.0, one_at=0)
+    g = grid.find(x, R, bpm)
+    assert g is not None
+    beats = g.beats(len(x) / R)
+    assert beats[0].time_s <= 0.01 and beats[0].beat_in_bar == 1
+    assert abs(beats[1].time_s - 60 / bpm) <= 0.01

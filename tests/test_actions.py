@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 
 from cratewise.core import actions
 from cratewise.core.library import add_root
+from cratewise.core.protection import Permit
 from cratewise.core.scanner import scan
 from cratewise.db import open_database
 from tests.cleanup_helpers import insert_track, write_file
@@ -31,6 +33,10 @@ def conn(tmp_path: Path, music: Path) -> sqlite3.Connection:
     c = open_database(tmp_path / "db.sqlite3")
     add_root(c, music)
     return c
+
+
+def no_links(*args: Any, **kwargs: Any) -> None:
+    raise PermissionError(1, "no hard links on this drive")
 
 
 def add_file(conn: sqlite3.Connection, music: Path, rel: str, content: bytes = b"x") -> int:
@@ -266,7 +272,8 @@ def test_cross_drive_move_after_exdev(tmp_path: Path, monkeypatch: pytest.Monkey
         return real_rename(self, target)
 
     monkeypatch.setattr(Path, "rename", rename)
-    actions.move_file(src, tmp_path / "q" / "src.mp3", cross_volume=False)
+    monkeypatch.setattr(os, "link", no_links)
+    actions.move_file(Permit(), src, tmp_path / "q" / "src.mp3", cross_volume=False)
     assert (tmp_path / "q" / "src.mp3").read_bytes() == b"data"
     assert not src.exists()
 
@@ -275,9 +282,21 @@ def test_bad_copy_keeps_the_original(tmp_path: Path, monkeypatch: pytest.MonkeyP
     src = write_file(tmp_path / "src.mp3", b"data")
     monkeypatch.setattr(actions, "same_content", lambda a, b: False)
     with pytest.raises(OSError):
-        actions.move_file(src, tmp_path / "q" / "src.mp3", cross_volume=True)
+        actions.move_file(Permit(), src, tmp_path / "q" / "src.mp3", cross_volume=True)
     assert src.read_bytes() == b"data"
     assert list((tmp_path / "q").iterdir()) == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows' rename never overwrites")
+def test_a_file_that_appears_at_the_last_moment_survives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = write_file(tmp_path / "a.mp3", b"a")
+    dst = write_file(tmp_path / "b.mp3", b"just synced")
+    monkeypatch.setattr(actions, "_exists", lambda p: False)
+    with pytest.raises(FileExistsError):
+        actions._rename_no_overwrite(src, dst)
+    assert (src.read_bytes(), dst.read_bytes()) == (b"a", b"just synced")
 
 
 def test_move_never_overwrites(tmp_path: Path) -> None:
@@ -285,13 +304,16 @@ def test_move_never_overwrites(tmp_path: Path) -> None:
     dst = write_file(tmp_path / "q" / "a.mp3", b"existing")
     for cross in (False, True):
         with pytest.raises(FileExistsError):
-            actions.move_file(src, dst, cross_volume=cross)
+            actions.move_file(Permit(), src, dst, cross_volume=cross)
     assert dst.read_bytes() == b"existing"
     assert src.read_bytes() == b"a"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows locks open files")
-def test_locked_file_is_reported_and_skipped(conn: sqlite3.Connection, music: Path) -> None:
+def test_locked_file_is_reported_and_skipped(
+    conn: sqlite3.Connection, music: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(actions, "BUSY_WAIT_S", 0.3)  # it stays open the whole time
     a = add_file(conn, music, "open.mp3", b"in use")
     b = add_file(conn, music, "free.mp3")
     plan = plan_and_record(conn, [a, b])
@@ -310,6 +332,7 @@ def test_locked_file_on_another_drive_is_left_alone(
     conn: sqlite3.Connection, music: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(actions, "same_volume", lambda a, b: False)
+    monkeypatch.setattr(actions, "BUSY_WAIT_S", 0.3)
     a = add_file(conn, music, "open.mp3", b"in use")
     plan = plan_and_record(conn, [a])
     with (music / "open.mp3").open("rb"):
@@ -346,9 +369,11 @@ def test_crash_between_planned_and_applied(
     real_move = actions.move_file
     moved = 0
 
-    def crashing_move(src: Path, dst: Path, cross_volume: bool | None = None) -> None:
+    def crashing_move(
+        permit: Permit, src: Path, dst: Path, cross_volume: bool | None = None
+    ) -> None:
         nonlocal moved
-        real_move(src, dst, cross_volume)
+        real_move(permit, src, dst, cross_volume)
         moved += 1
         if moved == 2:
             raise SystemExit("power cut")
@@ -480,3 +505,67 @@ def test_file_actions_wait_for_a_running_scan(
     t.join(10)
     assert done == ["completed"]
     assert not (music / "a.mp3").exists()
+
+
+# ---------------------------------------------------------------------- busy for a moment
+
+
+def test_waits_for_a_file_that_is_only_read_for_a_moment(
+    conn: sqlite3.Connection, music: Path
+) -> None:
+    """ "Hear the difference", a virus scanner or kDrive may be reading the file just now."""
+    a = add_file(conn, music, "busy.mp3", b"music")
+    plan = plan_and_record(conn, [a])
+    reader = (music / "busy.mp3").open("rb")
+    timer = threading.Timer(0.7, reader.close)
+    timer.start()
+    try:
+        res = actions.apply_batch(conn, plan.batch_id)
+    finally:
+        timer.join()
+    assert (res.done, res.failed) == (1, 0)
+    assert not (music / "busy.mp3").exists()
+
+
+@pytest.mark.parametrize("cross_volume", [False, True])
+def test_tries_again_while_windows_says_in_use(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cross_volume: bool
+) -> None:
+    src, dst = tmp_path / "a.mp3", tmp_path / "q" / "a.mp3"
+    src.write_bytes(b"music")
+    left = [2]
+    name = "unlink" if cross_volume else "rename"
+    real = getattr(Path, name)
+
+    def busy(self: Path, *args: Any, **kwargs: Any) -> Any:
+        if self.name == "a.mp3" and left[0]:
+            left[0] -= 1
+            e = PermissionError(13, "in use")
+            setattr(e, "winerror", 32)  # noqa: B010  (only Windows has it)
+            raise e
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, name, busy)
+    monkeypatch.setattr(os, "link", no_links)
+    monkeypatch.setattr(actions, "BUSY_STEP_S", 0.01)
+    actions.move_file(Permit(), src, dst, cross_volume=cross_volume)
+    assert left == [0]
+    assert dst.read_bytes() == b"music" and not src.exists()
+
+
+def test_a_missing_permission_is_not_waited_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = tmp_path / "a.mp3"
+    src.write_bytes(b"music")
+    tries: list[int] = []
+
+    def denied(self: Path, *_args: Any) -> None:
+        tries.append(1)
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(Path, "rename", denied)
+    monkeypatch.setattr(os, "link", no_links)
+    with pytest.raises(PermissionError):
+        actions.move_file(Permit(), src, tmp_path / "b.mp3", cross_volume=False)
+    assert len(tries) == 1 and src.read_bytes() == b"music"

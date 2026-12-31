@@ -1,4 +1,4 @@
-"""Own genre tree (M15, D-037): seed, loops, mapping, most specific, user wins, filters,
+"""Own genre tree (D-037): seed, loops, mapping, most specific, user wins, filters,
 unmapped list, tempo hints, API. Only generated data."""
 
 from __future__ import annotations
@@ -222,6 +222,7 @@ def test_unmapped_suggests_a_split(conn: sqlite3.Connection, music: Path) -> Non
     rows = {r["raw"]: r for r in genres.unmapped(conn)}
     split = rows["Afro House / Tribal House"]
     assert split["tracks"] == 3 and len(split["examples"]) == 3
+    assert set(split["examples"][0]) >= {"id", "title", "mix", "duration_s", "has_artwork"}
     assert split["suggestions"][0]["names"] == ["Afro House", "Tribal House"]
     assert rows["Deep Hause"]["suggestions"][0]["names"] == ["Deep House"]
 
@@ -233,14 +234,14 @@ def test_user_rows_win_and_survive(conn: sqlite3.Connection, music: Path) -> Non
     t = add(conn, music, "Deep House")
     slow, techno = gid(conn, "Slow House"), gid(conn, "Techno")
     genres.set_track_genre(conn, [t], slow, "accepted")
-    assert shown(conn, t) == {"Deep House", "Slow House"}
+    assert shown(conn, t) == {"Slow House"}  # the tag's word is only borrowed (D-128)
     # "Not House" removes the tag's Deep House, takes back the Slow House and blocks
     # everything below House.
     genres.set_track_genre(conn, [t], gid(conn, "House"), "rejected")
     assert shown(conn, t) == set()
     # Saying "Slow House" again takes back the "not House".
     genres.set_track_genre(conn, [t], slow, "accepted")
-    assert shown(conn, t) == {"Deep House", "Slow House"}
+    assert shown(conn, t) == {"Slow House"}
     genres.set_track_genre(conn, [t], techno, "rejected")
     before = conn.execute("SELECT * FROM track_genres ORDER BY genre_id, source").fetchall()
     with transaction(conn):
@@ -276,6 +277,32 @@ def test_tempo_hint_suggests_slow_house(conn: sqlite3.Connection, music: Path) -
     assert listed["total"] == genres.suggestion_count(conn) == 2
     genres.set_track_genre(conn, [slow], gid(conn, "Slow House"), "rejected")
     assert genres.track_genres(conn, slow)["suggestions"] == []
+
+
+def test_suggestions_by_genre(conn: sqlite3.Connection, music: Path) -> None:
+    house, techno = gid(conn, "House"), gid(conn, "Techno")
+    tracks = [add(conn, music, None) for _ in range(5)]
+
+    def suggest(track: int, genre: int, source: str, sure: float) -> None:
+        conn.execute(
+            "INSERT INTO track_genres (track_id, genre_id, source, confidence, status, shown,"
+            " created_at) VALUES (?, ?, ?, ?, 'review', 0, 'now')",
+            (track, genre, source, sure),
+        )
+
+    for n, t in enumerate(tracks):
+        suggest(t, house, "model", 0.5 + n / 10)
+    suggest(tracks[0], house, "library", 0.95)  # a second hint for the same question
+    suggest(tracks[0], techno, "model", 0.6)
+    groups = [(g["name"], g["tracks"]) for g in genres.suggestion_groups(conn)]
+    assert groups == [("House", 5), ("Techno", 1)]
+    first = genres.suggestion_items(conn, house, limit=2)
+    assert [(i["track_id"], i["source"]) for i in first["items"]] == [
+        (tracks[0], "library"), (tracks[4], "model"),
+    ]  # fmt: skip
+    assert first["total"] == 5 and sorted(first["ids"]) == tracks
+    rest = genres.suggestion_items(conn, house, limit=10, offset=2)
+    assert [i["track_id"] for i in rest["items"]] == tracks[3:0:-1]
 
 
 # ---------------------------------------------------------------------- filters
@@ -360,7 +387,7 @@ def test_universe_lists_every_track_once_per_genre(conn: sqlite3.Connection, mus
     assert u["total"] == 4 and not u["sampled"]
     by_track: dict[int, list[int]] = {}
     for row in u["tracks"]:
-        assert len(row) == 10
+        assert len(row) == 11 and row[10] is False
         by_track.setdefault(row[0], []).append(row[1])
     assert by_track[a] == [gid(conn, "Deep House")] and by_track[b] == [0]
     assert sorted(by_track[c]) == sorted(

@@ -1,4 +1,4 @@
-"""Value layers (M11, D-035): own values win and survive rescans, re-analysis and
+"""Value layers (D-035): own values win and survive rescans, re-analysis and
 resolve/undo; every value has a source; forget per source; review list; search finds
 old tags. Only generated files in temporary folders are touched."""
 
@@ -397,10 +397,17 @@ def test_api_edit_review_and_forget(client: tuple[TestClient, dict[str, int]]) -
             break
         time.sleep(0.05)
     review = c.get("/api/review").json()
+    for f in review["fields"]:
+        only = c.get("/api/review", params={"field": f["field"]}).json()
+        assert only["total"] == f["tracks"] == len(only["items"])
+        assert {s["field"] for i in only["items"] for s in i["suggestions"]} == {f["field"]}
+    assert c.get("/api/review", params={"field": "nonsense"}).json()["items"] == []
+    assert c.get("/api/genres/suggestions/groups").json() == []
     assert c.get("/api/review/count").json() == {
         "tracks": review["total"],
         "genres": 0,
         "identify": 0,
+        "questions": len(c.get("/api/review/questions").json()["questions"]),
     }
     sources = {s["source"] for s in c.get("/api/value-sources").json()}
     assert "user" in sources

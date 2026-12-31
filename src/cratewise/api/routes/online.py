@@ -1,4 +1,4 @@
-"""Online services API (M12): switches, keys, the request log, identification results
+"""Online services API: switches, keys, the request log, identification results
 and the user's yes / no. Starting an identification is a job (`identify`)."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cratewise.api.deps import app_paths, db
 from cratewise.config import AppPaths, ConfigError, load_config
-from cratewise.core import identify, keystore, online
+from cratewise.core import discogs, gapfill, identify, keystore, online, sound_models
 
 router = APIRouter(prefix="/api", tags=["online"])
 
@@ -37,11 +37,89 @@ def online_status(conn: Conn, paths: Paths) -> dict[str, Any]:
         "keys": {
             name: {"label": label, "set": keystore.key_source(name)}
             for name, label in keystore.KEYS.items()
+            if name.startswith("acoustid")
         },
         "identify": identify.status_counts(conn),
         "requests": online.request_counts(conn),
         "user_agent": online.USER_AGENT,
     }
+
+
+@router.get("/sound-models")
+def sound_models_status(conn: Conn, paths: Paths) -> dict[str, Any]:
+    """Are the optional sound models here, what do they cost, whose are they."""
+    return sound_models.status(conn, paths.data_dir)
+
+
+@router.delete("/sound-models")
+def sound_models_remove(conn: Conn, paths: Paths) -> dict[str, Any]:
+    """Delete the downloaded model files; what they heard stays in the library."""
+    busy = conn.execute(
+        "SELECT 1 FROM jobs WHERE kind IN ('analyze', 'sound_models')"
+        " AND status IN ('queued', 'running', 'paused')"
+    ).fetchone()
+    if busy:
+        raise HTTPException(409, "The models are in use. Wait for the job to finish, or cancel it.")
+    try:
+        sound_models.remove(paths.data_dir)
+    except OSError as e:
+        raise HTTPException(409, f"The models are in use: {e.strerror}") from e
+    return sound_models.status(conn, paths.data_dir)
+
+
+@router.get("/discogs")
+def discogs_status(conn: Conn) -> dict[str, Any]:
+    """Which month of Discogs' free data was read, and how many tracks it knew."""
+    return discogs.status(conn)
+
+
+@router.delete("/discogs")
+def discogs_forget(conn: Conn) -> dict[str, Any]:
+    if conn.execute(
+        "SELECT 1 FROM jobs WHERE kind = 'discogs' AND status IN ('queued', 'running', 'paused')"
+    ).fetchone():
+        raise HTTPException(409, "Cratewise is still reading Discogs. Cancel that in Jobs first.")
+    discogs.forget(conn)
+    return discogs.status(conn)
+
+
+@router.get("/ai")
+def ai_status(conn: Conn, paths: Paths) -> dict[str, Any]:
+    """The AI fact search: on or off, key there or not, what it has cost."""
+    return gapfill.status(conn, _config(paths).online)
+
+
+class AiTracks(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    track_ids: list[int] = Field(min_length=1, max_length=gapfill.MAX_TRACKS)
+
+
+@router.post("/ai/estimate")
+def ai_estimate(body: Annotated[AiTracks, Body()], conn: Conn, paths: Paths) -> dict[str, Any]:
+    """How many tracks would be asked about and what that costs. Sends nothing."""
+    return gapfill.estimate(conn, _config(paths).online, body.track_ids)
+
+
+@router.post("/ai/check")
+def ai_check(conn: Conn, paths: Paths) -> dict[str, Any]:
+    """Does Anthropic accept the saved key? Costs nothing."""
+    if not _config(paths).online.anthropic:
+        raise HTTPException(400, "Switch on the AI first.")
+    try:
+        gapfill.filler().check_key()
+    except online.OnlineError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"ok": True, "message": "Anthropic accepts the key."}
+
+
+@router.delete("/ai")
+def ai_forget(conn: Conn, paths: Paths) -> dict[str, Any]:
+    if conn.execute(
+        "SELECT 1 FROM jobs WHERE kind = 'ai_facts' AND status IN ('queued', 'running', 'paused')"
+    ).fetchone():
+        raise HTTPException(409, "The AI is still being asked. Cancel that in Jobs first.")
+    gapfill.forget(conn)
+    return ai_status(conn, paths)
 
 
 class KeyBody(BaseModel):

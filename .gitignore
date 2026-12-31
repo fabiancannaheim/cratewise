@@ -26,3 +26,13 @@ Thumbs.db
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Demo library and browser tests
+.demo/
+ui/test-results/
+ui/playwright-report/
+ui/screenshots/
+
+# Private working notes
+/notes/
+/CLAUDE.local.md

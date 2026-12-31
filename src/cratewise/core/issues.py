@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import statistics
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -19,33 +20,49 @@ from cratewise.db import transaction, utc_now
 
 SEVERITY = {
     "unreadable": "problem",
+    "truncated": "problem",
     "missing_file": "warning",
+    "dropouts": "warning",
+    "mono_bass_loss": "warning",
     "fake_lossless": "problem",
     "suspicious_lossless": "info",
     "low_bitrate": "warning",
     "missing_tags": "warning",
+    "quiet": "warning",
     "clipping": "info",
     "bpm_mismatch": "info",
     "tiny_file": "warning",
+    "long_silence": "info",
 }
 KINDS = tuple(SEVERITY)
 
 LABELS = {
     "unreadable": "Unreadable",
+    "truncated": "Cut off",
     "missing_file": "Missing file",
+    "dropouts": "Dropouts",
+    "mono_bass_loss": "Bass gone in mono",
     "fake_lossless": "Fake lossless",
     "suspicious_lossless": "Possibly fake lossless",
     "low_bitrate": "Low bitrate",
     "missing_tags": "Missing tags",
+    "quiet": "Quiet",
     "clipping": "Heavy clipping",
     "bpm_mismatch": "BPM differs from tag",
     "tiny_file": "Very short",
+    "long_silence": "Long silence",
 }
 
-# Share of samples in clipped runs. Loud club masters clip a lot: on the user's test copy
+# Share of samples in clipped runs. Loud club masters clip a lot: on a real library
 # the median was 2.8 % and the top 1 % above 9 %, so only the extreme cases are flagged.
 CLIPPING_RATIO = 0.10
 TINY_FILE_S = 30.0
+# Against the middle of the library. Of 200 tracks of the test copy the quietest was 5.4
+# below it, so only real outliers are named. With few tracks the middle means nothing.
+QUIET_LU = 6.0
+QUIET_MIN_TRACKS = 20
+# Left and right added up: 3 dB less is half the bass. Ten real tracks lost 0-0.2.
+MONO_LOSS_DB = 3.0
 
 
 def _guess_source(cutoff_hz: int | None) -> str:
@@ -65,6 +82,10 @@ def _khz(hz: int | None) -> str:
     return f"{hz / 1000:.1f} kHz" if hz else "?"
 
 
+def _clock(seconds: float) -> str:
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
 @dataclass(frozen=True)
 class Found:
     track_id: int
@@ -76,21 +97,31 @@ def _rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute(
         """
         SELECT t.id, t.status, t.is_lossless, t.bitrate_kbps, t.cutoff_hz, t.quality_verdict,
-               t.artist, t.title, t.clipping_ratio, t.duration_s, t.tag_bpm, t.bpm,
+               t.artist, t.title, t.clipping_ratio, t.duration_s, t.tag_bpm, t.bpm, t.lufs,
                fi.status AS fileinfo_status, fi.error AS fileinfo_error,
                tg.status AS tags_status,
-               json_extract(tk.extra, '$.tag_bpm_agrees') AS tag_bpm_agrees
+               json_extract(tk.extra, '$.tag_bpm_agrees') AS tag_bpm_agrees,
+               json_extract(q.extra, '$.truncated') AS truncated,
+               c.extra AS club
         FROM tracks t
         JOIN library_roots r ON r.id = t.root_id AND r.enabled = 1
         LEFT JOIN analysis_runs fi ON fi.track_id = t.id AND fi.analyzer = 'fileinfo'
         LEFT JOIN analysis_runs tk ON tk.track_id = t.id AND tk.analyzer = 'tempo_key'
         LEFT JOIN analysis_runs tg ON tg.track_id = t.id AND tg.analyzer = 'tags'
+        LEFT JOIN analysis_runs q ON q.track_id = t.id AND q.analyzer = 'quality'
+        LEFT JOIN analysis_runs c ON c.track_id = t.id AND c.analyzer = 'club' AND c.status = 'ok'
         WHERE t.status IN ('present', 'missing', 'unreadable')
         """
     ).fetchall()
 
 
-def detect(r: sqlite3.Row | dict[str, Any]) -> list[Found]:
+def usual_loudness(rows: list[sqlite3.Row]) -> float | None:
+    """The middle loudness of the tracks that are there, or None for a small library."""
+    heard = [r["lufs"] for r in rows if r["status"] == "present" and r["lufs"] is not None]
+    return statistics.median(heard) if len(heard) >= QUIET_MIN_TRACKS else None
+
+
+def detect(r: sqlite3.Row | dict[str, Any], usual_lufs: float | None = None) -> list[Found]:
     """All issues of one track (row from `_rows`)."""
     tid = r["id"]
     out: list[Found] = []
@@ -137,6 +168,29 @@ def detect(r: sqlite3.Row | dict[str, Any]) -> list[Found]:
     if missing and r["tags_status"] == "ok":
         add("missing_tags", f"No {' and no '.join(missing)} tag.", fields=missing)
 
+    if r["truncated"]:
+        add("truncated", "The sound stops early: the file claims to be longer than what plays.")
+
+    club = json.loads(r["club"]) if r["club"] else {}
+    if n := club.get("dropouts"):
+        first = club["holes"][0][0]
+        times = ", ".join(_clock(at) for at, _ in club["holes"][:3]) + (" …" if n > 3 else "")
+        often = "once" if n == 1 else f"{n} times"
+        add("dropouts", f"The sound drops out {often}: at {times}.", at=first, count=n)
+    loss = club.get("mono_loss_db") or 0
+    if loss >= MONO_LOSS_DB:
+        lost = "Almost all" if loss >= 10 else f"{1 - 10 ** (-loss / 10):.0%}"
+        add("mono_bass_loss", f"{lost} of the bass disappears on a mono system.", loss_db=loss)
+    if club.get("silences"):
+        at, length = club["silences"][0]
+        add("long_silence", f"{length:.0f} seconds of silence at {_clock(at)}.", at=at)
+    elif club.get("lead_s"):
+        add("long_silence", f"Starts with {club['lead_s']:.0f} seconds of silence.", at=0)
+
+    if usual_lufs is not None and r["lufs"] is not None and r["lufs"] <= usual_lufs - QUIET_LU:
+        gain = round(usual_lufs - r["lufs"])
+        add("quiet", f"Much quieter than your other tracks: needs about +{gain} dB.", gain_db=gain)
+
     ratio = r["clipping_ratio"]
     if ratio is not None and ratio >= CLIPPING_RATIO:
         add("clipping", f"{ratio:.0%} of the audio is clipped (distorted peaks).", ratio=ratio)
@@ -178,7 +232,9 @@ class IssueResult:
 
 
 def find_issues(conn: sqlite3.Connection) -> IssueResult:
-    found = {(f.track_id, f.kind): f for r in _rows(conn) for f in detect(r)}
+    rows = _rows(conn)
+    usual = usual_loudness(rows)
+    found = {(f.track_id, f.kind): f for r in rows for f in detect(r, usual)}
     existing = {
         (r["track_id"], r["kind"]): r["status"]
         for r in conn.execute("SELECT track_id, kind, status FROM issues")

@@ -1,11 +1,12 @@
-# CLAUDE.md — working rules for this repository
+# Working rules for this repository
 
-You are building **Cratewise**, a local music library manager for a DJ. Read this file fully
-at the start of every session, then read `docs/PROGRESS.md` to see where things stand.
+Cratewise is a local music library manager for DJs. It is developed with Claude Code; these are the rules
+the AI works by. They hold for people too. Private working notes (`notes/`, `CLAUDE.local.md`) aren't part of the
+repository.
 
 ## Before writing any code
 
-1. Read `docs/PLAN.md`, `docs/ARCHITECTURE.md` and `docs/MILESTONES.md` once per session.
+1. Read `docs/ARCHITECTURE.md` and `docs/ROADMAP.md` once per session.
 2. Read the doc for the area you're touching (`DATA_MODEL.md`, `ANALYSIS.md`, `CLEANUP.md`, `UI.md`).
 3. Work on **one milestone at a time**, in order. Don't start the next milestone until the
    current one meets its acceptance criteria and the user has agreed to move on.
@@ -18,7 +19,7 @@ These rules have no exceptions:
 
 - **Never delete, move, rename or modify a file in the user's real music library** during
   development, testing or debugging. Not even "just to try it".
-- Develop and test against generated fixtures (see `docs/MILESTONES.md`, M0) and against
+- Develop and test against generated fixtures (`scripts/make_fixtures.py`) and against
   a **test copy** of a few hundred real tracks that the user provides, e.g. `D:\cratewise-test\`.
   Ask the user for its path; never guess it.
 - Running the app's read-only scan/analyze on the real library is allowed **only after the
@@ -29,7 +30,7 @@ These rules have no exceptions:
 
 ## Platform rules (Windows first)
 
-- The user develops on **Windows**. Assume PowerShell, not bash. Give commands that work
+- Development happens on **Windows**. Assume PowerShell, not bash. Give commands that work
   in PowerShell. Don't rely on `make`, `sed`, `grep`, symlinks, or POSIX-only tools.
 - All code must also work on macOS and Linux. CI runs the test suite on all three.
 - Paths: always `pathlib.Path`. Never build paths with string concatenation or `/`
@@ -43,7 +44,7 @@ These rules have no exceptions:
 
 ## Engineering rules
 
-- **uv only. This is a hard requirement from the user.** Never use pip, pipx, conda,
+- **uv only. This is a hard requirement.** Never use pip, pipx, conda,
   venv/virtualenv, poetry, pipenv or `python -m …` installs, and never suggest them.
   - Python version: managed by uv (`uv python install 3.12`, pinned in `.python-version`).
     Don't rely on a system Python.
@@ -68,35 +69,17 @@ These rules have no exceptions:
   major dependencies in `docs/DECISIONS.md`.
 - Small, focused commits with clear messages (`feat(scanner): detect moved files`).
   Commit when a step works and tests pass. Push only when the user asks.
+- Write docs, comments and commit messages for a stranger who reads the project: what and why, never quotes from a
+  conversation or personal details.
 
 ## Keeping the docs alive
 
-- Update `docs/PROGRESS.md` at the end of each work session: what's done, what's next,
-  known issues.
+- Update `CHANGELOG.md` when something changes for the people who use Cratewise, and the private
+  progress notes at the end of each work session.
 - When you make or change a design decision, add an entry to `docs/DECISIONS.md`.
 - If the code and a doc disagree, fix one of them in the same change.
 
 ## When unsure
 
-Ask the user. They are a DJ, not necessarily a programmer, so explain choices in plain
-language with the practical consequence ("this makes the first scan ~2× slower but finds
+Ask. Explain choices in plain language with the practical consequence ("this makes the first scan ~2× slower but finds
 more duplicates"). Don't ask about things that are already decided in these docs.
-
-## Things the user has told us
-
-- They do **not** use cue points, hot cues or memory cues. They use Rekordbox mainly to
-  quantize (beatgrids) and get BPM on their CDJs. Rekordbox metadata preservation is
-  therefore not a priority.
-- Their library is 10+ years old, disorganized, with many duplicates (MP3 vs lossless,
-  re-downloads, differently named copies).
-- They plan to re-download their Beatport purchases (lossless) into the library, which
-  will create many duplicates on purpose; Cratewise should prefer the better copy.
-- Music lives on local drives and in **kDrive** (Infomaniak cloud sync). They have a NAS
-  (unused so far); network shares must work too. kDrive online-only files don't matter
-  to them for now (parked in PLAN.md → "Potential things to implement later").
-- **Top priority after v1's cleanup features:** Spotify playlist matching: pick a
-  Spotify playlist, find the matching files in the library, rebuild the playlist from own
-  files and report what's missing (roadmap version 2, D-014).
-- Later they want: their own genre list, mood / time-of-day labels (morning, day, evening,
-  night …), an inbox workflow for new downloads, Rekordbox playlist export, and integrations
-  (Spotify playlists, Discogs/MusicBrainz, Beatport/Bandcamp shopping lists).

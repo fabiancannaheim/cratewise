@@ -1,26 +1,6 @@
 <script lang="ts">
-  // Ctrl+K: jump to a page, find a track, or run an action (U7).
-  import {
-    Activity,
-    Network,
-    AudioLines,
-    Copy,
-    FolderSearch,
-    History,
-    Keyboard,
-    LayoutDashboard,
-    Library,
-    ListChecks,
-    ListMusic,
-    Moon,
-    PanelLeft,
-    Play,
-    ScanSearch,
-    Search,
-    Settings,
-    Sun,
-    TriangleAlert,
-  } from '@lucide/svelte'
+  // Ctrl+K: jump to a page, find a track, or run an action.
+  import { AArrowUp, Activity, ArrowUpCircle, AudioLines, AudioWaveform, ChartNetwork, Copy, Ear, FolderSearch, FolderTree, History, Keyboard, LayoutDashboard, Library, ListChecks, ListMusic, Moon, Mountain, Network, Orbit, Package, Play, ScanSearch, Search, Settings, Share2, ShoppingBag, Sun, Tags, TriangleAlert, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { tick } from 'svelte'
   import { api, errorText, type Track, type TrackPage } from '../lib/api'
@@ -29,12 +9,14 @@
   import { play, player, toggle } from '../lib/player.svelte'
   import { href, navigate } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
-  import { toggleSidebar, toggleTheme, ui } from '../lib/ui.svelte'
+  import { askNewPlaylist } from '../lib/playlists'
+  import { exportToUsb } from '../lib/usb.svelte'
+  import { DENSITIES, setDensity, toggleTheme, ui } from '../lib/ui.svelte'
 
   type Cmd = {
     id: string
     label: string
-    group: 'Go to' | 'Problems' | 'Actions' | 'Tracks'
+    group: 'Go to' | 'Problems' | 'Actions' | 'Songs'
     icon: Component<{ size?: number }>
     words?: string
     hint?: string
@@ -62,11 +44,31 @@
   const commands = $derived<Cmd[]>([
     { id: 'p-library', group: 'Go to', label: 'Library', icon: Library, words: 'tracks songs files', run: go('library') },
     { id: 'p-overview', group: 'Go to', label: 'Overview', icon: LayoutDashboard, words: 'dashboard health charts stats', run: go('overview') },
-    { id: 'p-playlists', group: 'Go to', label: 'Playlists', icon: ListMusic, words: 'spotify csv', run: go('playlists') },
+    { id: 'p-playlists', group: 'Go to', label: 'Playlists', icon: ListMusic, words: 'spotify csv own', run: go('playlists') },
+    { id: 'a-set', group: 'Actions', label: 'Build a set', icon: ListMusic, words: 'dj gig mix order suggest playlist', run: go('set') },
+    { id: 'a-newlist', group: 'Actions', label: 'New playlist', icon: ListMusic, words: 'create make own', run: askNewPlaylist },
+    { id: 'p-friends', group: 'Go to', label: 'Friends', icon: Users, words: 'libraries compare', run: go('friends') },
+    { id: 'p-share', group: 'Go to', label: 'Share my library', icon: Share2, words: 'friends export send file', run: go('share') },
+    { id: 'p-samples', group: 'Go to', label: 'Samples', icon: Orbit, words: 'sounds splice ableton kick snare hat loop one shot producer galaxy map', run: go('samples') },
+    { id: 'p-studio', group: 'Go to', label: 'Studio: my track against references', icon: AudioWaveform, words: 'compare producer mix master bounce loudness eq reference', run: go('studio') },
+    { id: 'p-shopping', group: 'Go to', label: 'Shopping list', icon: ShoppingBag, words: 'buy get songs beatport bandcamp friends', run: go('shopping') },
+    { id: 'p-share', group: 'Go to', label: 'Share your landscape', icon: Share2, words: 'picture image export friends post interactive page 3d', run: go('overview', { share: '1' }) },
+    { id: 'p-yardstick', group: 'Go to', label: 'Test (yardstick): say the genre by ear', icon: Ear, words: 'measure genre label test accuracy benchmark', run: go('yardstick') },
+    { id: 'p-ear', group: 'Go to', label: 'Teach: compare two songs', icon: Ear, words: 'train learn teach label guess peak warm-up machine learning experiment', run: go('ear') },
+    { id: 'p-anatomy', group: 'Go to', label: 'Anatomy of your library', icon: ChartNetwork, words: 'attributes ring fingerprint profile correlation together picture', run: go('anatomy') },
+    { id: 'p-judge', group: 'Go to', label: 'Your ear: everything that needs your answer', icon: Ear, words: 'review games teach test judge decide questions', run: go('judge') },
+    { id: 'p-trust', group: 'Go to', label: 'How good are the attributes?', icon: Ear, words: 'trust quality dark groove accuracy model measured', run: go('trust') },
+    { id: 'p-info', group: 'Go to', label: 'Song info: Discogs, MusicBrainz, sound models', icon: Tags, words: 'online internet lookup fill missing pull data genre label year enrich', run: go('info') },
+    { id: 'p-setup', group: 'Go to', label: 'Setup guide', icon: ListChecks, words: 'wizard start first steps begin help', run: go('setup') },
+    { id: 'p-bags', group: 'Go to', label: 'Pack your music into bags', icon: Package, words: 'genres tree start top level main vision organise', run: go('bags') },
+    { id: 'p-games', group: 'Go to', label: 'Genre games: odd one out, where does it live', icon: Ear, words: 'play sort listen genre mess wrong', run: go('games') },
+    { id: 'p-backups', group: 'Go to', label: 'Backups', icon: Settings, words: 'restore copy database damaged go back', run: go('settings', { to: 'backups' }) },
+    { id: 'p-views', group: 'Go to', label: 'Did your view change?', icon: Ear, words: 'genre answers contradict changed mind opinion', run: go('views') },
     { id: 'p-genres', group: 'Go to', label: 'Genre map', icon: Network, words: 'genres styles sunburst', run: go('genres') },
     { id: 'p-genre-tree', group: 'Go to', label: 'Edit the genre tree', icon: Network, words: 'genres rename merge alias', run: go('genres', { tab: 'tree' }) },
     { id: 'p-genre-unmapped', group: 'Go to', label: 'Unmapped genre tags', icon: Network, words: 'genres map tags', run: go('genres', { tab: 'unmapped' }) },
     { id: 'p-duplicates', group: 'Go to', label: 'Duplicates', icon: Copy, words: 'copies double', run: go('duplicates') },
+    { id: 'p-upgrades', group: 'Go to', label: 'Upgrades', icon: ArrowUpCircle, words: 'better copy quality lossless replace swap beatport', run: go('upgrades') },
     { id: 'p-issues', group: 'Go to', label: 'Issues', icon: TriangleAlert, words: 'problems', run: go('issues') },
     { id: 'p-review', group: 'Go to', label: 'Review suggestions', icon: ListChecks, words: 'tags details accept', run: go('review') },
     { id: 'p-history', group: 'Go to', label: 'History', icon: History, words: 'undo quarantine', run: go('history') },
@@ -76,18 +78,23 @@
     { id: 'i-low', group: 'Problems', label: 'Low bitrate files', icon: TriangleAlert, words: 'issues quality shopping', run: go('issues', { kind: 'low_bitrate' }) },
     { id: 'i-tags', group: 'Problems', label: 'Files with missing tags', icon: TriangleAlert, words: 'issues artist title beatport', run: go('issues', { kind: 'missing_tags' }) },
     { id: 'i-clip', group: 'Problems', label: 'Heavy clipping', icon: TriangleAlert, words: 'issues loud', run: go('issues', { kind: 'clipping' }) },
+    { id: 'i-cut', group: 'Problems', label: 'Cut-off files', icon: TriangleAlert, words: 'issues truncated broken download short', run: go('issues', { kind: 'truncated' }) },
+    { id: 'i-quiet', group: 'Problems', label: 'Quiet songs', icon: TriangleAlert, words: 'issues loudness gain volume', run: go('issues', { kind: 'quiet' }) },
     { id: 'i-bpm', group: 'Problems', label: 'BPM differs from tag', icon: TriangleAlert, words: 'issues tempo', run: go('issues', { kind: 'bpm_mismatch' }) },
     { id: 'a-scan', group: 'Actions', label: 'Scan music folders', icon: FolderSearch, words: 'new files rescan', run: () => startJob('scan', 'Scan') },
-    { id: 'a-analyze', group: 'Actions', label: 'Analyze new tracks', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },
+    { id: 'a-analyze', group: 'Actions', label: 'Analyze new songs', icon: AudioLines, words: 'bpm key energy quality', run: () => startJob('analyze', 'Analysis') },
     { id: 'a-dupes', group: 'Actions', label: 'Search for duplicates again', icon: ScanSearch, words: 'find copies', run: () => startJob('find_duplicates', 'Duplicate search') },
-    { id: 'a-identify', group: 'Actions', label: 'Identify new tracks online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
-    { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings') },
+    { id: 'a-identify', group: 'Actions', label: 'Identify new songs online', icon: ScanSearch, words: 'musicbrainz acoustid label year isrc cover', run: () => startJob('identify', 'Identifying') },
+    { id: 'a-tidy', group: 'Actions', label: 'Tidy folders', icon: FolderTree, words: 'move gather year organize sort files', run: go('tidy') },
+    { id: 'a-usb', group: 'Actions', label: 'Export playlists to USB stick', icon: Usb, words: 'stick cdj xdj pioneer rekordbox player', run: () => exportToUsb() },
+    { id: 'p-online', group: 'Go to', label: 'Online services (keys, switches)', icon: Settings, words: 'acoustid musicbrainz cover art key', run: go('settings', { to: 'online' }) },
     { id: 'a-issues', group: 'Actions', label: 'Check for issues again', icon: ScanSearch, words: 'problems', run: () => startJob('find_issues', 'Issue check') },
     ...(player.track
-      ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle }]
+      ? [{ id: 'a-play', group: 'Actions' as const, label: player.playing ? 'Pause' : 'Play', icon: Play, words: 'player music', hint: 'Space', run: toggle },
+         { id: 'a-scene', group: 'Actions' as const, label: 'See the playing song as a landscape', icon: Mountain, words: 'sound 3d spectrum picture frequencies', run: go('sound', { id: String(player.track.id) }) }]
       : []),
     { id: 'a-theme', group: 'Actions', label: ui.light ? 'Dark theme' : 'Light theme', icon: ui.light ? Moon : Sun, words: 'colours mode', run: toggleTheme },
-    { id: 'a-side', group: 'Actions', label: ui.collapsed ? 'Show sidebar labels' : 'Sidebar: icons only', icon: PanelLeft, words: 'collapse menu', run: toggleSidebar },
+    ...DENSITIES.filter((d) => d !== ui.density).map((d) => ({ id: `a-${d}`, group: 'Actions' as const, label: `${d[0].toUpperCase()}${d.slice(1)} view`, icon: AArrowUp, words: 'text size density bigger smaller spacing rows', run: () => setDensity(d) })),
     { id: 'a-keys', group: 'Actions', label: 'Keyboard shortcuts', icon: Keyboard, words: 'help keys', hint: '?', run: () => (ui.shortcuts = true) },
     // Every own genre, found by name or other name (only while typing).
     ...(genreState.tree?.nodes ?? []).map((g) => ({
@@ -127,7 +134,7 @@
       : commands.filter((c) => c.group !== 'Problems' && !c.id.startsWith('g-'))
     const found: Cmd[] = tracks.map((t) => ({
       id: `t-${t.id}`,
-      group: 'Tracks',
+      group: 'Songs',
       label: `${t.artist ?? '?'} – ${t.title ?? t.filename}${t.mix ? ` (${t.mix})` : ''}`,
       icon: Search,
       hint: f.duration(t.duration_s),
@@ -150,14 +157,14 @@
     active = 0
     clearTimeout(timer)
     const q = query.trim()
-    if (q.length < 2) return void (tracks = [])
     const mine = ++seq
+    if (q.length < 2) return void (tracks = [])
     timer = setTimeout(async () => {
       try {
         const page = await api.get<TrackPage>('/api/tracks', { q, limit: 6 })
         if (mine === seq) tracks = page.items
       } catch {
-        tracks = []
+        if (mine === seq) tracks = []
       }
     }, 150)
   }
@@ -212,7 +219,7 @@
           bind:value={query}
           oninput={search}
           onkeydown={keydown}
-          placeholder="Go to a page, find a track, or run an action…"
+          placeholder="Go to a page, find a song, or run an action…"
           role="combobox"
           aria-expanded="true"
           aria-controls="cmd-list"
@@ -248,7 +255,7 @@
       <div class="foot faint">
         <span><kbd>↑</kbd> <kbd>↓</kbd> choose</span>
         <span><kbd>Enter</kbd> open</span>
-        <span>Tracks open in the library and start playing</span>
+        <span>Songs open in the library and start playing</span>
       </div>
     </div>
   </div>
@@ -259,7 +266,7 @@
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgb(0 0 0 / 0.45);
+    background: var(--scrim);
     display: flex;
     justify-content: center;
     align-items: flex-start;
@@ -273,13 +280,13 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
     overflow: hidden;
-    animation: rise 160ms var(--ease);
+    animation: rise var(--slow) var(--ease);
   }
   .search {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.7rem 0.9rem;
+    gap: var(--s-4);
+    padding: var(--s-4) var(--s-5);
     border-bottom: 1px solid var(--border);
     color: var(--muted);
   }
@@ -287,8 +294,8 @@
     flex: 1;
     border: none;
     background: none;
-    font-size: 1.05rem;
-    padding: 0.2rem 0;
+    font-size: var(--t-3);
+    padding: var(--s-1) 0;
     color: var(--text);
     box-shadow: none;
   }
@@ -298,20 +305,20 @@
   .list {
     max-height: 52vh;
     overflow-y: auto;
-    padding: 0.35rem;
+    padding: var(--s-2);
   }
   .group {
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
+    font-size: var(--t-2);
+
+
     color: var(--faint);
-    padding: 0.55rem 0.6rem 0.25rem;
+    padding: var(--s-4) var(--s-4) var(--s-2);
   }
   .item {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.45rem 0.6rem;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
     border-radius: var(--radius);
     color: var(--muted);
     cursor: pointer;
@@ -332,7 +339,7 @@
     color: var(--text);
   }
   .hint {
-    font-size: 0.8rem;
+    font-size: var(--t-2);
     font-variant-numeric: tabular-nums;
     color: var(--faint);
   }
@@ -344,14 +351,14 @@
     color: var(--muted);
   }
   .empty {
-    padding: 1rem 0.6rem;
+    padding: var(--s-5) var(--s-4);
   }
   .foot {
     display: flex;
-    gap: 1.1rem;
-    padding: 0.5rem 0.9rem;
+    gap: var(--s-6);
+    padding: var(--s-3) var(--s-5);
     border-top: 1px solid var(--border);
-    font-size: 0.78rem;
+    font-size: var(--t-2);
   }
   .foot span:last-child {
     margin-left: auto;

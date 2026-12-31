@@ -1,5 +1,7 @@
 # Cleanup: duplicates, issues, quarantine
 
+**Protection (D-113):** nothing on this page happens while "Protect my files" is on, which it is from the start in the installed app.
+
 ## Principles
 
 1. **Suggest, never decide.** Cratewise proposes; the user confirms in the UI.
@@ -37,7 +39,7 @@ Comparing every pair is O(n²). Use an index:
   (e.g. take the first 30 values of the raw fingerprint, shifted by 16 bits, as keys).
 - For candidate pairs compute bit-error similarity over the aligned overlap (allow a
   small offset search, ±few frames, for different intros/padding).
-- Threshold: **0.90** similarity, tuned on the user's test copy (D-020). Different mix
+- Threshold: **0.90** similarity, tuned on a real library (D-020). Different mix
   names need ≥ 0.97.
 
 ### Grouping
@@ -62,6 +64,7 @@ Score each member; highest score is the suggested keeper. Show the reasons in th
 | has artwork | +3 |
 | filename matches `Artist - Title (Mix)` pattern | +2 |
 | inside a configured "preferred" folder (e.g. the Beatport download folder) | +5 |
+| the sound stops early (`truncated`) | −200 |
 | status not present (missing/unreadable) | −1000 |
 
 Weights live in one place in code and are configurable later. Document changes in
@@ -79,13 +82,16 @@ The issue finder runs after analysis and on demand. Version 1 issues:
 | `suspicious_lossless` | info | quality verdict `suspicious` |
 | `low_bitrate` | warning | quality verdict |
 | `missing_tags` | warning | artist or title empty after the tags were read (details: which fields) |
+| `truncated` | problem | decoded audio < 90 % of the claimed length, minus 1 s (from the quality analyzer) |
+| `quiet` | warning | ≥ 6 LU below the library's middle loudness, from 20 measured tracks on; shows the gain needed |
 | `clipping` | info | clipping_ratio ≥ 10 % (D-020) |
 | `bpm_mismatch` | info | tag BPM vs detected BPM disagree |
 | `tiny_file` | warning | duration < 30 s (probably preview clip or broken) |
+| `dropouts` | warning | 30 ms to 3 s of digital silence in loud music |
+| `mono_bass_loss` | warning | below 150 Hz, left + right lose 3 dB or more |
+| `long_silence` | info | 3 s inside the track or 5 s at its start |
 
-Planned (docs/PLAN_UPGRADE.md, M20 and the quick win): `truncated` (cut-off download),
-`quiet`, `mono_bass_loss`, `dropouts`, `clicks`, `long_silence`, and a per-track
-club-ready summary. An upgrade (M21) swaps a better copy in and quarantines the old file
+`core/club.py` sums these up for a playlist: ready, have a look, problem. An upgrade swaps a better copy in and quarantines the old file
 through the same quarantine plan.
 
 Users can *ignore* an issue (stays ignored on recompute) or act on the track.
@@ -114,6 +120,18 @@ state.
 
 **Undo:** restore moves files from dst back to src (re-create folders as needed). If src
 is occupied by a new file, don't overwrite: restore next to it with a suffix and warn.
+
+**Tidy folders (D-053):** the same plan → confirm → apply → undo flow with `action = 'tidy'`:
+music moves into one main folder, by the year the file was got (the older of "created" and
+"changed") or all together. `POST /api/actions/tidy/plan {target, layout, root_ids?}` lists every
+move. The track keeps its row, so its values and playlists stay. A name that is taken gets a
+number; places that quarantined files would return to count as taken. Only music moves; folders
+that end up empty are removed, the music folders themselves never. Undo moves a file back only
+if it is still that track and its old music folder is still one. Refused as main folder: a whole
+drive, the quarantine, a link into a music folder, and folders scans skip.
+
+**A group is only resolved while its keeper is there** (known as present, and the file exists),
+checked in the plan and again before each file. Otherwise its copies stay (D-059).
 
 **Resolving a duplicate group** = quarantine all non-keepers in one batch, mark group
 `resolved`.

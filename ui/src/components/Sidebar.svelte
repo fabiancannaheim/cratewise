@@ -1,73 +1,71 @@
 <script lang="ts">
-  import {
-    Activity,
-    Copy,
-    History,
-    ListChecks,
-    LayoutDashboard,
-    Library,
-    Network,
-    ListMusic,
-    Moon,
-    PanelLeftClose,
-    PanelLeftOpen,
-    Search,
-    Settings,
-    Sun,
-    TriangleAlert,
-  } from '@lucide/svelte'
+  // The menu: every page by name, with what waits there. The cleanup pages and the two pages
+  // about what Cratewise did fold away until one of them is open.
+  import { Activity, AudioWaveform, Command, Download, Ear, LayoutDashboard, Library, ListMusic, Moon, Network, Orbit, Settings, Sparkles, Sun, Tags, Usb, Users } from '@lucide/svelte'
   import type { Component } from 'svelte'
   import { onMount } from 'svelte'
   import { counts, refreshCounts } from '../lib/counts.svelte'
   import { activeJob, eta, jobState, JOB_LABELS, whenJobFinishes } from '../lib/jobs.svelte'
   import { route } from '../lib/router.svelte'
-  import { toggleSidebar, toggleTheme, ui } from '../lib/ui.svelte'
+  import { updates } from '../lib/updates.svelte'
+  import { toggleTheme, ui } from '../lib/ui.svelte'
 
-  const collapsed = $derived(ui.collapsed)
-  const light = $derived(ui.light)
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
-
-  type Item = {
-    page: string
-    label: string
-    icon: Component<{ size?: number; strokeWidth?: number }>
-    count?: () => number | null
-    tone?: 'warn' | 'info'
-  }
-  const sections: { title?: string; items: Item[] }[] = [
+  type Page = { page: string; label: string; count?: () => number; what?: string }
+  type Item = Page & { icon: Component<{ size?: number; strokeWidth?: number }>; parts?: Page[] }
+  const PAGES: Item[] = [
+    { page: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { page: 'library', label: 'Library', icon: Library },
+    { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck, what: 'songs to check' },
+    { page: 'usb', label: 'USB stick', icon: Usb },
+    { page: 'info', label: 'Song info', icon: Tags },
     {
-      items: [
-        { page: 'library', label: 'Library', icon: Library, count: () => counts.tracks },
-        { page: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { page: 'playlists', label: 'Playlists', icon: ListMusic, count: () => counts.toCheck || null, tone: 'info' },
-        { page: 'genres', label: 'Genres', icon: Network },
+      page: 'judge', label: 'Your ear', icon: Ear, count: () => counts.review, what: 'questions for you',
+      parts: [
+        { page: 'review', label: 'Answer', count: () => counts.review, what: 'questions for you' },
+        { page: 'games', label: 'Shape' },
+        { page: 'ear', label: 'Teach' },
+        { page: 'yardstick', label: 'Test' },
       ],
     },
     {
-      title: 'Cleanup',
-      items: [
-        { page: 'duplicates', label: 'Duplicates', icon: Copy, count: () => counts.duplicates || null, tone: 'warn' },
-        { page: 'issues', label: 'Issues', icon: TriangleAlert, count: () => counts.issues || null, tone: 'warn' },
-        { page: 'review', label: 'Review', icon: ListChecks, count: () => counts.review || null, tone: 'info' },
-        { page: 'history', label: 'History', icon: History },
+      page: 'duplicates', label: 'Clean up', icon: Sparkles, count: () => counts.duplicates + counts.issues, what: 'duplicates and issues',
+      parts: [
+        { page: 'duplicates', label: 'Duplicates', count: () => counts.duplicates, what: 'songs owned more than once' },
+        { page: 'upgrades', label: 'Upgrades' },
+        { page: 'issues', label: 'Issues', count: () => counts.issues, what: 'open issues' },
+        { page: 'tidy', label: 'Folders' },
       ],
     },
-    {
-      title: 'App',
-      items: [
-        { page: 'jobs', label: 'Jobs', icon: Activity },
-        { page: 'settings', label: 'Settings', icon: Settings },
-      ],
-    },
+    { page: 'genres', label: 'Genres', icon: Network },
+    { page: 'friends', label: 'Friends', icon: Users },
+    { page: 'samples', label: 'Samples', icon: Orbit },
+    { page: 'studio', label: 'Studio', icon: AudioWaveform },
   ]
-
+  const ACTIVITY: Item = {
+    page: 'jobs', label: 'Activity', icon: Activity,
+    parts: [{ page: 'jobs', label: 'Jobs' }, { page: 'history', label: 'History' }],
+  }
+  // Pages without a line of their own belong to one of these.
+  const HOME: Record<string, string> = {
+    anatomy: 'overview', setup: 'overview', album: 'library', cues: 'library', sound: 'library', friend: 'friends', share: 'friends', shopping: 'friends',
+    set: 'playlists', flight: 'playlists', bags: 'games', views: 'review', trust: 'info',
+  }
+  const at = $derived(HOME[route.page] ?? route.page)
+  const inside = (item: Item) => !!item.parts && (item.page === at || item.parts.some((p) => p.page === at))
 
   const job = $derived(activeJob())
   const pct = $derived(job && job.total ? Math.min(100, (100 * job.done) / job.total) : 0)
-
-  function compact(n: number): string {
-    return n >= 10000 ? `${Math.round(n / 1000)}k` : n.toLocaleString()
-  }
+  const jobText = $derived(
+    job
+      ? [JOB_LABELS[job.kind] ?? job.kind, job.status === 'paused' ? 'paused' : '', job.total ? `${Math.floor(pct)} %` : '', eta(job) || job.message]
+          .filter(Boolean)
+          .join(' · ')
+      : jobState.connected
+        ? 'Scans and analysis'
+        : 'Connecting…',
+  )
+  const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 
   $effect(() => {
     void route.page
@@ -76,314 +74,176 @@
   onMount(() => whenJobFinishes(() => void refreshCounts()))
 </script>
 
-<nav class={{ collapsed }}>
-  <a class="brand" href="#/library" title="Cratewise">
-    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
-      <defs>
-        <linearGradient id="cw-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="var(--accent-hover)" />
-          <stop offset="1" stop-color="var(--accent)" />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#cw-g)" />
-      <g fill="var(--accent-text)">
-        <rect x="8" y="13" width="2.6" height="6" rx="1.3" />
-        <rect x="12.4" y="9" width="2.6" height="14" rx="1.3" />
-        <rect x="16.8" y="11.5" width="2.6" height="9" rx="1.3" />
-        <rect x="21.2" y="14" width="2.6" height="4" rx="1.3" />
-      </g>
-    </svg>
-    {#if !collapsed}<span>Cratewise</span>{/if}
+{#snippet count(p: Page)}
+  {@const n = p.count?.() ?? 0}
+  {#if n}<em class="num" title="{n.toLocaleString()} {p.what}">{compact(n)}<span class="sr-only"> {p.what}</span></em>{/if}
+{/snippet}
+
+{#snippet link(item: Item)}
+  {@const open = inside(item)}
+  {@const here = at === item.page && !item.parts?.some((p) => p.page === at)}
+  <a href="#/{item.page}" class={{ on: here, open }} aria-current={here ? 'page' : undefined}>
+    {#if item === ACTIVITY && job}
+      <svg viewBox="0 0 20 20" width="20" height="20" class={['ring', { wait: !job.total }]} aria-hidden="true">
+        <circle cx="10" cy="10" r="8" />
+        <circle cx="10" cy="10" r="8" class="fill" style:stroke-dasharray="{job.total ? (pct / 100) * 50.3 : 14} 50.3" />
+      </svg>
+    {:else}<item.icon size={20} strokeWidth={1.7} />{/if}
+    <span class="clip">{item.label}</span>
+    {#if item === ACTIVITY && job}<em class="num" title={jobText}>{job.total ? `${Math.floor(pct)} %` : 'Working'}</em>{:else if !open}{@render count(item)}{/if}
   </a>
-
-  <button class="find" onclick={() => (ui.palette = true)} title="Go to, find, run ({mac ? '⌘' : 'Ctrl'}+K)" aria-label={collapsed ? 'Search' : undefined}>
-    <Search size={16} />
-    {#if !collapsed}<span class="find-label">Search…</span><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>{/if}
-  </button>
-
-  {#each sections as s (s.title ?? '')}
-    {#if s.title}
-      {#if collapsed}<div class="sep"></div>{:else}<div class="group">{s.title}</div>{/if}
-    {/if}
-    {#each s.items as item (item.page)}
-      {@render link(item, item.count?.() ?? null)}
-    {/each}
-  {/each}
-
-  <div class="spacer"></div>
-
-  {#if job}
-    <a class="job" href="#/jobs" title="{JOB_LABELS[job.kind] ?? job.kind}: {job.message ?? ''}">
-      {#if collapsed}
-        <svg viewBox="0 0 36 36" width="28" height="28" class="ring" aria-hidden="true">
-          <circle cx="18" cy="18" r="15" />
-          <circle cx="18" cy="18" r="15" class="fill" style:stroke-dasharray="{(pct / 100) * 94.2} 94.2" />
-        </svg>
-      {:else}
-        <div class="jobhead">
-          <span class="pulse"></span>
-          <span class="jobname">{JOB_LABELS[job.kind] ?? job.kind}{job.status === 'paused' ? ' (paused)' : ''}</span>
-          {#if job.total}<span class="num faint">{Math.floor(pct)}%</span>{/if}
-        </div>
-        {#if job.total}<div class="progress"><div style="width: {pct}%"></div></div>{/if}
-        <div class="jobmsg faint">{eta(job) || job.message || 'Working…'}</div>
-      {/if}
-    </a>
-  {:else if !jobState.connected}
-    {#if !collapsed}<div class="jobmsg faint offline">Connecting…</div>{/if}
+  {#if open}
+    <div class="parts" role="group" aria-label={item.label}>
+      {#each item.parts! as p (p.page)}
+        <a href="#/{p.page}" class={{ on: at === p.page }} aria-current={at === p.page ? 'page' : undefined}><span class="clip">{p.label}</span>{@render count(p)}</a>
+      {/each}
+    </div>
   {/if}
+{/snippet}
 
-  <div class="footer">
-    <button class="icon" onclick={toggleTheme} title={light ? 'Dark theme' : 'Light theme'} aria-label="Switch theme">
-      {#if light}<Moon size={17} />{:else}<Sun size={17} />{/if}
-    </button>
-    <button
-      class="icon"
-      onclick={toggleSidebar}
-      title={collapsed ? 'Show labels' : 'Icons only'}
-      aria-label="Collapse sidebar"
-    >
-      {#if collapsed}<PanelLeftOpen size={17} />{:else}<PanelLeftClose size={17} />{/if}
+<nav aria-label="Pages">
+  <a class="brand" href="#/library" aria-label="Cratewise">
+    <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" />
+      <path d="M7.5 12v4M11 8.500v11M14.500 10.500v7M18 7v14M21.500 12.500v3" />
+    </svg>
+    Cratewise
+  </a>
+  <div class="pages">{#each PAGES as item (item.page)}{@render link(item)}{/each}</div>
+  {#if updates.info?.version}
+    <button class="update" onclick={() => (updates.open = true)} title="Cratewise {updates.info.version} is available"><Download size={20} strokeWidth={1.7} /> Update</button>
+  {/if}
+  {@render link(ACTIVITY)}
+  {@render link({ page: 'settings', label: 'Settings', icon: Settings })}
+  <div class="tools">
+    <button class="ghost find" onclick={() => (ui.palette = true)} title="Go to a page, find a song, run an action"><Command size={16} /> Find <kbd>{mac ? '⌘' : 'Ctrl'} K</kbd></button>
+    <button class="icon" onclick={toggleTheme} title={ui.light ? 'Dark theme' : 'Light theme'} aria-label="Switch theme">
+      {#if ui.light}<Moon size={16} />{:else}<Sun size={16} />{/if}
     </button>
   </div>
 </nav>
 
-{#snippet link(item: Item, n: number | null)}
-  <a
-    class={{ item: true, active: route.page === item.page }}
-    href="#/{item.page}"
-    title={collapsed ? `${item.label}${n ? ` (${n.toLocaleString()})` : ''}` : undefined}
-  >
-    <item.icon size={18} strokeWidth={1.8} />
-    {#if !collapsed}<span class="label">{item.label}</span>{/if}
-    {#if n}
-      <span class={['count', item.tone, { dot: collapsed }]}>{collapsed ? '' : compact(n)}</span>
-    {/if}
-  </a>
-{/snippet}
-
 <style>
   nav {
-    grid-row: 1;
+    grid-row: 1 / 3;
     display: flex;
     flex-direction: column;
+    gap: var(--s-1);
+    padding: var(--s-5) var(--s-4) var(--s-4);
     background: var(--surface);
-    border-right: 1px solid var(--border);
-    padding: 0.85rem 0.6rem 0.6rem;
-    gap: 2px;
-    min-width: 0;
     overflow: hidden;
   }
-  .brand {
+  /* In a low window only the pages scroll: Settings and Find stay in reach. */
+  .pages {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    min-height: 0;
+    margin: 0 calc(-1 * var(--s-4)) var(--s-3);
+    padding: var(--s-1) var(--s-4);
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+  a,
+  .update {
+    flex: none;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    font-weight: 700;
-    font-size: 1.1rem;
-    letter-spacing: -0.02em;
-    color: var(--text);
-    padding: 0.15rem 0.45rem 1.1rem;
-  }
-  .brand:hover {
-    text-decoration: none;
-  }
-  .item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    color: var(--muted);
-    padding: 0.45rem 0.6rem;
-    border-radius: var(--radius);
-    font-weight: 520;
-    transition:
-      background var(--fast) var(--ease),
-      color var(--fast) var(--ease);
-  }
-  .item:hover {
-    background: var(--surface-2);
-    color: var(--text);
-    text-decoration: none;
-  }
-  .item.active {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-  .item.active :global(svg) {
-    color: var(--accent);
-  }
-  .item.active::before {
-    content: '';
-    position: absolute;
-    left: -0.6rem;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--accent);
-  }
-  .label {
-    flex: 1;
-    white-space: nowrap;
-  }
-  .count {
-    font-size: 0.72rem;
-    font-weight: 620;
-    font-variant-numeric: tabular-nums;
-    padding: 0 0.42rem;
-    border-radius: 999px;
-    line-height: 1.6;
-    color: var(--muted);
-    background: var(--surface-3);
-  }
-  .count.warn {
-    color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 14%, transparent);
-  }
-  .count.info {
-    color: var(--info);
-    background: color-mix(in srgb, var(--info) 14%, transparent);
-  }
-  .count.dot {
-    position: absolute;
-    top: 6px;
-    right: 7px;
-    width: 7px;
-    height: 7px;
-    padding: 0;
-    background: currentColor;
-  }
-  .group {
-    color: var(--faint);
-    font-size: 0.7rem;
-    font-weight: 620;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    padding: 1rem 0.6rem 0.35rem;
-  }
-  .sep {
-    height: 1px;
-    background: var(--border);
-    margin: 0.6rem 0.4rem;
-  }
-  .spacer {
-    flex: 1;
-  }
-  .job {
-    display: block;
-    color: var(--text);
-    padding: 0.6rem 0.65rem;
-    margin-bottom: 0.4rem;
+    justify-content: flex-start;
+    gap: var(--s-5);
+    min-height: calc(var(--control) + 4px);
+    padding: 0 var(--s-5);
     border-radius: var(--radius-lg);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: 0.82rem;
-  }
-  .job:hover {
+    font-size: var(--t-3);
+    color: var(--muted);
     text-decoration: none;
-    border-color: var(--border-strong);
+    transition: background var(--fast) var(--ease);
   }
-  .jobhead {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-bottom: 0.4rem;
+  a:hover {
+    background: var(--surface-2);
+    color: var(--text);
   }
-  .jobname {
-    flex: 1;
+  .open {
+    color: var(--text);
+  }
+  .on,
+  .on:hover {
+    background: var(--surface-3);
+    color: var(--text);
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
-  .jobmsg {
-    margin-top: 0.35rem;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .clip {
+    flex: 1;
   }
-  .offline {
-    padding: 0 0.6rem 0.5rem;
+  .parts {
+    display: grid;
+    gap: var(--s-1);
+    margin-bottom: var(--s-3);
   }
-  .pulse {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse 1.4s ease-in-out infinite;
+  .parts a {
+    min-height: var(--control);
+    padding-left: var(--s-9);
+    font-size: var(--t-2);
   }
-  @keyframes pulse {
-    50% {
-      opacity: 0.3;
-    }
+  em {
+    font-size: var(--t-1);
+    font-style: normal;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .on em {
+    color: var(--text);
+  }
+  .brand,
+  .brand:hover {
+    background: none;
+    margin-bottom: var(--s-6);
+    padding: 0 var(--s-4);
+    color: var(--text);
+    font-weight: 700;
+  }
+  .brand rect {
+    fill: var(--text);
+  }
+  .brand path {
+    stroke: var(--surface);
+    stroke-width: 2;
+    stroke-linecap: round;
   }
   .ring circle {
     fill: none;
     stroke: var(--surface-4);
-    stroke-width: 3.5;
+    stroke-width: 2.5;
   }
   .ring .fill {
-    stroke: var(--accent);
+    stroke: var(--text);
+    stroke-linecap: round;
     transform: rotate(-90deg);
     transform-origin: center;
-    stroke-linecap: round;
   }
-  .footer {
+  .wait {
+    animation: turn 1.4s linear infinite;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .tools {
     display: flex;
-    gap: 0.25rem;
-    padding: 0.3rem 0.15rem 0;
-    border-top: 1px solid var(--border);
-  }
-  nav.collapsed {
-    align-items: center;
-    padding-left: 0.4rem;
-    padding-right: 0.4rem;
-  }
-  nav.collapsed .brand {
-    padding: 0.15rem 0 1.1rem;
-  }
-  nav.collapsed .item {
-    padding: 0.55rem;
-  }
-  nav.collapsed .item.active::before {
-    left: -0.4rem;
-  }
-  nav.collapsed .job {
-    padding: 0.3rem;
-    background: none;
-    border: none;
-  }
-  nav.collapsed .footer {
-    flex-direction: column;
+    flex: none;
+    margin-top: var(--s-4);
   }
   .find {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    width: 100%;
-    margin: 0 0 0.8rem;
-    padding: 0.4rem 0.6rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--faint);
-    font-size: 0.88rem;
+    flex: 1;
     justify-content: flex-start;
   }
-  .find:hover {
-    color: var(--muted);
-    border-color: var(--border-strong);
-  }
-  .collapsed .find {
-    justify-content: center;
-    padding: 0.45rem 0;
-  }
-  .find-label {
-    flex: 1;
-    text-align: left;
-  }
   .find kbd {
-    font-size: 0.68rem;
+    margin-left: auto;
+  }
+  .update {
+    color: var(--accent);
+    background: none;
   }
 </style>

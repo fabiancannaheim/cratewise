@@ -1,254 +1,332 @@
 <script lang="ts">
-  // The review list (M11, D-035): suggestions Cratewise isn't sure enough about to use on
-  // its own. Accept one and it's shown from then on; reject it and it isn't offered again.
-  // In M11 they come from other copies of the same song; later from MusicBrainz, Discogs …
-  import { Check, CheckCheck, ExternalLink, PanelRightOpen, Sparkles, X } from '@lucide/svelte'
-  import { onMount } from 'svelte'
+  // Review: what waits for a yes or no, one question at a time, by ear and by key.
+  // A question is often for many songs at once. Every answer can be undone (lib/review).
+  import { ArrowLeft, Undo2 } from '@lucide/svelte'
+  import { onMount, tick } from 'svelte'
   import Artwork from '../components/Artwork.svelte'
-  import EmptyState from '../components/EmptyState.svelte'
-  import PageHeader from '../components/PageHeader.svelte'
-  import PlayIcon from '../components/PlayIcon.svelte'
-  import ReviewGenres from '../components/ReviewGenres.svelte'
-  import ReviewIdentify from '../components/ReviewIdentify.svelte'
-  import { api, errorText } from '../lib/api'
-  import { refreshCounts } from '../lib/counts.svelte'
-  import { duration } from '../lib/format'
+  import Ask from '../components/review/Ask.svelte'
+  import Start from '../components/review/Start.svelte'
+  import Wall from '../components/review/Wall.svelte'
   import { whenJobFinishes } from '../lib/jobs.svelte'
-  import { fromList, play, player, type Playing } from '../lib/player.svelte'
-  import { href } from '../lib/router.svelte'
+  import { player } from '../lib/player.svelte'
+  import { follow, listen, review, songs, title, type Detail, type Kind, type Question } from '../lib/review.svelte'
+  import { href, navigate, route } from '../lib/router.svelte'
   import { toast } from '../lib/toast.svelte'
-  import { announceEdit, sourceName, type ReviewItem, type Suggestion } from '../lib/values'
+  import { overlayOpen, typing, ui } from '../lib/ui.svelte'
 
-  const PAGE = 50
+  // Links from other pages go straight to the questions: ?kind=genre, ?field=label, ?track=12
+  const field = $derived(route.params.get('field'))
+  const track = Number(route.params.get('track')) || null
 
-  let items = $state<ReviewItem[]>([])
+  let started = $state(false)
+  let only = $state<Kind | null>(null)
   let total = $state(0)
-  let loaded = $state(false)
-  let error = $state<string | null>(null)
-  let busy = $state(new Set<number>())
-  let genreCount = $state(0)
-  let identCount = $state(0)
+  let single = $state<string | null>(null) // the question answered song by song
+  let wall = $state(false)
+  let at = $state(0)
+  let out = $state.raw(new Set<number>())
+  let picks = $state.raw(new Set<number>())
+  let back = $state(false)
+  let heading = $state<HTMLElement>()
+  let wallView = $state<ReturnType<typeof Wall>>()
 
-  async function load() {
-    try {
-      const r = await api.get<{ items: ReviewItem[]; total: number }>('/api/review', { limit: PAGE })
-      items = r.items
-      total = r.total
-      error = null
-    } catch (e) {
-      error = errorText(e)
-    } finally {
-      loaded = true
-    }
-  }
+  const open = $derived(review.questions.filter((q) => !only || q.kind === only))
+  const q = $derived<Question | undefined>(open[0])
+  const ids = $derived(q?.ids ?? [])
+  const one = $derived(!!q && (q.kind === 'recording' || q.how === 'check' || single === q.key || ids.length === 1))
+  const spot = $derived(Math.min(at, Math.max(0, ids.length - 1)))
+  const id = $derived(ids[spot])
+  const song = $derived(q && review.song(q, id))
+  const near = $derived(ids.length > 2 ? [ids[(spot + 2) % ids.length], ids[(spot + 1) % ids.length]] : [])
+  const done = $derived(Math.max(0, total - open.length))
+  const better = $derived([...new Set(review.history.flatMap((d) => d.yes))])
+  const answers = $derived(review.history.filter((d) => !d.later).length)
+  const later = $derived(review.later.filter((x) => !only || x.kind === only))
 
   onMount(() => {
-    load()
-    return whenJobFinishes(load)
-  })
-
-  const asPlaying = (i: ReviewItem): Playing => ({
-    id: i.track_id,
-    artist: i.artist,
-    title: i.title,
-    mix: i.mix,
-    duration_s: i.duration_s,
-    has_artwork: i.has_artwork,
-  })
-  const list = $derived(fromList(items.map(asPlaying)))
-
-  async function decide(suggestions: Suggestion[], accept: boolean) {
-    const ids = suggestions.map((s) => s.id)
-    busy = new Set([...busy, ...ids])
-    try {
-      await api.post('/api/review/decide', { ids, accept })
-      // Accepting one value of a field rejects the other suggestions for it.
-      const fields = new Map(suggestions.map((s) => [s.id, s.field]))
-      items = items
-        .map((it) => {
-          const decidedFields = new Set(it.suggestions.filter((s) => fields.has(s.id)).map((s) => s.field))
-          const left = it.suggestions.filter((s) => !fields.has(s.id) && !(accept && decidedFields.has(s.field)))
-          return { ...it, suggestions: left }
-        })
-        .filter((it) => it.suggestions.length)
-      await load() // the true numbers (and the next page, if any)
-      announceEdit()
-      refreshCounts()
-    } catch (e) {
-      toast(errorText(e), { tone: 'error' })
-    } finally {
-      busy = new Set([...busy].filter((id) => !ids.includes(id)))
+    const old: Record<string, Kind> = { genres: 'genre', details: 'detail', recordings: 'recording' }
+    const kind = (route.params.get('kind') as Kind | null) ?? old[route.params.get('tab') ?? ''] ?? (field ? 'detail' : null)
+    void review.load(field).then(() => {
+      const mine = track ? review.questions.find((x) => x.ids.includes(track) && (!kind || x.kind === kind)) : undefined
+      if (kind || mine) start(kind, mine)
+    })
+    const stop = whenJobFinishes((job) => {
+      // In the middle of the questions nothing moves; the start page shows what is new.
+      if (!started) void review.load(field)
+      if (job.kind !== 'genre_hints') return
+      const n = (job.result as { genre_questions?: number } | null)?.genre_questions ?? 0
+      if (job.status !== 'completed') toast(job.message ?? 'That stopped.', { tone: 'error' })
+      else toast(n ? `${n.toLocaleString()} genre${n === 1 ? '' : 's'} suggested from your library.` : 'No clear genre found among your other songs.')
+    })
+    return () => {
+      stop()
+      ui.deck = null
     }
+  })
+
+  // The songs in front, those around them, and the next question's first are fetched ahead.
+  $effect(() => {
+    if (!started || !q) return
+    void review.need(q, [id, ...ids.slice(Math.max(0, spot - 3), spot + 12)], field)
+    if (open[1]) void review.need(open[1], open[1].ids.slice(0, 3), field)
+  })
+  // The big waveform here is the player: no second one below.
+  $effect(() => {
+    ui.deck = started && q ? (player.track?.id ?? null) : null
+  })
+  // Another song: its first suggestion for every detail is ticked.
+  $effect(() => {
+    const seen = new Set<string>()
+    picks = new Set((song?.values ?? []).filter((d) => !seen.has(d.field) && seen.add(d.field)).map((d) => d.id))
+  })
+
+  // The address can change while the page is open: other questions belong to it.
+  let asked = field
+  $effect(() => {
+    if (field === asked) return
+    asked = field
+    started = false
+    void review.load(field).then(() => field && field === asked && start('detail'))
+  })
+
+  function start(kind: Kind | null, first?: Question) {
+    only = kind
+    if (first) review.toFront(first)
+    total = review.questions.filter((x) => !kind || x.kind === kind).length
+    started = total > 0
+    reset()
+  }
+  function reset() {
+    at = 0
+    out = new Set()
+    wall = false
+    void tick().then(() => heading?.focus())
+  }
+  function toStart() {
+    review.bringBack()
+    started = false
+    if (route.params.size) navigate('review')
   }
 
-  async function acceptPage() {
-    const all = items.flatMap((i) => i.suggestions)
-    await decide(all, true)
-    toast(`Accepted ${all.length} suggestion${all.length === 1 ? '' : 's'}.`)
+  function group(x: Question, yes: number[], no: number[], instead = false) {
+    if (instead) {
+      const text = `${x.name} instead of ${x.other} for ${songs(yes.length)}${no.length ? `, ${no.length.toLocaleString()} stay as they are` : ''}.`
+      return review.answer(x, [...yes, ...no], yes, { kind: 'genre', genre_id: x.genre_id, instead: yes, no }, text)
+    }
+    const what = x.kind === 'genre' ? x.name! : title(x)
+    const text = !yes.length ? `Not ${what}: ${songs(no.length)}.` : `${what} for ${songs(yes.length)}${no.length ? `, not for ${no.length.toLocaleString()}` : ''}.`
+    const body = x.kind === 'genre' ? { kind: 'genre', genre_id: x.genre_id, yes, no } : { kind: 'detail', key: x.key, field, yes, no }
+    review.answer(x, [...yes, ...no], yes, body, text)
   }
 
-  function now(s: Suggestion): string {
-    return s.current === null || s.current === '' ? '' : String(s.current)
+  function moveOn(before: Question) {
+    back = false
+    const same = open[0]?.key === before.key
+    if (!same) reset()
+    else void tick().then(() => heading?.focus())
+    follow(open[0] && review.song(open[0], open[0].ids[same ? Math.min(at, open[0].ids.length - 1) : 0]))
+  }
+
+  function say(v: 'yes' | 'swap' | 'no' | 'later') {
+    if (!q) return
+    const x = q
+    if (v === 'later') review.answer(x, one && x.kind !== 'recording' ? [id] : ids, [], null, 'Left for later.')
+    else if (x.kind === 'recording') {
+      if (v === 'yes') {
+        const best = song?.candidates?.[0]
+        return best && choose(best.mbid)
+      }
+      review.answer(x, ids, [], { kind: 'recording', no: ids, recording_mbid: null }, 'None of these recordings.')
+    } else if (one && x.kind === 'detail') {
+      if (!song) return
+      const all = (song.values ?? []).map((d) => d.id)
+      const accept = v === 'yes' ? [...picks] : []
+      review.answer(x, [id], accept.length ? [id] : [], { kind: 'values', accept, reject: all.filter((n) => !accept.includes(n)) }, accept.length ? `${title(x)} saved.` : `${title(x)} left as it was.`)
+    } else if (one) group(x, v === 'no' ? [] : [id], v === 'no' ? [id] : [], v === 'swap')
+    else group(x, v === 'no' ? [] : ids.filter((n) => !out.has(n)), v === 'no' ? ids : ids.filter((n) => out.has(n)), v === 'swap')
+    moveOn(x)
+  }
+  function choose(mbid: string) {
+    if (!q) return
+    const x = q
+    const name = song?.candidates?.find((c) => c.mbid === mbid)?.title
+    review.answer(x, ids, ids, { kind: 'recording', yes: ids, recording_mbid: mbid }, `Recording chosen${name ? `: ${name}` : ''}.`)
+    moveOn(x)
+  }
+  function pick(d: Detail) {
+    const next = new Set(picks)
+    if (!next.delete(d.id)) {
+      // One value per detail.
+      for (const x of song?.values ?? []) if (x.field === d.field) next.delete(x.id)
+      next.add(d.id)
+    }
+    picks = next
+  }
+  function flip(n: number) {
+    const next = new Set(out)
+    if (!next.delete(n)) next.add(n)
+    out = next
+  }
+  function show(i: number) {
+    at = (i + ids.length) % ids.length
+    follow(q && review.song(q, ids[at]))
+  }
+  function undo() {
+    back = true
+    if (!review.history.length) return
+    void review.undo()
+    reset()
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (overlayOpen() || typing(e) || e.altKey) return
+    const k = e.key.toLowerCase()
+    const on = e.target as HTMLElement
+    if (e.ctrlKey || e.metaKey) {
+      if (k !== 'z' || !started) return
+      undo()
+    } else if ((k === ' ' || k === 'enter') && on.closest('button, a, [role="slider"]')) return // they do it themselves
+    else if (k.startsWith('arrow') && on.closest('[role="slider"]')) return
+    else if (!started) {
+      if (k !== 'enter' || !review.questions.length) return
+      start(null)
+    } else if (k === 'z') undo()
+    else if (!q) return
+    else if (wall) {
+      if (k === 'escape' || k === 't') ((wall = false), void tick().then(() => heading?.focus()))
+      else if (k === 'enter' || k === 'y') say('yes')
+      else if (!wallView?.key(k)) return
+    } else if (k === ' ') song && listen(song)
+    else if (k === 'arrowright' && ids.length > 1) show(spot + 1)
+    else if (k === 'arrowleft' && ids.length > 1) show(spot - 1)
+    else if (k === 'escape') toStart()
+    else if (k === 'y' || k === 'enter') say('yes')
+    else if (k === 'n') say('no')
+    else if (k === 'i' && q.other) say('swap')
+    else if (k === 's') say('later')
+    else if (k === 'o' && ids.length > 1 && q.kind !== 'recording') single = one ? null : q.key
+    else if (k === 't' && !one) toWall()
+    else if (/^[1-9]$/.test(k)) {
+      const c = q.kind === 'recording' ? song?.candidates?.[+k - 1] : undefined
+      const d = one ? song?.values?.[+k - 1] : undefined
+      if (c) choose(c.mbid)
+      else if (d && song!.values!.length > 1) pick(d)
+      else return
+    } else return
+    e.preventDefault() // the player bar listens for the same keys
+  }
+  function toWall() {
+    wall = true
+    void tick().then(() => heading?.focus())
   }
 </script>
 
-<div class="page">
-  <PageHeader
-    title="Review"
-    subtitle="Suggestions for missing or wrong details. Accept the right ones; rejected ones aren't offered again. Your music files stay as they are."
-  >
-    {#if items.length > 1}
-      <button onclick={acceptPage} title="Accept every suggestion shown on this page"
-        ><CheckCheck size={15} /> Accept all {items.flatMap((i) => i.suggestions).length}</button
-      >
-    {/if}
-  </PageHeader>
+<svelte:window onkeydowncapture={keydown} />
 
-  <ReviewIdentify bind:count={identCount} />
-  <ReviewGenres bind:count={genreCount} />
-
-  {#if error}
-    <p class="error">{error}</p>
-  {:else if loaded && !items.length && (genreCount || identCount)}
-    <!-- only genre suggestions right now -->
-  {:else if loaded && !items.length}
-    <EmptyState
-      icon={Sparkles}
-      title="Nothing to review"
-      text="When a file has no tags but another copy of the same song does, Cratewise suggests the details here. Run “Find duplicates” to look for them."
-    />
-  {:else}
-    {#if total > items.length}
-      <p class="muted small">Showing {items.length} of {total.toLocaleString()} tracks; the next ones appear as you go.</p>
+{#if review.error}
+  <div class="page"><h1>Review</h1><p class="error">{review.error}</p><button onclick={() => review.load(field)}>Try again</button></div>
+{:else if !review.loaded}
+  <div class="page" aria-busy="true"></div>
+{:else if !started}
+  <div class="scroll"><Start onstart={start} onyes={(x, yes) => group(x, yes ? x.ids : [], yes ? [] : x.ids)} /></div>
+{:else if q}
+  <div class="flow">
+    <div class="top">
+      <button class="ghost" onclick={toStart} title="Back to all questions (Esc)"><ArrowLeft size={16} /> All questions</button>
+      <div class="bar" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}><i style:width="{(100 * done) / Math.max(1, total)}%"></i></div>
+      <span class="num muted">{open.length.toLocaleString()} to go</span>
+    </div>
+    {#if wall}
+      <Wall bind:this={wallView} bind:at bind:heading {q} {field} {out} onflip={flip} onall={() => (out = new Set(out.size === ids.length ? [] : ids))} onyes={() => say('yes')} onclose={() => (wall = false)} />
+    {:else}
+      <Ask bind:heading {q} {id} {ids} at={spot} {song} {near} {one} {out} {picks} {back} onpick={pick} onsay={say} onchoose={choose} onwall={toWall} onsingle={() => (single = one ? null : q.key)} onat={show} />
     {/if}
-    <ul class="cards">
-      {#each items as it (it.track_id)}
-        <li class="card">
-          <div class="head">
-            <Artwork trackId={it.track_id} size={44} seed={it.filename} />
-            <button
-              class="icon play"
-              onclick={() => play(asPlaying(it), { list })}
-              title="Listen"
-              aria-label={`Listen to ${it.filename}`}><PlayIcon playing={player.track?.id === it.track_id && player.playing} size={13} /></button
-            >
-            <div class="who">
-              <div class="name">
-                {#if it.artist || it.title}<strong>{it.title ?? '?'}</strong>{#if it.mix}{' '}<span class="muted">{it.mix}</span>{/if}
-                  <div class="muted">{it.artist ?? 'Unknown artist'}</div>
-                {:else}<strong>No details yet</strong>{/if}
-              </div>
-              <div class="faint small mono file" title={it.rel_path ?? it.filename}>{it.filename} · {duration(it.duration_s)}</div>
-            </div>
-            <span class="spacer"></span>
-            <a class="icon" href={href('library', { track: it.track_id })} title="Open in the library" aria-label="Open in the library"
-              ><PanelRightOpen size={15} /></a
-            >
-            {#if it.suggestions.length > 1}
-              <button class="small" disabled={it.suggestions.some((s) => busy.has(s.id))} onclick={() => decide(it.suggestions, true)}
-                ><Check size={13} /> Accept all</button
-              >
-            {/if}
-          </div>
-          <table class="plain sugg">
-            <thead class="sr-only"><tr><th>Detail</th><th>Now</th><th>Suggested</th><th>From</th><th>Decide</th></tr></thead>
-            <tbody>
-              {#each it.suggestions as s (s.id)}
-                <tr>
-                  <td class="field muted">{s.label}</td>
-                  <td class="now">
-                    {#if now(s)}<span class="old">{now(s)}</span>{:else}<span class="faint">empty</span>{/if}
-                  </td>
-                  <td class="new"><strong>{s.value}</strong></td>
-                  <td class="from small muted">
-                    {#if s.source === 'copy'}
-                      <a href={href('library', { track: s.source_ref ?? '' })} title={s.ref_filename ?? ''}
-                        >{sourceName(s.source)}{#if s.ref_filename}: <span class="mono">{s.ref_filename}</span>{/if}</a
-                      >
-                    {:else if s.url}
-                      <a href={s.url} target="_blank" rel="noreferrer">{sourceName(s.source)} <ExternalLink size={11} /></a>
-                    {:else}{sourceName(s.source)}{/if}
-                  </td>
-                  <td class="act">
-                    <button class="small ok" disabled={busy.has(s.id)} onclick={() => decide([s], true)} aria-label={`Accept ${s.label}: ${s.value}`}
-                      ><Check size={13} /> Accept</button
-                    >
-                    <button class="icon" disabled={busy.has(s.id)} onclick={() => decide([s], false)} title="Reject" aria-label={`Reject ${s.label}: ${s.value}`}
-                      ><X size={14} /></button
-                    >
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</div>
+  </div>
+{:else}
+  <div class="scroll end">
+    <h1 tabindex="-1" bind:this={heading}>{later.length ? 'That’s it for now' : 'That’s all of them'}</h1>
+    <p class="lead">
+      {#if better.length}{songs(better.length)} got better with {answers === 1 ? 'one answer' : `${answers.toLocaleString()} answers`}.{:else if answers}{answers === 1 ? 'One answer' : `${answers.toLocaleString()} answers`} saved.{/if}
+      {#if later.length}{later.length === 1 ? 'One question is' : `${later.length} questions are`} left for later.{/if}
+    </p>
+    <div class="go">
+      <a class="button big primary" href={href('library')}>Back to the library</a>
+      {#if review.questions.length || later.length}<button class="big" onclick={toStart}>{later.length ? 'Go on with those' : 'The other questions'}</button>{/if}
+      {#if review.history.length}<button class="big ghost" onclick={undo}><Undo2 size={18} /> Undo the last one <kbd>Z</kbd></button>{/if}
+    </div>
+    <div class="covers" aria-hidden="true">{#each better.slice(0, 40) as n, i (n)}<span style:animation-delay="calc(var(--fast) * {i * 0.1})"><Artwork trackId={n} size="fill" seed={String(n)} /></span>{/each}</div>
+  </div>
+{/if}
 
 <style>
-  .cards {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .scroll {
+    height: 100%;
+    overflow: auto;
+  }
+  .flow {
+    height: 100%;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: var(--s-4) var(--s-8) var(--s-5);
   }
-  .card {
-    padding: 0.85rem 1rem;
-  }
-  .head {
+  .top {
+    flex: none;
     display: flex;
     align-items: center;
-    gap: 0.7rem;
-    margin-bottom: 0.5rem;
+    gap: var(--s-6);
   }
-  .who {
-    min-width: 0;
+  .top .muted {
+    font-size: var(--t-2);
   }
-  .name {
-    line-height: 1.3;
-  }
-  .file {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 40rem;
-  }
-  .spacer {
+  .bar {
     flex: 1;
+    height: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
   }
-  .sugg {
-    width: 100%;
+  .bar i {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    transition: width var(--slow) var(--ease);
   }
-  .sugg td {
-    padding: 0.35rem 0.5rem;
-    vertical-align: middle;
+  .end {
+    padding: min(9vh, calc(var(--s-9) * 1.8)) var(--s-8) var(--s-9);
   }
-  .field {
-    width: 7.5rem;
+  .end > * {
+    max-width: 1120px;
+    margin-left: auto;
+    margin-right: auto;
   }
-  .now {
-    width: 28%;
+  .end h1 {
+    margin-top: 0;
+    margin-bottom: 0;
+    font-size: var(--t-7);
   }
-  .old {
+  .end h1:focus-visible {
+    outline: none;
+  }
+  .lead {
+    margin-top: var(--s-5);
+    font-size: var(--t-4);
     color: var(--muted);
-    text-decoration: line-through;
-    text-decoration-color: var(--faint);
   }
-  .from {
-    max-width: 16rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-4);
+    margin-top: var(--s-8);
   }
-  .act {
-    text-align: right;
-    white-space: nowrap;
+  .covers {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: var(--s-4);
+    margin-top: var(--s-8);
   }
-  .small {
-    font-size: 0.8rem;
+  .covers span {
+    animation: cw-rise var(--slow) var(--ease) backwards;
   }
 </style>
