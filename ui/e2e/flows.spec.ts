@@ -683,7 +683,8 @@ test('club check of a playlist', async ({ page }) => {
 })
 
 test('own playlist: songs that may sound wrong are marked, taken out and put back; the stick can go without them', async ({ page }) => {
-  const names = () => page.locator('ol li .title a').allInnerTexts()
+  // Not innerText: that is empty while a row isn't drawn yet.
+  const names = async () => (await page.locator('ol li .title a').allTextContents()).map((x) => x.trim())
   await page.goto('/#/playlists?id=2')
   await expect(page.locator('ol li')).toHaveCount(9)
   const before = await names()
