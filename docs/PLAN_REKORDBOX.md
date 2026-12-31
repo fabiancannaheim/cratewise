@@ -75,3 +75,14 @@ Done when:
 
 - An XML export from Rekordbox 7, put into the *copy* folder.
 - In Rekordbox: one song with changing tempo, exported to a stick, to compare our bytes with. The copy has none.
+
+## Checked with the user's real export (2026-12-31)
+
+Rekordbox 7.3.0, 929 songs, imported into a scratch copy of the test library:
+- 894 songs found, none unsure; the 35 others are Rekordbox's own demo songs and samples, and files that are no longer in the test library.
+- All four playlists with songs in the same order (three songs of 961 aren't in the library).
+- 11 cues and one loop: at Rekordbox's times, less the 25 ms an MP3 starts late. The loop is 4 beats.
+- 893 beat grids taken, 204 of them with more than one tempo, the most with 56 markers. All markers agree within 1.5 ms. In seven songs the first marker lies one beat later, because it would be before the first sound. One song kept the user's own grid.
+- Undo left everything as before.
+- Found and fixed: two of Rekordbox 7's hot cue colours became the wrong one of ours (lime green: yellow; light blue: blue). They are now matched by hue.
+- Not checked: how the imported grids feel on the XDJ.
