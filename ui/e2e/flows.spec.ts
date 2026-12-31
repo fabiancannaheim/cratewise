@@ -302,6 +302,7 @@ test('bags: pack, move by hand and by menu, make it the tree, undo it all', asyn
   const some = await bags.count()
   await page.getByRole('slider', { name: 'How many bags' }).press('Home')
   await expect.poll(() => bags.count()).not.toBe(some)
+  await expect(house).toBeVisible() // the biggest genres stay (D-159)
   await page.keyboard.press('z')
   await expect.poll(() => bags.count()).toBe(some)
   // A bag with a name of one's own.
