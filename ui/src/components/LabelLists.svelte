@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings → Moods and set roles: the three lists, yours to change.
+  // Settings → Moods and set roles: the lists, yours to change.
   import { ArrowDown, ArrowUp, Ellipsis, Pencil, Plus, Trash2 } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { api, errorText } from '../lib/api'
@@ -56,6 +56,7 @@
           </li>
         {/each}
       </ul>
+      {#if s.key === 'own' && !s.labels.length}<p class="faint small">Your own words for what you hear, like “organic”.</p>{/if}
       <button class="small" onclick={() => add(s)}><Plus size={13} /> Add</button>
     </div>
   {/each}
@@ -64,7 +65,7 @@
 <style>
   .lists {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
     gap: var(--s-8);
   }
   h2 {

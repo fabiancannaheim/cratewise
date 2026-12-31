@@ -397,6 +397,37 @@ test('moods: filter by one, then say what a track is', async ({ page }) => {
   await expect(closing).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('own tags: a new word on a song, a second one, and only songs with both', async ({ page }) => {
+  await page.goto('/#/library?track=3')
+  await openPart(page, 'Mood and moment')
+  const deck = page.getByRole('region', { name: 'Track' })
+  const field = deck.getByRole('textbox', { name: 'Add a tag of your own' })
+  for (const word of ['organic', 'ethnic']) {
+    await field.fill(word)
+    await field.press('Enter')
+    await expect(deck.getByRole('button', { name: word, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.goto('/#/library?track=4')
+  await openPart(page, 'Mood and moment')
+  const organic = deck.getByRole('button', { name: 'organic', exact: true })
+  await organic.click()
+  await expect(organic).toHaveAttribute('aria-pressed', 'true')
+
+  await page.goto('/#/library')
+  await page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: /mood/i }).click()
+  await page.getByRole('button', { name: 'organic', exact: true }).click()
+  await page.getByRole('button', { name: 'ethnic', exact: true }).click()
+  const count = (every: boolean) => page.evaluate(async (all) => {
+    const q = new URLSearchParams(location.hash.split('?')[1])
+    if (!all) q.delete('feel_all')
+    return (await (await fetch(`/api/tracks?${q}`)).json()).total as number
+  }, every)
+  await expect.poll(() => count(false)).toBe(2)
+  await page.getByRole('checkbox', { name: 'Only songs with all of these tags' }).check()
+  await expect(page).toHaveURL(/feel_all=true/)
+  await expect.poll(() => count(true)).toBe(1)
+})
+
 test('ask AI: off at first, then the price before anything is sent', async ({ page }) => {
   await openLibrary(page)
   const ask = async () => {

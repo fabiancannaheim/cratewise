@@ -146,7 +146,8 @@ class TrackQuery:
     genres_only: list[int] = field(default_factory=list)
     genres_not: list[int] = field(default_factory=list)
     genre_none: bool = False
-    feel: list[int] = field(default_factory=list)  # labels: mood, time of day, set role
+    feel: list[int] = field(default_factory=list)  # labels: mood, time of day, set role, tags
+    feel_all: bool = False  # own tags: all of the chosen ones, not any
     root_id: int | None = None
     ids: list[int] = field(default_factory=list)  # only these tracks (e.g. a selection)
     like: list[int] | None = None  # tracks that sound like one, closest first
@@ -266,7 +267,7 @@ def build_where(query: TrackQuery) -> tuple[str, list[Any]]:
     )
     where += g_where
     args += g_args
-    l_where, l_args = label_filter_sql(query.feel)
+    l_where, l_args = label_filter_sql(query.feel, query.feel_all)
     where += l_where
     args += l_args
     if query.ids:

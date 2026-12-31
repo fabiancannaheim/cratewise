@@ -2119,3 +2119,10 @@ Context: the first published version.
 - Working notes (progress, questions, test lists) aren't part of the repository; what comes next is in `docs/ROADMAP.md`.
 - The README is for people who use Cratewise. How to use it is in `docs/GUIDE.md`, everything for developers in `docs/DEVELOPMENT.md`. Pictures come from the demo library (`npm run shots`), never from real songs.
 - From now on migrations up to 0051 are released and must not be edited.
+
+## D-158: Own tags beside the genres (2026-12-31)
+Context: a genre name mixes groove, mood and instruments. What connects songs across genres ("organic", "ethnic") had no place.
+- **A fourth list, "My tags",** beside mood, time of day and set role: any word, any number per song. It starts empty; Cratewise sets none by itself.
+- **The genre tree stays as it is.** Not chosen: a tree of grooves only; names known from shops and other DJs would go, and answers given so far would have to be moved.
+- **Filter:** chosen tags mean "any of these", like in the other lists, or with one tick "all of these". Mood, time and set role stay "any".
+- **Not on the USB stick:** the four columns a player has are taken by genre, mood, time of day and set role.

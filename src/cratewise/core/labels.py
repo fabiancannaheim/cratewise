@@ -1,7 +1,7 @@
-"""Mood, time of day and set role (D-049).
+"""Mood, time of day and set role (D-049), and the user's own tags (D-158).
 
-Three flat lists the user can edit. The app guesses labels from what the sound models heard;
-the user's word always wins and is never recomputed.
+Flat lists the user can edit. The app guesses labels from what the sound models heard; the
+user's word always wins and is never recomputed. Own tags start empty and are never guessed.
 
 A guess compares a track with the rest of the user's library: "peak" means "among the most
 intense tracks you own", not a fixed number. The models' raw values lie so close together that
@@ -23,6 +23,7 @@ from cratewise.core.matching import fold
 from cratewise.db import transaction, utc_now
 
 USER, RULE = "user", "rule"
+OWN = "own"  # the list of the user's own tags
 SEED_KEY = "labels_seeded"
 MIN_TRACKS = 20  # fewer can't be compared with each other
 Floats = NDArray[np.float64]
@@ -99,8 +100,16 @@ _COLUMNS = (
 
 def ensure_seeded(conn: sqlite3.Connection) -> None:
     """The first lists, once: a list the user emptied stays empty."""
-    if conn.execute("SELECT 1 FROM settings WHERE key = ?", (SEED_KEY,)).fetchone():
-        return
+    if not conn.execute("SELECT 1 FROM settings WHERE key = ?", (SEED_KEY,)).fetchone():
+        _seed(conn)
+    if not conn.execute("SELECT 1 FROM label_sets WHERE key = ?", (OWN,)).fetchone():
+        with transaction(conn):
+            conn.execute(
+                "INSERT INTO label_sets (key, name, single) VALUES (?, 'My tags', 0)", (OWN,)
+            )
+
+
+def _seed(conn: sqlite3.Connection) -> None:
     with transaction(conn):
         for s in SETS:
             cur = conn.execute(
@@ -380,18 +389,26 @@ def delete(conn: sqlite3.Connection, label_id: int) -> None:
 # ------------------------------------------------------------------------ filter and charts
 
 
-def filter_sql(chosen: Sequence[int]) -> tuple[list[str], list[Any]]:
-    """WHERE parts for `tracks t`: any of the labels within a list, and every list."""
+def filter_sql(chosen: Sequence[int], every_tag: bool = False) -> tuple[list[str], list[Any]]:
+    """WHERE parts for `tracks t`: any of the labels within a list, and every list. `every_tag`:
+    of the user's own tags all of them, not just one."""
     if not chosen:
         return [], []
     marks = ",".join("?" * len(chosen))
+    own = f"(SELECT id FROM label_sets WHERE key = '{OWN}')"
+    every = (
+        f" AND COUNT(DISTINCT CASE WHEN l.set_id = {own} THEN l.id END) ="
+        f" (SELECT COUNT(*) FROM labels WHERE set_id = {own} AND id IN ({marks}))"
+        if every_tag
+        else ""
+    )
     # As many lists must match as the chosen labels belong to.
     return [
         "t.id IN (SELECT tl.track_id FROM track_labels tl JOIN labels l ON l.id = tl.label_id"
         f" WHERE tl.shown = 1 AND tl.label_id IN ({marks}) GROUP BY tl.track_id"
         " HAVING COUNT(DISTINCT l.set_id) ="
-        f" (SELECT COUNT(DISTINCT set_id) FROM labels WHERE id IN ({marks})))"
-    ], [*chosen, *chosen]
+        f" (SELECT COUNT(DISTINCT set_id) FROM labels WHERE id IN ({marks})){every})"
+    ], [*chosen, *chosen, *(chosen if every_tag else ())]
 
 
 # ------------------------------------------------------------------------ duplicates

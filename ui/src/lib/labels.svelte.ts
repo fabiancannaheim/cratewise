@@ -1,9 +1,9 @@
-// Mood, time of day and set role: the user's lists, and setting them on tracks.
+// Mood, time of day, set role and own tags: the user's lists, and setting them on tracks.
 import { api, errorText } from './api'
 import { toast } from './toast.svelte'
 
 export type Label = { id: number; name: string; rule: string | null; tracks: number; own: number }
-export type LabelList = { key: 'mood' | 'time' | 'role'; name: string; labels: Label[] }
+export type LabelList = { key: 'mood' | 'time' | 'role' | 'own'; name: string; labels: Label[] }
 export type TrackLabelList = { key: string; name: string; labels: { id: number; name: string; guess: boolean }[] }
 
 export const labelState = $state<{ lists: LabelList[]; loaded: boolean }>({ lists: [], loaded: false })

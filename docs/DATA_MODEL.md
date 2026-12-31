@@ -297,7 +297,7 @@ group's keeper and be copied/propagated on resolution. Decide details in v2.
 
 `track_display` isn't needed (D-035).
 
-Labels (migration 0013, D-049): `label_sets` (mood, time, role), `labels` (`rule`: which
+Labels (migration 0013, D-049): `label_sets` (mood, time, role, and `own` for the user's own tags, D-158), `labels` (`rule`: which
 built-in rule guesses it), `track_labels` (source `user` or `rule`; status `auto`, `accepted`,
 `rejected`; `shown`; `inherited_from` like in `track_values`). `track_genres.inherited_from` too.
 

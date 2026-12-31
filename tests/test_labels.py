@@ -146,6 +146,44 @@ def test_filter_any_within_a_list_and_every_list(conn: sqlite3.Connection) -> No
     assert n == {warm: 2, dark: 1, night: 1}
 
 
+def test_own_tags_any_of_them_or_all(conn: sqlite3.Connection) -> None:
+    a, b, c = add(conn), add(conn), add(conn)
+    organic, ethnic = labels.add(conn, "own", "organic"), labels.add(conn, "own", "ethnic")
+    warm = label(conn, "Warm")
+    labels.set_label(conn, [a, b], organic, "accepted")
+    labels.set_label(conn, [b, c], ethnic, "accepted")
+    labels.set_label(conn, [a, c], warm, "accepted")
+
+    def every(*ids: int) -> set[int]:
+        items, _ = search_tracks(conn, TrackQuery(feel=list(ids), feel_all=True, limit=1000))
+        return {t["id"] for t in items}
+
+    assert found(conn, organic, ethnic) == {a, b, c}
+    assert every(organic, ethnic) == {b}
+    assert every(organic, warm) == {a}
+    assert every(warm, label(conn, "Dark")) == {a, c}  # only own tags are asked for together
+    assert every(organic, ethnic, warm) == set()
+
+
+def test_own_tags_come_to_a_library_that_has_the_other_lists(conn: sqlite3.Connection) -> None:
+    labels.add(conn, "own", "organic")
+    conn.execute("DELETE FROM label_sets WHERE key = 'own'")  # as before own tags
+    conn.commit()
+    labels.ensure_seeded(conn)
+    labels.ensure_seeded(conn)
+    assert [(s["key"], len(s["labels"]) > 0) for s in labels.lists(conn)] == [
+        ("mood", True), ("time", True), ("role", True), ("own", False)
+    ]  # fmt: skip
+
+
+def test_guessing_leaves_own_tags_alone(conn: sqlite3.Connection) -> None:
+    ids = library(conn)
+    tag = labels.add(conn, "own", "Dark")  # named like a mood that is guessed
+    labels.set_label(conn, ids[:2], tag, "accepted")
+    labels.guess(conn)
+    assert found(conn, tag) == set(ids[:2])
+
+
 def test_editing_the_lists(conn: sqlite3.Connection) -> None:
     tid = add(conn)
     own = labels.add(conn, "mood", "  Kiesgrube  open air ")
@@ -276,7 +314,7 @@ def test_api(tmp_path: Path) -> None:
     app = create_app(paths=paths)
     with TestClient(app, base_url="http://127.0.0.1:8765", headers={"X-Cratewise": "1"}) as client:
         sets = client.get("/api/labels").json()
-        assert [s["key"] for s in sets] == ["mood", "time", "role"]
+        assert [s["key"] for s in sets] == ["mood", "time", "role", "own"]
         first = sets[0]["labels"][0]["id"]
         r = client.post("/api/labels", json={"list": "mood", "name": "Raw"})
         assert r.status_code == 201 and r.json()[0]["labels"][-1]["name"] == "Raw"

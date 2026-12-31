@@ -229,8 +229,11 @@ def _cues(conn: sqlite3.Connection, track_id: int, source: Path, seconds: float)
 
 
 def tag_columns(conn: sqlite3.Connection) -> list[str]:
-    """Genre and the label lists: the four columns a player has."""
-    names = [r[0] for r in conn.execute("SELECT name FROM label_sets ORDER BY id LIMIT 3")]
+    """Genre and the label lists: the four columns a player has. None is left for own tags."""
+    names = [
+        r[0]
+        for r in conn.execute("SELECT name FROM label_sets WHERE key != 'own' ORDER BY id LIMIT 3")
+    ]
     return ["Genre", *names]
 
 
@@ -249,8 +252,8 @@ def _tags(conn: sqlite3.Connection, track_id: int) -> list[tuple[str, str]]:
             " ORDER BY g.name", (track_id, TOO_BROAD))),
         *((r[0], r[1]) for r in conn.execute(
             "SELECT s.name, l.name FROM track_labels tl JOIN labels l ON l.id = tl.label_id"
-            " JOIN label_sets s ON s.id = l.set_id WHERE tl.track_id = ? AND tl.shown = 1",
-            (track_id,))),
+            " JOIN label_sets s ON s.id = l.set_id WHERE tl.track_id = ? AND tl.shown = 1"
+            " AND s.key != 'own'", (track_id,))),
     ]  # fmt: skip
 
 
