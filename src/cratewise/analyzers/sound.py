@@ -45,6 +45,13 @@ def unpack(blob: bytes) -> Heard | None:
     return Heard(a, b, c)
 
 
+def embedding_bytes(blob: bytes) -> bytes | None:
+    """The part with the embedding, as stored ("<f2"): for reading a whole library at once."""
+    if len(blob) != len(MAGIC) + 2 * sum(SIZES) or not blob.startswith(MAGIC):
+        return None
+    return blob[len(MAGIC) : len(MAGIC) + 2 * SIZES[0]]
+
+
 @lru_cache(maxsize=4)
 def _classes(folder: Path, model: str) -> list[str]:
     info = json.loads((folder / model).with_suffix(".json").read_text(encoding="utf-8"))

@@ -11,6 +11,7 @@ import json
 import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
 from typing import Any
 
 from cratewise.core import ear, genre_facts, genres
@@ -23,6 +24,15 @@ PART_MOTHER = 0.005  # a mother genre may be smaller: it says more
 SAME = 0.85
 MOST_BAGS = 16
 EXAMPLES = 6
+
+
+@lru_cache(maxsize=65536)
+def _named(tag: str | None, discogs: str | None) -> list[tuple[str, str]]:
+    """(source, name) as the file and Discogs say it. Many songs say the same: read it once."""
+    styles = json.loads(discogs or "[]")
+    return [(genres.TAG, r) for r in genres.split_values(tag)] + [
+        (genres.DISCOGS, r) for r in (styles if len(styles) <= genres.MAX_STYLES else [])
+    ]
 
 
 class _World:
@@ -57,10 +67,7 @@ class _World:
         self._add()
 
     def _names(self, t: sqlite3.Row) -> list[tuple[str, str]]:
-        styles = json.loads(t["discogs"] or "[]")
-        return [(genres.TAG, r) for r in genres.split_values(t["genre_tag"])] + [
-            (genres.DISCOGS, r) for r in (styles if len(styles) <= genres.MAX_STYLES else [])
-        ]
+        return _named(t["genre_tag"], t["discogs"])
 
     def _add(self) -> None:
         # The wider ones first, so that the finer ones find them.
@@ -184,15 +191,18 @@ def _mother(name: str) -> str | None:
 def _doubtful(w: _World) -> list[dict[str, Any]]:
     """Words with two meanings that occur in the user's songs."""
     out = []
+    wanted = {genres.normalize(word) for word in genre_facts.MEANINGS}
+    spelled: dict[tuple[str, str], set[int]] = defaultdict(set)
+    for t in w.songs:
+        for name in w._names(t):
+            spelled[name].add(t["id"])
+    named: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for name in spelled:
+        if (norm := genres.normalize(name[1])) in wanted:
+            named[norm].append(name)
     for word, choices in genre_facts.MEANINGS.items():
-        ids: set[int] = set()
-        said = []
-        for t in w.songs:
-            for source, raw in w._names(t):
-                if genres.normalize(raw) == genres.normalize(word):
-                    ids.add(t["id"])
-                    if (source, raw) not in said:
-                        said.append((source, raw))
+        said = named[genres.normalize(word)]
+        ids: set[int] = set().union(*(spelled[name] for name in said))
         if len(ids) < FEW:
             continue
         now = sorted({g for s, r in said for g in w.mapper.resolve(s, r).genres})

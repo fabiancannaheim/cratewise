@@ -232,9 +232,12 @@ def hidden(conn: sqlite3.Connection) -> set[int]:
         f" WHERE id IN ({mine}) AND match_key IS NOT NULL)",
         "SELECT track_id FROM duplicate_members WHERE group_id IN"
         f" (SELECT group_id FROM duplicate_members WHERE track_id IN ({mine}))",
-        f"SELECT t.id FROM tracks t JOIN tracks m ON m.id IN ({mine}) AND t.album = m.album"
-        " AND trim(m.album) != '' AND coalesce(t.album_artist, t.artist) IS"
-        " coalesce(m.album_artist, m.artist)",
+        # The few releases first: compared song by song this takes half a minute at 60,000 songs.
+        "WITH m AS MATERIALIZED (SELECT DISTINCT album, coalesce(album_artist, artist) AS artist"
+        f" FROM tracks WHERE id IN ({mine}) AND trim(album) != '')"
+        " SELECT id FROM tracks WHERE album IN (SELECT album FROM m) AND EXISTS (SELECT 1 FROM m"
+        " WHERE m.album = tracks.album"
+        " AND m.artist IS coalesce(tracks.album_artist, tracks.artist))",
     ):
         out |= {int(r[0]) for r in conn.execute(sql)}
     return out

@@ -88,3 +88,20 @@ def test_api(client: tuple[TestClient, int]) -> None:  # noqa: F811
     r = web.post("/api/games", json={"kind": "wander"}, headers=head)
     assert r.status_code == 400 and "no doubtful songs" in r.json()["detail"]
     assert web.post("/api/games/99/keep", json={"songs": []}, headers=head).status_code == 404
+
+
+def test_a_big_library_is_looked_at_in_part(
+    conn: sqlite3.Connection,  # noqa: F811
+    strays: set[int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = games._sounds(conn)
+    whole, part = genre_wander.look(conn, s, None)
+    assert part == 1
+    # In small portions it says the same.
+    monkeypatch.setattr(games, "AT_ONCE", 5)
+    assert [i for _, i, _ in genre_wander.look(conn, s, None)[0]] == [i for _, i, _ in whole]
+    # Every so many-th song only, and it says which share that is.
+    monkeypatch.setattr(genre_wander, "MOST", 10)
+    some, part = genre_wander.look(conn, s, None)
+    assert 0 < len(some) <= 10 and 0 < part < 1

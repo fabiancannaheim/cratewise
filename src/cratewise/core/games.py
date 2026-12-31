@@ -69,6 +69,7 @@ CONFIRMED = 3.0  # the user's own word counts for so many shop genres
 HOMES = 4
 MORE = 8  # songs proposed that were not played in the game
 RESTS = 14  # days in which a game that was just played counts for less, so that it changes
+AT_ONCE = 500
 AT_MOST = 1000  # songs of a genre looked at; more would take long and change nothing
 
 
@@ -108,6 +109,10 @@ class _Sounds:
 
         if not songs or not self.real:
             return np.zeros((len(songs), len(self.real)), np.float32)
+        if len(songs) > AT_ONCE:  # each song against every other: that needs a lot of memory
+            return np.concatenate([
+                self.homes(songs[i : i + AT_ONCE]) for i in range(0, len(songs), AT_ONCE)
+            ])  # fmt: skip
         like = self.alike(songs)
         like[:, self.votes.sum(1) == 0] = -2
         like[np.arange(len(songs)), [self.at[s] for s in songs]] = -2
@@ -453,7 +458,9 @@ def helps_most(conn: sqlite3.Connection) -> dict[str, Any] | None:
     if not offered:
         return None
     s = _sounds(conn)
-    doubts = [(i, g) for d, i, g in genre_wander.doubtful(conn, s, None) if d > 0]
+    looked, part = genre_wander.look(conn, s, None)
+    doubts = [(i, g) for d, i, g in looked if d > 0]
+    many = round(len(doubts) / part)  # in the whole library, if only a part was looked at
     since = (datetime.now(UTC) - timedelta(days=RESTS)).isoformat()
     played: dict[tuple[str, int | None], int] = {
         (kind, genre): n
@@ -473,7 +480,7 @@ def helps_most(conn: sqlite3.Connection) -> dict[str, Any] | None:
     odd = []
     for p in offered:
         if p["kind"] == "odd":
-            n = sum(s.tree.is_ancestor(p["genre_id"], g) for _, g in doubts)
+            n = round(sum(s.tree.is_ancestor(p["genre_id"], g) for _, g in doubts) / part)
             if n >= genre_wander.FEWEST:
                 odd.append({**p, "songs": n})
     # Its parent holds the same songs and more: the finer genre is the better question, if most
@@ -491,7 +498,7 @@ def helps_most(conn: sqlite3.Connection) -> dict[str, Any] | None:
     if several > 1 and len(doubts) >= genre_wander.FEWEST:
         # All of them at once is less to the point than one genre, so that needs twice as many.
         wander = [{"kind": "wander", "genre_id": None, "name": "The whole library",
-                   "songs": len(doubts), "covers": []}]  # fmt: skip
+                   "songs": many, "covers": []}]  # fmt: skip
     all_ = [(worth(p), p) for p in homes + odd] + [(worth(p) / 2, p) for p in wander]
     return max(all_, key=lambda x: x[0], default=(0.0, None))[1]
 
